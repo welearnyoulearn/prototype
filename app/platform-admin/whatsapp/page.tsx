@@ -1,0 +1,319 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Skeleton } from '@/components/ui/skeleton'
+import { currentMonthIST, fetchJSON } from '@/components/billing/parts'
+import { inr } from '@/lib/billingFormat'
+import WaDashboardView, { MonthPicker } from '@/components/whatsapp/WaDashboardView'
+import { BalanceState, CategoryBreakdown, DailyBars, WaVizStyle } from '@/components/whatsapp/charts'
+import type { WaAlertState, WaCategory, WaDashboard, WaPlatformResponse, WaSchoolRow } from '@/lib/whatsappTypes'
+
+// Platform Admin → WhatsApp: every school's prepaid credit, what each category cost us against what we
+// billed, and the tools to credit a recharge. Schools recharge online; a recharge (or a correction) lands
+// here as a ledger entry and clears any negative balance first.
+
+type StateFilter = 'all' | WaAlertState
+type SortKey = 'attention' | 'name' | 'balance' | 'messages' | 'spent'
+const field = 'block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white'
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong')
+const tierName = (t: string | null) => (!t || t === 'none' ? 'No plan' : t.charAt(0).toUpperCase() + t.slice(1))
+const dateIN = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
+const PAGE = 50
+
+function Tile({ label, value, sub, testId, tone }: { label: string; value: string; sub?: string; testId: string; tone?: 'crit' }) {
+  return (
+    <div className="wa-card p-4" data-testid={testId}>
+      <p className="text-xs" style={{ color: 'var(--wa-muted)' }}>{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums" style={{ color: tone === 'crit' ? 'var(--wa-crit)' : 'var(--wa-ink)' }}>{value}</p>
+      {sub && <p className="mt-0.5 text-xs" style={{ color: 'var(--wa-ink-2)' }}>{sub}</p>}
+    </div>
+  )
+}
+
+export default function PlatformWhatsAppPage() {
+  const [month, setMonth] = useState(currentMonthIST)
+  const [data, setData] = useState<WaPlatformResponse | null>(null)
+  const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<StateFilter>('all')
+  const [sort, setSort] = useState<SortKey>('attention')
+  const [limit, setLimit] = useState(PAGE)
+  const [open, setOpen] = useState<WaSchoolRow | null>(null)
+  const [showRates, setShowRates] = useState(false)
+
+  const load = useCallback(async () => {
+    setError('')
+    try { setData(await fetchJSON<WaPlatformResponse>(`/api/platform/whatsapp?month=${month}`)) }
+    catch (e) { console.error('[whatsapp] overview', e); setError(errMsg(e)) }
+  }, [month])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount / month change
+  useEffect(() => { load() }, [load])
+
+  const rows = useMemo(() => {
+    if (!data) return []
+    const q = search.trim().toLowerCase()
+    const order: Record<WaAlertState, number> = { negative: 0, low: 1, ok: 2 }
+    return data.schools
+      .filter(s => !s.deactivated || s.messages > 0 || s.balance !== 0)
+      .filter(s => filter === 'all' || s.alertState === filter)
+      .filter(s => !q || s.schoolName.toLowerCase().includes(q) || (s.schoolCode ?? '').toLowerCase().includes(q))
+      .sort((a, b) => {
+        switch (sort) {
+          case 'name': return a.schoolName.localeCompare(b.schoolName)
+          case 'balance': return a.balance - b.balance
+          case 'messages': return b.messages - a.messages
+          case 'spent': return b.spent - a.spent
+          default: return order[a.alertState] - order[b.alertState] || a.balance - b.balance
+        }
+      })
+  }, [data, search, filter, sort])
+
+  return (
+    <div className="wa-viz mx-auto max-w-6xl space-y-4 p-4" data-testid="platform-whatsapp">
+      <WaVizStyle />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-gray-900">WhatsApp credits</h1>
+          <p className="text-sm text-muted-foreground">Prepaid credit per school, what each message type cost us, and what we billed.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <MonthPicker month={month} onChange={m => { setMonth(m); setLimit(PAGE) }} testId="pwa-month" />
+          <button type="button" onClick={() => setShowRates(s => !s)} data-testid="pwa-rates-toggle"
+            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">{showRates ? 'Hide prices' : 'Prices & plan credit'}</button>
+        </div>
+      </div>
+
+      {error && (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert" data-testid="pwa-error">
+          Couldn&apos;t load WhatsApp credits. <span className="text-xs">({error})</span>{' '}
+          <button data-testid="pwa-retry" onClick={load} className="font-medium underline">Try again</button>
+        </p>
+      )}
+      {!data && !error && <div className="space-y-3" data-testid="pwa-loading"><Skeleton className="h-24 w-full" /><Skeleton className="h-48 w-full" /><Skeleton className="h-64 w-full" /></div>}
+
+      {data && (
+        <>
+          {showRates && <RatesPanel data={data} onSaved={load} />}
+
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <Tile testId="pwa-tile-billed" label="Billed to schools" value={inr(data.totals.spent)} sub={`${data.totals.messages.toLocaleString('en-IN')} messages`} />
+            <Tile testId="pwa-tile-cost" label="Our Meta cost" value={inr(data.totals.ourCost)} sub="at the rates below" />
+            <Tile testId="pwa-tile-margin" label="Margin" value={inr(data.totals.margin)} sub={data.totals.spent > 0 ? `${Math.round((data.totals.margin / data.totals.spent) * 100)}% of billed` : undefined} />
+            <Tile testId="pwa-tile-credit" label="Credit held for schools" value={inr(data.totals.credit)} sub="prepaid, not yet used" />
+            <Tile testId="pwa-tile-owed" label="Owed by schools" value={inr(data.totals.owed)} tone={data.totals.owed > 0 ? 'crit' : undefined}
+              sub={`${data.totals.negativeSchools} out of credit · ${data.totals.lowSchools} running low`} />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-5">
+            <div className="lg:col-span-3"><DailyBars data={data.daily} title="Messages per day, all schools" testId="pwa-daily" /></div>
+            <div className="lg:col-span-2"><CategoryBreakdown testId="pwa-categories" showCost
+              rows={data.byCategory.map(c => ({ ...c, price: data.rates[c.category].price }))} /></div>
+          </div>
+
+          <div className="wa-card p-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <p className="text-sm font-semibold" style={{ color: 'var(--wa-ink)' }}>Schools</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input value={search} onChange={e => { setSearch(e.target.value); setLimit(PAGE) }} placeholder="Search school or code" aria-label="Search schools"
+                  data-testid="pwa-search" className="w-52 rounded-lg border border-gray-300 px-3 py-1.5 text-sm" />
+                <select value={filter} onChange={e => { setFilter(e.target.value as StateFilter); setLimit(PAGE) }} aria-label="Filter by balance"
+                  data-testid="pwa-filter" className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm">
+                  <option value="all">All balances</option><option value="negative">Out of credit</option><option value="low">Running low</option><option value="ok">Healthy</option>
+                </select>
+                <select value={sort} onChange={e => setSort(e.target.value as SortKey)} aria-label="Sort schools" data-testid="pwa-sort"
+                  className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm">
+                  <option value="attention">Needs attention first</option><option value="balance">Lowest balance</option>
+                  <option value="spent">Most billed</option><option value="messages">Most messages</option><option value="name">Name</option>
+                </select>
+              </div>
+            </div>
+
+            {rows.length === 0 ? (
+              <p className="py-10 text-center text-sm" style={{ color: 'var(--wa-muted)' }} data-testid="pwa-empty">No schools match.</p>
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left text-sm" data-testid="pwa-schools">
+                  <thead><tr className="text-xs" style={{ color: 'var(--wa-muted)' }}>
+                    <th className="py-2 font-medium">School</th><th className="py-2 font-medium">Plan</th>
+                    <th className="py-2 text-right font-medium">Balance</th><th className="py-2 font-medium pl-4">Status</th>
+                    <th className="py-2 text-right font-medium">Messages</th><th className="py-2 text-right font-medium">Billed</th>
+                    <th className="py-2 font-medium pl-4">Last recharge</th><th className="py-2" /></tr></thead>
+                  <tbody>{rows.slice(0, limit).map(s => (
+                    <tr key={s.schoolId} style={{ borderTop: '1px solid var(--wa-grid)', color: 'var(--wa-ink)' }} data-testid={`pwa-school-${s.schoolId}`}>
+                      <td className="py-2.5">{s.schoolName}{s.deactivated && <span className="ml-1.5 text-xs" style={{ color: 'var(--wa-muted)' }}>(inactive)</span>}</td>
+                      <td className="py-2.5">{tierName(s.tier)}</td>
+                      <td className="py-2.5 text-right tabular-nums font-medium" style={{ color: s.balance < 0 ? 'var(--wa-crit)' : undefined }}>{s.balance < 0 ? '−' : ''}{inr(Math.abs(s.balance))}</td>
+                      <td className="py-2.5 pl-4"><BalanceState state={s.alertState} testId={`pwa-state-${s.schoolId}`} /></td>
+                      <td className="py-2.5 text-right tabular-nums">{s.messages.toLocaleString('en-IN')}</td>
+                      <td className="py-2.5 text-right tabular-nums">{inr(s.spent)}</td>
+                      <td className="py-2.5 pl-4" style={{ color: 'var(--wa-ink-2)' }}>{s.lastRechargeAt ? dateIN(s.lastRechargeAt) : '—'}</td>
+                      <td className="py-2.5 text-right"><button type="button" onClick={() => setOpen(s)} data-testid={`pwa-open-${s.schoolId}`}
+                        className="rounded-md border border-gray-300 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50">Open</button></td>
+                    </tr>))}</tbody>
+                </table>
+                {rows.length > limit && (
+                  <button type="button" onClick={() => setLimit(l => l + PAGE)} data-testid="pwa-more" className="mt-3 text-sm font-medium text-gray-700 underline">
+                    Show more ({rows.length - limit} left)
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      <Sheet open={!!open} onOpenChange={o => !o && setOpen(null)}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-3xl" data-testid="pwa-drawer">
+          {open && <SchoolDrawer school={open} initialMonth={month} onChanged={load} />}
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
+}
+
+// ── One school: the same dashboard the school sees, plus the recharge / correction form ──────────────────
+
+function SchoolDrawer({ school, initialMonth, onChanged }: { school: WaSchoolRow; initialMonth: string; onChanged: () => void }) {
+  const [month, setMonth] = useState(initialMonth)
+  const [data, setData] = useState<(WaDashboard & { schoolName: string; tier: string | null }) | null>(null)
+  const [error, setError] = useState('')
+  const load = useCallback(async () => {
+    setError('')
+    try { setData(await fetchJSON(`/api/platform/whatsapp/${school.schoolId}?month=${month}`)) }
+    catch (e) { console.error('[whatsapp] school', e); setError(errMsg(e)) }
+  }, [school.schoolId, month])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open / month change
+  useEffect(() => { load() }, [load])
+
+  return (
+    <>
+      <SheetHeader>
+        <SheetTitle>{school.schoolName}</SheetTitle>
+        <SheetDescription>{tierName(school.tier)} plan · WhatsApp credit</SheetDescription>
+      </SheetHeader>
+      <div className="px-4 pb-8">
+        {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert" data-testid="pwa-drawer-error">{error}</p>}
+        {!data && !error && <div className="space-y-3"><Skeleton className="h-28 w-full" /><Skeleton className="h-40 w-full" /></div>}
+        {data && (
+          <WaDashboardView data={data} month={month} onMonthChange={setMonth} testId="pwa-school-view"
+            actions={<AddCreditForm schoolId={school.schoolId} balance={data.balance} onDone={() => { load(); onChanged() }} />} />
+        )}
+      </div>
+    </>
+  )
+}
+
+function AddCreditForm({ schoolId, balance, onDone }: { schoolId: number; balance: number; onDone: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [type, setType] = useState<'topup' | 'adjustment'>('topup')
+  const [amount, setAmount] = useState('')
+  const [reference, setReference] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const value = Number(amount)
+  const valid = Number.isFinite(value) && value !== 0 && (type === 'adjustment' ? note.trim().length >= 3 : value > 0 && reference.trim().length > 0)
+  const after = balance + (Number.isFinite(value) ? value : 0)
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!valid || busy) return
+    setBusy(true); setErr('')
+    try {
+      await fetchJSON(`/api/platform/whatsapp/${schoolId}`, {
+        method: 'POST',
+        body: JSON.stringify(type === 'topup'
+          ? { type, amount: value, reference: reference.trim(), ...(note.trim() ? { note: note.trim() } : {}) }
+          : { type, amount: value, note: note.trim(), ...(reference.trim() ? { reference: reference.trim() } : {}) }),
+      })
+      setAmount(''); setReference(''); setNote(''); setOpen(false); onDone()
+    } catch (x) { setErr(errMsg(x)) } finally { setBusy(false) }
+  }
+
+  if (!open) return <button type="button" onClick={() => setOpen(true)} data-testid="pwa-credit-open" className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white">Add credit</button>
+  return (
+    <form onSubmit={submit} className="w-72 space-y-2 rounded-lg border border-gray-200 bg-white p-3 text-left" data-testid="pwa-credit-form">
+      <div className="flex gap-1" role="radiogroup" aria-label="Type of entry">
+        {([['topup', 'Recharge'], ['adjustment', 'Correction']] as const).map(([k, label]) => (
+          <button key={k} type="button" role="radio" aria-checked={type === k} onClick={() => setType(k)} data-testid={`pwa-credit-type-${k}`}
+            className={`flex-1 rounded-md px-2 py-1.5 text-sm ${type === k ? 'bg-gray-900 text-white' : 'border border-gray-300 text-gray-700'}`}>{label}</button>
+        ))}
+      </div>
+      <label className="block text-xs text-gray-600">{type === 'topup' ? 'Amount paid (₹)' : 'Amount (₹, negative to take away)'}
+        <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" data-testid="pwa-credit-amount" className={field} /></label>
+      <label className="block text-xs text-gray-600">{type === 'topup' ? 'Payment reference (UTR / payment id)' : 'Reference (optional)'}
+        <input value={reference} onChange={e => setReference(e.target.value)} data-testid="pwa-credit-reference" className={field} /></label>
+      <label className="block text-xs text-gray-600">{type === 'topup' ? 'Note (optional)' : 'Why? (required)'}
+        <input value={note} onChange={e => setNote(e.target.value)} data-testid="pwa-credit-note" className={field} /></label>
+      {Number.isFinite(value) && value !== 0 && (
+        <p className="text-xs text-gray-600" data-testid="pwa-credit-preview">
+          Balance {balance < 0 ? '−' : ''}{inr(Math.abs(balance))} → <strong>{after < 0 ? '−' : ''}{inr(Math.abs(after))}</strong>
+          {balance < 0 && value > 0 ? ' (the amount owed is cleared first)' : ''}
+        </p>
+      )}
+      {err && <p className="text-xs text-red-700" role="alert" data-testid="pwa-credit-error">{err}</p>}
+      <div className="flex gap-2">
+        <button type="submit" disabled={!valid || busy} data-testid="pwa-credit-submit" className="flex-1 rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" onClick={() => setOpen(false)} data-testid="pwa-credit-cancel" className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700">Cancel</button>
+      </div>
+    </form>
+  )
+}
+
+// ── Prices (what a message costs us / a school) and the credit each plan includes ────────────────────────
+
+const CATEGORY_NAME: Record<WaCategory, string> = { utility: 'Utility', authentication: 'Authentication', marketing: 'Marketing' }
+
+function RatesPanel({ data, onSaved }: { data: WaPlatformResponse; onSaved: () => void }) {
+  const cats = Object.keys(CATEGORY_NAME) as WaCategory[]
+  const [rates, setRates] = useState(() => Object.fromEntries(cats.map(c => [c, { ourCost: String(data.rates[c].ourCost), price: String(data.rates[c].price) }])))
+  const [grants, setGrants] = useState(() => Object.fromEntries(data.grants.map(g => [g.tier, String(g.monthlyCredit)])))
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const nums = cats.every(c => Number.isFinite(Number(rates[c].ourCost)) && Number.isFinite(Number(rates[c].price)) && Number(rates[c].price) >= 0)
+    && Object.values(grants).every(v => Number.isFinite(Number(v)) && Number(v) >= 0)
+
+  async function save() {
+    setBusy(true); setMsg(null)
+    try {
+      await fetchJSON('/api/platform/whatsapp/rates', {
+        method: 'PUT',
+        body: JSON.stringify({
+          rates: Object.fromEntries(cats.map(c => [c, { ourCost: Number(rates[c].ourCost), price: Number(rates[c].price) }])),
+          grants: Object.entries(grants).map(([tier, v]) => ({ tier, monthlyCredit: Number(v) })),
+        }),
+      })
+      setMsg({ ok: true, text: 'Saved. New prices apply to messages sent from now on.' }); onSaved()
+    } catch (e) { setMsg({ ok: false, text: errMsg(e) }) } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="wa-card p-4" data-testid="pwa-rates">
+      <p className="text-sm font-semibold" style={{ color: 'var(--wa-ink)' }}>Prices per delivered message</p>
+      <p className="text-xs" style={{ color: 'var(--wa-muted)' }}>Set &quot;Our cost&quot; from Meta&apos;s current India rate card (WhatsApp Manager → Pricing). &quot;School pays&quot; is what comes off a school&apos;s credit.</p>
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {cats.map(c => (
+          <div key={c} className="rounded-lg border p-3" style={{ borderColor: 'var(--wa-ring)' }}>
+            <p className="text-sm font-medium" style={{ color: 'var(--wa-ink)' }}>{CATEGORY_NAME[c]}</p>
+            <label className="mt-2 block text-xs text-gray-600">Our cost (₹)
+              <input value={rates[c].ourCost} onChange={e => setRates(r => ({ ...r, [c]: { ...r[c], ourCost: e.target.value } }))} inputMode="decimal" data-testid={`pwa-rate-cost-${c}`} className={field} /></label>
+            <label className="mt-2 block text-xs text-gray-600">School pays (₹)
+              <input value={rates[c].price} onChange={e => setRates(r => ({ ...r, [c]: { ...r[c], price: e.target.value } }))} inputMode="decimal" data-testid={`pwa-rate-price-${c}`} className={field} /></label>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-sm font-semibold" style={{ color: 'var(--wa-ink)' }}>Credit each plan adds on the 1st of every month (₹)</p>
+      <div className="mt-2 grid grid-cols-3 gap-3">
+        {data.grants.map(g => (
+          <label key={g.tier} className="block text-xs text-gray-600">{tierName(g.tier)}
+            <input value={grants[g.tier] ?? ''} onChange={e => setGrants(x => ({ ...x, [g.tier]: e.target.value }))} inputMode="decimal" data-testid={`pwa-grant-${g.tier}`} className={field} /></label>
+        ))}
+      </div>
+      <div className="mt-4 flex items-center gap-3">
+        <button type="button" onClick={save} disabled={!nums || busy} data-testid="pwa-rates-save" className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save prices'}</button>
+        {msg && <span className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-700'}`} role="status" data-testid="pwa-rates-msg">{msg.text}</span>}
+      </div>
+    </div>
+  )
+}

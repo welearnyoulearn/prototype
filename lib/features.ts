@@ -34,6 +34,7 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
 
   // ── Communication ────────────────────────────────────────────────────────────
   { key: 'announcements',      label: 'Announcement Board',              category: 'Communication', portals: ['school-admin'] },
+  { key: 'whatsapp',           label: 'WhatsApp Credits',                category: 'Communication', portals: ['school-admin'] },
   { key: 'feedback-management', label: 'Feedback Management',            category: 'Communication', portals: ['school-admin'] },
 
   // ── Finance ──────────────────────────────────────────────────────────────────

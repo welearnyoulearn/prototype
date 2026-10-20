@@ -100,7 +100,7 @@ Platform Admin is served on `admin.welearnyoulearn.com` subdomain only — block
 - `plan_features` table — feature enabled/disabled per tier (basic/standard/premium)
 - `school_feature_overrides` table — per-school override takes precedence
 - `schoolHasFeature(schoolId, featureKey)` in `lib/auth.ts` — checks override first, then tier, returns `false` by default
-- Feature keys in `lib/features.ts` — `OVERRIDABLE_FEATURE_KEYS = ['student-portal', 'parent-portal', 'api-monitoring', 'online-payments']` (`'whatsapp'` is not a feature key — `sendWhatsappMessage()` in `lib/whatsapp.ts` is a logging-only scaffold called from onboarding, ungated, not wired to any real send)
+- Feature keys in `lib/features.ts` — `OVERRIDABLE_FEATURE_KEYS = ['student-portal', 'parent-portal', 'api-monitoring', 'online-payments']` (`'whatsapp'` is a plan feature key for the WhatsApp Credits screen; `sendWhatsappMessage()` in `lib/whatsapp.ts` sends via Meta Cloud API from one platform number and debits the school's prepaid credit — see `lib/whatsappWallet.ts`)
 
 ### Fee Management
 - `app/school-admin/components/FeeManagement.tsx` — shell (~1400 lines) that hosts the fee tabs; each tab lives in `app/school-admin/components/fee-management/` (`FeeOverviewTab`, `FeeSetupTab`, `FeeCollectTab`, `FeePassbookTab`, `FeeReportsTab`, `FeeYearEndTab`, …) plus optional online-payments/whatsapp

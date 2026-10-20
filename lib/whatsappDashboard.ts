@@ -45,7 +45,7 @@ export async function getSchoolDashboard(schoolId: number, monthParam?: string):
     pool.query<WaLedgerRow>(
       `SELECT id, entry_type AS type, amount::float8 AS amount, balance_after::float8 AS "balanceAfter", category,
               reference, note, created_by AS "createdBy", created_at AS "createdAt"
-         FROM whatsapp_wallet_ledger WHERE school_id = $1 ORDER BY id DESC LIMIT 30`, [schoolId]),
+         FROM whatsapp_wallet_ledger WHERE school_id = $1 AND entry_type <> 'debit' ORDER BY id DESC LIMIT 30`, [schoolId]),
     pool.query<WaMessageRow>(
       `SELECT id, ${PURPOSE_SQL} AS purpose, recipient_name AS "recipientName",
               '••••' || right(recipient_phone, 4) AS "recipientPhone", status, failure_reason AS "failureReason",

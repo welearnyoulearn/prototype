@@ -4145,6 +4145,12 @@ async function runIncrementalMigrations() {
   // First run only: seed rates and plan grants, and stop the old monthly-overage billing of
   // WhatsApp (the wallet replaces it; leaving both on would charge twice). Later schema bumps
   // must not undo a platform admin's edits, so this is gated on the rates table being empty.
+  // Plan entitlement for the WhatsApp screen: same tiers that include WhatsApp in usage_prices.
+  await pool.query(`
+    INSERT INTO plan_features (feature_key, tier, enabled)
+    VALUES ('whatsapp', 'basic', false), ('whatsapp', 'standard', true), ('whatsapp', 'premium', true)
+    ON CONFLICT (feature_key, tier) DO NOTHING
+  `).catch(() => {})
   const { rows: [rateCount] } = await pool.query<{ c: number }>(`SELECT COUNT(*)::int AS c FROM whatsapp_rates`)
   if (rateCount.c === 0) {
     await pool.query(`
