@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { CheckCircle2, Lock } from 'lucide-react'
 import { INK, GREEN, CORAL, SURFACE, BORDER } from '@/app/components/ulearn/theme'
 import { Pills, ProgressBar, UlearnCard, StatusPill } from '@/app/components/ulearn/primitives'
+import { Skeleton } from '@/components/ui/skeleton'
 
 type Topic = {
   id: number
@@ -44,40 +45,77 @@ type Subject = {
 type Props = {
   schoolId: number
   classId: number
+  studentId: number
   studentName: string
   grade: string
   section: string
 }
 
-export default function ParentSyllabus({ schoolId, classId, studentName, grade, section }: Props) {
+export default function ParentSyllabus({ schoolId, classId, studentId, studentName, grade, section }: Props) {
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [retryKey, setRetryKey] = useState(0)
   const [activeSubject, setActiveSubject] = useState('')
   const [activeClassSemester, setActiveClassSemester] = useState('')
+  // subject name -> who teaches it (class_subjects) — separate from the syllabus/topics
+  // data above, fetched independently and just looked up by name when rendering.
+  const [teacherOf, setTeacherOf] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    setLoading(true)
-    fetch(`/api/syllabus?school_id=${schoolId}&class_id=${classId}`)
-      .then(r => r.json())
+    const controller = new AbortController()
+    fetch(`/api/syllabus?school_id=${schoolId}&class_id=${classId}`, { signal: controller.signal })
+      .then(async r => {
+        const data = await r.json()
+        if (!r.ok) throw new Error(data.error || 'Failed to load syllabus')
+        return data
+      })
       .then(d => {
         const list: Subject[] = d.subjects || []
         setSubjects(list)
         setActiveSubject(prev => (prev && list.some(s => s.subject === prev)) ? prev : (list[0]?.subject ?? ''))
       })
-      .catch(() => setSubjects([]))
-      .finally(() => setLoading(false))
-  }, [schoolId, classId])
+      .catch(err => {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setSubjects([])
+        setError(err instanceof Error ? err.message : 'Failed to load syllabus')
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [schoolId, classId, retryKey])
+
+  useEffect(() => {
+    fetch(`/api/parent/subjects?student_id=${studentId}`)
+      .then(r => r.json())
+      .then(d => {
+        const rows: { subject_name: string; teacher_name: string | null }[] = Array.isArray(d.subjects) ? d.subjects : []
+        setTeacherOf(Object.fromEntries(rows.filter(r => r.teacher_name).map(r => [r.subject_name, r.teacher_name as string])))
+      })
+      .catch(() => setTeacherOf({}))
+  }, [studentId])
 
   const firstName = studentName.split(' ')[0]
 
   if (loading) {
     return (
-      <div className="max-w-2xl space-y-4 animate-pulse" data-testid="parent-syllabus-loading">
-        <div className="h-14 bg-gray-100 rounded-2xl" />
-        <div className="h-10 bg-gray-100 rounded-2xl w-2/3" />
-        <div className="h-20 bg-gray-100 rounded-2xl" />
-        <div className="h-32 bg-gray-100 rounded-2xl" />
+      <div className="max-w-2xl space-y-4" role="status" aria-live="polite" aria-busy="true" data-testid="parent-syllabus-loading">
+        <span className="sr-only">Loading syllabus progress</span>
+        <Skeleton className="h-14" />
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-20" />
+        <Skeleton className="h-32" />
       </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <UlearnCard className="max-w-2xl p-10 text-center">
+        <div role="alert">
+          <p className="text-sm text-red-600">{error}</p>
+          <button type="button" onClick={() => { setLoading(true); setError(''); setRetryKey(k => k + 1) }} className="mt-4 rounded-lg border px-4 py-2 text-sm">Try again</button>
+        </div>
+      </UlearnCard>
     )
   }
 
@@ -139,6 +177,9 @@ export default function ParentSyllabus({ schoolId, classId, studentName, grade, 
           <div className="text-sm font-medium mb-1.5" style={{ color: INK }}>
             {subj.subject} · {subj.covered}/{subj.total} topics taught
           </div>
+          {teacherOf[subj.subject] && (
+            <p className="text-xs text-gray-500 mb-1.5" data-testid="parent-syllabus-subject-teacher">Taught by {teacherOf[subj.subject]}</p>
+          )}
           <ProgressBar pct={subj.completion_pct} color={CORAL} className="w-full" />
         </div>
         {/* FUTURE: "avg score /10" quiz-average card — hidden, matching the
@@ -184,7 +225,7 @@ export default function ParentSyllabus({ schoolId, classId, studentName, grade, 
                   <div className="flex-1 min-w-[140px]">
                     <p className="text-sm truncate" style={{ color: INK }}>{t.topic_name}</p>
                     {t.covered_date && (
-                      <p className="text-[10px] text-gray-400 mt-0.5">
+                      <p className="mt-0.5 text-xs text-gray-500">
                         Taught {new Date(t.covered_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                         {t.covered_by_name && ` · ${t.covered_by_name}`}
                       </p>

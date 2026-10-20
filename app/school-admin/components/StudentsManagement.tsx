@@ -1,13 +1,19 @@
 ﻿'use client'
 
-import { useEffect, useState, useCallback, useMemo } from 'react'
-import { Users } from 'lucide-react'
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import dynamic from 'next/dynamic'
+import { Users, Eye, Pencil, ChevronRight } from 'lucide-react'
 import { isValidName, NAME_INVALID_MESSAGE } from '@/lib/nameValidation'
-import { normalizeIndianMobile, sanitizeMobileTyping, INDIAN_MOBILE_ERROR } from '@/lib/phone'
+import { sanitizeMobileTyping } from '@/lib/phone'
+import { EMAIL_RE, INDIAN_MOBILE_RE, parsePositiveInteger } from '@/lib/studentValidation'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useConfirm } from '@/components/ui/use-confirm'
 
 type Props = { schoolId: number; refreshKey?: number }
+
+const PAGE_SIZE = 50
+type ClassCount = { grade: string | null; section: string | null; status: string; count: number }
+type Summary = { counts: { total: number; active: number; inactive: number }; classes: ClassCount[] }
 
 type Student = {
   id: number
@@ -39,24 +45,11 @@ type DupGroup = {
 
 type EditForm = Partial<Student>
 
-type StudentPerf = {
-  attendance_pct: number | null
-  task_submission_rate: number | null
-  avg_score_pct: number | null
-  points: number
-  engagement: number
-  rank: number
-}
-type StudentRewards = {
-  total_points: number
-  badges: { badge_type: string; earned_at: string }[]
-  streak: { current_streak: number; longest_streak: number } | null
-}
-
 type DuplicatesPanelProps = {
   dupGroups: DupGroup[]
   dupLoading: boolean
   dupError: string
+  dupResult: { deleted: number; skipped: number; errors: Array<{ dup_id: number; reason: string }> } | null
   dupTotalCount: number
   selectedDupGroups: Set<number>
   dupDeleting: boolean
@@ -71,7 +64,7 @@ type DuplicatesPanelProps = {
 }
 
 function DuplicatesPanel({
-  dupGroups, dupLoading, dupError, dupTotalCount, selectedDupGroups,
+  dupGroups, dupLoading, dupError, dupResult, dupTotalCount, selectedDupGroups,
   dupDeleting, dupConfirm, onScan, onSelectGroup, onSelectAll,
   onDeleteSelected, onDeleteAll, onConfirmDelete, onCancelConfirm,
 }: DuplicatesPanelProps) {
@@ -103,7 +96,7 @@ function DuplicatesPanel({
             </p>
           )}
           {!dupLoading && dupTotalCount === 0 && dupGroups.length === 0 && (
-            <p className="text-sm text-gray-400">No duplicates found</p>
+            <p className="text-sm text-muted-foreground">No duplicates found</p>
           )}
         </div>
         <div className="flex gap-2">
@@ -133,6 +126,28 @@ function DuplicatesPanel({
         <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{dupError}</div>
       )}
 
+      {dupResult && (dupResult.deleted > 0 || dupResult.skipped > 0) && (
+        <div className={`mb-4 border px-4 py-3 rounded-lg text-sm ${dupResult.skipped > 0 ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-green-50 border-green-200 text-green-700'}`}>
+          <p className="font-medium">
+            {dupResult.deleted > 0 && `Merged and removed ${dupResult.deleted} duplicate${dupResult.deleted !== 1 ? 's' : ''}.`}
+            {dupResult.deleted > 0 && dupResult.skipped > 0 && ' '}
+            {dupResult.skipped > 0 && `${dupResult.skipped} left untouched — they still have payment or waiver history that conflicts with the record being kept.`}
+          </p>
+          {dupResult.errors.length > 0 && (
+            <ul className="mt-2 space-y-1 text-xs">
+              {dupResult.errors.map(e => {
+                const name = dupGroups.flatMap(g => g.duplicates).find(d => d.id === e.dup_id)?.name
+                return (
+                  <li key={e.dup_id}>
+                    <span className="font-medium">{name || `Student #${e.dup_id}`}:</span> {e.reason}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
       {dupGroups.length > 0 && (
         <div className="mb-3 flex items-center gap-3">
           <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
@@ -155,22 +170,22 @@ function DuplicatesPanel({
       )}
 
       {dupLoading && (
-        <div className="py-12 text-center text-gray-400">
+        <div className="py-12 text-center text-muted-foreground">
           <div className="w-6 h-6 border-2 border-orange-400 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
           Scanning for duplicates...
         </div>
       )}
 
       {!dupLoading && dupGroups.length === 0 && dupTotalCount === 0 && (
-        <div className="bg-white rounded-xl border border-gray-200 py-12 text-center">
-          <p className="text-gray-400 text-sm">Click "Scan for Duplicates" to check for duplicate students</p>
+        <div className="bg-white rounded-md border border-gray-200 py-12 text-center">
+          <p className="text-muted-foreground text-sm">Click &quot;Scan for Duplicates&quot; to check for duplicate students</p>
         </div>
       )}
 
       <div className="space-y-4">
         {dupGroups.map(group => (
           <div key={group.keep.id}
-            className={`bg-white rounded-xl border overflow-hidden ${selectedDupGroups.has(group.keep.id) ? 'border-orange-300' : 'border-gray-200'}`}>
+            className={`bg-white rounded-md border overflow-hidden ${selectedDupGroups.has(group.keep.id) ? 'border-orange-300' : 'border-gray-200'}`}>
             <div className="px-5 py-3 bg-orange-50 border-b border-orange-100 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <input type="checkbox"
@@ -183,7 +198,7 @@ function DuplicatesPanel({
                     Grade {group.keep.grade}{group.keep.section ? ` · Section ${group.keep.section}` : ''}
                     {group.keep.school_roll_number != null ? ` · Roll ${group.keep.school_roll_number}` : ''}
                   </span>
-                  <span className="ml-2 text-xs text-gray-400">— {reasonLabel(group.reason)}</span>
+                  <span className="ml-2 text-xs text-muted-foreground">— {reasonLabel(group.reason)}</span>
                 </div>
               </div>
               <button
@@ -199,9 +214,9 @@ function DuplicatesPanel({
                 <span className="text-xs font-semibold text-green-700 w-14 flex-shrink-0">KEEP</span>
                 <div className="flex-1 min-w-0">
                   <span className="text-sm font-medium text-gray-900">{group.keep.name}</span>
-                  <span className="ml-2 text-xs text-gray-400 font-mono">{group.keep.roll_number}</span>
+                  <span className="ml-2 text-xs text-muted-foreground font-mono">{group.keep.roll_number}</span>
                 </div>
-                <span className="text-xs text-gray-400">Created {fmtTime(group.keep.created_at)}</span>
+                <span className="text-xs text-muted-foreground">Created {fmtTime(group.keep.created_at)}</span>
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${group.keep.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
                   {group.keep.status}
                 </span>
@@ -212,9 +227,9 @@ function DuplicatesPanel({
                   <span className="text-xs font-semibold text-red-600 w-14 flex-shrink-0">DELETE</span>
                   <div className="flex-1 min-w-0">
                     <span className="text-sm font-medium text-gray-700">{dup.name}</span>
-                    <span className="ml-2 text-xs text-gray-400 font-mono">{dup.roll_number}</span>
+                    <span className="ml-2 text-xs text-muted-foreground font-mono">{dup.roll_number}</span>
                   </div>
-                  <span className="text-xs text-gray-400">Created {fmtTime(dup.created_at)}</span>
+                  <span className="text-xs text-muted-foreground">Created {fmtTime(dup.created_at)}</span>
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${dup.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
                     {dup.status}
                   </span>
@@ -227,7 +242,7 @@ function DuplicatesPanel({
 
       {dupConfirm && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+          <div className="bg-white rounded-lg shadow-2xl w-full max-w-md p-6">
             <h3 className="text-base font-bold text-gray-900 mb-3">
               Delete {dupConfirm === 'all' ? dupTotalCount : selectedDupCount} duplicate record{(dupConfirm === 'all' ? dupTotalCount : selectedDupCount) !== 1 ? 's' : ''}?
             </h3>
@@ -262,11 +277,18 @@ function DuplicatesPanel({
   )
 }
 
+const StudentProfile = dynamic(() => import('./StudentProfile'), { ssr: false })
+
 export default function StudentsManagement({ schoolId, refreshKey }: Props) {
   const { confirm, ConfirmDialog } = useConfirm()
-  const [students, setStudents] = useState<Student[]>([])
-  const [classes, setClasses] = useState<{ id: number; grade: string; section: string }[]>([])
+  const [students, setStudents] = useState<Student[]>([])   // the current page only
+  const [total, setTotal] = useState(0)                      // rows matching the filters, across all pages
+  const [summary, setSummary] = useState<Summary | null>(null)
+  const [page, setPage] = useState(0)
+  const [reloadTick, setReloadTick] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [initialLoading, setInitialLoading] = useState(true)
+  const requestId = useRef(0)
   const [error, setError] = useState('')
   const [gradeFilter, setGradeFilter] = useState('all')
   const [sectionFilter, setSectionFilter] = useState('all')
@@ -276,17 +298,20 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
   const [dupTotalCount, setDupTotalCount] = useState(0)
   const [selectedDupGroups, setSelectedDupGroups] = useState<Set<number>>(new Set())
   const [dupError, setDupError] = useState('')
+  // Cleanup can now finish "successfully" (200 OK) while still SKIPPING some
+  // duplicates that have real financial history attached — dupError alone
+  // (a full-request failure banner) never covered that partial-success case,
+  // so an admin had no way to see which duplicates were left alone or why.
+  const [dupResult, setDupResult] = useState<{ deleted: number; skipped: number; errors: Array<{ dup_id: number; reason: string }> } | null>(null)
   const [dupConfirm, setDupConfirm] = useState<'selected' | 'all' | null>(null)
   const [dupDeleting, setDupDeleting] = useState(false)
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [selected, setSelected] = useState<Student | null>(null)
+  const [profileId, setProfileId] = useState<number | null>(null)
   const [editing, setEditing] = useState(false)
   const [editForm, setEditForm] = useState<EditForm>({})
   const [saving, setSaving] = useState(false)
-  const [detailTab, setDetailTab] = useState<'info' | 'performance'>('info')
-  const [studentPerf, setStudentPerf] = useState<StudentPerf | null>(null)
-  const [studentRewards, setStudentRewards] = useState<StudentRewards | null>(null)
-  const [perfLoading, setPerfLoading] = useState(false)
 
   // Auto-scroll to top when this module opens
   useEffect(() => {
@@ -294,48 +319,45 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
   }, [])
 
   useEffect(() => {
-    setLoading(true)
-    Promise.all([
-      fetch(`/api/students?school_id=${schoolId}`).then(r => r.json()),
-      fetch(`/api/classes?school_id=${schoolId}`).then(r => r.json()),
-    ]).then(([stu, cls]) => {
-      // Normalise section to uppercase so "a" and "A" are the same class
-      const normStu = Array.isArray(stu) ? stu.map((s: Student) => ({ ...s, section: s.section?.toUpperCase() ?? s.section })) : []
-      setStudents(normStu)
-      setClasses(Array.isArray(cls) ? cls : [])
-    }).catch(() => setError('Failed to load students')).finally(() => setLoading(false))
-  }, [schoolId, refreshKey])
+    const t = setTimeout(() => { setDebouncedSearch(search.trim()); setPage(0) }, 300)
+    return () => clearTimeout(t)
+  }, [search])
 
-  async function loadStudentPerformance(student: Student) {
-    setPerfLoading(true); setStudentPerf(null); setStudentRewards(null)
-    try {
-      const cls = classes.find(c => c.grade === student.grade && c.section === student.section)
-      const [rewards, perf] = await Promise.all([
-        fetch(`/api/students/${student.id}/rewards?school_id=${schoolId}`).then(r => r.json()).catch(() => null),
-        cls
-          ? fetch(`/api/classes/${cls.id}/performance?school_id=${schoolId}&days=30`).then(r => r.json()).catch(() => null)
-          : Promise.resolve(null),
-      ])
-      if (rewards) setStudentRewards({ total_points: rewards.total_points ?? 0, badges: rewards.badges ?? [], streak: rewards.streak ?? null })
-      if (perf && perf.students) {
-        const me = perf.students.find((s: { id: number }) => s.id === student.id)
-        if (me) setStudentPerf(me)
-      }
-    } finally { setPerfLoading(false) }
-  }
+  // Counts and grade/section options come from a small summary, not the roster.
+  useEffect(() => {
+    fetch(`/api/students?school_id=${schoolId}&summary=1`).then(r => r.json())
+      .then((d: Summary) => { if (d?.counts) setSummary(d) })
+      .catch(() => { /* non-critical: counts and filter options stay as they were */ })
+  }, [schoolId, refreshKey, reloadTick])
 
-  async function reloadStudents() {
-    setLoading(true)
-    try {
-      const res = await fetch(`/api/students?school_id=${schoolId}`)
-      const data = await res.json()
-      setStudents(Array.isArray(data) ? data : [])
-    } catch { setError('Failed to refresh students') }
-    finally { setLoading(false) }
-  }
+  useEffect(() => {
+    if (statusFilter === 'duplicates') return
+    const params = new URLSearchParams({
+      school_id: String(schoolId), limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE), status: statusFilter,
+    })
+    if (gradeFilter !== 'all') params.set('grade', gradeFilter)
+    if (sectionFilter !== 'all') params.set('section', sectionFilter)
+    if (debouncedSearch) params.set('q', debouncedSearch)
+    const timer = setTimeout(() => {
+      const id = ++requestId.current
+      setLoading(true)
+      fetch(`/api/students?${params}`).then(r => r.json()).then(res => {
+        if (id !== requestId.current) return   // a newer request superseded this one
+        if (!Array.isArray(res?.data)) throw new Error('bad response')
+        // Normalise section to uppercase so "a" and "A" are the same class
+        setStudents(res.data.map((s: Student) => ({ ...s, section: s.section?.toUpperCase() ?? s.section })))
+        setTotal(res.total ?? res.data.length)
+        setError('')
+      }).catch(() => { if (id === requestId.current) setError('Failed to load students') })
+        .finally(() => { if (id === requestId.current) { setLoading(false); setInitialLoading(false) } })
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [schoolId, refreshKey, reloadTick, statusFilter, gradeFilter, sectionFilter, debouncedSearch, page])
+
+  function reloadStudents() { setReloadTick(t => t + 1) }
 
   const loadDuplicates = useCallback(async () => {
-    setDupLoading(true); setDupError('')
+    setDupLoading(true); setDupError(''); setDupResult(null)
     try {
       const res = await fetch(`/api/students/duplicates?school_id=${schoolId}`)
       const data = await res.json()
@@ -349,7 +371,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
   }, [schoolId])
 
   async function handleDeleteDuplicates(mode: 'selected' | 'all') {
-    setDupDeleting(true); setDupConfirm(null); setDupError('')
+    setDupDeleting(true); setDupConfirm(null); setDupError(''); setDupResult(null)
     try {
       const body = mode === 'all'
         ? { school_id: schoolId, cleanup_all: true }
@@ -367,7 +389,13 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
+      // loadDuplicates() below resets dupResult (a fresh scan shouldn't carry
+      // a stale result banner) — set this AFTER it, or it would be wiped out
+      // immediately. A 200 response can still include per-duplicate skips
+      // (real financial history found); surface those explicitly rather than
+      // treating this as a silent, fully-successful cleanup.
       await loadDuplicates()
+      setDupResult({ deleted: data.deleted ?? 0, skipped: data.skipped ?? 0, errors: data.errors ?? [] })
       reloadStudents()
     } catch (err: unknown) {
       setDupError(err instanceof Error ? err.message : 'Cleanup failed')
@@ -380,12 +408,21 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
     const phone = (editForm.phone ?? selected?.phone ?? '').trim()
     const parentPhone = (editForm.parent_phone ?? selected?.parent_phone ?? '').trim()
     const email = (editForm.email ?? selected?.email ?? '').trim()
+    const parentEmail = (editForm.parent_email ?? selected?.parent_email ?? '').trim()
+    const grade = (editForm.grade ?? selected?.grade ?? '').trim()
+    const section = (editForm.section ?? selected?.section ?? '').trim()
+    const roll = editForm.school_roll_number ?? selected?.school_roll_number
     if (!name) return 'Student name is required'
     if (!isValidName(name)) return `Student Name: ${NAME_INVALID_MESSAGE}`
-    if (parentName && !isValidName(parentName)) return `Parent Name: ${NAME_INVALID_MESSAGE}`
-    if (phone && !/^\+?[\d\s\-()\[\]]{7,15}$/.test(phone)) return 'Phone must be 7–15 digits'
-    if (parentPhone && !normalizeIndianMobile(parentPhone)) return `Parent phone: ${INDIAN_MOBILE_ERROR}`
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Enter a valid email address'
+    if (!grade) return 'Grade is required'
+    if (!section) return 'Section is required'
+    if (!parentName) return 'Parent name is required'
+    if (!isValidName(parentName)) return `Parent Name: ${NAME_INVALID_MESSAGE}`
+    if (phone && !INDIAN_MOBILE_RE.test(phone)) return 'Student phone must be a valid 10-digit Indian mobile number'
+    if (!INDIAN_MOBILE_RE.test(parentPhone)) return "Parent's phone must be a valid 10-digit Indian mobile number"
+    if (email && !EMAIL_RE.test(email)) return 'Enter a valid student email address'
+    if (parentEmail && !EMAIL_RE.test(parentEmail)) return 'Enter a valid parent email address'
+    if (parsePositiveInteger(roll) === null) return 'Roll No must be a positive integer'
     return null
   }
 
@@ -404,6 +441,8 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
       if (!res.ok) throw new Error(data.error)
       setStudents(prev => prev.map(s => s.id === selected.id ? { ...s, ...data } : s))
       setSelected({ ...selected, ...data })
+      setSearch('')
+      reloadStudents()   // grade/section edits change the counts and filter options
       setEditing(false)
       setEditForm({})
     } catch (err: unknown) {
@@ -445,38 +484,25 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
     }
   }
 
-  // Memoized — the whole roster gets re-filtered/re-grouped on every search
-  // keystroke and every grade/section/status filter click, so without this
-  // it re-scans the full student list on every render for no reason.
-  const activeStudents = useMemo(() => students.filter(s => s.status === 'active' || !s.status), [students])
-  const inactiveStudents = useMemo(() => students.filter(s => s.status === 'inactive'), [students])
+  const counts = summary?.counts ?? { total: 0, active: 0, inactive: 0 }
+  const classRows = useMemo(() => (summary?.classes ?? []).filter(c =>
+    statusFilter === 'inactive' ? c.status === 'inactive' : statusFilter === 'all' ? true : c.status !== 'inactive'
+  ), [summary, statusFilter])
 
-  const displayStudents = statusFilter === 'active' ? activeStudents
-    : statusFilter === 'inactive' ? inactiveStudents
-    : statusFilter === 'duplicates' ? activeStudents
-    : students
-
-  const grades = useMemo(() => ['all', ...Array.from(new Set(displayStudents.map(s => s.grade).filter(Boolean)))
-    .sort((a, b) => (parseInt(a) || 0) - (parseInt(b) || 0))], [displayStudents])
-  // Sections are already normalised to uppercase; show only sections for the selected grade
+  const grades = useMemo(() => ['all', ...Array.from(new Set(classRows.map(c => c.grade).filter((g): g is string => !!g)))
+    .sort((a, b) => (parseInt(a) || 0) - (parseInt(b) || 0))], [classRows])
   const sections = useMemo(() => ['all', ...Array.from(new Set(
-    displayStudents
-      .filter(s => gradeFilter === 'all' || s.grade === gradeFilter)
-      .map(s => (s.section ?? '').toUpperCase())
-      .filter(Boolean)
-  )).sort()], [displayStudents, gradeFilter])
+    classRows.filter(c => gradeFilter === 'all' || c.grade === gradeFilter).map(c => c.section ?? '').filter(Boolean)
+  )).sort()], [classRows, gradeFilter])
 
-  const filtered = useMemo(() => displayStudents.filter(s => {
-    const sec = (s.section ?? '').toUpperCase()
-    const matchesGrade   = gradeFilter === 'all' || s.grade === gradeFilter
-    const matchesSection = sectionFilter === 'all' || sec === sectionFilter.toUpperCase()
-    const matchesSearch  = !search || s.name.toLowerCase().includes(search.toLowerCase()) ||
-      (s.roll_number || '').toLowerCase().includes(search.toLowerCase()) ||
-      (s.school_roll_number != null && String(s.school_roll_number).includes(search))
-    return matchesGrade && matchesSection && matchesSearch
-  }), [displayStudents, gradeFilter, sectionFilter, search])
+  // Students in a class across all pages, for the group header (a class can span pages).
+  const classTotal = (grade: string, section: string) =>
+    classRows.filter(c => c.grade === grade && (c.section ?? '') === section).reduce((n, c) => n + c.count, 0)
 
-  // Group by grade-section, sort numerically by grade then alphabetically by section
+  const filtered = students
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
+
+  // Group the current page by grade-section; sorted numerically by grade then section
   const grouped: Record<string, Student[]> = useMemo(() => {
     const g: Record<string, Student[]> = {}
     filtered.forEach(s => {
@@ -497,17 +523,18 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
 
   const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-300'
 
-  if (loading) return <div className="py-12 text-center text-gray-400">Loading students...</div>
+  if (initialLoading) return <div className="py-12 text-center text-muted-foreground">Loading students...</div>
 
   return (
-    <div className="flex gap-6">
+    <div className="flex flex-col xl:flex-row gap-6">
       {ConfirmDialog}
+      {profileId !== null && <StudentProfile studentId={profileId} onClose={() => setProfileId(null)} />}
       {/* Left: List */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-bold text-gray-900">Students</h2>
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-gray-400">{students.length} total · {activeStudents.length} active · {inactiveStudents.length} removed</span>
+          <div className="flex items-center gap-3 flex-wrap justify-end">
+            <span className="text-sm text-muted-foreground">{counts.total} total · {counts.active} active · {counts.inactive} removed</span>
             <button onClick={reloadStudents} disabled={loading}
               title="Refresh student list"
               className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 text-gray-500 rounded-lg text-xs hover:bg-gray-50 transition-colors disabled:opacity-40">
@@ -524,11 +551,11 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
           {(['active', 'inactive', 'all'] as const).map(key => {
             const labels: Record<string, string> = { active: 'Active', inactive: 'Removed', all: 'All' }
             return (
-              <button key={key} onClick={() => { setStatusFilter(key); setGradeFilter('all'); setSectionFilter('all') }}
-                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${statusFilter === key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+              <button key={key} onClick={() => { setStatusFilter(key); setGradeFilter('all'); setSectionFilter('all'); setPage(0) }}
+                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${statusFilter === key ? 'bg-white text-gray-900 ' : 'text-gray-500 hover:text-gray-700'}`}>
                 {labels[key]}
-                {key === 'inactive' && inactiveStudents.length > 0 && (
-                  <span className="ml-1.5 bg-red-100 text-red-600 text-xs px-1.5 py-0.5 rounded-full">{inactiveStudents.length}</span>
+                {key === 'inactive' && counts.inactive > 0 && (
+                  <span className="ml-1.5 bg-red-100 text-red-600 text-xs px-1.5 py-0.5 rounded-full">{counts.inactive}</span>
                 )}
               </button>
             )
@@ -536,7 +563,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
           <button
             data-testid="duplicates-tab-btn"
             onClick={() => { setStatusFilter('duplicates'); if (dupGroups.length === 0 && !dupLoading) loadDuplicates() }}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${statusFilter === 'duplicates' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${statusFilter === 'duplicates' ? 'bg-white text-gray-900 ' : 'text-gray-500 hover:text-gray-700'}`}>
             Duplicates
             {dupTotalCount > 0 && (
               <span className="ml-1.5 bg-orange-100 text-orange-600 text-xs px-1.5 py-0.5 rounded-full">{dupTotalCount}</span>
@@ -545,7 +572,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
         </div>
 
         {error && (
-          <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex justify-between text-sm">
+          <div role="alert" aria-live="assertive" className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex justify-between text-sm">
             <span>{error}</span>
             <button onClick={() => setError('')} className="text-red-400 hover:text-red-600 ml-4">✕</button>
           </div>
@@ -556,6 +583,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
             dupGroups={dupGroups}
             dupLoading={dupLoading}
             dupError={dupError}
+            dupResult={dupResult}
             dupTotalCount={dupTotalCount}
             selectedDupGroups={selectedDupGroups}
             dupDeleting={dupDeleting}
@@ -583,15 +611,23 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
         <div className="flex gap-3 mb-4 flex-wrap">
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or ID..."
             className="flex-1 min-w-[160px] border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-300" />
-          <select value={gradeFilter} onChange={e => { setGradeFilter(e.target.value); setSectionFilter('all') }}
+          <select value={gradeFilter} onChange={e => { setGradeFilter(e.target.value); setSectionFilter('all'); setPage(0) }}
             className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-300">
             {grades.map(g => <option key={g} value={g}>{g === 'all' ? 'All Grades' : `Grade ${g}`}</option>)}
           </select>
-          <select value={sectionFilter} onChange={e => setSectionFilter(e.target.value)}
+          <select value={sectionFilter} onChange={e => { setSectionFilter(e.target.value); setPage(0) }}
             className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-300">
             {sections.map(s => <option key={s} value={s}>{s === 'all' ? 'All Sections' : `Section ${s}`}</option>)}
           </select>
         </div>
+
+        {filtered.length > 0 && (
+          <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500" data-testid="students-row-hint">
+            <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" /><b className="font-semibold text-violet-700">Profile</b> opens the full student profile</span>
+            <span className="inline-flex items-center gap-1"><Pencil className="h-3.5 w-3.5 text-green-700" aria-hidden="true" /><b className="font-semibold text-green-700">Edit</b> changes this student&apos;s details</span>
+            <span className="inline-flex items-center gap-1"><ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />Click anywhere on a row for a quick view</span>
+          </p>
+        )}
 
         {filtered.length === 0 ? (
           <EmptyState
@@ -603,10 +639,10 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
         ) : (
           <div className="space-y-4">
             {Object.entries(grouped).sort(([a], [b]) => sortGroupKey(a, b)).map(([group, members]) => (
-              <div key={group} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+              <div key={group} className="bg-white rounded-md border border-gray-200 overflow-hidden">
                 <div className="px-5 py-3 bg-green-50 border-b border-green-100 flex items-center justify-between">
                   <span className="font-semibold text-green-800 text-sm">{group}</span>
-                  <span className="text-xs text-green-600 font-medium">{members.length} student{members.length !== 1 ? 's' : ''}</span>
+                  <span className="text-xs text-green-600 font-medium">{(() => { const n = Math.max(members.length, classTotal(members[0].grade, (members[0].section ?? '').toUpperCase())); return `${n} student${n !== 1 ? 's' : ''}` })()}</span>
                 </div>
                 <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -617,6 +653,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
                       <th className="text-left px-5 py-2.5 font-medium text-gray-500 text-xs">Parent</th>
                       <th className="text-left px-5 py-2.5 font-medium text-gray-500 text-xs">Contact</th>
                       <th className="text-left px-5 py-2.5 font-medium text-gray-500 text-xs">Status</th>
+                      <th className="text-right px-5 py-2.5 font-medium text-gray-500 text-xs">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -626,18 +663,37 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
                       if (b.school_roll_number != null) return 1
                       return a.name.localeCompare(b.name)
                     }).map(s => (
-                      <tr key={s.id} onClick={() => { setSelected(s); setEditing(false); setEditForm({}); setDetailTab('info'); setStudentPerf(null); setStudentRewards(null) }}
-                        className={`cursor-pointer transition-colors ${selected?.id === s.id ? 'bg-green-50' : 'hover:bg-gray-50'}`}>
+                      <tr key={s.id} onClick={() => { setSelected(s); setEditing(false); setEditForm({}); }}
+                        data-testid={`student-row-${s.id}`}
+                        title="Click for quick view"
+                        className={`group cursor-pointer transition-colors ${selected?.id === s.id ? 'bg-green-50 shadow-[inset_3px_0_0_#16a34a]' : 'hover:bg-gray-50'}`}>
                         <td className="px-3 py-3 text-center font-semibold text-sm text-amber-700 bg-amber-50/40">
                           {s.school_roll_number ?? <span className="text-gray-300 font-normal text-xs">—</span>}
                         </td>
-                        <td className="px-5 py-3 font-medium text-gray-900">{s.name}</td>
+                        <td className="px-5 py-3 font-medium text-gray-900">
+                          <button type="button" data-testid={`student-name-${s.id}`} aria-label={`Open full profile of ${s.name}`}
+                            title="Open full profile" onClick={e => { e.stopPropagation(); setProfileId(s.id) }} className="text-left text-violet-700 hover:underline">{s.name}</button>
+                        </td>
                         <td className="px-5 py-3 text-gray-600 text-xs">{s.parent_name || '—'}</td>
                         <td className="px-5 py-3 text-gray-500 text-xs">{s.parent_phone || s.phone || '—'}</td>
                         <td className="px-5 py-3">
                           <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${s.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
                             {s.status}
                           </span>
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                            <button type="button" data-testid={`student-profile-btn-${s.id}`} aria-label={`Open full profile of ${s.name}`}
+                              onClick={e => { e.stopPropagation(); setProfileId(s.id) }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-violet-200 px-2.5 py-1 text-xs font-medium text-violet-700 hover:bg-violet-50">
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />Profile
+                            </button>
+                            <button type="button" data-testid={`student-edit-btn-${s.id}`} aria-label={`Edit ${s.name}`}
+                              onClick={e => { e.stopPropagation(); setSelected(s); setEditForm({}); setEditing(true) }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-green-200 px-2.5 py-1 text-xs font-medium text-green-700 hover:bg-green-50">
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -649,14 +705,26 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
           </div>
         )}
 
+        {total > PAGE_SIZE && (
+          <div className="mt-4 flex items-center justify-between text-sm text-gray-600" data-testid="students-pagination">
+            <span data-testid="students-page-range">Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, total)} of {total}</span>
+            <div className="flex items-center gap-2">
+              <button type="button" data-testid="students-prev-page" disabled={page === 0 || loading} onClick={() => setPage(p => Math.max(0, p - 1))}
+                className="px-3 py-1.5 border border-gray-200 rounded-lg text-xs hover:bg-gray-50 disabled:opacity-40">Previous</button>
+              <span>Page {page + 1} of {pageCount}</span>
+              <button type="button" data-testid="students-next-page" disabled={page + 1 >= pageCount || loading} onClick={() => setPage(p => p + 1)}
+                className="px-3 py-1.5 border border-gray-200 rounded-lg text-xs hover:bg-gray-50 disabled:opacity-40">Next</button>
+            </div>
+          </div>
+        )}
+
         {/* Removed Classes section — shows class-groups from inactive students */}
-        {statusFilter === 'active' && inactiveStudents.length > 0 && (() => {
+        {statusFilter === 'active' && counts.inactive > 0 && (() => {
           const removedGroups: Record<string, number> = {}
-          inactiveStudents.forEach(s => {
-            const sec = (s.section ?? '').toUpperCase()
-            if (s.grade && sec) {
-              const key = `${s.grade}-${sec}`
-              removedGroups[key] = (removedGroups[key] || 0) + 1
+          ;(summary?.classes ?? []).filter(c => c.status === 'inactive').forEach(c => {
+            if (c.grade && c.section) {
+              const key = `${c.grade}-${c.section}`
+              removedGroups[key] = (removedGroups[key] || 0) + c.count
             }
           })
           const keys = Object.keys(removedGroups).sort((a, b) => {
@@ -665,16 +733,16 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
           })
           if (keys.length === 0) return null
           return (
-            <div className="mt-4 bg-white rounded-xl border border-red-100 overflow-hidden">
+            <div className="mt-4 bg-white rounded-md border border-red-100 overflow-hidden">
               <div className="px-5 py-3 bg-red-50 border-b border-red-100 flex items-center justify-between">
                 <span className="font-semibold text-red-700 text-sm">Removed Classes</span>
-                <span className="text-xs text-red-500">{keys.length} class{keys.length !== 1 ? 'es' : ''} · {inactiveStudents.length} students deactivated</span>
+                <span className="text-xs text-red-500">{keys.length} class{keys.length !== 1 ? 'es' : ''} · {counts.inactive} students deactivated</span>
               </div>
               <div className="divide-y divide-gray-100">
                 {keys.map(k => (
                   <div key={k} className="flex items-center justify-between px-5 py-2.5">
                     <span className="text-sm font-medium text-gray-500 line-through">Grade {k.split('-')[0]} – Section {k.split('-')[1]}</span>
-                    <span className="text-xs text-gray-400">{removedGroups[k]} student{removedGroups[k] !== 1 ? 's' : ''}</span>
+                    <span className="text-xs text-muted-foreground">{removedGroups[k]} student{removedGroups[k] !== 1 ? 's' : ''}</span>
                   </div>
                 ))}
               </div>
@@ -687,106 +755,14 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
 
       {/* Right: Detail panel */}
       {selected && (
-        <div className="w-72 flex-shrink-0">
-          <div className="bg-white rounded-xl border border-gray-200 sticky top-6 flex flex-col max-h-[calc(100vh-6rem)] overflow-hidden">
+        <div className="w-full xl:w-72 flex-shrink-0">
+          <div className="bg-white rounded-md border border-gray-200 xl:sticky xl:top-6 flex flex-col max-h-[calc(100vh-6rem)] overflow-hidden">
             <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
-              <div className="flex gap-1">
-                {(['info', 'performance'] as const).map(t => (
-                  <button key={t} onClick={() => {
-                    setDetailTab(t)
-                    if (t === 'performance' && !studentPerf && !perfLoading) loadStudentPerformance(selected)
-                  }}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold capitalize transition-colors ${detailTab === t ? 'bg-green-600 text-white' : 'text-gray-500 hover:bg-gray-100'}`}>
-                    {t === 'info' ? 'Profile' : '360° View'}
-                  </button>
-                ))}
-              </div>
-              <button onClick={() => setSelected(null)} className="text-gray-400 hover:text-gray-600 text-lg leading-none">×</button>
+              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{editing ? 'Editing student' : 'Quick view'}</span>
+              <button onClick={() => setSelected(null)} className="text-muted-foreground hover:text-gray-600 text-lg leading-none">×</button>
             </div>
 
             <div className="overflow-y-auto flex-1">
-            {detailTab === 'performance' ? (
-              <div className="px-5 py-5">
-                {/* Avatar header */}
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-full bg-green-600 flex items-center justify-center text-white font-bold flex-shrink-0">
-                    {selected.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <p className="font-bold text-gray-900 text-sm">{selected.name}</p>
-                    <p className="text-xs text-gray-400">Grade {selected.grade} – Sec {selected.section} · {selected.roll_number}</p>
-                  </div>
-                </div>
-                {perfLoading ? (
-                  <div className="py-8 text-center"><div className="w-5 h-5 border-2 border-green-400 border-t-transparent rounded-full animate-spin mx-auto" /></div>
-                ) : (
-                  <div className="space-y-4">
-                    {/* Performance metrics */}
-                    {studentPerf ? (
-                      <div className="grid grid-cols-2 gap-2">
-                        {[
-                          { label: 'Attendance', value: studentPerf.attendance_pct, good: 80, warn: 60 },
-                          { label: 'Tasks Done', value: studentPerf.task_submission_rate, good: 70, warn: 50 },
-                          { label: 'Avg Score', value: studentPerf.avg_score_pct, good: 60, warn: 40 },
-                          { label: 'Engagement', value: studentPerf.engagement, good: 70, warn: 50 },
-                        ].map(({ label, value, good, warn }) => (
-                          <div key={label} className="bg-gray-50 rounded-xl p-3 text-center">
-                            <p className={`text-xl font-black ${value === null ? 'text-gray-300' : value >= good ? 'text-emerald-600' : value >= warn ? 'text-amber-500' : 'text-red-500'}`}>
-                              {value === null ? '—' : `${value}%`}
-                            </p>
-                            <p className="text-[10px] text-gray-500 mt-0.5">{label}</p>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-gray-400 text-center">No performance data yet for this class.</p>
-                    )}
-                    {studentPerf && (
-                      <div className="bg-gray-50 rounded-xl px-3 py-2.5 flex items-center justify-between">
-                        <span className="text-xs text-gray-500">Class Rank</span>
-                        <span className="text-sm font-black text-violet-600">#{studentPerf.rank}</span>
-                      </div>
-                    )}
-                    {/* Rewards */}
-                    {studentRewards && (
-                      <div className="space-y-2">
-                        <div className="bg-amber-50 rounded-xl px-3 py-2.5 flex items-center justify-between">
-                          <span className="text-xs text-amber-700 font-semibold">Total Points</span>
-                          <span className="text-sm font-black text-amber-600">{studentRewards.total_points}</span>
-                        </div>
-                        {studentRewards.streak && studentRewards.streak.current_streak > 0 && (
-                          <div className="bg-orange-50 rounded-xl px-3 py-2.5 flex items-center justify-between">
-                            <span className="text-xs text-orange-700 font-semibold">Current Streak</span>
-                            <span className="text-sm font-black text-orange-500">{studentRewards.streak.current_streak} days</span>
-                          </div>
-                        )}
-                        {studentRewards.badges.length > 0 && (
-                          <div>
-                            <p className="text-xs font-semibold text-gray-500 mb-1.5">Badges Earned ({studentRewards.badges.length})</p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {studentRewards.badges.map((b, i) => (
-                                <span key={i} className="text-[10px] bg-violet-100 text-violet-700 px-2 py-0.5 rounded-full font-medium capitalize">
-                                  {(b.badge_type ?? '').replace(/_/g, ' ')}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {/* Parent info */}
-                    {(selected.parent_name || selected.parent_phone || selected.parent_email) && (
-                      <div className="bg-blue-50 rounded-xl px-3 py-2.5">
-                        <p className="text-[10px] font-semibold text-blue-500 uppercase tracking-wide mb-1">Parent</p>
-                        {selected.parent_name && <p className="text-xs font-semibold text-gray-800">{selected.parent_name}</p>}
-                        {selected.parent_phone && <p className="text-xs text-gray-500">{selected.parent_phone}</p>}
-                        {selected.parent_email && <p className="text-xs text-gray-400">{selected.parent_email}</p>}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : (
             <><div className="px-5 py-5 border-b border-gray-100">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-12 h-12 rounded-full bg-green-600 flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
@@ -794,10 +770,12 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
                 </div>
                 <div>
                   <p className="font-bold text-gray-900">{selected.name}</p>
-                  <p className="text-xs text-gray-400 font-mono mt-0.5">{selected.roll_number}</p>
+                  <p className="text-xs text-muted-foreground font-mono mt-0.5">{selected.roll_number}</p>
                   <p className="text-xs text-gray-500 mt-0.5">
                     {selected.grade && selected.section ? `Grade ${selected.grade} – Section ${selected.section}` : ''}
                   </p>
+                  <button type="button" onClick={() => setProfileId(selected.id)} data-testid="student-open-profile"
+                    className="mt-1.5 text-xs font-semibold text-violet-600 border border-violet-200 rounded-lg px-2.5 py-1 hover:bg-violet-50">Open full profile →</button>
                 </div>
               </div>
 
@@ -810,7 +788,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
                     { label: 'Parent Ph.', value: selected.parent_phone },
                   ].map(({ label, value }) => value ? (
                     <div key={label} className="flex gap-2">
-                      <span className="text-gray-400 w-20 flex-shrink-0 text-xs">{label}</span>
+                      <span className="text-muted-foreground w-20 flex-shrink-0 text-xs">{label}</span>
                       <span className="text-gray-700 text-xs break-all">{value}</span>
                     </div>
                   ) : null)}
@@ -819,12 +797,13 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
                 <div className="space-y-3">
                   {[
                     { field: 'name', label: 'Name *', type: 'text', placeholder: 'Full name' },
+                    { field: 'school_roll_number', label: 'Roll No *', type: 'number', placeholder: 'e.g. 12' },
                     { field: 'email', label: 'Email', type: 'email', placeholder: 'student@email.com' },
-                    { field: 'grade', label: 'Grade', type: 'text', placeholder: 'e.g. 8' },
-                    { field: 'section', label: 'Section', type: 'text', placeholder: 'e.g. A' },
+                    { field: 'grade', label: 'Grade *', type: 'text', placeholder: 'e.g. 8' },
+                    { field: 'section', label: 'Section *', type: 'text', placeholder: 'e.g. A' },
                     { field: 'phone', label: 'Phone', type: 'tel', placeholder: '10-digit number' },
-                    { field: 'parent_name', label: 'Parent Name', type: 'text', placeholder: 'Parent full name' },
-                    { field: 'parent_phone', label: 'Parent Phone', type: 'tel', placeholder: '10-digit number' },
+                    { field: 'parent_name', label: 'Parent Name *', type: 'text', placeholder: 'Parent full name' },
+                    { field: 'parent_phone', label: 'Parent Phone *', type: 'tel', placeholder: '10-digit number' },
                     { field: 'parent_email', label: 'Parent Email', type: 'email', placeholder: 'parent@email.com' },
                   ].map(({ field, label, type, placeholder }) => (
                     <div key={field}>
@@ -871,7 +850,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
                 </button>
               )}
             </div>
-            </>) /* end info tab */}
+            </>
             </div> {/* end scroll wrapper */}
 
           </div>
@@ -880,8 +859,6 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
     </div>
   )
 }
-
-
 
 
 

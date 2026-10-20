@@ -1,28 +1,17 @@
 import pool from './db'
+import { checkAllowance, recordUsage } from './usage'
 
-// ─── WhatsApp messaging — scaffold only, sending is NOT live yet ─────────────
+// ─── WhatsApp messaging via Meta Cloud API ───────────────────────────────────
 //
-// The DB schema (school_whatsapp_config, whatsapp_messages, whatsapp_usage_summary
-// in lib/db.ts) already exists — this file is the application-code half: message
-// templates, and a send function with the exact call shape the real Meta Cloud
-// API integration will need. Every call here logs a row into whatsapp_messages
-// with status='queued' and returns normally, but never actually reaches Meta's
-// API — so onboarding/removal/reactivation flows can call sendWhatsappMessage()
-// today, and the ONLY change needed when WhatsApp goes live is inside this one
-// function (see the TODO block below). No call site anywhere else needs to
-// change.
-//
-// To go live later:
-//   1. Add WHATSAPP_ACCESS_TOKEN handling — decrypt school_whatsapp_config.access_token_encrypted
-//      (see lib/encryption.ts pattern used for Cashfree secrets) instead of a shared env var,
-//      since each school has its own Meta WABA + phone_number_id.
-//   2. Replace the TODO block in sendWhatsappMessage() with a real fetch() to
-//      https://graph.facebook.com/v20.0/{phone_number_id}/messages
-//   3. Update the inserted whatsapp_messages row's status/provider_message_id from
-//      the real API response instead of hardcoding 'queued'.
-//   4. Wire the delivery-status webhook (Meta calls back with delivered/read
-//      events) to UPDATE whatsapp_messages SET status=..., delivered_at=... —
-//      not part of this scaffold.
+// One platform-owned number (WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID,
+// optional WHATSAPP_API_VERSION / WHATSAPP_TEMPLATE_LANG) sends approved
+// templates for every school. Each call: validates the template, normalises the
+// phone, checks the school's 'whatsapp.message' allowance (login/password
+// templates are exempt from the cap), sends, and writes one whatsapp_messages
+// row with the final status (blocked / queued / sent / failed). Usage is
+// recorded only when Meta accepts the message. If the env vars are unset the
+// message is logged as 'queued' and not sent (local dev). Delivery/read updates
+// arrive via app/api/whatsapp/webhook.
 
 export type WhatsappTemplateName =
   | 'student_credentials'
@@ -78,39 +67,114 @@ export type WhatsappSendParams = {
   templateName: WhatsappTemplateName
   templateParams: Record<string, string>
   recipientName?: string
+  source?: string
+}
+
+// Login/password messages must always go out, even past the monthly cap.
+const EXEMPT = new Set<WhatsappTemplateName>([
+  'student_credentials', 'parent_credentials', 'staff_credentials',
+  'staff_reactivated', 'password_reset', 'contact_info_changed',
+])
+
+// The audit row must never hold a usable password or reset link.
+const SECRET_PARAMS = new Set(['temp_password', 'reset_url'])
+function redact(params: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(params).map(([k, v]) => [k, SECRET_PARAMS.has(k) ? '[redacted]' : v]))
+}
+
+// Digits only, with country code; bare 10-digit numbers are Indian.
+function normalisePhone(raw: string): string | null {
+  const digits = raw.replace(/\D/g, '')
+  if (digits.length === 10) return `91${digits}`
+  return digits.length > 10 ? digits : null
+}
+
+type SendResult = { status: 'blocked' | 'queued' | 'sent' | 'failed'; providerMessageId: string | null; failureReason: string | null }
+
+async function callMeta(to: string, templateName: WhatsappTemplateName, templateParams: Record<string, string>): Promise<SendResult> {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID
+  if (!token || !phoneNumberId) {
+    console.warn(`[whatsapp] (not configured — not sent) template=${templateName}`)
+    return { status: 'queued', providerMessageId: null, failureReason: null }
+  }
+  const version = process.env.WHATSAPP_API_VERSION || 'v21.0'
+  const fail = (reason: string): SendResult => ({ status: 'failed', providerMessageId: null, failureReason: reason.slice(0, 500) })
+  try {
+    const res = await fetch(`https://graph.facebook.com/${version}/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to,
+        type: 'template',
+        template: {
+          name: templateName,
+          language: { code: process.env.WHATSAPP_TEMPLATE_LANG || 'en' },
+          components: [{
+            type: 'body',
+            parameters: WHATSAPP_TEMPLATES[templateName].params.map(p => ({ type: 'text', text: templateParams[p] ?? '' })),
+          }],
+        },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    })
+    const body = await res.json().catch(() => null) as { messages?: { id?: string }[]; error?: { message?: string } } | null
+    const id = body?.messages?.[0]?.id
+    if (res.ok && id) return { status: 'sent', providerMessageId: id, failureReason: null }
+    return fail(body?.error?.message || `HTTP ${res.status}`)
+  } catch (err) {
+    return fail(err instanceof Error ? err.message : String(err))
+  }
 }
 
 // Fire-and-forget, matching lib/email.ts's sendMail() shape — callers should
-// .catch(console.error) the same way they already do for email, never await
-// this in a way that blocks the response.
+// .catch(console.error) the same way they already do for email. Never throws.
 export async function sendWhatsappMessage(params: WhatsappSendParams): Promise<void> {
   const { schoolId, to, templateName, templateParams, recipientName } = params
 
-  const template = WHATSAPP_TEMPLATES[templateName]
-  if (!template) {
+  if (!WHATSAPP_TEMPLATES[templateName]) {
     console.error(`[whatsapp] Unknown template: ${templateName}`)
     return
   }
 
-  // ── TODO: replace this block with a real Meta Cloud API call when WhatsApp
-  // integration goes live. Everything above and below this block (template
-  // validation, the whatsapp_messages audit row) stays as-is.
-  console.log(`[whatsapp] (scaffold — not sent) template=${templateName} to=${to} school=${schoolId}`)
-  const status = 'queued'
-  const providerMessageId: string | null = null
-  // ── end TODO block
-
   try {
-    await pool.query(
+    const phone = normalisePhone(to)
+    let result: SendResult
+    if (!phone) {
+      result = { status: 'failed', providerMessageId: null, failureReason: 'invalid_phone' }
+    } else {
+      const allowance = await checkAllowance(schoolId, 'whatsapp.message', 1, { exempt: EXEMPT.has(templateName) })
+      result = allowance.allowed
+        ? await callMeta(phone, templateName, templateParams)
+        : { status: 'blocked', providerMessageId: null, failureReason: allowance.reason ?? 'limit_reached' }
+    }
+
+    const { rows } = await pool.query<{ id: number }>(
       `INSERT INTO whatsapp_messages
          (school_id, recipient_phone, recipient_name, message_type, template_name,
-          template_params, provider, provider_message_id, status)
-       VALUES ($1,$2,$3,$4,$5,$6,'meta',$7,$8)`,
-      [schoolId, to, recipientName || null, templateName, templateName,
-       JSON.stringify(templateParams), providerMessageId, status]
+          template_params, provider, provider_message_id, status, failure_reason, sent_at)
+       VALUES ($1,$2,$3,$4,$5,$6,'meta',$7,$8,$9,$10)
+       RETURNING id`,
+      [schoolId, (phone ?? to).slice(0, 20), recipientName || null, templateName, templateName,
+       JSON.stringify(redact(templateParams)), result.providerMessageId, result.status, result.failureReason,
+       result.status === 'sent' ? new Date() : null]
     )
+
+    if (result.status === 'sent' && result.providerMessageId) {
+      await recordUsage({
+        schoolId,
+        meterKey: 'whatsapp.message',
+        quantity: 1,
+        source: params.source ?? `whatsapp.${templateName}`,
+        ref: { type: 'whatsapp_message', id: rows[0].id },
+        idempotencyKey: `wa:${result.providerMessageId}`,
+      })
+    } else if (result.status !== 'queued') {
+      console.error(`[whatsapp] ${result.status} template=${templateName} school=${schoolId} reason=${result.failureReason}`)
+    }
   } catch (err) {
-    console.error('[whatsapp] Failed to log message audit row:', err)
+    console.error('[whatsapp] send failed:', err instanceof Error ? err.message : err)
   }
 }
 
@@ -126,8 +190,10 @@ export async function sendWhatsappMessage(params: WhatsappSendParams): Promise<v
 //
 // Env: WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN (required to send)
 //      WHATSAPP_OTP_TEMPLATE (default wlyl_parent_otp), WHATSAPP_OTP_LANG (default en),
-//      WHATSAPP_GRAPH_VERSION (default v21.0)
-// See docs/WHATSAPP-SETUP.md.
+//      WHATSAPP_API_VERSION (default v21.0, shared with sendWhatsappMessage)
+// A delivered code counts as one 'whatsapp.message' of usage for the school, exempt from
+// the cap (a parent locked out of their account must always get the code).
+// See DOCS/WHATSAPP-SETUP.md.
 
 export type WhatsappOtpResult =
   | { ok: true; mode: 'meta' | 'dev-console'; providerMessageId: string | null }
@@ -144,16 +210,27 @@ async function logOtpMessage(params: {
 }): Promise<void> {
   if (params.schoolId == null) return // whatsapp_messages.school_id is NOT NULL
   try {
-    await pool.query(
+    const { rows } = await pool.query<{ id: number }>(
       `INSERT INTO whatsapp_messages
          (school_id, recipient_phone, recipient_name, message_type, template_name,
           template_params, provider, provider_message_id, status, failure_reason, sent_at)
-       VALUES ($1,$2,$3,'parent_otp',$4,$5,'meta',$6,$7,$8,$9)`,
+       VALUES ($1,$2,$3,'parent_otp',$4,$5,'meta',$6,$7,$8,$9)
+       RETURNING id`,
       [params.schoolId, params.to, params.recipientName || null, params.template,
        JSON.stringify({ code: '[redacted]' }), params.providerMessageId, params.status,
        params.failureReason ? params.failureReason.slice(0, 300) : null,
        params.status === 'sent' ? new Date() : null]
     )
+    if (params.status === 'sent' && params.providerMessageId) {
+      await recordUsage({
+        schoolId: params.schoolId,
+        meterKey: 'whatsapp.message',
+        quantity: 1,
+        source: 'whatsapp.parent_otp',
+        ref: { type: 'whatsapp_message', id: rows[0].id },
+        idempotencyKey: `wa:${params.providerMessageId}`,
+      })
+    }
   } catch (err) {
     console.error('[whatsapp] Failed to log OTP audit row:', err)
   }
@@ -177,7 +254,7 @@ export async function sendWhatsappOtp(params: {
     return { ok: true, mode: 'dev-console', providerMessageId: null }
   }
 
-  const url = `https://graph.facebook.com/${process.env.WHATSAPP_GRAPH_VERSION || 'v21.0'}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`
+  const url = `https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION || 'v21.0'}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`
   try {
     const res = await fetch(url, {
       method: 'POST',

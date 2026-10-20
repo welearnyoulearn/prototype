@@ -5,6 +5,30 @@ Current bugs and workarounds for the WLYL School prototype.
 <!-- 
 ## Active Issues
 
+### [#153] No direct LEAP (AP govt attendance app) integration
+- **Severity:** Low (manual route exists)
+- **Detail:** LEAP has no public API or bulk import that we could find. Attendance still has to be keyed into LEAP by the school.
+- **Workaround:** Admin → Attendance → export the **daily absentee list** (`/api/export/attendance?mode=absentees&date=`); LEAP marks everyone present by default, so only absentees need entering.
+- **Status:** Ask the LEAP/CSE helpdesk whether an import or API exists for private schools; build a connector if so.
+
+### [#153] Holidays are whole-school and whole-day
+- **Severity:** Low
+- **Detail:** No class/grade-specific closures (e.g. Grade 10 study leave) and no half-day holidays.
+- **Workaround:** None — add the entry as a holiday only when the whole school is closed.
+- **Status:** Follow-up if schools ask.
+
+### [#153] Attendance and Academic Calendar screens follow the platform plan features
+- **Severity:** Low
+- **Detail:** The portals hide plan-gated tabs: no Attendance tab without the `attendance` feature, no calendar screens without the `calendar` (Academic Calendar) feature.
+- **Workaround:** Platform admin → plan features → enable Attendance and Academic Calendar for the tier.
+- **Status:** As designed.
+
+### [#153] `workflow-school-admin.spec.ts` step 7 fails in a brand-new database
+- **Severity:** Low (test only)
+- **Detail:** It fails at the school-admin profile-setup step (`Step 1 of 2`), before reaching attendance.
+- **Status:** Existing; needs its own look.
+
+
 ### [#issue-number] Short description
 - **Severity:** Critical / High / Medium / Low
 - **Workaround:** Description of workaround
@@ -39,6 +63,24 @@ Current bugs and workarounds for the WLYL School prototype.
 - **Detail:** The OpenAPI spec marks 75 of 362 operations as public. Some are intentional (sign-in, password reset, public feedback form, health, the spec itself). Others expose student data or allow writes without a login, for example attendance analytics, per-student homework submissions and rewards, the weekly test, notification writes and school calendar writes. `/api-docs` is public by product decision, so this list is visible to anyone.
 - **Workaround:** None. Search `/api-docs` for routes with the red Public badge.
 - **Status:** Needs a separate issue to triage each route. Out of scope for #131, which only documents current behaviour.
+
+### [#358] Two upload screens aren't counted as storage usage
+- **Severity:** Low (track-only service, nothing is billed)
+- **Detail:** School logos (School Profile) and platform curriculum images upload to Cloudinary, but their save calls don't send the file size, so `storage.upload` misses them.
+- **Workaround:** None needed.
+- **Status:** Send Cloudinary's `bytes` with those saves when storage starts being charged.
+
+### [#358] Billing must not go live on Vercel Hobby
+- **Severity:** High before the first school is charged
+- **Detail:** Vercel's Hobby plan forbids commercial use. The monthly bill run, the WhatsApp sends and the plan bills are all commercial.
+- **Workaround:** Keep `usage_meters.is_billable` false, or don't assign billed plans, until production is on Vercel Pro or Cloudflare.
+- **Status:** Hosting decision Q21 in the platform handoff.
+
+### Local dev DB has an incomplete `plan_features` table
+- **Severity:** Low (local only)
+- **Detail:** `wlyl_dev` has only 10 rows per tier, so school admins are locked out of most tabs, including School Profile, and land on the Library.
+- **Workaround:** Insert the missing keys from `lib/features.ts` (enabled) for each tier in the local DB.
+- **Status:** Refresh the local DB from a production-shaped seed.
 
 ### [#116] Syllabus Translate relies on Google's undocumented Input Tools endpoint
 - **Severity:** Medium

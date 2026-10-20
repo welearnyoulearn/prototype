@@ -6,6 +6,8 @@ import dynamic from 'next/dynamic'
 import { motion, MotionConfig } from 'framer-motion'
 import { FeaturesProvider } from '@/lib/features-context'
 import NotificationBell from '../components/NotificationBell'
+import { useNavNotifications, NavBadge } from '../components/navNotifications'
+import CommandBar from './components/CommandBar'
 import { useRouter } from 'next/navigation'
 import { FullPageLoader } from '@/components/loaders'
 import { useUsageHeartbeat } from '@/lib/useUsageHeartbeat'
@@ -13,29 +15,34 @@ import { useFeatureTracking } from '@/lib/useFeatureTracking'
 import { useSectionNav } from '@/lib/useSectionNav'
 import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
 import { ALL_FEATURES, PORTAL_NAV_KEY_ALIASES } from '@/lib/features'
+import PortalSidebar from '@/components/portal/PortalSidebar'
+import FeatureLauncher, { type LauncherSection } from '@/components/portal/FeatureLauncher'
+import { Skeleton } from '@/components/ui/skeleton'
 
 // Always-loaded (small, needed immediately)
+import { BookOpen, Building2, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, LayoutDashboard, Library, GripVertical, LayoutGrid, LineChart, ListChecks, Megaphone, MessageSquareText, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench } from 'lucide-react'
 import Overview from './components/Overview'
 import StaffProfile from './components/StaffProfile'
+import { unregisterPushDevice } from '@/lib/pushClient'
 
 // Lazy-loaded — only downloaded when first opened
 function ModuleSkeleton() {
   return (
-    <div className="space-y-4 animate-pulse">
-      <div className="h-8 bg-gray-100 rounded-xl w-48" />
-      <div className="grid grid-cols-3 gap-4">
-        {[1,2,3].map(i => <div key={i} className="h-28 bg-gray-100 rounded-2xl" />)}
+    <div role="status" aria-label="Loading section" className="space-y-5">
+      <Skeleton className="h-7 w-48" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {[1,2,3].map(i => <Skeleton key={i} className="h-24" />)}
       </div>
-      <div className="h-64 bg-gray-100 rounded-2xl" />
+      <Skeleton className="h-56" />
     </div>
   )
 }
 // Turbopack requires inline object literals for next/dynamic options
 const AttendanceDashboard   = dynamic(() => import('./components/AttendanceDashboard'),   { loading: () => <ModuleSkeleton /> })
+const AcademicCalendar      = dynamic(() => import('./components/AcademicCalendar'),      { loading: () => <ModuleSkeleton /> })
 const StaffOnboarding       = dynamic(() => import('./components/StaffOnboarding'),        { loading: () => <ModuleSkeleton /> })
 const StudentOnboarding     = dynamic(() => import('./components/StudentOnboarding'),      { loading: () => <ModuleSkeleton /> })
 const ClassManagement       = dynamic(() => import('./components/ClassManagement'),        { loading: () => <ModuleSkeleton /> })
-const TimetableManagement   = dynamic(() => import('./components/TimetableManagement'),    { loading: () => <ModuleSkeleton /> })
 const CurriculumCustomizer   = dynamic(() => import('./components/CurriculumCustomizer'),   { loading: () => <ModuleSkeleton /> })
 const DigitalLibrary         = dynamic(() => import('@/app/components/library/DigitalLibrary'), { loading: () => <ModuleSkeleton /> })
 const AcademicAnalytics      = dynamic(() => import('./components/AcademicAnalytics'),      { loading: () => <ModuleSkeleton /> })
@@ -49,6 +56,7 @@ const SchoolSettings        = dynamic(() => import('./components/SchoolSettings'
 const FeeManagement         = dynamic(() => import('./components/FeeManagement'),          { loading: () => <ModuleSkeleton /> })
 const ExpenseManagement     = dynamic(() => import('./components/ExpenseManagement'),      { loading: () => <ModuleSkeleton /> })
 const YearRollover          = dynamic(() => import('./components/YearRollover'),           { loading: () => <ModuleSkeleton /> })
+const SchoolTraffic         = dynamic(() => import('./components/SchoolTraffic'),          { loading: () => <ModuleSkeleton /> })
 
 type School = {
   id: number
@@ -71,186 +79,171 @@ type NavItem = {
   tier?: Tier[]  // kept for reference only — actual visibility driven by platform feature config
 }
 
-// Section grouping for sidebar — Management first, then Scheduling
-const NAV_SECTIONS = [
-  { label: 'OVERVIEW',      keys: ['overview'] },
-  { label: 'PEOPLE',        keys: ['staff', 'students', 'class-management'] },
-  { label: 'MANAGEMENT',    keys: ['fee-management'] },
-  { label: 'SCHEDULING',    keys: ['timetable', 'curriculum', 'library', 'attendance', 'exam-schedule'] },
-  { label: 'COMMUNICATION', keys: ['announcements', 'feedback-management'] },
-  { label: 'TOOLS',         keys: ['export', 'settings', 'year-rollover'] },
+// Section grouping for sidebar — ordered by how often a school admin reaches for each
+// area: who (people) → money → the school day → teaching content → outreach → admin tools.
+// Within a section, the most-used / primary item comes first.
+// `label` is the stable key (saved order, test ids); `shortLabel` is what the header shows when it must fit 240px.
+const NAV_SECTIONS: { label: string; shortLabel?: string; keys: string[]; icon: React.ReactNode }[] = [
+  { label: 'OVERVIEW',      keys: ['overview'], icon: <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { label: 'PEOPLE',        keys: ['students', 'staff', 'class-management'], icon: <Users className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { label: 'MONEY MANAGEMENT', shortLabel: 'MONEY', keys: ['fee-management', 'expenses'], icon: <Wallet className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { label: 'SCHEDULING',    keys: ['attendance', 'academic-calendar', 'exam-schedule'], icon: <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { label: 'ACADEMICS',     keys: ['curriculum', 'syllabus-tracking', 'library'], icon: <BookOpen className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { label: 'COMMUNICATION', keys: ['announcements', 'feedback-management'], icon: <Megaphone className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { label: 'TOOLS',         keys: ['settings', 'export', 'traffic', 'year-rollover'], icon: <Wrench className="w-3.5 h-3.5" aria-hidden="true" /> },
 ]
+
+type NavOrder = { sections: string[]; items: Record<string, string[]> }
+const NAV_ORDER_KEY = 'wlyl_sa_nav_order'
+const NAV_RECENT_KEY = 'wlyl_sa_nav_recent'
+const NAV_RECENT_MAX = 3
+
+// Saved order first (in saved sequence); anything new or unsaved keeps its default position at the end.
+function applyOrder<T>(defaults: T[], saved: string[] | undefined, keyOf: (t: T) => string): T[] {
+  if (!saved || saved.length === 0) return defaults
+  const rank = (t: T) => { const i = saved.indexOf(keyOf(t)); return i === -1 ? saved.length + defaults.indexOf(t) : i }
+  return [...defaults].sort((a, b) => rank(a) - rank(b))
+}
+
+function readStored<T>(key: string, fallback: T): T {
+  try {
+    const raw = typeof window !== 'undefined' ? localStorage.getItem(key) : null
+    return raw ? (JSON.parse(raw) as T) : fallback
+  } catch { return fallback }
+}
+
+function writeStored(key: string, value: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage unavailable */ }
+}
+
+function MoveButtons({ label, testId, canUp, canDown, onMove }: {
+  label: string
+  testId: string
+  canUp: boolean
+  canDown: boolean
+  onMove: (dir: -1 | 1) => void
+}) {
+  const cls = 'w-7 h-7 flex items-center justify-center rounded text-[#3b4a40] hover:bg-[#cfdcd2] disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-[#235b46]'
+  return (
+    <span className="flex flex-shrink-0">
+      <button type="button" className={cls} disabled={!canUp} onClick={() => onMove(-1)} aria-label={`Move ${label} up`} data-testid={`${testId}-up`}>
+        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 15l7-7 7 7" /></svg>
+      </button>
+      <button type="button" className={cls} disabled={!canDown} onClick={() => onMove(1)} aria-label={`Move ${label} down`} data-testid={`${testId}-down`}>
+        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg>
+      </button>
+    </span>
+  )
+}
 
 const NAV_ITEMS: NavItem[] = [
   {
     key: 'overview',
     label: 'Overview',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-      </svg>
-    ),
+    icon: (<LayoutDashboard className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'attendance',
     label: 'Attendance',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-      </svg>
-    ),
+    icon: (<ClipboardCheck className="w-4 h-4" aria-hidden="true" />),
+  },
+  {
+    key: 'academic-calendar',
+    label: 'Academic Calendar',
+    tier: ['basic', 'standard', 'premium'],
+    icon: (<CalendarDays className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'class-management',
     label: 'Class Management',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-      </svg>
-    ),
+    icon: (<School className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'staff',
     label: 'Staff Management',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-      </svg>
-    ),
-  },
-  {
-    key: 'timetable',
-    label: 'Timetable',
-    tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-      </svg>
-    ),
+    icon: (<Users className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'curriculum',
     label: 'Syllabus Customizer',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-      </svg>
-    ),
+    icon: (<SlidersHorizontal className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'library',
     label: 'Digital Library',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-      </svg>
-    ),
+    icon: (<Library className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'syllabus-tracking',
     label: 'Syllabus Tracking',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-      </svg>
-    ),
+    icon: (<ListChecks className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'exam-schedule',
     label: 'Exam Schedule',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7l-3 3-1.5-1.5" />
-      </svg>
-    ),
+    icon: (<NotebookPen className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'students',
     label: 'Student Management',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-      </svg>
-    ),
+    icon: (<GraduationCap className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'announcements',
     label: 'Announcements',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
-      </svg>
-    ),
+    icon: (<Megaphone className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'feedback-management',
     label: 'Feedback',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-      </svg>
-    ),
+    icon: (<MessageSquareText className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'export',
-    label: 'Export & Reports',
+    label: 'Export Data',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-      </svg>
-    ),
+    icon: (<Download className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'settings',
     label: 'School Profile',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-      </svg>
-    ),
+    icon: (<Building2 className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'fee-management',
     label: 'Fee Management',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-      </svg>
-    ),
+    icon: (<Wallet className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'expenses',
     label: 'Expenses',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2z" />
-      </svg>
-    ),
+    icon: (<Receipt className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'year-rollover',
     label: 'Year Rollover',
     tier: ['basic', 'standard', 'premium'],
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-      </svg>
-    ),
+    icon: (<RefreshCcw className="w-4 h-4" aria-hidden="true" />),
+  },
+  {
+    // Not a plan feature: always on for school admin + principal (see canSeeTraffic).
+    key: 'traffic',
+    label: 'Traffic',
+    icon: (<LineChart className="w-4 h-4" aria-hidden="true" />),
   },
 ]
 
@@ -263,39 +256,141 @@ function SchoolAdmin() {
   const [enabledFeatures, setEnabledFeatures] = useState<Set<string>>(new Set())
   // Sidebar section nav lives in the URL's `tab` param — real navigation, so
   // the browser/phone Back button moves through the portal's own screens.
-  const { current: activeNav, navigate: navigateSection } = useSectionNav<string>('overview')
-  const [visited, setVisited] = useState<Set<string>>(new Set([activeNav]))
-  useEffect(() => {
-    setVisited(prev => (prev.has(activeNav) ? prev : new Set([...prev, activeNav])))
-  }, [activeNav])
+  const { current: requestedNav, navigate: navigateSection, reset: resetSection } = useSectionNav<string>('overview')
+  const [visited, setVisited] = useState<Set<string>>(new Set([requestedNav]))
+  // Onboarding panels mount on first open of their sub-tab (then stay mounted to keep form state).
+  const [onboardOpened, setOnboardOpened] = useState<{ staff: boolean; students: boolean }>({ staff: false, students: true })
+  // The student list likewise mounts (and fetches) on first open of its sub-tab, since Onboard Students is the default.
+  const [studentListOpened, setStudentListOpened] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const { counts: navCounts, latest: navLatest } = useNavNotifications('admin')
+  const [navQuery, setNavQuery] = useState('')
+  // Sidebar only renders after the school loads client-side, so reading storage here is hydration-safe
+  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? localStorage.getItem('wlyl_sa_nav_collapsed') : null
+      return new Set(raw ? (JSON.parse(raw) as string[]) : [])
+    } catch { return new Set() }
+  })
+  const toggleSection = (label: string) => {
+    setCollapsedSections(prev => {
+      const next = new Set(prev)
+      if (next.has(label)) next.delete(label); else next.add(label)
+      try { localStorage.setItem('wlyl_sa_nav_collapsed', JSON.stringify([...next])) } catch { /* ignore */ }
+      return next
+    })
+  }
+
+  const [arranging, setArranging] = useState(false)
+  const [launcherOpen, setLauncherOpen] = useState(false)
+  const [navOrder, setNavOrder] = useState<NavOrder>(() => {
+    const saved = readStored<NavOrder>(NAV_ORDER_KEY, { sections: [], items: {} })
+    // 'MANAGEMENT' section was renamed 'MONEY MANAGEMENT' — carry any saved order over
+    const items = { ...saved.items }
+    if (items['MANAGEMENT']) { items['MONEY MANAGEMENT'] = items['MANAGEMENT']; delete items['MANAGEMENT'] }
+    return { sections: saved.sections.map(l => (l === 'MANAGEMENT' ? 'MONEY MANAGEMENT' : l)), items }
+  })
+  const [recentNav, setRecentNav] = useState<string[]>(() => readStored<string[]>(NAV_RECENT_KEY, []))
+  const saveNavOrder = (next: NavOrder) => { setNavOrder(next); writeStored(NAV_ORDER_KEY, next) }
+  const resetNavOrder = () => saveNavOrder({ sections: [], items: {} })
+  const moveInList = (list: string[], key: string, dir: -1 | 1) => {
+    const i = list.indexOf(key), j = i + dir
+    if (i < 0 || j < 0 || j >= list.length) return list
+    const next = [...list]; [next[i], next[j]] = [next[j], next[i]]
+    return next
+  }
+  // Drag-and-drop reordering (arrange mode). `scope` is '' for sections, the section label for items,
+  // so an item can only be dropped inside its own section.
+  const [dragging, setDragging] = useState<{ scope: string; key: string } | null>(null)
+  const [dragOver, setDragOver] = useState<string | null>(null)
+  const dropBefore = (list: string[], from: string, to: string) => {
+    if (from === to || !list.includes(from) || !list.includes(to)) return list
+    const next = list.filter(k => k !== from)
+    next.splice(list.indexOf(to), 0, from)
+    return next
+  }
+  const dragProps = (scope: string, key: string, onDropOn: (from: string) => void) => ({
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => {
+      setDragging({ scope, key })
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData('text/plain', key) // Firefox needs data set to start a drag
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (dragging && dragging.scope === scope) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDragOver(key) }
+    },
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault()
+      if (dragging && dragging.scope === scope) onDropOn(dragging.key)
+      setDragging(null); setDragOver(null)
+    },
+    onDragEnd: () => { setDragging(null); setDragOver(null) },
+  })
+  const dropClass = (scope: string, key: string) =>
+    dragging?.scope === scope && dragging.key === key ? 'opacity-40'
+      : dragging?.scope === scope && dragOver === key ? 'ring-2 ring-[#235b46] ring-offset-1 ring-offset-[#edf2eb]' : ''
+  const moveSection = (visible: string[], label: string, dir: -1 | 1) =>
+    saveNavOrder({ ...navOrder, sections: moveInList(visible, label, dir) })
+  const moveItem = (sectionLabel: string, visible: string[], key: string, dir: -1 | 1) =>
+    saveNavOrder({ ...navOrder, items: { ...navOrder.items, [sectionLabel]: moveInList(visible, key, dir) } })
 
   const [myRole, setMyRole] = useState<string>('school_admin')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [staffSubTab, setStaffSubTab] = useState<'directory' | 'onboard'>('directory')
-  const [studentsSubTab, setStudentsSubTab] = useState<'list' | 'onboard'>('list')
+  const [studentsSubTab, setStudentsSubTab] = useState<'list' | 'onboard'>('onboard')
   const [staffRefreshKey, setStaffRefreshKey] = useState(0)
   const [studentRefreshKey, setStudentRefreshKey] = useState(0)
+
+  const requestedFeatureKey = PORTAL_NAV_KEY_ALIASES[requestedNav] ?? requestedNav
+  const requestedFeature = ALL_FEATURES.find(feature => feature.key === requestedFeatureKey)
+  const canSeeTraffic = myRole === 'school_admin' || myRole === 'principal'
+  const requestedAllowed = requestedNav === 'profile'
+    ? myRole === 'principal' || myRole === 'vice_principal'
+    : requestedNav === 'traffic' ? canSeeTraffic
+    : enabledFeatures.has(requestedFeatureKey) && (!requestedFeature || requestedFeature.portals.includes('school-admin'))
+  const fallbackNav = NAV_ITEMS.find(item => {
+    const key = PORTAL_NAV_KEY_ALIASES[item.key] ?? item.key
+    const feature = ALL_FEATURES.find(candidate => candidate.key === key)
+    return enabledFeatures.has(key) && (!feature || feature.portals.includes('school-admin'))
+  })?.key ?? 'overview'
+  const activeNav = loading || tier === 'none' || requestedAllowed ? requestedNav : fallbackNav
+
+  useEffect(() => {
+    // Persist already-opened lazy modules so tab state survives portal navigation.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setVisited(prev => (prev.has(activeNav) ? prev : new Set([...prev, activeNav])))
+  }, [activeNav])
+  useEffect(() => {
+    if (!loading && tier !== 'none' && activeNav !== requestedNav) resetSection(activeNav)
+  }, [activeNav, loading, requestedNav, resetSection, tier])
 
   const trackOpen = useFeatureTracking('school-admin')
 
   // `subTab` lets a caller land directly on a specific sub-tab (e.g. Class
   // Management's "Add Student" jumping straight to Students > Onboard
-  // instead of the default List) — optional, existing callers that only
+  // instead of the default sub-tab) — optional, existing callers that only
   // pass `key` keep the previous always-reset-to-default behavior.
   const navigateTo = useCallback((key: string, subTab?: string) => {
     setSidebarOpen(false)
     if (key === 'staff') setStaffSubTab((subTab as 'directory' | 'onboard') || 'directory')
-    if (key === 'students') setStudentsSubTab((subTab as 'list' | 'onboard') || 'list')
+    if (key === 'students') setStudentsSubTab((subTab as 'list' | 'onboard') || 'onboard')
     navigateSection(key)
     trackOpen(key)
+    if (key !== 'overview' && key !== 'profile') {
+      setRecentNav(prev => {
+        const next = [key, ...prev.filter(k => k !== key)].slice(0, NAV_RECENT_MAX + 1)
+        writeStored(NAV_RECENT_KEY, next)
+        return next
+      })
+    }
   }, [navigateSection, trackOpen])
 
   useUsageHeartbeat()
 
   async function handleLogout() {
     const usageSessionId = getUsageSessionId()
+    await unregisterPushDevice()
     await fetch('/api/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -349,14 +444,11 @@ function SchoolAdmin() {
           const t: Tier = subData.tier || 'none'
           setTier(t)
           if (t !== 'none') {
-            const featRes = await fetch(`/api/platform/features?tier=${t}`)
-            if (featRes.ok) {
-              const fd = await featRes.json()
-              setEnabledFeatures(new Set(fd.enabled || []))
-            } else {
-              setEnabledFeatures(new Set(NAV_ITEMS.map(n => n.key)))
-            }
-          }
+            const featRes = await fetch(`/api/school/enabled-features?school_id=${school.id}&portal=school-admin`, { cache: 'no-store' })
+            if (!featRes.ok) throw new Error('Failed to load feature access')
+            const fd = await featRes.json()
+            setEnabledFeatures(new Set(fd.enabled || []))
+          } else setEnabledFeatures(new Set())
         } catch {
           setTier('none')
         }
@@ -385,27 +477,48 @@ function SchoolAdmin() {
   // entry (legacy keys not yet migrated into the catalog) default to visible
   // so nothing existing silently disappears.
   const isSchoolAdminScoped = (key: string) => {
+    if (key === 'traffic') return canSeeTraffic
     const featureKey = PORTAL_NAV_KEY_ALIASES[key] ?? key
     const feature = ALL_FEATURES.find(f => f.key === featureKey)
     return !feature || feature.portals.includes('school-admin')
   }
 
+  const navEnabled = (key: string) => key === 'traffic' || enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[key] ?? key)
+
   const enabledNavItems = NAV_ITEMS.filter(item =>
     tier !== 'none' &&
-    enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[item.key] ?? item.key) &&
+    navEnabled(item.key) &&
     isSchoolAdminScoped(item.key) &&
     !(isStaffAccount && item.key === 'settings')
   )
+
+  // Same grouping and saved order as the sidebar, flattened for the "All features" window.
+  const launcherSections: LauncherSection[] = applyOrder(
+    NAV_SECTIONS.filter(sec => sec.keys.some(k => enabledNavItems.some(i => i.key === k))),
+    navOrder.sections,
+    sec => sec.label,
+  ).map(sec => ({
+    label: sec.label,
+    icon: sec.icon,
+    items: applyOrder(sec.keys.filter(k => enabledNavItems.some(i => i.key === k)), navOrder.items[sec.label], k => k)
+      .map(k => enabledNavItems.find(i => i.key === k))
+      .filter((i): i is NavItem => i !== undefined),
+  }))
+  const sectionedKeys = NAV_SECTIONS.flatMap(s => s.keys)
+  const strayItems = enabledNavItems.filter(i => !sectionedKeys.includes(i.key))
+  if (strayItems.length > 0) launcherSections.push({ label: 'MORE', icon: <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />, items: strayItems })
+  const totalUnread = enabledNavItems.reduce((n, i) => n + (navCounts[i.key] ?? 0), 0)
 
   if (loading) return <FullPageLoader portal="school-admin" sub="Setting up your school workspace…" />
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="h-screen flex flex-col overflow-hidden bg-slate-50">
+    <div className="portal-root" data-portal="school-admin">
+      <a href="#portal-main" className="portal-skip-link">Skip to content</a>
       {/* Top bar */}
-      <div className="bg-white border-b border-slate-200 px-3 sm:px-5 py-3 flex items-center justify-between flex-shrink-0 z-50 relative shadow-sm">
-        <div className="flex items-center gap-3">
-          <motion.button whileTap={{ scale: 0.9 }} onClick={() => setSidebarOpen(o => !o)} className="lg:hidden p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 flex-shrink-0">
+      <header className="portal-topbar">
+        <div className="flex min-w-0 items-center gap-3">
+          <motion.button whileTap={{ scale: 0.98 }} onClick={() => setSidebarOpen(o => !o)} aria-label="Open school navigation" aria-controls="portal-navigation" aria-expanded={sidebarOpen} className="portal-icon-button lg:hidden">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
           </motion.button>
           <Link href="/" className="text-gray-400 hover:text-gray-600 text-sm hidden sm:inline">← Home</Link>
@@ -413,9 +526,8 @@ function SchoolAdmin() {
 
           {/* School name */}
           {selectedSchool && (
-            <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 text-blue-800 px-3 py-1.5 rounded-lg text-sm font-medium">
-              <span className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0" />
-              {selectedSchool.name}
+            <div className="min-w-0 text-sm font-semibold text-[#202a25]">
+              <span className="block truncate">{selectedSchool.name}</span>
             </div>
           )}
 
@@ -424,25 +536,24 @@ function SchoolAdmin() {
             <span
               data-testid="academic-year-badge"
               title="Active academic year — all data on this screen is scoped to this year"
-              className="hidden sm:inline-flex items-center gap-1 bg-slate-100 border border-slate-200 text-slate-600 text-xs font-medium px-2.5 py-1 rounded-full"
+              className="hidden xl:inline-flex whitespace-nowrap border-l border-[#dce2db] pl-3 text-xs text-[#67736b]"
             >
-              📅 {academicYear}
+              {academicYear}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {tier !== 'none' && (
-            <span className={`hidden sm:inline-flex text-xs font-medium px-2.5 py-1 rounded-full capitalize ${
-              tier === 'basic' ? 'bg-green-100 text-green-700' :
-              tier === 'standard' ? 'bg-blue-100 text-blue-700' :
-              'bg-purple-100 text-purple-700'
-            }`}>
+            <span className="hidden xl:inline-flex px-2 text-xs text-[#67736b] capitalize">
               {tier} plan
             </span>
           )}
           {selectedSchool && (
-            <NotificationBell schoolId={selectedSchool.id} onNavigate={navigateSection} />
+            <>
+              <NotificationBell schoolId={selectedSchool.id} onNavigate={navigateSection} />
+              <CommandBar schoolId={selectedSchool.id} onNavigate={navigateTo} />
+            </>
           )}
           <motion.button
             whileHover={{ y: -1 }}
@@ -456,23 +567,23 @@ function SchoolAdmin() {
             Search
             <kbd className="text-[10px] bg-gray-100 px-1 rounded font-mono">Ctrl K</kbd>
           </motion.button>
-          <span className="hidden sm:inline-flex bg-blue-100 text-blue-700 text-xs font-medium px-3 py-1 rounded-full">
+          <span className="hidden xl:inline-flex text-xs font-medium px-3 text-[#67736b]">
             {myRole === 'principal' ? 'Principal' : myRole === 'vice_principal' ? 'Vice Principal' : 'School Admin'}
           </span>
           <motion.button
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.97 }}
             onClick={handleLogout}
-            className="text-sm text-gray-500 hover:text-red-600 border border-gray-200 hover:border-red-200 px-3 py-1.5 rounded-lg transition-colors">
+            className="min-h-10 text-sm text-gray-600 hover:text-red-700 px-3 rounded-md transition-colors">
             Logout
           </motion.button>
         </div>
-      </div>
+      </header>
 
       {error && (
         <div className="bg-red-50 border-b border-red-200 text-red-700 px-6 py-3 text-sm flex justify-between">
           <span>{error}</span>
-          <button onClick={() => setError('')} className="text-red-400 hover:text-red-600 ml-4">✕</button>
+          <button onClick={() => setError('')} aria-label="Dismiss error" className="portal-icon-button text-red-700 ml-4">✕</button>
         </div>
       )}
 
@@ -481,40 +592,39 @@ function SchoolAdmin() {
           <div className="text-center">
             <p className="text-gray-400 text-lg">No active schools available.</p>
             <p className="text-gray-300 text-sm mt-2">Go to Platform Admin to create and activate a school first.</p>
-            <Link href="/platform-admin" className="inline-block mt-4 bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            <Link href="/platform-admin" className="inline-block mt-4 bg-[#235b46] text-white px-4 py-2 rounded-lg text-sm font-medium">
               Go to Platform Admin
             </Link>
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 overflow-hidden relative">
-          {sidebarOpen && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+        <div className="portal-body">
           {/* Sidebar */}
-          <aside className={`fixed inset-y-0 left-0 z-40 lg:relative lg:inset-y-auto lg:left-auto w-60 bg-slate-900 flex-shrink-0 flex flex-col shadow-xl transform transition-transform duration-300 ease-in-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+          <PortalSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} label="School navigation" portal="school-admin">
             {/* School branding */}
-            <div className="px-4 py-4 border-b border-slate-700/60">
+            <div className="portal-identity">
               <div className="flex items-center gap-3">
                 {selectedSchool.logo_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={selectedSchool.logo_url}
                     alt={selectedSchool.name}
-                    className="w-9 h-9 rounded-xl object-cover flex-shrink-0 shadow-lg bg-white"
+                    className="w-9 h-9 rounded-md object-cover flex-shrink-0 shadow-lg bg-white"
                   />
                 ) : (
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white font-bold text-base flex-shrink-0 shadow-lg">
+                  <div className="w-9 h-9 rounded-md bg-[#235b46] flex items-center justify-center text-white font-semibold text-base flex-shrink-0">
                     {selectedSchool.name.charAt(0).toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-white leading-tight truncate">{selectedSchool.name}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5 truncate">{[selectedSchool.city, selectedSchool.country].filter(Boolean).join(', ') || selectedSchool.type || 'School'}</p>
+                  <p className="text-sm font-semibold text-foreground leading-tight truncate" title={selectedSchool.name}>{selectedSchool.name}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate">{[selectedSchool.city, selectedSchool.country].filter(Boolean).join(', ') || selectedSchool.type || 'School'}</p>
                 </div>
               </div>
             </div>
 
             {/* Nav */}
-            <nav className="flex-1 py-3 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-700">
+            <nav className="flex-1 min-h-0 px-3 py-3 overflow-y-auto overflow-x-hidden" aria-label="School sections">
               {tier === 'none' ? (
                 <div className="px-4 py-4">
                   <div className="flex items-start gap-2">
@@ -522,51 +632,197 @@ function SchoolAdmin() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
                     </svg>
                     <div>
-                      <p className="text-xs text-slate-300 font-medium">No plan assigned</p>
+                      <p className="text-xs text-foreground font-medium">No plan assigned</p>
                       <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">Contact WLYL Admin to activate a plan for your school.</p>
                     </div>
                   </div>
                 </div>
               ) : (
                 <>
-                  {NAV_SECTIONS.map(section => {
-                    const sectionEnabled = section.keys
-                      .map(key => enabledNavItems.find(i => i.key === key))
+                  {/* All-features window: every icon + name, grouped by section, one click to open */}
+                  <div className="px-1 pt-1 pb-2">
+                    <button
+                      type="button"
+                      onClick={() => setLauncherOpen(true)}
+                      data-testid="nav-launcher"
+                      aria-haspopup="dialog"
+                      className="flex h-10 w-full items-center gap-2.5 rounded-lg border border-[#c5d8c8] bg-[#dce9dc] px-3 text-[14px] font-semibold text-[#173e2f] transition-colors hover:bg-[#cfe1d0] focus-visible:outline-2 focus-visible:outline-[#235b46]"
+                    >
+                      <LayoutGrid className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+                      <span className="flex-1 text-left">All features</span>
+                      <NavBadge navKey="launcher" count={totalUnread} className="!ml-0" />
+                    </button>
+                    <FeatureLauncher
+                      open={launcherOpen}
+                      onOpenChange={setLauncherOpen}
+                      sections={launcherSections}
+                      activeNav={activeNav}
+                      counts={navCounts}
+                      latest={navLatest}
+                      onSelect={navigateTo}
+                    />
+                  </div>
+                  <div className="px-1 pb-2">
+                    <input
+                      type="search"
+                      value={navQuery}
+                      onChange={e => setNavQuery(e.target.value)}
+                      placeholder="Search menu…"
+                      aria-label="Search menu"
+                      data-testid="nav-search"
+                      className="w-full h-9 px-3 rounded-lg border border-[#dce2db] bg-white text-[13px] text-[#3b4a40] placeholder:text-[#7a867e] focus-visible:outline-2 focus-visible:outline-[#235b46]"
+                    />
+                  </div>
+                  {navQuery.trim() && !enabledNavItems.some(i => i.label.toLowerCase().includes(navQuery.trim().toLowerCase())) && (
+                    <p className="px-3 py-2 text-xs text-[#55635a]" data-testid="nav-search-empty">No menu items match “{navQuery.trim()}”.</p>
+                  )}
+                  {arranging && (
+                    <p className="mx-1 mb-2 rounded-lg bg-[#dce9dc] px-3 py-2 text-xs text-[#173e2f]" data-testid="nav-arrange-hint">
+                      Drag sections or items to reorder them, or use the arrows. Tap <strong>Done</strong> when finished.
+                    </p>
+                  )}
+                  {!navQuery.trim() && !arranging && (() => {
+                    const recent = recentNav
+                      .filter(k => k !== activeNav)
+                      .map(k => enabledNavItems.find(i => i.key === k))
                       .filter((i): i is NavItem => i !== undefined)
-                    if (sectionEnabled.length === 0) return null
+                      .slice(0, NAV_RECENT_MAX)
+                    if (recent.length === 0) return null
                     return (
-                      <div key={section.label} className="mb-1">
-                        <p className="px-4 pt-4 pb-1.5 text-[9px] font-bold text-slate-500 uppercase tracking-[0.15em]">{section.label}</p>
-                        {sectionEnabled.map(item => {
-                          const isActive = activeNav === item.key
-                          return (
-                            <motion.button
+                      <div className="px-1 pb-1" data-testid="nav-recent">
+                        <p className="portal-nav-label !pt-1">Recent</p>
+                        <div className="flex flex-wrap gap-1.5 px-2">
+                          {recent.map(item => (
+                            <button
                               key={item.key}
+                              type="button"
                               onClick={() => navigateTo(item.key)}
-                              whileHover={{ x: isActive ? 0 : 2 }}
-                              whileTap={{ scale: 0.98 }}
-                              className={`relative w-full flex items-center gap-3 px-3 mx-1 py-2 text-sm text-left rounded-lg ${
-                                isActive ? 'text-white font-semibold' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                              }`}
-                              style={{ width: 'calc(100% - 8px)' }}
+                              data-testid={`nav-recent-${item.key}`}
+                              className="px-2 py-0.5 rounded-full border border-[#dce2db] bg-white text-xs text-[#3b4a40] hover:bg-[#e3ece4] focus-visible:outline-2 focus-visible:outline-[#235b46]"
                             >
-                              {isActive && (
-                                <motion.span
-                                  layoutId="school-admin-nav-pill"
-                                  className="absolute inset-0 rounded-lg bg-indigo-600 shadow-md"
-                                  transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                                />
-                              )}
-                              <span className={`relative flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`}>
-                                {item.icon}
-                              </span>
-                              <span className="relative truncate">{item.label}</span>
-                            </motion.button>
-                          )
-                        })}
+                              {item.label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     )
-                  })}
+                  })()}
+                  {(() => {
+                    const q = navQuery.trim().toLowerCase()
+                    const visibleSections = applyOrder(
+                      NAV_SECTIONS.filter(sec => sec.keys.some(k => enabledNavItems.some(i => i.key === k))),
+                      navOrder.sections,
+                      sec => sec.label,
+                    )
+                    const visibleLabels = visibleSections.map(sec => sec.label)
+                    return visibleSections.map((section, sIdx) => {
+                      const orderedKeys = applyOrder(
+                        section.keys.filter(k => enabledNavItems.some(i => i.key === k)),
+                        navOrder.items[section.label],
+                        k => k,
+                      )
+                      const sectionEnabled = orderedKeys
+                        .map(key => enabledNavItems.find(i => i.key === key))
+                        .filter((i): i is NavItem => i !== undefined)
+                        .filter(i => !q || i.label.toLowerCase().includes(q))
+                      if (sectionEnabled.length === 0) return null
+                      // A section with one item (Overview) needs no collapsible header.
+                      const solo = section.keys.length === 1 && !arranging
+                      const collapsed = !solo && !q && !arranging && collapsedSections.has(section.label)
+                      // A collapsed section never hides what needs attention: the open page and any
+                      // item with unread updates stay listed under the header; the rest fold away.
+                      const shownItems = collapsed
+                        ? sectionEnabled.filter(i => activeNav === i.key || (navCounts[i.key] ?? 0) > 0)
+                        : sectionEnabled
+                      const hiddenCount = sectionEnabled.length - shownItems.length
+                      const sectionUnread = sectionEnabled.reduce((n, i) => n + (navCounts[i.key] ?? 0), 0)
+                      return (
+                        <div key={section.label} className={solo ? 'mb-2 mt-3' : 'mb-2'}>
+                          {!solo && (
+                            <div
+                              className={`flex items-center rounded-xl ${arranging ? `cursor-grab active:cursor-grabbing ${dropClass('', section.label)}` : ''}`}
+                              data-testid={arranging ? `nav-drag-section-${section.label.toLowerCase()}` : undefined}
+                              {...(arranging ? dragProps('', section.label, from => saveNavOrder({ ...navOrder, sections: dropBefore(visibleLabels, from, section.label) })) : {})}
+                            >
+                              {arranging && <GripVertical className="h-4 w-4 flex-shrink-0 text-[#7a867e]" aria-hidden="true" />}
+                              <button
+                                type="button"
+                                onClick={() => toggleSection(section.label)}
+                                aria-expanded={!collapsed}
+                                data-testid={`nav-section-${section.label.toLowerCase()}`}
+                                title={collapsed && hiddenCount > 0 ? `Show ${hiddenCount} more` : undefined}
+                                className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-[#235b46]"
+                              >
+                                <span className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md ring-1 transition-colors ${collapsed ? 'bg-white/60 text-[#67736b] ring-[#dce2db]' : 'bg-[#dce9dc] text-[#235b46] ring-[#c5d8c8]'}`}>
+                                  {section.icon}
+                                </span>
+                                <span className="min-w-0 flex-1 truncate text-[11px] font-bold uppercase tracking-[.05em] text-[#3b4a40] group-hover:text-[#235b46]">{section.shortLabel ?? section.label}</span>
+                                {collapsed && sectionUnread > 0 && <NavBadge navKey={`section-${section.label.toLowerCase()}`} count={sectionUnread} className="!ml-0" />}
+                                {collapsed && hiddenCount > 0 && (
+                                  <span data-testid={`nav-section-hidden-${section.label.toLowerCase()}`} aria-label={`${hiddenCount} more items`} className="flex-shrink-0 text-[11px] font-semibold tabular-nums text-[#7a867e]">
+                                    +{hiddenCount}
+                                  </span>
+                                )}
+                                <ChevronDown className={`h-3.5 w-3.5 flex-shrink-0 text-[#67736b] transition-transform ${collapsed ? '-rotate-90' : ''}`} aria-hidden="true" />
+                              </button>
+                              {arranging && (
+                                <span className="flex pl-1">
+                                  <MoveButtons
+                                    label={`${section.label} section`}
+                                    testId={`nav-move-section-${section.label.toLowerCase()}`}
+                                    canUp={sIdx > 0}
+                                    canDown={sIdx < visibleLabels.length - 1}
+                                    onMove={dir => moveSection(visibleLabels, section.label, dir)}
+                                  />
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {shownItems.map((item, iIdx) => {
+                            const isActive = activeNav === item.key
+                            if (arranging) {
+                              return (
+                                <div
+                                  key={item.key}
+                                  className={`portal-nav-item !min-h-9 !gap-2 !rounded-lg !px-2 !py-1 cursor-grab active:cursor-grabbing ${dropClass(section.label, item.key)}`}
+                                  data-testid={`nav-arrange-${item.key}`}
+                                  {...dragProps(section.label, item.key, from => saveNavOrder({ ...navOrder, items: { ...navOrder.items, [section.label]: dropBefore(orderedKeys, from, item.key) } }))}
+                                >
+                                  <GripVertical className="!h-4 !w-4 text-[#7a867e]" aria-hidden="true" />
+                                  <span className="relative flex-shrink-0">{item.icon}</span>
+                                  <span className="relative truncate flex-1">{item.label}</span>
+                                  <MoveButtons
+                                    label={item.label}
+                                    testId={`nav-move-${item.key}`}
+                                    canUp={iIdx > 0}
+                                    canDown={iIdx < sectionEnabled.length - 1}
+                                    onMove={dir => moveItem(section.label, orderedKeys, item.key, dir)}
+                                  />
+                                </div>
+                              )
+                            }
+                            return (
+                              <motion.button
+                                key={item.key}
+                                onClick={() => navigateTo(item.key)}
+                                data-testid={`nav-${item.key}`}
+                                title={item.label}
+                                whileTap={{ scale: 0.98 }}
+                                className="portal-nav-item group !min-h-9 !gap-2.5 !rounded-lg !px-2 !py-1 !text-[13.5px]"
+                                aria-current={isActive ? 'page' : undefined}
+                              >
+                                <span className={`relative flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md transition-colors [&_svg]:!h-3.5 [&_svg]:!w-3.5 ${isActive ? 'bg-[#235b46] text-white [&_svg]:!text-white' : 'bg-white/70 text-[#3b4a40] ring-1 ring-[#dce2db] group-hover:bg-white group-hover:text-[#235b46]'}`}>
+                                  {item.icon}
+                                </span>
+                                <span className="relative truncate">{item.label}</span>
+                                <NavBadge count={navCounts[item.key]} navKey={item.key} className="shadow-sm ring-2 ring-[#edf2eb]" />
+                              </motion.button>
+                            )
+                          })}
+                        </div>
+                      )
+                    })
+                  })()}
 
                   {/* Items with no section mapping */}
                   {(() => {
@@ -575,29 +831,23 @@ function SchoolAdmin() {
                     if (unsectioned.length === 0) return null
                     return (
                       <div className="mb-1">
-                        <p className="px-4 pt-4 pb-1.5 text-[9px] font-bold text-slate-500 uppercase tracking-[0.15em]">MORE</p>
+                        <p className="portal-nav-label">MORE</p>
                         {unsectioned.map(item => {
                           const isActive = activeNav === item.key
                           return (
                             <motion.button
                               key={item.key}
                               onClick={() => navigateTo(item.key)}
-                              whileHover={{ x: isActive ? 0 : 2 }}
+                              data-testid={`nav-${item.key}`}
+                              title={item.label}
                               whileTap={{ scale: 0.98 }}
-                              className={`relative w-full flex items-center gap-3 px-3 mx-1 py-2 text-sm text-left rounded-lg ${
-                                isActive ? 'text-white font-semibold' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                              }`}
-                              style={{ width: 'calc(100% - 8px)' }}
+                              className="portal-nav-item"
+                              aria-current={isActive ? 'page' : undefined}
                             >
-                              {isActive && (
-                                <motion.span
-                                  layoutId="school-admin-nav-pill"
-                                  className="absolute inset-0 rounded-lg bg-indigo-600 shadow-md"
-                                  transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                                />
-                              )}
-                              <span className={`relative ${isActive ? 'text-white' : 'text-slate-400'}`}>{item.icon}</span>
+
+                              <span className="relative">{item.icon}</span>
                               <span className="relative truncate">{item.label}</span>
+                            <NavBadge count={navCounts[item.key]} navKey={item.key} />
                             </motion.button>
                           )
                         })}
@@ -606,12 +856,12 @@ function SchoolAdmin() {
                   })()}
 
                   {/* Locked features */}
-                  {NAV_ITEMS.filter(item => isSchoolAdminScoped(item.key) && !enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[item.key] ?? item.key)).length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-slate-800">
-                      <p className="px-4 pb-1.5 text-[9px] font-bold text-slate-600 uppercase tracking-[0.15em]">Upgrade to Unlock</p>
-                      {NAV_ITEMS.filter(item => isSchoolAdminScoped(item.key) && !enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[item.key] ?? item.key)).map(item => (
-                        <div key={item.key} className="flex items-center gap-3 px-4 py-1.5 text-sm text-slate-600 cursor-not-allowed select-none">
-                          <svg className="w-4 h-4 flex-shrink-0 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  {NAV_ITEMS.filter(item => isSchoolAdminScoped(item.key) && !navEnabled(item.key)).length > 0 && (
+                    <div className="mt-4 pt-4 border-t border-[#dce2db]">
+                      <p className="portal-nav-label">Upgrade to Unlock</p>
+                      {NAV_ITEMS.filter(item => isSchoolAdminScoped(item.key) && !navEnabled(item.key)).map(item => (
+                        <div key={item.key} className="flex items-center gap-3 px-3 py-2 text-sm text-[#737d75] select-none">
+                          <svg className="w-4 h-4 flex-shrink-0 text-[#737d75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                           </svg>
                           <span className="truncate text-[13px]">{item.label}</span>
@@ -619,42 +869,55 @@ function SchoolAdmin() {
                       ))}
                     </div>
                   )}
+
+                  {/* Menu customisation lives at the very bottom — it's a rare, secondary action */}
+                  <div className="mt-3 px-2 pt-3 pb-1 flex items-center gap-3 border-t border-[#dce2db]">
+                    <button
+                      type="button"
+                      onClick={() => setArranging(a => !a)}
+                      data-testid="nav-arrange-toggle"
+                      aria-pressed={arranging}
+                      className="text-xs font-medium text-[#235b46] hover:underline focus-visible:outline-2 focus-visible:outline-[#235b46] rounded"
+                    >
+                      {arranging ? 'Done' : 'Arrange menu'}
+                    </button>
+                    {arranging && (
+                      <button
+                        type="button"
+                        onClick={resetNavOrder}
+                        data-testid="nav-arrange-reset"
+                        className="text-xs text-[#55635a] hover:underline focus-visible:outline-2 focus-visible:outline-[#235b46] rounded"
+                      >
+                        Reset order
+                      </button>
+                    )}
+                  </div>
                 </>
               )}
             </nav>
 
             {/* Sidebar footer */}
-            <div className="px-3 py-3 border-t border-slate-700/60 space-y-1">
+            <div className="portal-account">
               {isStaffAccount && (
                 <motion.button
                   onClick={() => navigateTo('profile')}
-                  whileHover={{ x: activeNav === 'profile' ? 0 : 2 }}
+
                   whileTap={{ scale: 0.98 }}
-                  className={`relative w-full flex items-center gap-3 px-3 py-2 text-sm rounded-lg text-left ${
-                    activeNav === 'profile'
-                      ? 'text-white font-semibold'
-                      : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                  }`}
+                  className="portal-nav-item" aria-current={activeNav === 'profile' ? 'page' : undefined}
                 >
-                  {activeNav === 'profile' && (
-                    <motion.span
-                      layoutId="school-admin-nav-pill"
-                      className="absolute inset-0 rounded-lg bg-indigo-600 shadow-md"
-                      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                    />
-                  )}
+
                   <svg className="relative w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
                   <span className="relative">My Profile</span>
                 </motion.button>
               )}
-              <p className="text-[10px] text-slate-600 text-center pt-1">WLYL School Management</p>
+              <p className="text-xs text-[#55635a] pt-1">WLYL School Management</p>
             </div>
-          </aside>
+          </PortalSidebar>
 
           {/* Main content */}
-          <main className="flex-1 overflow-y-auto p-3 sm:p-6">
+          <main id="portal-main" tabIndex={-1} className="portal-main">
             {tier === 'none' ? (
               <div className="flex items-center justify-center h-full min-h-[400px]">
                 <div className="text-center max-w-sm">
@@ -670,31 +933,32 @@ function SchoolAdmin() {
                   <p className="text-gray-400 text-sm mb-5">
                     Please contact <span className="font-semibold text-gray-600">WLYL Admin</span> to activate a plan and unlock all features.
                   </p>
-                  <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-500">
-                    📧 <a href="mailto:support@welearnyoulearn.com" className="text-indigo-600 hover:underline font-medium">support@welearnyoulearn.com</a>
+                  <div className="bg-gray-50 border border-gray-200 rounded-md px-4 py-3 text-sm text-gray-500">
+                    <a href="mailto:support@welearnyoulearn.com" className="text-[#235b46] hover:underline font-medium">support@welearnyoulearn.com</a>
                   </div>
                 </div>
               </div>
             ) : (
               <FeaturesProvider value={enabledFeatures}>
                 {visited.has('overview')         && <div hidden={activeNav !== 'overview'}><Overview schoolId={selectedSchool.id} onNavigate={navigateTo} /></div>}
-                {visited.has('attendance')       && <div hidden={activeNav !== 'attendance'}><AttendanceDashboard schoolId={selectedSchool.id} /></div>}
+                {visited.has('attendance')       && <div hidden={activeNav !== 'attendance'}><AttendanceDashboard schoolId={selectedSchool.id} onNavigate={navigateTo} /></div>}
+                {visited.has('academic-calendar') && <div hidden={activeNav !== 'academic-calendar'}><AcademicCalendar schoolId={selectedSchool.id} /></div>}
                 {/* ── Staff Hub: Directory + Onboarding combined ── */}
                 {visited.has('staff') && (
                   <div hidden={activeNav !== 'staff'}>
                     <div className="mb-5">
                       <h2 className="text-xl font-bold text-gray-900 mb-1">Staff</h2>
-                      <div className="flex gap-1 bg-gray-100 p-1 rounded-xl w-fit">
+                      <div className="flex max-w-full gap-1 overflow-x-auto border-b border-[#dce2db]">
                         {([['directory', 'Staff Directory'], ['onboard', 'Onboard Staff']] as const).map(([key, label]) => (
-                          <button key={key} onClick={() => setStaffSubTab(key)}
-                            className={`px-5 py-1.5 rounded-lg text-sm font-medium transition-all ${staffSubTab === key ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+                          <button key={key} onClick={() => { setStaffSubTab(key); if (key === 'onboard') setOnboardOpened(o => ({ ...o, staff: true })) }}
+                            aria-pressed={staffSubTab === key} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-medium transition-colors ${staffSubTab === key ? 'border-[#235b46] text-[#235b46]' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>
                             {label}
                           </button>
                         ))}
                       </div>
                     </div>
                     <div hidden={staffSubTab !== 'directory'}><TeachersManagement schoolId={selectedSchool.id} refreshKey={staffRefreshKey} /></div>
-                    <div hidden={staffSubTab !== 'onboard'}><StaffOnboarding schoolId={selectedSchool.id} onRefresh={() => { setStaffRefreshKey(k => k + 1); setStaffSubTab('directory') }} /></div>
+                    <div hidden={staffSubTab !== 'onboard'}>{(onboardOpened.staff || staffSubTab === 'onboard') && <StaffOnboarding schoolId={selectedSchool.id} onRefresh={() => { setStaffRefreshKey(k => k + 1); setStaffSubTab('directory') }} />}</div>
                   </div>
                 )}
 
@@ -703,34 +967,34 @@ function SchoolAdmin() {
                   <div hidden={activeNav !== 'students'}>
                     <div className="mb-5">
                       <h2 className="text-xl font-bold text-gray-900 mb-1">Student Management</h2>
-                      <div className="flex gap-1 bg-gray-100 p-1 rounded-xl w-fit">
-                        {([['list', 'Student List'], ['onboard', 'Onboard Students']] as const).map(([key, label]) => (
-                          <button key={key} onClick={() => setStudentsSubTab(key)}
-                            className={`px-5 py-1.5 rounded-lg text-sm font-medium transition-all ${studentsSubTab === key ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+                      <div className="flex max-w-full gap-1 overflow-x-auto border-b border-[#dce2db]">
+                        {([['onboard', 'Onboard Students'], ['list', 'Student List']] as const).map(([key, label]) => (
+                          <button key={key} onClick={() => { setStudentsSubTab(key); if (key === 'onboard') setOnboardOpened(o => ({ ...o, students: true })); else setStudentListOpened(true) }}
+                            aria-pressed={studentsSubTab === key} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-medium transition-colors ${studentsSubTab === key ? 'border-[#235b46] text-[#235b46]' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>
                             {label}
                           </button>
                         ))}
                       </div>
                     </div>
-                    <div hidden={studentsSubTab !== 'list'}><StudentsManagement schoolId={selectedSchool.id} refreshKey={studentRefreshKey} /></div>
-                    <div hidden={studentsSubTab !== 'onboard'}><StudentOnboarding schoolId={selectedSchool.id} onRefresh={() => { setStudentRefreshKey(k => k + 1); setStudentsSubTab('list') }} /></div>
+                    <div hidden={studentsSubTab !== 'list'}>{(studentListOpened || studentsSubTab === 'list') && <StudentsManagement schoolId={selectedSchool.id} refreshKey={studentRefreshKey} />}</div>
+                    <div hidden={studentsSubTab !== 'onboard'}>{(onboardOpened.students || studentsSubTab === 'onboard') && <StudentOnboarding schoolId={selectedSchool.id} onRefresh={() => { setStudentRefreshKey(k => k + 1); setStudentsSubTab('list') }} />}</div>
                   </div>
                 )}
 
                 {visited.has('class-management') && <div hidden={activeNav !== 'class-management'}><ClassManagement schoolId={selectedSchool.id} onNavigate={navigateTo} /></div>}
-                {visited.has('timetable')        && <div hidden={activeNav !== 'timetable'}><TimetableManagement schoolId={selectedSchool.id} /></div>}
                 {visited.has('curriculum')       && <div hidden={activeNav !== 'curriculum'}><CurriculumCustomizer schoolId={selectedSchool.id} /></div>}
                 {visited.has('library')          && <div hidden={activeNav !== 'library'}><DigitalLibrary apiUrl={`/api/school/library?school_id=${selectedSchool.id}`} /></div>}
                 {visited.has('syllabus-tracking') && <div hidden={activeNav !== 'syllabus-tracking'}><AcademicAnalytics schoolId={selectedSchool.id} /></div>}
                 {visited.has('exam-schedule')    && <div hidden={activeNav !== 'exam-schedule'}><ExamSchedule schoolId={selectedSchool.id} /></div>}
-                {visited.has('announcements')    && <div hidden={activeNav !== 'announcements'}><AnnouncementBoard schoolId={selectedSchool.id} /></div>}
+                {visited.has('announcements')    && <div hidden={activeNav !== 'announcements'}><AnnouncementBoard schoolId={selectedSchool.id} schoolName={selectedSchool.name} /></div>}
                 {visited.has('feedback-management') && <div hidden={activeNav !== 'feedback-management'}><FeedbackManagement schoolId={selectedSchool.id} /></div>}
                 {visited.has('export')           && <div hidden={activeNav !== 'export'}><ExportCenter schoolId={selectedSchool.id} /></div>}
                 {visited.has('settings')         && <div hidden={activeNav !== 'settings'}><SchoolSettings schoolId={selectedSchool.id} /></div>}
                 {visited.has('profile')          && <div hidden={activeNav !== 'profile'}><StaffProfile /></div>}
-                {visited.has('fee-management')   && <div hidden={activeNav !== 'fee-management'}><FeeManagement schoolId={selectedSchool.id} schoolName={selectedSchool.name} schoolLogoUrl={selectedSchool.logo_url ?? null} schoolLogoAlign={selectedSchool.logo_align ?? 'center'} schoolHeaderBlocks={selectedSchool.receipt_header_blocks ?? []} /></div>}
+                {visited.has('fee-management')   && <div hidden={activeNav !== 'fee-management'}><FeeManagement schoolId={selectedSchool.id} schoolName={selectedSchool.name} schoolLogoUrl={selectedSchool.logo_url ?? null} schoolLogoAlign={selectedSchool.logo_align ?? 'center'} schoolHeaderBlocks={selectedSchool.receipt_header_blocks ?? []} onGoToYearRollover={() => navigateTo('year-rollover')} /></div>}
                 {visited.has('expenses')         && <div hidden={activeNav !== 'expenses'}><ExpenseManagement schoolId={selectedSchool.id} /></div>}
-                {visited.has('year-rollover')    && <div hidden={activeNav !== 'year-rollover'}><YearRollover schoolId={selectedSchool.id} /></div>}
+                {visited.has('traffic')          && <div hidden={activeNav !== 'traffic'}><SchoolTraffic /></div>}
+                {visited.has('year-rollover')    && <div hidden={activeNav !== 'year-rollover'}><YearRollover schoolId={selectedSchool.id} onGoToFeeYearEnd={() => navigateTo('fee-management')} /></div>}
               </FeaturesProvider>
             )}
           </main>

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { ledgerStatusSql } from '@/lib/feeLedgerStatus'
 import pool from '@/lib/db'
 import { requireFeeAccess } from '@/lib/auth'
 import { withWatchline } from '@/lib/logger'
 import { claimIdempotencyKey, saveIdempotentResponse } from '@/lib/idempotency'
+import { lockYearClose, isYearClosed } from '@/lib/feeRollover'
 
 // GET /api/fees/waivers?school_id=X&student_id=Y
 async function handleGET(req: NextRequest) {
@@ -47,10 +49,10 @@ export const GET = withWatchline(handleGET, { route: '/api/fees/waivers' })
 async function handlePOST(req: NextRequest) {
   try {
     // Validate before acquiring pool connection
-    const { school_id, student_id, ledger_id, waiver_type, waiver_value, reason, granted_by_name: clientActor, idempotency_key } = await req.json()
+    const { school_id, student_id, ledger_id, waiver_type, waiver_value, reason, idempotency_key } = await req.json()
     const access = await requireFeeAccess(school_id)
     if (!access) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    const granted_by_name = clientActor || access.actor
+    const granted_by_name = access.actor
     if (!school_id || !student_id || !ledger_id || !waiver_type || !reason) {
       return NextResponse.json({ error: 'school_id, student_id, ledger_id, waiver_type, reason required' }, { status: 400 })
     }
@@ -79,22 +81,38 @@ async function handlePOST(req: NextRequest) {
         return NextResponse.json(claim.body as object, { status: claim.status })
       }
 
-      // #15/#16 — FOR UPDATE locks the row so a concurrent payment can't race with this waiver
+      // Which academic year this ledger row is in — needed to take lockYearClose
+      // BEFORE the row lock below (same order year-end itself uses). Unlocked read
+      // is fine here: the FOR UPDATE re-fetch just below is what's authoritative.
+      const { rows: [yearLookup] } = await client.query(
+        `SELECT academic_year FROM student_fee_ledger WHERE id = $1 AND school_id = $2 AND student_id = $3`,
+        [ledger_id, school_id, student_id]
+      )
+      if (yearLookup) {
+        // Serialize against year-end apply/close/reopen for this ledger row's year —
+        // the SAME advisory lock those actions take (lib/feeRollover.ts). The FOR
+        // UPDATE row lock just below alone would serialize this against year-end
+        // APPLY (which locks this same row), but not against a plain CLOSE, which
+        // doesn't touch any ledger row — only this shared lock does.
+        await lockYearClose(client, school_id, yearLookup.academic_year)
+      }
+
+      // #15/#16 — FOR UPDATE locks the row so a concurrent payment can't race with this waiver.
+      // student_id is matched too — without it, a ledger_id belonging to another
+      // student in the same school would silently be waived under this student_id.
       const { rows: [ledger] } = await client.query(
-        `SELECT * FROM student_fee_ledger WHERE id = $1 AND school_id = $2 FOR UPDATE`,
-        [ledger_id, school_id]
+        `SELECT * FROM student_fee_ledger WHERE id = $1 AND school_id = $2 AND student_id = $3 FOR UPDATE`,
+        [ledger_id, school_id, student_id]
       )
       if (!ledger) {
         await client.query('ROLLBACK')
-        return NextResponse.json({ error: 'Ledger entry not found' }, { status: 404 })
+        return NextResponse.json({ error: 'Ledger entry not found for this student' }, { status: 404 })
       }
 
-      // Block waivers on a closed year (same guard as payments route)
-      const { rows: [closedYear] } = await client.query(
-        `SELECT 1 FROM fee_year_close
-         WHERE school_id = $1 AND academic_year = $2 AND is_reopened = FALSE`,
-        [school_id, ledger.academic_year]
-      )
+      // Block waivers on a closed year (same guard as payments route) — re-checked
+      // here, now that the lock above is held, so this can't read a stale
+      // "not closed" state past a concurrent close that was waiting on it.
+      const closedYear = await isYearClosed(client, school_id, ledger.academic_year)
       if (closedYear) {
         await client.query('ROLLBACK')
         return NextResponse.json({ error: 'This academic year is closed. Reopen it to grant waivers.' }, { status: 409 })
@@ -146,11 +164,7 @@ async function handlePOST(req: NextRequest) {
       await client.query(
         `UPDATE student_fee_ledger
          SET waiver_amount = COALESCE(waiver_amount, 0) + $1,
-             status = CASE
-               WHEN (COALESCE(waiver_amount, 0) + $1 + amount_paid) >= amount_due THEN 'waived'
-               WHEN (COALESCE(waiver_amount, 0) + $1 + amount_paid) > 0           THEN 'partial'
-               ELSE status
-             END
+             status = ${ledgerStatusSql({ due: 'amount_due', paid: 'amount_paid', waiver: 'COALESCE(waiver_amount, 0) + $1' })}
          WHERE id = $2`,
         [waiver_amount, ledger_id]
       )
@@ -186,15 +200,42 @@ async function handlePATCH(req: NextRequest) {
     try {
       await client.query('BEGIN')
 
+      // Unlocked pre-lookup — school_id/academic_year, to take lockYearClose
+      // BEFORE any row lock below. This ordering matters: payments/verify and
+      // payments/cancel both lock a row first and lockYearClose second in
+      // earlier code, which could deadlock against a concurrent request that
+      // takes the SAME two locks in the opposite order on the same waiver/year.
+      // Every mutating fee route now takes lockYearClose FIRST, before any row
+      // lock, to keep one consistent global order.
+      const { rows: [preLookup] } = await client.query(
+        `SELECT w.school_id, w.ledger_id, l.academic_year
+         FROM fee_waivers w JOIN student_fee_ledger l ON l.id = w.ledger_id
+         WHERE w.id = $1`,
+        [id]
+      )
+      if (!preLookup) {
+        await client.query('ROLLBACK')
+        return NextResponse.json({ error: 'Waiver not found or already revoked' }, { status: 404 })
+      }
+      await lockYearClose(client, preLookup.school_id, preLookup.academic_year)
+
+      // FOR UPDATE — without this, two concurrent corrections of the same waiver
+      // can both pass the is_revoked=FALSE check below before either commits, both
+      // soft-revoke it and insert a replacement, and both apply their delta against
+      // this same stale `w0.waiver_amount` — corrupting the ledger's waiver_amount
+      // and leaving two active replacement waivers. Locking makes the second
+      // request wait for the first to commit, then correctly find is_revoked=TRUE.
       const { rows: [w0] } = await client.query(
-        `SELECT * FROM fee_waivers WHERE id = $1 AND is_revoked = FALSE`, [id]
+        `SELECT * FROM fee_waivers WHERE id = $1 AND is_revoked = FALSE FOR UPDATE`, [id]
       )
       if (!w0) {
         await client.query('ROLLBACK')
         return NextResponse.json({ error: 'Waiver not found or already revoked' }, { status: 404 })
       }
 
-      const access = await requireFeeAccess(w0.school_id)
+      // Pass `client` — already held via pool.connect() above, inside an open
+      // transaction; the default `pool` here would deadlock on a max:1 pool.
+      const access = await requireFeeAccess(w0.school_id, client)
       if (!access) { await client.query('ROLLBACK'); return NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
 
       // Same reasoning as DELETE: correcting a carry_forward waiver's amount would
@@ -203,28 +244,35 @@ async function handlePATCH(req: NextRequest) {
       if (w0.waiver_type === 'carry_forward') {
         await client.query('ROLLBACK')
         return NextResponse.json({
-          error: 'This waiver was created automatically during year-end closure and cannot be corrected here. Reopen the academic year to undo the closure instead.',
+          error: 'This waiver was created automatically during year-end closure and cannot be corrected here. It is a year-end carry-forward record and is managed through year-end, not edited per bill.',
         }, { status: 409 })
       }
 
-      // Validate: new waiver + existing payments must not exceed amount_due
+      // Validate: new waiver + existing payments + OTHER active waivers on this same
+      // bill must not exceed amount_due. Checking only amount_paid (as before) let a
+      // correction push the combined waived total past the bill whenever more than
+      // one waiver was active on it — e.g. a ₹1,000 bill with ₹200 and ₹400 waivers
+      // both active let the ₹200 one be "corrected" to ₹700, totalling ₹1,100 waived.
       const { rows: [lgCheck] } = await client.query(
         `SELECT amount_due, amount_paid, academic_year FROM student_fee_ledger WHERE id = $1 FOR UPDATE`, [w0.ledger_id]
       )
-      if (parseFloat(lgCheck.amount_paid) + newAmt > parseFloat(lgCheck.amount_due) + 0.01) {
+      const { rows: [otherWaivers] } = await client.query(
+        `SELECT COALESCE(SUM(waiver_amount), 0) AS total
+         FROM fee_waivers
+         WHERE ledger_id = $1 AND is_revoked = FALSE AND id != $2`,
+        [w0.ledger_id, id]
+      )
+      const otherActiveWaived = parseFloat(otherWaivers.total)
+      if (parseFloat(lgCheck.amount_paid) + otherActiveWaived + newAmt > parseFloat(lgCheck.amount_due) + 0.01) {
         await client.query('ROLLBACK')
         return NextResponse.json({
-          error: `Waiver ₹${newAmt} + already paid ₹${lgCheck.amount_paid} exceeds bill ₹${lgCheck.amount_due}`
+          error: `Waiver ₹${newAmt} + already paid ₹${lgCheck.amount_paid} + other active waivers ₹${otherActiveWaived} exceeds bill ₹${lgCheck.amount_due}`
         }, { status: 400 })
       }
 
       // Block correcting a waiver on a closed year — same guard as every other
       // mutating fee route.
-      const { rows: [closedYear] } = await client.query(
-        `SELECT 1 FROM fee_year_close
-         WHERE school_id = $1 AND academic_year = $2 AND is_reopened = FALSE`,
-        [w0.school_id, lgCheck.academic_year]
-      )
+      const closedYear = await isYearClosed(client, w0.school_id, lgCheck.academic_year)
       if (closedYear) {
         await client.query('ROLLBACK')
         return NextResponse.json({ error: 'This academic year is closed. Reopen it to correct waivers.' }, { status: 409 })
@@ -254,12 +302,7 @@ async function handlePATCH(req: NextRequest) {
       await client.query(
         `UPDATE student_fee_ledger
          SET waiver_amount = GREATEST(0, COALESCE(waiver_amount, 0) + $1),
-             status = CASE
-               WHEN (GREATEST(0, COALESCE(waiver_amount, 0) + $1) + amount_paid) >= amount_due THEN 'waived'
-               WHEN (GREATEST(0, COALESCE(waiver_amount, 0) + $1) + amount_paid) > 0           THEN 'partial'
-               WHEN EXISTS (SELECT 1 FROM academic_years ay WHERE ay.school_id = student_fee_ledger.school_id AND ay.label = student_fee_ledger.academic_year AND ay.end_date < CURRENT_DATE) THEN 'overdue'
-               ELSE 'pending'
-             END
+             status = ${ledgerStatusSql({ due: 'amount_due', paid: 'amount_paid', waiver: 'GREATEST(0, COALESCE(waiver_amount, 0) + $1)' })}
          WHERE id = $2`,
         [diff, w0.ledger_id]
       )
@@ -299,7 +342,9 @@ async function handleDELETE(req: NextRequest) {
         [id]
       )
       if (!w0) return NextResponse.json({ error: 'Waiver not found' }, { status: 404 })
-      const access = await requireFeeAccess(w0.school_id)
+      // Pass `client` — already held via pool.connect() above; the default
+      // `pool` here would deadlock on a max:1 pool.
+      const access = await requireFeeAccess(w0.school_id, client)
       if (!access) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
       const revoked_by = access.actor
 
@@ -309,24 +354,28 @@ async function handleDELETE(req: NextRequest) {
       // This bookkeeping waiver can only be undone by reopening the year itself.
       if (w0.waiver_type === 'carry_forward') {
         return NextResponse.json({
-          error: 'This waiver was created automatically during year-end closure and cannot be revoked here. Reopen the academic year to undo the closure instead.',
+          error: 'This waiver was created automatically during year-end closure and cannot be revoked here. It is a year-end carry-forward record and is managed through year-end, not edited per bill.',
         }, { status: 409 })
       }
 
+      await client.query('BEGIN')
+
+      // Serialize against year-end apply/close/reopen for this waiver's ledger
+      // year — the SAME advisory lock those actions take (lib/feeRollover.ts).
+      // The ledger row lock further below alone would serialize this against
+      // year-end APPLY (which locks that same row), but not against a plain
+      // CLOSE, which doesn't touch any ledger row — only this shared lock does.
+      await lockYearClose(client, w0.school_id, w0.academic_year)
+
       // Block revoking a waiver on a closed year — same guard as every other
       // mutating fee route (payments, waivers POST, structures/amend, etc.).
-      // Missing here previously let a closed year's ledger balance be silently
-      // rewritten (waiver reversed, status recalculated) with no reopen step.
-      const { rows: [closedYear] } = await client.query(
-        `SELECT 1 FROM fee_year_close
-         WHERE school_id = $1 AND academic_year = $2 AND is_reopened = FALSE`,
-        [w0.school_id, w0.academic_year]
-      )
+      // Re-checked here, now that the lock above is held, so this can't read a
+      // stale "not closed" state past a concurrent close that was waiting on it.
+      const closedYear = await isYearClosed(client, w0.school_id, w0.academic_year)
       if (closedYear) {
+        await client.query('ROLLBACK')
         return NextResponse.json({ error: 'This academic year is closed. Reopen it to revoke waivers.' }, { status: 409 })
       }
-
-      await client.query('BEGIN')
 
       // Soft-delete — mark as revoked, keep the record
       const { rows: [waiver] } = await client.query(
@@ -372,12 +421,7 @@ async function handleDELETE(req: NextRequest) {
         `UPDATE student_fee_ledger
          SET waiver_amount = $1,
              amount_paid   = $2,
-             status = CASE
-               WHEN $1::numeric + $2::numeric >= amount_due THEN (CASE WHEN $1::numeric > 0 THEN 'waived' ELSE 'paid' END)
-               WHEN $2::numeric > 0 THEN 'partial'
-               WHEN EXISTS (SELECT 1 FROM academic_years ay WHERE ay.school_id = student_fee_ledger.school_id AND ay.label = student_fee_ledger.academic_year AND ay.end_date < CURRENT_DATE) THEN 'overdue'
-               ELSE 'pending'
-             END
+             status = ${ledgerStatusSql({ due: 'amount_due', paid: '$2::numeric', waiver: '$1::numeric' })}
          WHERE id = $3`,
         [residualWaiver, realPaid, waiver.ledger_id]
       )

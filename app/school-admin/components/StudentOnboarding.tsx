@@ -4,6 +4,7 @@ import { useRef, useState, useEffect, useCallback, useMemo } from 'react'
 import { parseCSV } from '@/lib/parseCSV'
 import { isValidName, NAME_INVALID_MESSAGE } from '@/lib/nameValidation'
 import { normalizeIndianMobile, sanitizeMobileTyping, INDIAN_MOBILE_ERROR } from '@/lib/phone'
+import { EMAIL_RE, INDIAN_MOBILE_RE } from '@/lib/studentValidation'
 
 type Props = { schoolId: number; onRefresh?: () => void }
 
@@ -84,6 +85,8 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
   const [dupRollError, setDupRollError] = useState('')
   const [error, setError] = useState('')
   const [csvWarn, setCsvWarn] = useState('')
+  const [sessionExpired, setSessionExpired] = useState(false)
+  const [draftReady, setDraftReady] = useState(false)
   const [studentCount, setStudentCount] = useState<number | null>(null)
   const [copiedAll, setCopiedAll] = useState(false)
   const [resetingId, setResetingId] = useState<number | null>(null)
@@ -92,6 +95,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
   const [showDupPreview, setShowDupPreview] = useState(false)
   const [pendingStudents, setPendingStudents] = useState<{ name: string; grade?: string; section?: string; school_roll_number?: number; phone?: string; parent_phone?: string; email?: string; parent_name?: string; parent_email?: string }[] | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const draftKey = `student-onboarding-draft:${schoolId}`
 
   const [existingRollKeys, setExistingRollKeys] = useState<Set<string>>(new Set())
 
@@ -142,7 +146,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
 
   const fetchExistingRolls = useCallback(async () => {
     try {
-      const res = await fetch(`/api/students?school_id=${schoolId}`)
+      const res = await fetch(`/api/students?school_id=${schoolId}&rolls_only=1`)
       if (!res.ok) return
       const list: { grade: string | null; section: string | null; school_roll_number: number | null; status?: string }[] = await res.json()
       const keys = new Set<string>()
@@ -157,6 +161,29 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
   }, [schoolId])
 
   useEffect(() => { fetchStudentCount(); fetchExistingRolls(); fetchPortalStatus() }, [fetchStudentCount, fetchExistingRolls, fetchPortalStatus])
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(draftKey)
+      if (raw) {
+        const draft = JSON.parse(raw) as { savedAt: number; rows: StudentRow[]; mode: 'manual' | 'csv'; filterGrade: string; filterSection: string }
+        if (Date.now() - draft.savedAt < 2 * 60 * 60 * 1000 && Array.isArray(draft.rows) && draft.rows.length > 0) {
+          setRows(draft.rows)
+          setMode(draft.mode)
+          setFilterGrade(draft.filterGrade || '')
+          setFilterSection(draft.filterSection || '')
+        } else {
+          sessionStorage.removeItem(draftKey)
+        }
+      }
+    } catch { sessionStorage.removeItem(draftKey) }
+    setDraftReady(true)
+  }, [draftKey])
+
+  useEffect(() => {
+    if (!draftReady) return
+    sessionStorage.setItem(draftKey, JSON.stringify({ savedAt: Date.now(), rows, mode, filterGrade, filterSection }))
+  }, [draftReady, draftKey, rows, mode, filterGrade, filterSection])
 
   function updateRow(index: number, field: keyof StudentRow, value: string) {
     setRows(prev => prev.map((r, i) => i === index ? { ...r, [field]: value } : r))
@@ -178,7 +205,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
     setCsvWarn('')
     const allRows = parseCSV(text.trim())
     if (allRows.length === 0) return
-    const firstRowLower = allRows[0].map(c => c.toLowerCase().trim())
+    const firstRowLower = allRows[0].map(c => c.toLowerCase().trim().replace(/\s*\*$/, '').replace(/\s+/g, '_'))
     const hasHeader = firstRowLower.some(c => ['last_name', 'first_name', 'name', 'email', 'grade', 'student'].includes(c))
     if (hasHeader) {
       const isStaffCsv = STAFF_CSV_MARKERS.some(m => firstRowLower.includes(m))
@@ -200,13 +227,34 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
     if (parsed.length > 0) { setRows(parsed); setMode('manual') }
   }
 
-  function handleFileImport(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = ev => { parseText(ev.target?.result as string) }
-    reader.readAsText(file)
     e.target.value = ''
+    setError('')
+    try {
+      if (file.name.toLowerCase().endsWith('.xlsx')) {
+        const ExcelJS = await import('exceljs')
+        const workbook = new ExcelJS.Workbook()
+        await workbook.xlsx.load(new Uint8Array(await file.arrayBuffer()) as never)
+        const sheet = workbook.worksheets[0]
+        if (!sheet) throw new Error('The Excel file has no worksheet')
+        const values: string[][] = []
+        sheet.eachRow(row => {
+          const cells = Array.from({ length: 10 }, (_, index) => row.getCell(index + 1).text.trim())
+          if (cells.every(value => !value)) return
+          if (cells[0].startsWith('★') || cells[0].toLowerCase().startsWith('yellow columns')) return
+          values.push(cells)
+        })
+        if (values.length < 2) throw new Error('The Excel file contains no student rows')
+        const csvText = values.map(row => row.map(value => `"${value.replace(/"/g, '""')}"`).join(',')).join('\n')
+        parseText(csvText)
+      } else {
+        parseText(await file.text())
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to read the selected file')
+    }
   }
 
   function buildStudentsPayload(valid: StudentRow[]) {
@@ -229,6 +277,11 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
         body: JSON.stringify({ school_id: schoolId, students }),
       })
       const data: OnboardingResult & { error?: string } = await res.json()
+      if (res.status === 401) {
+        setSessionExpired(true)
+        setError('Your session expired. This onboarding draft is saved in this tab. Sign in again to continue.')
+        return
+      }
       if (res.status === 409) { setDupRollError(data.error || 'Duplicate roll number'); return }
       if (!res.ok) throw new Error(data.error)
 
@@ -238,6 +291,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
       if (data.inserted > 0) {
         setShowCredentials(true)
         setRows([{ ...EMPTY_ROW }])
+        sessionStorage.removeItem(draftKey)
         fetchStudentCount()
         fetchExistingRolls()
         window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -268,13 +322,15 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
       else if (!isValidName(r.last_name)) missing.push(`Row ${i + 1}: Last Name — ${NAME_INVALID_MESSAGE}`)
       if (!r.first_name.trim())   missing.push(`Row ${i + 1}: First Name is required`)
       else if (!isValidName(r.first_name)) missing.push(`Row ${i + 1}: First Name — ${NAME_INVALID_MESSAGE}`)
-      if (r.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email.trim())) missing.push(`Row ${i + 1}: Invalid student email`)
-      if (r.parent_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.parent_email.trim())) missing.push(`Row ${i + 1}: Invalid parent email`)
+      if (r.email.trim() && !EMAIL_RE.test(r.email.trim())) missing.push(`Row ${i + 1}: Invalid student email`)
+      if (r.parent_email.trim() && !EMAIL_RE.test(r.parent_email.trim())) missing.push(`Row ${i + 1}: Invalid parent email`)
       if (!r.grade.trim())        missing.push(`Row ${i + 1}: Grade is required`)
+      if (!r.section.trim())      missing.push(`Row ${i + 1}: Section is required`)
       if (!r.parent_name.trim())  missing.push(`Row ${i + 1}: Parent Name is required`)
       else if (!isValidName(r.parent_name)) missing.push(`Row ${i + 1}: Parent Name — ${NAME_INVALID_MESSAGE}`)
       if (!r.parent_phone.trim()) missing.push(`Row ${i + 1}: Parent Phone is required`)
       else if (!normalizeIndianMobile(r.parent_phone)) missing.push(`Row ${i + 1}: Parent Phone — ${INDIAN_MOBILE_ERROR}`)
+      if (r.phone.trim() && !INDIAN_MOBILE_RE.test(r.phone.trim())) missing.push(`Row ${i + 1}: Student Phone must be a valid 10-digit Indian mobile number`)
       if (!r.school_roll_number.trim()) missing.push(`Row ${i + 1}: Roll No is required`)
       else if (!/^\d+$/.test(r.school_roll_number.trim()) || parseInt(r.school_roll_number.trim()) <= 0)
         missing.push(`Row ${i + 1}: Roll No must be a positive number`)
@@ -305,6 +361,11 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
         body: JSON.stringify({ school_id: schoolId, students }),
       })
       const data = await res.json()
+      if (res.status === 401) {
+        setSessionExpired(true)
+        setError('Your session expired. This onboarding draft is saved in this tab. Sign in again to continue.')
+        return
+      }
       if (data.existing_count > 0) {
         setDupPreview(data)
         setShowDupPreview(true)
@@ -374,23 +435,23 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-6">
+        <div className="flex items-center gap-4 flex-wrap">
           <div>
             <h2 className="text-xl font-bold text-gray-900">Student Onboarding</h2>
             <p className="text-sm text-gray-500 mt-0.5">Bulk enroll students — parent phone required, emails optional</p>
           </div>
           {studentCount !== null && (
-            <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-xl px-4 py-2">
-              <span className="text-2xl font-black text-green-600">{studentCount}</span>
+            <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-md px-4 py-2">
+              <span className="text-2xl font-semibold text-green-600">{studentCount}</span>
               <div>
                 <p className="text-xs font-semibold text-green-700 leading-none">Students</p>
-                <button onClick={fetchStudentCount} className="text-[10px] text-green-400 hover:text-green-600">refresh</button>
+                <button onClick={fetchStudentCount} className="text-xs text-green-400 hover:text-green-600">refresh</button>
               </div>
             </div>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           {portalStatus && portalStatus.pendingCount > 0 && (portalStatus.studentPortalEnabled || portalStatus.parentPortalEnabled) && (
             <button onClick={() => setShowBackfillConfirm(true)} disabled={backfilling}
               data-testid="activate-portal-access-btn"
@@ -421,7 +482,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
-            Import CSV
+            Import CSV / Excel
           </button>
           <button onClick={() => setMode(m => m === 'csv' ? 'manual' : 'csv')}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${mode === 'csv' ? 'bg-green-600 text-white' : 'border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
@@ -438,15 +499,15 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
       )}
 
       {error && (
-        <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex justify-between text-sm">
-          <span>{error}</span>
+        <div role="alert" aria-live="assertive" className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex justify-between text-sm">
+          <span>{error}{sessionExpired && <> <a href="/login?role=school&reason=timeout" className="font-semibold underline">Sign in again</a></>}</span>
           <button onClick={() => setError('')} className="text-red-400 hover:text-red-600 ml-4">✕</button>
         </div>
       )}
 
       {dupRollError && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-xl border border-red-200 max-w-md w-full mx-4 p-6">
+          <div className="bg-white rounded-md shadow-xl border border-red-200 max-w-md w-full mx-4 p-6">
             <div className="flex items-start gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
                 <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -454,7 +515,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
                 </svg>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 text-base">Duplicate Roll Number</h3>
+                <h3 className="font-semibold text-gray-900 text-base">Import Conflict</h3>
                 <p className="text-sm text-red-700 mt-1">{dupRollError}</p>
               </div>
             </div>
@@ -469,20 +530,20 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
       {/* Duplicate preview modal */}
       {showDupPreview && dupPreview && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
+          <div role="dialog" aria-modal="true" aria-labelledby="duplicate-preview-title" className="bg-white rounded-lg shadow-2xl w-full max-w-lg">
             <div className="px-6 py-5 border-b border-gray-200">
-              <h3 className="text-lg font-bold text-gray-900">Students Already Exist</h3>
+              <h3 id="duplicate-preview-title" className="text-lg font-bold text-gray-900">Students Already Exist</h3>
               <div className="flex gap-4 mt-3">
-                <div className="flex-1 bg-green-50 rounded-xl px-4 py-3 text-center">
-                  <p className="text-2xl font-black text-green-600">{dupPreview.new_count}</p>
+                <div className="flex-1 bg-green-50 rounded-md px-4 py-3 text-center">
+                  <p className="text-2xl font-semibold text-green-600">{dupPreview.new_count}</p>
                   <p className="text-xs text-green-700 font-medium mt-0.5">New</p>
                 </div>
-                <div className="flex-1 bg-amber-50 rounded-xl px-4 py-3 text-center">
-                  <p className="text-2xl font-black text-amber-600">{dupPreview.existing_count}</p>
+                <div className="flex-1 bg-amber-50 rounded-md px-4 py-3 text-center">
+                  <p className="text-2xl font-semibold text-amber-600">{dupPreview.existing_count}</p>
                   <p className="text-xs text-amber-700 font-medium mt-0.5">Already Exist</p>
                 </div>
-                <div className="flex-1 bg-gray-50 rounded-xl px-4 py-3 text-center">
-                  <p className="text-2xl font-black text-gray-600">{dupPreview.new_count + dupPreview.existing_count}</p>
+                <div className="flex-1 bg-gray-50 rounded-md px-4 py-3 text-center">
+                  <p className="text-2xl font-semibold text-gray-600">{dupPreview.new_count + dupPreview.existing_count}</p>
                   <p className="text-xs text-gray-500 font-medium mt-0.5">Total Detected</p>
                 </div>
               </div>
@@ -499,7 +560,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
               </div>
             </div>
             <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 rounded-b-2xl text-xs text-gray-500">
-              Duplicates will be skipped automatically — only new students will be enrolled.
+              Only rows confirmed as new will be submitted. The import remains all-or-nothing.
             </div>
             <div className="px-6 py-4 flex gap-3 justify-end">
               <button
@@ -510,7 +571,12 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
               </button>
               <button
                 data-testid="upload-new-only-btn"
-                onClick={async () => { setShowDupPreview(false); await doSubmit(pendingStudents) }}
+                onClick={async () => {
+                  const duplicateRows = new Set(dupPreview.existing.map(match => match.row))
+                  const newStudents = pendingStudents?.filter((_, index) => !duplicateRows.has(index + 1)) ?? null
+                  setShowDupPreview(false)
+                  await doSubmit(newStudents)
+                }}
                 className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium">
                 Upload Only New ({dupPreview.new_count})
               </button>
@@ -539,7 +605,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
             <div className="flex gap-2 flex-shrink-0">
               {hasCredentials && (
                 <button onClick={() => setShowCredentials(true)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium">
+                  className="bg-primary hover:bg-primary/90 text-white px-3 py-1.5 rounded-lg text-xs font-medium">
                   View Credentials
                 </button>
               )}
@@ -555,24 +621,26 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
       {/* Credentials modal */}
       {showCredentials && result && (
         <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 overflow-y-auto py-8 px-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="enrollment-result-title" className="bg-white rounded-lg shadow-2xl w-full max-w-3xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Enrollment Complete — Credentials</h3>
-                <p className="text-xs text-amber-600 mt-0.5">Save these now — passwords are shown once and cannot be recovered</p>
+                <h3 id="enrollment-result-title" className="text-lg font-bold text-gray-900">Enrollment Complete — Credentials</h3>
+                <p className={`text-xs mt-0.5 ${hasCredentials ? 'text-amber-600' : 'text-gray-500'}`}>
+                  {hasCredentials ? 'Save these credentials now — passwords are shown once and cannot be recovered' : `${result.inserted} student${result.inserted !== 1 ? 's were' : ' was'} added to the roster; no portal credentials were created`}
+                </p>
               </div>
               <div className="flex gap-2">
-                <button onClick={handleCopyAll} data-testid="copy-all-credentials-btn"
+                {hasCredentials && <button onClick={handleCopyAll} data-testid="copy-all-credentials-btn"
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${copiedAll ? 'bg-green-100 text-green-700' : 'border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
                   {copiedAll ? '✓ Copied!' : 'Copy All'}
-                </button>
-                <button onClick={() => { setShowCredentials(false); onRefresh?.() }} className="text-gray-400 hover:text-gray-600 text-2xl leading-none px-1">×</button>
+                </button>}
+                <button aria-label="Close enrollment result" onClick={() => { setShowCredentials(false); onRefresh?.() }} className="text-muted-foreground hover:text-gray-600 text-2xl leading-none px-1">×</button>
               </div>
             </div>
 
             <div className="px-6 py-4 space-y-6">
               {result.skipped?.length > 0 && (
-                <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                <div className="bg-amber-50 border border-amber-200 rounded-md px-4 py-3">
                   <p className="text-sm font-semibold text-amber-800 mb-1">
                     {result.skipped.length} student{result.skipped.length !== 1 ? 's' : ''} skipped — already exist
                   </p>
@@ -585,16 +653,16 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
               )}
 
               {result.studentPortalEnabled === false ? (
-                <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-600">
+                <div className="bg-gray-50 border border-gray-200 rounded-md px-4 py-3 text-sm text-gray-600">
                   Student portal is not enabled for this school — students were added to the roster without logins.
                 </div>
-              ) : (
+              ) : result.credentials.students.length > 0 ? (
               <div>
                 <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
                   <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-600 text-xs flex items-center justify-center font-bold">S</span>
                   Student Credentials
                 </h4>
-                <div className="overflow-x-auto rounded-xl border border-gray-200">
+                <div className="overflow-x-auto rounded-md border border-gray-200">
                   <table className="w-full text-xs">
                     <thead className="bg-gray-50 border-b border-gray-200">
                       <tr>
@@ -644,19 +712,19 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
                   </table>
                 </div>
               </div>
-              )}
+              ) : null}
 
               {result.parentPortalEnabled === false ? (
-                <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-600">
+                <div className="bg-gray-50 border border-gray-200 rounded-md px-4 py-3 text-sm text-gray-600">
                   Parent portal is not enabled for this school — no parent accounts were created.
                 </div>
               ) : result.credentials.parents.length > 0 && (
                 <div>
                   <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
                     <span className="w-5 h-5 rounded-full bg-teal-100 text-teal-600 text-xs flex items-center justify-center font-bold">P</span>
-                    Parent Credentials <span className="font-normal text-gray-400">(new accounts only)</span>
+                    Parent Credentials <span className="font-normal text-muted-foreground">(new accounts only)</span>
                   </h4>
-                  <div className="overflow-x-auto rounded-xl border border-gray-200">
+                  <div className="overflow-x-auto rounded-md border border-gray-200">
                     <table className="w-full text-xs">
                       <thead className="bg-gray-50 border-b border-gray-200">
                         <tr>
@@ -683,17 +751,17 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
                 </div>
               )}
 
-              <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-700">
+              {hasCredentials && <div className="bg-amber-50 border border-amber-200 rounded-md px-4 py-3 text-xs text-amber-700">
                 <strong>Note:</strong> These credentials are shown once only. After closing this panel, you can reset individual student passwords using the &quot;View Credentials&quot; button above.
                 {' '}When WhatsApp is configured for your school, credentials will be sent automatically to parent phones.
-              </div>
+              </div>}
             </div>
 
             <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3">
-              <button onClick={handleCopyAll}
+              {hasCredentials && <button onClick={handleCopyAll}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${copiedAll ? 'bg-green-100 text-green-700' : 'border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
                 {copiedAll ? '✓ Copied!' : 'Copy All'}
-              </button>
+              </button>}
               <button onClick={() => { setShowCredentials(false); onRefresh?.() }}
                 className="bg-gray-900 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
                 Done
@@ -706,9 +774,9 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
       {/* ── Backfill Confirmation Popup ── */}
       {showBackfillConfirm && portalStatus && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
+          <div role="dialog" aria-modal="true" aria-labelledby="backfill-title" className="bg-white rounded-lg w-full max-w-sm shadow-2xl overflow-hidden">
             <div className="bg-teal-50 border-b border-teal-100 px-6 py-5">
-              <h3 className="font-bold text-gray-900 text-base">Activate Portal Access?</h3>
+              <h3 id="backfill-title" className="font-bold text-gray-900 text-base">Activate Portal Access?</h3>
             </div>
             <div className="px-6 py-5">
               <p className="text-sm text-gray-600">
@@ -718,11 +786,11 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
               </p>
               <div className="flex gap-3 mt-5">
                 <button onClick={() => setShowBackfillConfirm(false)} data-testid="backfill-confirm-cancel"
-                  className="flex-1 border border-gray-200 text-gray-600 hover:bg-gray-50 py-2.5 rounded-xl text-sm font-medium transition-colors">
+                  className="flex-1 border border-gray-200 text-gray-600 hover:bg-gray-50 py-2.5 rounded-md text-sm font-medium transition-colors">
                   Cancel
                 </button>
                 <button onClick={handleBackfillPortal} data-testid="backfill-confirm-confirm"
-                  className="flex-1 bg-teal-600 hover:bg-teal-700 text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
+                  className="flex-1 bg-teal-600 hover:bg-teal-700 text-white py-2.5 rounded-md text-sm font-medium transition-colors">
                   Activate
                 </button>
               </div>
@@ -732,13 +800,13 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
       )}
 
       {mode === 'csv' ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className="bg-white rounded-md border border-gray-200 p-6">
           <div className="mb-3">
             <p className="text-sm font-medium text-gray-700 mb-1">CSV Format <span className="text-xs font-normal text-amber-600">(roll_no = class roll number, unique per grade+section)</span></p>
             <code className="block bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-600 font-mono">{CSV_HEADER}</code>
           </div>
           <div className="mb-3">
-            <p className="text-xs text-gray-400 mb-1">Example (email columns optional):</p>
+            <p className="text-xs text-muted-foreground mb-1">Example (email columns optional):</p>
             <code className="block bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-500 font-mono whitespace-pre">{CSV_EXAMPLE}</code>
           </div>
           <textarea
@@ -746,11 +814,11 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
             rows={8} placeholder="Paste CSV data here..."
             onChange={e => { if (e.target.value.trim()) { parseText(e.target.value); e.target.value = '' } }}
           />
-          <p className="text-xs text-gray-400 mt-2">Paste triggers auto-parse — or use &quot;Import CSV&quot; button above</p>
+          <p className="text-xs text-muted-foreground mt-2">Paste triggers auto-parse — or use &quot;Import CSV&quot; button above</p>
         </div>
       ) : (
         <>
-          <div className="bg-green-50 border border-green-100 rounded-xl p-4 mb-4 flex items-end gap-3 flex-wrap">
+          <div className="bg-green-50 border border-green-100 rounded-md p-4 mb-4 flex items-end gap-3 flex-wrap">
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Grade filter</label>
               <input value={filterGrade} onChange={e => setFilterGrade(e.target.value)}
@@ -767,7 +835,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
             </button>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-xs" data-testid="onboarding-table">
                 <thead className="bg-gray-50 border-b border-gray-200">
@@ -776,12 +844,12 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
                     <th className="text-left px-3 py-2.5 font-medium text-amber-700 min-w-[80px] bg-amber-50">Roll No <span className="text-red-400">*</span></th>
                     <th className="text-left px-3 py-2.5 font-medium text-gray-500 min-w-[110px]">Last Name <span className="text-red-400">*</span></th>
                     <th className="text-left px-3 py-2.5 font-medium text-gray-500 min-w-[110px]">First Name <span className="text-red-400">*</span></th>
-                    <th className="text-left px-3 py-2.5 font-medium text-gray-500 min-w-[140px]">Student Email <span className="text-gray-400 font-normal text-[10px]">(optional)</span></th>
+                    <th className="text-left px-3 py-2.5 font-medium text-gray-500 min-w-[140px]">Student Email <span className="text-muted-foreground font-normal text-xs">(optional)</span></th>
                     <th className="text-left px-3 py-2.5 font-medium text-gray-500 w-16">Grade <span className="text-red-400">*</span></th>
-                    <th className="text-left px-3 py-2.5 font-medium text-gray-500 w-16">Section</th>
+                    <th className="text-left px-3 py-2.5 font-medium text-gray-500 w-16">Section <span className="text-red-400">*</span></th>
                     <th className="text-left px-3 py-2.5 font-medium text-gray-500 min-w-[120px]">Parent Name <span className="text-red-400">*</span></th>
                     <th className="text-left px-3 py-2.5 font-medium text-gray-700 min-w-[110px] bg-blue-50">Parent Phone <span className="text-red-400">*</span></th>
-                    <th className="text-left px-3 py-2.5 font-medium text-gray-500 min-w-[150px]">Parent Email <span className="text-gray-400 font-normal text-[10px]">(optional)</span></th>
+                    <th className="text-left px-3 py-2.5 font-medium text-gray-500 min-w-[150px]">Parent Email <span className="text-muted-foreground font-normal text-xs">(optional)</span></th>
                     <th className="text-left px-3 py-2.5 font-medium text-gray-500 min-w-[100px]">Student Phone</th>
                     <th className="px-3 py-2.5 w-8"></th>
                   </tr>
@@ -789,29 +857,31 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
                 <tbody className="divide-y divide-gray-100">
                   {rows.map((row, i) => (
                     <tr key={i} className="hover:bg-gray-50">
-                      <td className="px-3 py-2 text-gray-400">{i + 1}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{i + 1}</td>
                       <td className="px-3 py-2 bg-amber-50/50 align-top">
                         <input
                           className={`${inputCls} ${rowDupWarnings[i] ? 'border-red-400 ring-1 ring-red-300' : !row.school_roll_number.trim() ? 'border-amber-300' : ''}`}
                           placeholder="1" type="number" min="1" value={row.school_roll_number}
+                          aria-label={`Row ${i + 1} roll number`}
                           aria-invalid={!!rowDupWarnings[i]}
                           data-testid={`roll-input-${i}`}
                           onChange={e => updateRow(i, 'school_roll_number', e.target.value)} />
                         {rowDupWarnings[i] && (
-                          <p data-testid={`roll-dup-warning-${i}`} className="mt-1 text-[10px] leading-tight text-red-600">
+                          <p data-testid={`roll-dup-warning-${i}`} className="mt-1 text-xs leading-tight text-red-600">
                             {rowDupWarnings[i]}
                           </p>
                         )}
                       </td>
-                      <td className="px-3 py-2"><input className={inputCls} placeholder="Last name" value={row.last_name} onChange={e => updateRow(i, 'last_name', e.target.value)} /></td>
-                      <td className="px-3 py-2"><input className={inputCls} placeholder="First name" value={row.first_name} onChange={e => updateRow(i, 'first_name', e.target.value)} /></td>
-                      <td className="px-3 py-2"><input className={inputCls} placeholder="Email (optional)" type="email" value={row.email} onChange={e => updateRow(i, 'email', e.target.value)} /></td>
-                      <td className="px-3 py-2"><input className={inputCls} placeholder="10" value={row.grade} onChange={e => updateRow(i, 'grade', e.target.value)} /></td>
-                      <td className="px-3 py-2"><input className={inputCls} placeholder="A" value={row.section} onChange={e => updateRow(i, 'section', e.target.value)} /></td>
-                      <td className="px-3 py-2"><input className={inputCls} placeholder="Parent name" value={row.parent_name} onChange={e => updateRow(i, 'parent_name', e.target.value)} /></td>
+                      <td className="px-3 py-2"><input aria-label={`Row ${i + 1} last name`} className={inputCls} placeholder="Last name" value={row.last_name} onChange={e => updateRow(i, 'last_name', e.target.value)} /></td>
+                      <td className="px-3 py-2"><input aria-label={`Row ${i + 1} first name`} className={inputCls} placeholder="First name" value={row.first_name} onChange={e => updateRow(i, 'first_name', e.target.value)} /></td>
+                      <td className="px-3 py-2"><input aria-label={`Row ${i + 1} student email`} className={inputCls} placeholder="Email (optional)" type="email" value={row.email} onChange={e => updateRow(i, 'email', e.target.value)} /></td>
+                      <td className="px-3 py-2"><input aria-label={`Row ${i + 1} grade`} className={inputCls} placeholder="10" value={row.grade} onChange={e => updateRow(i, 'grade', e.target.value)} /></td>
+                      <td className="px-3 py-2"><input aria-label={`Row ${i + 1} section`} className={inputCls} placeholder="A" value={row.section} onChange={e => updateRow(i, 'section', e.target.value)} /></td>
+                      <td className="px-3 py-2"><input aria-label={`Row ${i + 1} parent name`} className={inputCls} placeholder="Parent name" value={row.parent_name} onChange={e => updateRow(i, 'parent_name', e.target.value)} /></td>
                       <td className="px-3 py-2 bg-blue-50/40">
                         <input
                           type="tel" inputMode="numeric" autoComplete="off"
+                          aria-label={`Row ${i + 1} parent phone`}
                           data-testid={`student-row-${i}-parent-phone`}
                           title={INDIAN_MOBILE_ERROR}
                           aria-invalid={!!row.parent_phone.trim() && !normalizeIndianMobile(row.parent_phone)}
@@ -819,10 +889,10 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
                           placeholder="10-digit mobile *" value={row.parent_phone}
                           onChange={e => updateRow(i, 'parent_phone', sanitizeMobileTyping(e.target.value))} />
                       </td>
-                      <td className="px-3 py-2"><input className={inputCls} placeholder="parent@email.com (optional)" type="email" value={row.parent_email} onChange={e => updateRow(i, 'parent_email', e.target.value)} /></td>
-                      <td className="px-3 py-2"><input className={inputCls} placeholder="Phone" value={row.phone} onChange={e => updateRow(i, 'phone', e.target.value)} /></td>
+                      <td className="px-3 py-2"><input aria-label={`Row ${i + 1} parent email`} className={inputCls} placeholder="parent@email.com (optional)" type="email" value={row.parent_email} onChange={e => updateRow(i, 'parent_email', e.target.value)} /></td>
+                      <td className="px-3 py-2"><input aria-label={`Row ${i + 1} student phone`} className={inputCls} placeholder="Phone" value={row.phone} onChange={e => updateRow(i, 'phone', e.target.value)} /></td>
                       <td className="px-3 py-2">
-                        <button onClick={() => removeRow(i)} className="text-red-400 hover:text-red-600 text-base leading-none">×</button>
+                        <button aria-label={`Remove row ${i + 1}`} onClick={() => removeRow(i)} className="text-red-400 hover:text-red-600 text-base leading-none">×</button>
                       </td>
                     </tr>
                   ))}
@@ -831,22 +901,16 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
             </div>
             <div className="px-4 py-2 bg-blue-50/30 border-t border-blue-100 flex items-center gap-4">
               <p className="text-xs text-blue-600 font-medium">Parent Phone (blue) is required for credential delivery</p>
-              <p className="text-xs text-gray-400">Student/Parent Email optional — credentials sent by email if provided, else share manually</p>
+              <p className="text-xs text-muted-foreground">Student/Parent Email optional — credentials sent by email if provided, else share manually</p>
               <p className="text-xs text-amber-600">Roll No unique within Grade + Section</p>
             </div>
-            {error && (
-              <div className="px-4 py-2 bg-red-50 border-t border-red-200 text-red-700 text-xs flex items-start justify-between gap-3">
-                <span>{error}</span>
-                <button onClick={() => setError('')} className="text-red-400 hover:text-red-600 shrink-0">✕</button>
-              </div>
-            )}
             <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between bg-gray-50">
               <button onClick={addRow} className="text-sm text-green-600 hover:text-green-800 font-medium">+ Add Row</button>
               <div className="flex items-center gap-3">
                 {hasRowDupes && (
                   <span className="text-xs text-red-600 font-medium">Fix duplicate roll numbers before enrolling</span>
                 )}
-                <span className="text-xs text-gray-400">{rows.filter(r => r.last_name.trim() || r.first_name.trim()).length} of {rows.length} rows ready</span>
+                <span className="text-xs text-muted-foreground">{rows.filter(r => r.last_name.trim() || r.first_name.trim()).length} of {rows.length} rows ready</span>
                 <button onClick={handleSubmit} disabled={submitting || checking || hasRowDupes || rows.every(r => !r.last_name.trim() && !r.first_name.trim())}
                   data-testid="enroll-students-btn"
                   className="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
@@ -860,7 +924,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
 
       {(submitting || checking) && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl px-10 py-8 flex flex-col items-center gap-5 min-w-[280px]">
+          <div className="bg-white rounded-lg shadow-2xl px-10 py-8 flex flex-col items-center gap-5 min-w-[280px]">
             <svg className="w-10 h-10 animate-spin text-green-600" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
@@ -874,7 +938,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
                 <div className="h-2 rounded-full bg-green-500 animate-pulse w-3/4" />
               </div>
             )}
-            <p className="text-xs text-gray-400">Do not close or refresh this page</p>
+            <p className="text-xs text-muted-foreground">Do not close or refresh this page</p>
           </div>
         </div>
       )}

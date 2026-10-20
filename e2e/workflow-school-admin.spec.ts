@@ -232,32 +232,18 @@ test.describe.serial('School Admin Workflow', () => {
       await page.waitForTimeout(1000)
       await expect(page.getByText(/attendance|present|absent|class/i).first()).toBeVisible({ timeout: 5000 })
 
-      // ── Day view (default): today's snapshot + class cards ──
-      await expect(page.getByTestId('attendance-tab-daily')).toBeVisible()
-      await expect(page.getByTestId('attendance-day-stats')).toBeVisible()
+      // ── Overview dashboard (default): KPIs, trend, classes, students needing attention ──
+      await expect(page.getByTestId('attendance-tab-overview')).toBeVisible()
+      await expect(page.getByTestId('att-kpi-school-pct')).toBeVisible({ timeout: 15000 })
+      await expect(page.getByTestId('att-classes-card')).toBeVisible()
+      await page.getByTestId('att-range-year').click()
+      await expect(page.getByTestId('att-kpi-school-pct')).toBeVisible()
+      await page.getByTestId('att-range-week').click()
+      await expect(page.getByTestId('att-kpi-school-pct')).toBeVisible()
 
-      // ── Month view: month picker, heatmap, class-wise table ──
-      await page.getByTestId('attendance-tab-month').click()
-      await expect(page.getByTestId('attendance-month-input')).toBeVisible()
-      await expect(page.getByTestId('attendance-month-view')).toBeVisible({ timeout: 10000 })
-      await expect(page.getByTestId('attendance-month-heatmap')).toBeVisible()
-      await expect(page.getByTestId('attendance-month-class-table')).toBeVisible()
-      // Sorting toggles the direction label
-      const monthSortBtn = page.getByTestId('attendance-month-class-table-sort')
-      const initialLabel = await monthSortBtn.textContent()
-      await monthSortBtn.click()
-      await expect(monthSortBtn).not.toHaveText(initialLabel || '')
-
-      // ── Year view: year selector, trend chart, class-wise table ──
-      await page.getByTestId('attendance-tab-year').click()
-      await expect(page.getByTestId('attendance-year-select')).toBeVisible()
-      await expect(page.getByTestId('attendance-year-view')).toBeVisible({ timeout: 10000 })
-      await expect(page.getByTestId('attendance-year-trend-chart')).toBeVisible()
-      await expect(page.getByTestId('attendance-year-class-table')).toBeVisible()
-
-      // ── Insights (rolling analytics) view still reachable ──
-      await page.getByTestId('attendance-tab-analytics').click()
-      await expect(page.getByTestId('attendance-insights-range-30')).toBeVisible()
+      // ── Day register: today's snapshot + class cards ──
+      await page.getByTestId('attendance-tab-daily').click()
+      await expect(page.getByTestId('attendance-day-stats').or(page.getByTestId('attendance-holiday-banner'))).toBeVisible()
 
       // ── Back to Day view, drill into a class card if one is present ──
       await page.getByTestId('attendance-tab-daily').click()
@@ -270,29 +256,4 @@ test.describe.serial('School Admin Workflow', () => {
     }
   })
 
-  test.skip('8. School Admin — view Timetable section', async ({ page }) => {
-    await page.goto('/login?role=school')
-    await page.getByPlaceholder('you@school.com').fill(adminEmail)
-    await page.getByPlaceholder('Enter your password').fill(schoolPass)
-    await page.getByTestId('auth-submit-btn').click()
-    await page.waitForURL(/\/school-admin|\/profile-setup/, { timeout: 10000 })
-    if (page.url().includes('profile-setup')) {
-      await expect(page.getByText('Step 1 of 2')).toBeVisible({ timeout: 5000 })
-      await page.getByPlaceholder('Your full name').fill('Test Admin')
-      await page.getByPlaceholder('+91 98765 43210').fill('9876500100')
-      await page.getByPlaceholder('e.g., Principal, School Admin').fill('Principal')
-      await page.getByRole('button', { name: 'Next →' }).click()
-      await expect(page.getByText('Step 2 of 2')).toBeVisible({ timeout: 5000 })
-      await page.getByRole('button', { name: 'Complete Setup →' }).click()
-      await page.waitForURL(/\/school-admin/, { timeout: 15000 })
-    }
-
-    // Navigate to Timetable
-    const ttBtn = page.getByRole('button', { name: /timetable/i }).first()
-    if (await ttBtn.isVisible()) {
-      await ttBtn.click()
-      await page.waitForTimeout(1000)
-      await expect(page.getByText(/timetable|schedule|period/i).first()).toBeVisible({ timeout: 5000 })
-    }
-  })
 })

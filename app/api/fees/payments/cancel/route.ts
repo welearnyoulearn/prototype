@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { ledgerStatusSql } from '@/lib/feeLedgerStatus'
+import { todayIST } from '@/lib/istDate'
 import pool, { ensureDB } from '@/lib/db'
 import { requireFeeAccess } from '@/lib/auth'
 import { withWatchline } from '@/lib/logger'
+import { lockYearClose, isYearClosed } from '@/lib/feeRollover'
 
 // POST /api/fees/payments/cancel
 // Cancel (reverse) a completed payment, OR correct it (cancel + re-record with new values).
@@ -32,33 +35,51 @@ async function handlePOST(req: NextRequest) {
         [payment_id]
       )
       if (!pmtPreview) return NextResponse.json({ error: 'Payment not found' }, { status: 404 })
-      // Verify the caller owns this payment's school (school-admin only)
-      const access = await requireFeeAccess(pmtPreview.school_id)
+      // Verify the caller owns this payment's school (school-admin only). Pass
+      // `client` — this handler already holds it via pool.connect() above; on a
+      // max:1 pool, requireFeeAccess's session check with the default `pool`
+      // would deadlock waiting for a second connection.
+      const access = await requireFeeAccess(pmtPreview.school_id, client)
       if (!access) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
       const done_by = access.actor
 
-      // Block if the academic year is closed — fee_year_close is guaranteed to exist
-      // (see lib/db.ts), so a query error here is a real failure, not a missing table;
-      // let it propagate to the outer catch rather than silently failing this guard open.
-      const { rows: [locked] } = await client.query(
-        `SELECT 1 FROM fee_year_close WHERE school_id = $1 AND academic_year = $2 AND is_reopened = FALSE LIMIT 1`,
-        [pmtPreview.school_id, pmtPreview.academic_year]
-      )
+      // Fast preliminary rejection (not authoritative — see the re-check below,
+      // which is the one that actually closes the race). fee_year_close is
+      // guaranteed to exist (see lib/db.ts), so a query error here is a real
+      // failure, not a missing table; let it propagate to the outer catch
+      // rather than silently failing this guard open.
+      const locked = await isYearClosed(client, pmtPreview.school_id, pmtPreview.academic_year)
       if (locked) {
         return NextResponse.json({ error: 'This academic year is closed. Reopen it to cancel/correct payments.' }, { status: 409 })
       }
 
       await client.query('BEGIN')
 
+      // Serialize against year-end apply/close/reopen for this exact
+      // (school_id, academic_year) — the SAME advisory lock those actions take
+      // (lib/feeRollover.ts). This is what actually closes the race with an
+      // explicit `action: 'close'`: close doesn't touch/lock any ledger row (it
+      // only writes an aggregate into fee_year_close), so the row lock below
+      // alone would serialize this against year-end APPLY (which does lock the
+      // same ledger row) but not against a plain CLOSE. Taking this lock first
+      // — same order year-end itself uses — makes whichever request (this
+      // cancellation, or a close/apply/reopen) gets there first finish before
+      // the other proceeds, instead of both reading a "not closed" state that
+      // one of them is about to invalidate.
+      await lockYearClose(client, pmtPreview.school_id, pmtPreview.academic_year)
+
       // Re-fetch WITH a row lock now that we're inside the transaction, so two
       // concurrent cancel/correct requests for the same payment can't both pass
-      // the "already cancelled" check and both reverse the ledger.
+      // the "already cancelled" check and both reverse the ledger. Locking `l`
+      // (the student_fee_ledger row) too — not just `fp` — additionally closes
+      // the race against year-end APPLY specifically, which locks this same
+      // ledger row (FOR UPDATE OF l) while closing out the year.
       const { rows: [pmt] } = await client.query(
         `SELECT fp.*, l.academic_year, l.amount_due, l.amount_paid AS ledger_paid
          FROM fee_payments fp
          JOIN student_fee_ledger l ON l.id = fp.ledger_id
          WHERE fp.id = $1
-         FOR UPDATE OF fp`,
+         FOR UPDATE OF fp, l`,
         [payment_id]
       )
       if (!pmt) {
@@ -68,6 +89,18 @@ async function handlePOST(req: NextRequest) {
       if (pmt.payment_status === 'cancelled') {
         await client.query('ROLLBACK')
         return NextResponse.json({ error: 'Payment already cancelled' }, { status: 409 })
+      }
+
+      // Authoritative re-check, now that the ledger row lock above is held. If
+      // year-end closed this bill's year while this transaction was blocked
+      // waiting for that lock, this SELECT (a fresh read, now that the lock is
+      // ours) sees it — the earlier pre-BEGIN check above could be stale by
+      // exactly this race, since it ran before either transaction touched the
+      // ledger row and gave no ordering guarantee against a concurrent year-end.
+      const lockedNow = await isYearClosed(client, pmtPreview.school_id, pmt.academic_year)
+      if (lockedNow) {
+        await client.query('ROLLBACK')
+        return NextResponse.json({ error: 'This academic year was closed by a year-end run while this request was in progress. Reopen it to cancel/correct payments.' }, { status: 409 })
       }
 
       const wasCompleted = pmt.payment_status === 'completed'
@@ -86,12 +119,7 @@ async function handlePOST(req: NextRequest) {
         await client.query(
           `UPDATE student_fee_ledger
            SET amount_paid = GREATEST(0, amount_paid - $1),
-               status = CASE
-                 WHEN COALESCE(waiver_amount,0) + GREATEST(0, amount_paid - $1) >= amount_due THEN 'waived'
-                 WHEN GREATEST(0, amount_paid - $1) > 0 THEN 'partial'
-                 WHEN EXISTS (SELECT 1 FROM academic_years ay WHERE ay.school_id = student_fee_ledger.school_id AND ay.label = student_fee_ledger.academic_year AND ay.end_date < CURRENT_DATE) THEN 'overdue'
-                 ELSE 'pending'
-               END
+               status = ${ledgerStatusSql({ due: 'amount_due', paid: 'GREATEST(0, amount_paid - $1)', waiver: 'waiver_amount' })}
            WHERE id = $2`,
           [origAmount, pmt.ledger_id]
         )
@@ -107,6 +135,12 @@ async function handlePOST(req: NextRequest) {
         const newMode = body.new_payment_mode || pmt.payment_mode
         const newRef  = body.new_transaction_ref ?? pmt.transaction_ref
         const newDate = body.new_paid_date || pmt.paid_date
+        // Same date rules as payments POST — an unvalidated date either 500s on a bad
+        // string or books a payment into a future day-close.
+        if (body.new_paid_date != null && !(/^d{4}-d{2}-d{2}$/.test(String(body.new_paid_date)) && !isNaN(new Date(body.new_paid_date).getTime()) && body.new_paid_date <= todayIST() && body.new_paid_date >= '2000-01-01')) {
+          await client.query('ROLLBACK')
+          return NextResponse.json({ error: 'new_paid_date must be a valid past date (YYYY-MM-DD)' }, { status: 400 })
+        }
         if (!(newAmount > 0)) {
           await client.query('ROLLBACK')
           return NextResponse.json({ error: 'Corrected amount must be greater than 0' }, { status: 400 })
@@ -138,7 +172,7 @@ async function handlePOST(req: NextRequest) {
 
         const { rows: [seq] } = await client.query(`SELECT nextval('receipt_number_seq') AS n`)
         const schoolCode = String(pmt.school_id).padStart(3, '0')
-        newReceipt = `RCP-${schoolCode}-${new Date().getFullYear()}-${String(seq.n).padStart(6, '0')}`
+        newReceipt = `RCP-${schoolCode}-${new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata", year: "numeric" })}-${String(seq.n).padStart(6, '0')}`
 
         const { rows: [created] } = await client.query(
           `INSERT INTO fee_payments
@@ -147,8 +181,8 @@ async function handlePOST(req: NextRequest) {
            VALUES ($1,$2,$3,$4,$5,'completed',$6,$7,$8,$9,$10)
            RETURNING id`,
           [pmt.school_id, pmt.student_id, pmt.ledger_id, newAmount, newMode,
-           newReceipt, newRef || null, newDate, done_by,
-           `Correction of ${pmt.receipt_number}: ${reason}`]
+           newReceipt, newRef || null, newDate, pmt.collected_by_name || done_by,
+           `Correction of ${pmt.receipt_number} by ${done_by}: ${reason}`]
         )
         newPaymentId = created.id
 
@@ -156,12 +190,7 @@ async function handlePOST(req: NextRequest) {
         await client.query(
           `UPDATE student_fee_ledger
            SET amount_paid = LEAST(amount_due - COALESCE(waiver_amount,0), amount_paid + $1),
-               status = CASE
-                 WHEN COALESCE(waiver_amount,0) + LEAST(amount_due - COALESCE(waiver_amount,0), amount_paid + $1) >= amount_due THEN 'paid'
-                 WHEN LEAST(amount_due - COALESCE(waiver_amount,0), amount_paid + $1) > 0 THEN 'partial'
-                 WHEN EXISTS (SELECT 1 FROM academic_years ay WHERE ay.school_id = student_fee_ledger.school_id AND ay.label = student_fee_ledger.academic_year AND ay.end_date < CURRENT_DATE) THEN 'overdue'
-                 ELSE 'pending'
-               END
+               status = ${ledgerStatusSql({ due: 'amount_due', paid: 'LEAST(amount_due - COALESCE(waiver_amount,0), amount_paid + $1)', waiver: 'waiver_amount' })}
            WHERE id = $2`,
           [newAmount, pmt.ledger_id]
         )

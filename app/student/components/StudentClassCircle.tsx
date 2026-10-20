@@ -1,6 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { Check, ChevronDown, X } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
+import { StudentEmptyState, StudentPageIntro, studentReveal } from './StudentExperience'
+import { Sticker, type Tone } from './stickers'
 
 type Wish = { wisherName: string; message: string; createdAt: string }
 type Post = {
@@ -12,17 +17,24 @@ type Post = {
   wishedByMe: boolean
 }
 
+const CARD_TONES: Tone[] = ['pink', 'yellow', 'blue', 'mint', 'violet']
+const BUBBLE_TONES: Tone[] = ['paper', 'yellow', 'blue', 'mint', 'violet', 'pink']
+
 export default function StudentClassCircle() {
   const [posts, setPosts]     = useState<Post[] | null>(null)
   const [expanded, setExpanded] = useState<number | null>(null)
   const [wishing, setWishing]   = useState<number | null>(null)
   const [error, setError]       = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [justWished, setJustWished] = useState<number | null>(null)
+  const reduceMotion = useReducedMotion()
 
   function load() {
+    setLoadFailed(false)
     fetch('/api/student/class-circle')
       .then(r => r.ok ? r.json() : { posts: [] })
       .then(d => setPosts(d.posts ?? []))
-      .catch(() => setPosts([]))
+      .catch(() => { setPosts([]); setLoadFailed(true) })
   }
 
   useEffect(() => { load() }, [])
@@ -37,6 +49,8 @@ export default function StudentClassCircle() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to send wish')
+      setJustWished(postId)
+      window.setTimeout(() => setJustWished(current => current === postId ? null : current), 1600)
       load()
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to send wish')
@@ -47,92 +61,103 @@ export default function StudentClassCircle() {
 
   if (posts === null) {
     return (
-      <div className="space-y-4 animate-pulse">
-        <div className="h-8 bg-gray-100 rounded-xl w-48" />
-        <div className="h-28 bg-gray-100 rounded-2xl" />
-        <div className="h-28 bg-gray-100 rounded-2xl" />
+      <div className="mx-auto max-w-3xl space-y-5" role="status" aria-live="polite" aria-busy="true">
+        <span className="sr-only">Checking today’s Class Circle…</span>
+        <Skeleton className="h-28 rounded-[22px]" />
+        <Skeleton className="h-40 rounded-[26px]" />
+        <Skeleton className="h-40 rounded-[26px]" />
       </div>
     )
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <h1 className="text-xl font-bold text-gray-900 mb-1">🎈 Class Circle</h1>
-      <p className="text-sm text-gray-500 mb-5">Today's birthdays in your grade</p>
+    <div className="mx-auto max-w-3xl space-y-8">
+      <StudentPageIntro eyebrow="Your class community" title="Class Circle" sticker="party-popper" tone="pink"
+        description="Notice your classmates and send a birthday wish when someone is celebrating."
+        aside={<span className="sb-chip" data-size="lg" data-tone="yellow"><Sticker name="balloon" size="xs" />Today in your grade</span>} />
 
-      {error && (
-        <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex justify-between">
-          <span>{error}</span>
-          <button onClick={() => setError('')} className="text-red-400 hover:text-red-600 ml-4">✕</button>
-        </div>
-      )}
+      <AnimatePresence initial={false}>{error && (
+        <motion.div initial={reduceMotion ? false : { opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="alert" className="sb-alert" data-tone="coral">
+          <span className="flex items-center gap-3"><Sticker name="warning" size="sm" />{error}</span>
+          <button type="button" onClick={() => setError('')} aria-label="Dismiss error" className="sb-icon-btn"><X size={16} aria-hidden="true" /></button>
+        </motion.div>
+      )}</AnimatePresence>
 
       {posts.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center">
-          <div className="text-4xl mb-3">🍫</div>
-          <p className="text-gray-500 font-medium">Oops, no chocolate today!</p>
-          <p className="text-gray-400 text-sm mt-1">No birthdays in your class today — check back tomorrow 🎈</p>
-        </div>
+        loadFailed
+          ? <StudentEmptyState sticker="thinking-face" title="Class Circle is unavailable" description="We couldn’t check today’s class celebrations." action={{ label: 'Try again', onClick: load }} />
+          : <StudentEmptyState sticker="balloon" tone="pink" title="No birthdays in your class today" description="When someone in your grade has a birthday, their card shows up here so you can send a wish." />
       ) : (
-        <div className="space-y-3">
-          {posts.map(post => {
+        <div className="space-y-10 pt-3">
+          {posts.map((post, index) => {
             const isOpen = expanded === post.id
+            const sent = post.wishedByMe || justWished === post.id
+            const tone = CARD_TONES[index % CARD_TONES.length]
             return (
-              <div key={post.id} className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+              <motion.article key={post.id} custom={index} variants={studentReveal} initial={reduceMotion ? false : 'hidden'} animate="visible"
+                className="sb-greeting" data-tone={tone}>
+                <Sticker name="birthday-cake" size="xl" tilt={-10} className="sb-peek -top-9 right-6" />
                 <button
                   onClick={() => setExpanded(isOpen ? null : post.id)}
                   data-testid={`birthday-card-${post.id}`}
-                  className="w-full flex items-center gap-3 px-5 py-4 text-left hover:bg-gray-50 transition-colors"
+                  aria-expanded={isOpen} aria-controls={`birthday-wishes-${post.id}`}
+                  className="sb-greeting-head"
                 >
-                  <span className="text-2xl flex-shrink-0">🎉</span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900">
-                      It&apos;s {post.personName}&apos;s birthday today!
-                    </p>
-                    <p className="text-xs text-gray-400 mt-0.5">
-                      {post.wishes.length} wish{post.wishes.length !== 1 ? 'es' : ''}
-                    </p>
-                  </div>
-                  <span className={`text-gray-300 transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`}>▾</span>
+                  <span className="sb-avatar h-14 w-14 text-2xl" data-tone="paper" aria-hidden="true">{post.personName.charAt(0).toUpperCase()}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="sb-hand block">{post.isOwnPost ? 'it’s your big day!' : 'celebrating today'}</span>
+                    <span className="sb-display block truncate text-2xl sm:text-3xl">{post.isOwnPost ? 'Happy birthday to you!' : `${post.personName}’s birthday`}</span>
+                    <span className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="sb-chip" data-tone="paper"><Sticker name="wrapped-gift" size="xs" />{post.wishes.length} wish{post.wishes.length !== 1 ? 'es' : ''}</span>
+                      {sent && !post.isOwnPost && <span className="sb-chip" data-tone="mint"><Check size={13} aria-hidden="true" />Wish sent</span>}
+                    </span>
+                  </span>
+                  <span className="sb-icon-btn" aria-hidden="true"><ChevronDown size={18} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} /></span>
                 </button>
 
                 {isOpen && (
-                  <div className="px-5 pb-5 border-t border-gray-100 pt-4">
+                  <div id={`birthday-wishes-${post.id}`} className="space-y-5 border-t-[2.5px] border-[#1b1611] bg-[#fffdf7] px-5 pb-6 pt-5 rounded-b-[24px]">
                     {!post.isOwnPost && (
-                      <button
-                        onClick={() => sendWish(post.id)}
-                        disabled={post.wishedByMe || wishing === post.id}
-                        data-testid={`wish-btn-${post.id}`}
-                        className="w-full sm:w-auto bg-gradient-to-r from-indigo-500 to-purple-600 text-white text-sm font-medium px-5 py-2.5 rounded-xl transition-all disabled:opacity-50 mb-4"
-                      >
-                        {post.wishedByMe ? '✓ You wished them!' : wishing === post.id ? 'Sending…' : 'Send Wish 🎉'}
-                      </button>
+                      <div className="relative inline-flex">
+                        <button
+                          onClick={() => sendWish(post.id)}
+                          disabled={sent || wishing === post.id}
+                          data-testid={`wish-btn-${post.id}`}
+                          className="sb-btn w-full sm:w-auto"
+                          data-tone={sent ? 'mint' : 'yellow'}
+                        >
+                          {sent
+                            ? <><Check size={16} aria-hidden="true" />Wish sent!</>
+                            : wishing === post.id
+                              ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-[#1b1611]/30 border-t-[#1b1611] motion-reduce:animate-none" aria-hidden="true" />Sending your wish…</>
+                              : <><Sticker name="balloon" size="xs" />Send {post.personName.split(' ')[0]} a birthday wish</>}
+                        </button>
+                        <AnimatePresence>{justWished === post.id && !reduceMotion && (
+                          <motion.span className="pointer-events-none absolute -right-6 -top-8" initial={{ opacity: 0, scale: .4, rotate: -30 }} animate={{ opacity: 1, scale: 1.1, rotate: 8 }} exit={{ opacity: 0, scale: .6 }} transition={{ duration: .35 }}>
+                            <Sticker name="confetti-ball" size="lg" />
+                          </motion.span>
+                        )}</AnimatePresence>
+                      </div>
                     )}
 
-                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+                    <p className="text-xs font-extrabold uppercase tracking-[.1em] text-[#6b604f]">
                       {post.wishes.length === 0 ? 'No wishes yet' : `Wished by ${post.wishes.length}`}
                     </p>
                     {post.wishes.length === 0 ? (
-                      <p className="text-sm text-gray-400">Be the first to wish {post.personName}!</p>
+                      <p className="sb-hand">Be the first to wish {post.personName.split(' ')[0]}!</p>
                     ) : (
-                      <div className="space-y-2">
+                      <div className="sb-bubbles">
                         {post.wishes.map((w, i) => (
-                          <div key={i} className="flex items-center gap-2 bg-gray-50 rounded-xl px-3 py-2">
-                            <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold flex-shrink-0">
-                              {w.wisherName.charAt(0).toUpperCase()}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-sm text-gray-800 truncate">
-                                <span className="font-medium">{w.wisherName}</span> · {w.message}
-                              </p>
-                            </div>
+                          <div key={i} className="sb-bubble" data-tone={BUBBLE_TONES[i % BUBBLE_TONES.length]}>
+                            <p className="text-xs font-extrabold">{w.wisherName}</p>
+                            <p className="mt-0.5 text-sm font-medium">{w.message}</p>
                           </div>
                         ))}
                       </div>
                     )}
                   </div>
                 )}
-              </div>
+              </motion.article>
             )
           })}
         </div>

@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
-import pool from '@/lib/db'
-import { generateResetToken } from '@/lib/auth'
+import pool, { ensureDB } from '@/lib/db'
 import { sendPasswordResetEmail } from '@/lib/email'
+import { issueResetToken } from '@/lib/passwordReset'
+import { checkAuthRateLimit, RECOVERY_LIMIT } from '@/lib/authRateLimit'
 
 export async function POST(req: NextRequest) {
   try {
+    await ensureDB()
     // Email-link reset only. Phone-based resets go through the WhatsApp one-time code
     // flow (/api/parent/auth/otp/*), so this route no longer matches on phone.
     const body = await req.json()
     const identifier = typeof body.identifier === 'string' ? body.identifier.trim() : (typeof body.email === 'string' ? body.email.trim() : '')
     if (!identifier) return NextResponse.json({ success: true })
+    if (!await checkAuthRateLimit(req, 'parent-recovery', identifier, RECOVERY_LIMIT)) return NextResponse.json({ success: true })
 
     const result = await pool.query(
       `SELECT id, school_id, name, email FROM parents
@@ -26,16 +29,11 @@ export async function POST(req: NextRequest) {
     const resetUrl = (token: string) => `${process.env.APP_URL || 'http://localhost:3000'}/parent/reset-password?token=${token}`
 
     for (const parent of parents) {
-      const token = generateResetToken()
-      const expiresAt = new Date(Date.now() + 60 * 60 * 1000)
-      await pool.query(
-        `INSERT INTO password_reset_tokens (token, expires_at, role, reference_id) VALUES ($1, $2, 'parent', $3)`,
-        [token, expiresAt, parent.id]
-      )
+      const token = await issueResetToken('parent', parent.id)
       const url = resetUrl(token)
       const name = parent.name || identifier
       if (parent.email) {
-        sendPasswordResetEmail({ to: parent.email, name, resetUrl: url, role: 'parent' }).catch(console.error)
+        sendPasswordResetEmail({ to: parent.email, name, resetUrl: url, role: 'parent', schoolId: parent.school_id }).catch(console.error)
       }
     }
 

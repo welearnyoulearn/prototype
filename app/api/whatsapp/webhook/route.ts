@@ -1,76 +1,76 @@
-import { NextRequest, NextResponse } from 'next/server'
 import { createHmac, timingSafeEqual } from 'crypto'
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import pool from '@/lib/db'
 
-// Meta WhatsApp Cloud API webhook: delivery receipts (sent / delivered / read / failed)
-// for messages we sent. Configure it in the Meta app (WhatsApp → Configuration) with
-// this URL, WHATSAPP_VERIFY_TOKEN as the verify token, and subscribe to "messages".
-// See docs/WHATSAPP-SETUP.md.
+// Meta WhatsApp delivery-status webhook. Public route; auth = verify token (GET)
+// and HMAC signature (POST). Usage is counted at send time, never here.
 
-// GET — one-time handshake when the webhook is saved in the Meta dashboard.
-export async function GET(req: NextRequest) {
+export async function GET(request: NextRequest) {
+  const q = request.nextUrl.searchParams
   const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN
-  const p = req.nextUrl.searchParams
-  if (verifyToken && p.get('hub.mode') === 'subscribe' && p.get('hub.verify_token') === verifyToken) {
-    return new NextResponse(p.get('hub.challenge') ?? '', { status: 200 })
+  if (verifyToken && q.get('hub.mode') === 'subscribe' && q.get('hub.verify_token') === verifyToken) {
+    return new NextResponse(q.get('hub.challenge') ?? '', { status: 200, headers: { 'Content-Type': 'text/plain' } })
   }
   return new NextResponse('Forbidden', { status: 403 })
 }
 
-function signatureValid(rawBody: string, header: string | null, secret: string): boolean {
-  if (!header?.startsWith('sha256=')) return false
-  const expected = Buffer.from(createHmac('sha256', secret).update(rawBody).digest('hex'), 'hex')
-  const actual = Buffer.from(header.slice('sha256='.length), 'hex')
-  return actual.length === expected.length && timingSafeEqual(actual, expected)
+function signatureValid(raw: string, header: string | null, secret: string): boolean {
+  if (!header) return false
+  const expected = Buffer.from('sha256=' + createHmac('sha256', secret).update(raw).digest('hex'))
+  const given = Buffer.from(header)
+  return given.length === expected.length && timingSafeEqual(given, expected)
 }
 
-type StatusEvent = {
-  id?: string
-  status?: string
-  timestamp?: string
-  errors?: { title?: string; message?: string; code?: number }[]
-}
-type WebhookBody = {
-  entry?: { changes?: { value?: { statuses?: StatusEvent[] } }[] }[]
-}
+const statusSchema = z.object({
+  id: z.string().min(1),
+  status: z.string(),
+  timestamp: z.string().regex(/^\d+$/),
+  errors: z.array(z.object({ title: z.string().optional() })).optional(),
+})
 
-const KNOWN_STATUSES = new Set(['sent', 'delivered', 'read', 'failed'])
+const payloadSchema = z.object({
+  entry: z.array(z.object({
+    changes: z.array(z.object({
+      value: z.object({ statuses: z.array(statusSchema).optional() }),
+    })).default([]),
+  })).default([]),
+})
 
-// POST — delivery receipts. Only requests signed with the app secret are trusted.
-export async function POST(req: NextRequest) {
+export async function POST(request: NextRequest) {
   const secret = process.env.WHATSAPP_APP_SECRET
-  if (!secret) return new NextResponse('Webhook not configured', { status: 503 })
-
-  const raw = await req.text()
-  if (!signatureValid(raw, req.headers.get('x-hub-signature-256'), secret)) {
-    return new NextResponse('Invalid signature', { status: 401 })
+  const raw = await request.text()
+  if (!secret || !signatureValid(raw, request.headers.get('x-hub-signature-256'), secret)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
+  let json: unknown
+  try { json = JSON.parse(raw) } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
+  const parsed = payloadSchema.safeParse(json)
+  if (!parsed.success) return NextResponse.json({ error: 'Invalid payload' }, { status: 400 })
+
+  const statuses = parsed.data.entry.flatMap(e => e.changes.flatMap(c => c.value.statuses ?? []))
   try {
-    const body = JSON.parse(raw) as WebhookBody
-    for (const entry of body.entry ?? []) {
-      for (const change of entry.changes ?? []) {
-        for (const s of change.value?.statuses ?? []) {
-          if (!s.id || !s.status || !KNOWN_STATUSES.has(s.status)) continue
-          const at = s.timestamp ? new Date(Number(s.timestamp) * 1000) : new Date()
-          const reason = s.errors?.[0] ? (s.errors[0].title || s.errors[0].message || `code ${s.errors[0].code}`) : null
-          await pool.query(
-            `UPDATE whatsapp_messages SET
-               status = $2::text,
-               delivered_at = CASE WHEN $2::text = 'delivered' THEN $3::timestamptz ELSE delivered_at END,
-               read_at      = CASE WHEN $2::text = 'read'      THEN $3::timestamptz ELSE read_at END,
-               failure_reason = CASE WHEN $2::text = 'failed' THEN $4::text ELSE failure_reason END
-             WHERE provider_message_id = $1::text
-               AND NOT (status = 'read' AND $2::text IN ('sent', 'delivered'))
-               AND NOT (status = 'delivered' AND $2::text = 'sent')`,
-            [s.id, s.status, at, reason]
-          )
-        }
+    for (const s of statuses) {
+      const at = new Date(Number(s.timestamp) * 1000)
+      // Only move forward: sent → delivered → read; failed may replace sent.
+      if (s.status === 'delivered') {
+        await pool.query(
+          `UPDATE whatsapp_messages SET status='delivered', delivered_at=$2
+            WHERE provider_message_id=$1 AND status='sent'`, [s.id, at])
+      } else if (s.status === 'read') {
+        await pool.query(
+          `UPDATE whatsapp_messages SET status='read', read_at=$2, delivered_at=COALESCE(delivered_at,$2)
+            WHERE provider_message_id=$1 AND status IN ('sent','delivered')`, [s.id, at])
+      } else if (s.status === 'failed') {
+        await pool.query(
+          `UPDATE whatsapp_messages SET status='failed', failure_reason=$2
+            WHERE provider_message_id=$1 AND status='sent'`,
+          [s.id, (s.errors?.[0]?.title ?? 'failed').slice(0, 500)])
       }
     }
   } catch (err) {
-    // Always 200 once the signature is valid — Meta retries aggressively on errors.
-    console.error('[whatsapp/webhook]', err)
+    console.error('[whatsapp-webhook] status update failed:', err instanceof Error ? err.message : err)
   }
   return NextResponse.json({ ok: true })
 }

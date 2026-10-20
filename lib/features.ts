@@ -20,11 +20,6 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
 
   // ── Scheduling ───────────────────────────────────────────────────────────────
   { key: 'attendance',         label: 'Attendance Tracking',             category: 'Scheduling', portals: ['school-admin', 'student', 'parent', 'teacher'] },
-  // Standalone, independently-sellable main feature (own tier row, and
-  // per-school overridable the same as any other feature). Class Management
-  // reads schoolHasFeature('timetable') directly and shows/hides its whole
-  // Timetable tab and generation/editing UI based on it — see ClassManagement.tsx.
-  { key: 'timetable',          label: 'Timetable Management',            category: 'Scheduling', portals: ['school-admin', 'student', 'parent', 'teacher'] },
   { key: 'curriculum',         label: 'Syllabus Customizer',             category: 'Scheduling', portals: ['school-admin', 'student', 'parent', 'teacher'] },
   // Combined switch for the entire exam/marks feature — school admin's
   // create-and-release screen, teacher's marks entry/review, and the
@@ -36,15 +31,10 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   { key: 'exam-marks',         label: 'Exam Schedule & Marks',           category: 'Scheduling', portals: ['school-admin', 'student', 'parent', 'teacher'] },
 
   // ── Analytics & Intelligence ─────────────────────────────────────────────────
-  { key: 'briefing',           label: 'Daily Briefing',                  category: 'Analytics', portals: ['school-admin'] },
-  { key: 'analysis',           label: 'Student–Teacher Analysis',        category: 'Analytics', portals: ['school-admin'] },
-  { key: 'class-analytics',    label: 'Class Analytics',                 category: 'Analytics', portals: ['school-admin'] },
 
   // ── Communication ────────────────────────────────────────────────────────────
   { key: 'announcements',      label: 'Announcement Board',              category: 'Communication', portals: ['school-admin'] },
   { key: 'feedback-management', label: 'Feedback Management',            category: 'Communication', portals: ['school-admin'] },
-  { key: 'notifications',      label: 'Notification Center',             category: 'Communication', portals: ['school-admin'] },
-  { key: 'parent-engagement',  label: 'Parent Engagement',               category: 'Communication', portals: ['school-admin'] },
 
   // ── Finance ──────────────────────────────────────────────────────────────────
   { key: 'fee-management',     label: 'Fee Management',                  category: 'Finance', portals: ['school-admin', 'parent'] },
@@ -52,19 +42,19 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   { key: 'expenses',           label: 'Expense Tracking',                category: 'Finance', portals: ['school-admin'] },
 
   // ── Administration ───────────────────────────────────────────────────────────
-  { key: 'calendar',           label: 'Academic Calendar',               category: 'Administration', portals: ['school-admin'] },
-  { key: 'leaderboard',        label: 'Student Leaderboard',             category: 'Administration', portals: ['school-admin'] },
-  { key: 'export',             label: 'Export & Reports',                category: 'Administration', portals: ['school-admin'] },
+  // The school admin manages it; teachers, students and parents see it read-only (all governed by this one toggle).
+  { key: 'calendar',           label: 'Academic Calendar',               category: 'Administration', portals: ['school-admin', 'teacher', 'student', 'parent'] },
+  { key: 'export',             label: 'Export Data',                     category: 'Administration', portals: ['school-admin'] },
   { key: 'settings',           label: 'School Settings',                 category: 'Administration', portals: ['school-admin'] },
   { key: 'year-rollover',      label: 'Year Rollover',                   category: 'Administration', portals: ['school-admin'] },
-  { key: 'year-review',        label: 'Year-in-Review Report',           category: 'Administration', portals: ['school-admin'] },
-  { key: 'api-monitoring',   label: 'Watchline (API Monitoring)',       category: 'Administration', portals: ['school-admin'] },
 ]
 
 export const CATEGORY_ORDER = ['Core', 'Scheduling', 'Analytics', 'Finance', 'Communication', 'Administration']
 
 // Features that can be overridden per-school via school_feature_overrides,
 // taking precedence over the tier-level plan_features setting.
+// NOTE: 'api-monitoring' (Watchline) is deliberately NOT in ALL_FEATURES: it is not a plan feature. It is switched on
+// per school only (Platform Admin -> school -> Watchline), stored as an override, and read by the logger.
 export const OVERRIDABLE_FEATURE_KEYS = ['student-portal', 'parent-portal', 'api-monitoring', 'online-payments']
 
 // A portal's nav key doesn't always match the ALL_FEATURES key that gates it
@@ -76,9 +66,9 @@ export const PORTAL_NAV_KEY_ALIASES: Record<string, string> = {
   'syllabus-tracking': 'curriculum',  // school-admin's own alias, pre-existing
   'exam-schedule': 'exam-marks',      // school-admin's nav key for the combined exam/marks feature
   'syllabus': 'curriculum',           // student/parent portals' nav key for the same capability
-  'today': 'timetable',               // parent portal's "Today's Schedule" nav key
   'my-marks': 'exam-marks',           // student portal's results nav key
   'results': 'exam-marks',            // parent portal's results nav key
   'exams': 'exam-marks',              // parent portal's exam-calendar nav key
   'fees': 'fee-management',           // parent portal's fees nav key for the same capability
+  'academic-calendar': 'calendar',    // school-admin's nav key for the Academic Calendar feature
 }

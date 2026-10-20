@@ -1,255 +1,155 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import NoticeCenter from '@/components/announcements/NoticeCenter'
+import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowUpRight } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
+import { GOOD_ATTENDANCE_PCT, LOW_ATTENDANCE_PCT, todayIST } from '@/lib/attendanceRules'
+import { StudentProgressTrack, studentReveal } from './StudentExperience'
+import { Sticker, type StickerName, type Tone } from './stickers'
 
 type Student = {
   id: number; name: string; grade: string; section: string; roll_number: string
-}
-type AnnouncementItem = {
-  id: number; title: string; content: string; announcement_type: string
-  target_audience: string; priority: string; created_by_name: string
-  expires_at: string | null; created_at: string
 }
 type Props = {
   student: Student; classId: number; schoolId: number; onNavigate?: (key: string) => void
   isNavItemVisible?: (key: string) => boolean
 }
 
-/* ── Helpers ────────────────────────────────────────────────── */
+type Quest = { key: string; label: string; description: string; sticker: StickerName; tone: Tone; tilt: number }
+
+const QUESTS: Quest[] = [
+  { key: 'syllabus', label: 'Syllabus', description: 'See what you’re learning in each subject.', sticker: 'graduation-cap', tone: 'blue', tilt: -10 },
+  { key: 'my-marks', label: 'My marks', description: 'Check your released results.', sticker: 'trophy', tone: 'yellow', tilt: 8 },
+  { key: 'library', label: 'Digital library', description: 'Open your textbooks and handbooks.', sticker: 'books', tone: 'violet', tilt: -6 },
+  { key: 'class-circle', label: 'Class circle', description: 'Birthdays and wishes in your class.', sticker: 'party-popper', tone: 'pink', tilt: 10 },
+  { key: 'calendar', label: 'School calendar', description: 'Exams, events and holidays ahead.', sticker: 'spiral-calendar', tone: 'mint', tilt: -8 },
+  { key: 'ai-hub', label: 'AI Hub', description: 'Get a concept explained another way.', sticker: 'robot', tone: 'orange', tilt: 6 },
+]
+
 function getGreeting() {
   const h = new Date().getHours()
-  if (h < 12) return { text: 'Good Morning', emoji: '☀️' }
-  if (h < 17) return { text: 'Good Afternoon', emoji: '👋' }
-  return { text: 'Good Evening', emoji: '🌙' }
+  if (h < 12) return 'Good morning'
+  if (h < 17) return 'Good afternoon'
+  return 'Good evening'
 }
 
-/* ── Engagement Ring (SVG + float) ─────────────────────────── */
-function EngagementRing({ score }: { score: number }) {
-  const r    = 26
-  const circ = 2 * Math.PI * r
-  const fill = (score / 100) * circ
-  return (
-    <div className="flex flex-col items-center gap-1 flex-shrink-0 anim-float">
-      <div className="relative w-[68px] h-[68px] flex items-center justify-center">
-        <svg className="absolute inset-0 -rotate-90" width="68" height="68" viewBox="0 0 68 68">
-          <circle cx="34" cy="34" r={r} strokeWidth="5" fill="none" stroke="rgba(255,255,255,0.2)" />
-          <circle cx="34" cy="34" r={r} strokeWidth="5" fill="none" stroke="white"
-            strokeDasharray={`${fill} ${circ}`} strokeLinecap="round"
-            style={{ transition: 'stroke-dasharray 1.2s cubic-bezier(.4,0,.2,1)' }}
-          />
-        </svg>
-        <div className="text-center">
-          <p className="text-lg font-black text-white leading-none">{score}</p>
-          <p className="text-[8px] text-white/50 font-semibold">/100</p>
-        </div>
-      </div>
-      <p className="text-[9px] text-white/50 font-bold uppercase tracking-wider">Score</p>
-    </div>
-  )
+function attendanceTone(pct: number): Tone {
+  if (pct >= GOOD_ATTENDANCE_PCT) return 'mint'
+  if (pct >= LOW_ATTENDANCE_PCT) return 'yellow'
+  return 'coral'
 }
 
-/* ══════════════════════════════════════════════════════════════
-   MAIN COMPONENT
-══════════════════════════════════════════════════════════════ */
 export default function StudentDashboard({ student, classId, schoolId, onNavigate, isNavItemVisible }: Props) {
-  const [loading,         setLoading]         = useState(true)
-  const [engagementScore, setEngagementScore] = useState<number | null>(null)
-  const [announcements,   setAnnouncements]   = useState<AnnouncementItem[]>([])
-  const [annExpanded,     setAnnExpanded]     = useState<number | null>(null)
+  const [loading,    setLoading]    = useState(true)
+  // undefined = attendance switched off for the school; null = on, but nothing recorded yet this month.
+  const [attendance, setAttendance] = useState<number | null | undefined>(undefined)
+  const reduceMotion = useReducedMotion()
 
   const hasAttendance = isNavItemVisible?.('attendance') ?? true
 
   useEffect(() => {
-    fetch(`/api/announcements?school_id=${schoolId}&audience=students`).then(r => r.json()).catch(() => [])
-      .then((annData) => {
-      setAnnouncements(Array.isArray(annData) ? annData : [])
-
-      // Engagement ring is based on attendance %, so it must never use a
-      // signal the school hasn't enabled — with Attendance off there's
-      // nothing meaningful to show at all.
-      if (!hasAttendance) return
-
-      const now   = new Date()
-      const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-      fetch(`/api/attendance?school_id=${schoolId}&class_id=${classId}&month=${month}`)
-        .then(r => r.json())
-        .then(attData => {
-          const myAtt = Array.isArray(attData)
-            ? attData.filter((a: { student_id: number }) => a.student_id === student.id) : []
-          const byDate = new Map<string, boolean>()
-          myAtt.forEach((a: { date: string; status: string }) => {
-            if (a.status === 'present') byDate.set(a.date, true)
-            else if (!byDate.has(a.date)) byDate.set(a.date, false)
-          })
-          const totalAtt    = byDate.size
-          const presentDays = Array.from(byDate.values()).filter(Boolean).length
-          const attPct  = totalAtt > 0 ? (presentDays / totalAtt) * 100 : 0
-          setEngagementScore(Math.round(attPct))
-        }).catch(() => {})
-    }).finally(() => setLoading(false))
+    if (!hasAttendance) { Promise.resolve().then(() => setLoading(false)); return }
+    // The student's OWN attendance, from the same builder the My Attendance tab and the parent app use.
+    fetch('/api/student/attendance')
+      .then(r => r.json())
+      .then(view => {
+        const pct = view?.month?.summary?.pct
+        setAttendance(typeof pct === 'number' ? pct : null)
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
   }, [student.id, classId, schoolId, hasAttendance])
 
   const firstName = student.name.split(' ')[0]
-  const greeting  = getGreeting()
+  const today = new Date(`${todayIST()}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+  const quests = QUESTS.filter(q => isNavItemVisible?.(q.key) ?? q.key !== 'ai-hub')
 
-  const motiveLine = 'Nothing pending right now. You\'re a legend! ✨'
-
-  /* Loading skeleton */
   if (loading) {
     return (
-      <div className="flex flex-col gap-4">
-        <div className="h-36 rounded-3xl bg-orange-100 animate-pulse" />
-        <div className="grid grid-cols-4 gap-2">
-          {[0,1,2,3].map(i => (
-            <div key={i} className="h-20 rounded-2xl animate-pulse"
-              style={{ background: `hsl(${220 + i * 20}, 60%, 92%)` }} />
-          ))}
-        </div>
-        {[0,1,2].map(i => (
-          <div key={i} className="h-16 rounded-2xl bg-gray-100 animate-pulse"
-            style={{ animationDelay: `${i * 0.1}s` }} />
-        ))}
-        <div className="h-48 rounded-2xl bg-gray-100 animate-pulse" />
+      <div className="space-y-8" role="status" aria-live="polite" aria-busy="true" aria-label="Preparing your student overview">
+        <span className="sr-only">Preparing your learning overview…</span>
+        <Skeleton className="h-72 rounded-[28px]" />
+        <div className="grid gap-5 sm:grid-cols-3">{[1, 2, 3].map(i => <Skeleton key={i} className="h-36 rounded-[22px]" />)}</div>
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-4">
-
-      {/* ── Hero Card ────────────────────────────────────────────── */}
-      <div
-        className="relative rounded-3xl p-5 overflow-hidden shadow-lg shadow-orange-200 hero-animated-bg anim-slide-up"
-        style={{ background: 'linear-gradient(135deg, #f97316 0%, #fb923c 50%, #f59e0b 100%)' }}
+    <div className="space-y-12 pt-2">
+      <motion.section
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease: [0.16, 1, 0.3, 1] }}
+        className="sb-hero" aria-labelledby="student-overview-title" data-testid="student-dashboard-hero"
       >
-        {/* Decorative breathing circles */}
-        <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10 anim-breathe pointer-events-none" />
-        <div className="absolute -bottom-8 -left-4  w-28 h-28 rounded-full bg-white/8  anim-breathe-slow pointer-events-none" />
+        <Sticker name="rocket" size="hero" tilt={14} className="sb-peek -top-6 right-4 sm:right-10" />
+        <div className="grid items-center gap-8 md:grid-cols-[1fr_220px]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="sb-kicker" data-tone="yellow">Your school day</span>
+              <span className="sb-hand">{today}</span>
+            </div>
+            <h1 id="student-overview-title" className="mt-5 max-w-2xl">
+              {getGreeting()}, {firstName}
+              <Sticker name="waving-hand" className="sb-sticker-inline" tilt={-10} />
+            </h1>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <span className="sb-hero-chip">Grade {student.grade}</span>
+              <span className="sb-hero-chip">Section {student.section}</span>
+              {student.roll_number && <span className="sb-hero-chip max-w-full truncate">Roll {student.roll_number}</span>}
+            </div>
+            <p className="mt-6 max-w-lg text-base leading-7 text-white/85">Ready to make today count? Pick a quest below and keep your learning moving.</p>
+          </div>
 
-        <div className="relative flex items-start justify-between gap-4">
-          <div className="flex-1 min-w-0 anim-fade-in" style={{ animationDelay: '0.15s' }}>
-            <p className="text-orange-100 text-xs font-semibold">
-              {greeting.emoji} {greeting.text}
-            </p>
-            <h2 className="text-3xl font-black text-white mt-0.5 leading-tight">{firstName}!</h2>
-            <div className="flex items-center gap-2 mt-2 flex-wrap">
-              <span className="text-xs font-bold text-white/80 bg-white/15 px-2.5 py-1 rounded-full backdrop-blur-sm">
-                Grade {student.grade}-{student.section}
+          {hasAttendance && attendance !== undefined && (
+            <button type="button" data-testid="student-dashboard-attendance-tile" onClick={() => onNavigate?.('attendance')} className="sb-stamp-note relative"
+              aria-label={attendance === null ? 'Attendance this month: nothing recorded yet. Open my attendance.' : `Attendance this month: ${attendance}%. Open my attendance.`}>
+              <Sticker name="calendar" size="lg" tilt={-12} className="sb-peek -top-7 -right-4" />
+              <span className="block text-xs font-extrabold uppercase tracking-[.1em]">Attendance</span>
+              <span className="sb-display mt-1 block text-5xl tabular-nums">{attendance === null ? '—' : <>{attendance}<span className="text-2xl">%</span></>}</span>
+              <span className="mt-3 block"><StudentProgressTrack value={attendance ?? 0} tone={attendance === null ? 'paper' : attendanceTone(attendance)} size="sm" /></span>
+              <span className="mt-2 flex items-center justify-between text-xs font-bold">
+                <span>{attendance === null ? 'Nothing recorded yet' : 'This month'}</span>
+                <span className="inline-flex items-center gap-0.5">View <ArrowUpRight size={13} aria-hidden="true" /></span>
               </span>
-              {student.roll_number && (
-                <span className="text-xs text-white/40">Roll #{student.roll_number}</span>
-              )}
-            </div>
-            <p className="text-orange-100 text-xs mt-3 leading-relaxed">{motiveLine}</p>
-          </div>
-          {engagementScore !== null && <EngagementRing score={engagementScore} />}
-        </div>
-      </div>
-
-      {/* ── Quick Actions ─────────────────────────────────────────── */}
-      {(() => {
-        const quickActions = [
-          { label: 'My Marks',   emoji: '📊', key: 'my-marks' },
-          { label: 'Timetable',  emoji: '🗓️', key: 'timetable' },
-        ].filter(item => isNavItemVisible?.(item.key) ?? true)
-        if (quickActions.length === 0) return null
-        return (
-          <div className={`grid gap-3 ${quickActions.length === 1 ? 'grid-cols-1' : quickActions.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
-            {quickActions.map((item, i) => (
-              <button
-                key={item.key}
-                onClick={() => onNavigate?.(item.key)}
-                className="bg-white border border-gray-100 rounded-2xl p-4 flex flex-col items-center gap-2 shadow-sm card-lift anim-scale-in"
-                style={{ animationDelay: `${0.5 + i * 0.07}s` }}
-              >
-                <div className="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center text-2xl emoji-wobble
-                                group-hover:bg-orange-100 transition-colors duration-200">
-                  {item.emoji}
-                </div>
-                <p className="text-xs font-bold text-gray-700 text-center leading-tight">{item.label}</p>
-              </button>
-            ))}
-          </div>
-        )
-      })()}
-
-      {/* ── Announcements ─────────────────────────────────────────── */}
-      {announcements.length > 0 && (
-        <div
-          className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden anim-slide-up"
-          style={{ animationDelay: '0.7s' }}
-        >
-          <div className="px-5 py-4 flex items-center justify-between border-b border-gray-50">
-            <div className="flex items-center gap-2">
-              <span className="text-base emoji-wobble">📢</span>
-              <h3 className="text-sm font-black text-gray-900">School News</h3>
-              {announcements.filter(a => a.priority === 'urgent').length > 0 && (
-                <span className="text-[10px] font-black bg-red-100 text-red-600 px-2 py-0.5 rounded-full">
-                  🚨 {announcements.filter(a => a.priority === 'urgent').length} urgent
-                </span>
-              )}
-            </div>
-            <span className="text-xs text-gray-400 font-semibold">{announcements.length}</span>
-          </div>
-
-          <div className="divide-y divide-gray-50">
-            {announcements.slice(0, 4).map((a, i) => {
-              const isUrgent = a.priority === 'urgent'
-              const isOpen   = annExpanded === a.id
-              return (
-                <div key={a.id} className={isUrgent ? 'bg-red-50/40' : ''}>
-                  <button
-                    onClick={() => setAnnExpanded(isOpen ? null : a.id)}
-                    className="w-full flex items-start gap-3 px-5 py-3.5 text-left hover:bg-gray-50 transition-colors"
-                    style={{
-                      animation: 'slideInLeft 0.35s cubic-bezier(0.16,1,0.3,1) both',
-                      animationDelay: `${0.72 + i * 0.06}s`,
-                    }}
-                  >
-                    <span className="text-base flex-shrink-0 mt-0.5">
-                      {isUrgent ? '🚨' : a.priority === 'high' ? '⚠️' : '📌'}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        {isUrgent && (
-                          <span className="text-[9px] font-black bg-red-100 text-red-600 px-1.5 py-0.5 rounded uppercase">Urgent</span>
-                        )}
-                        <span className="text-[10px] text-gray-400">
-                          {new Date(a.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                        </span>
-                      </div>
-                      <p className="text-xs font-bold text-gray-800 truncate">{a.title}</p>
-                      {!isOpen && <p className="text-[10px] text-gray-400 mt-0.5 truncate">{a.content}</p>}
-                    </div>
-                    <svg
-                      className={`w-3.5 h-3.5 text-gray-300 flex-shrink-0 mt-1 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}
-                      fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                  {isOpen && (
-                    <div className="px-5 pb-4 pl-14 anim-fade-in">
-                      <p className="text-xs text-gray-600 whitespace-pre-wrap leading-relaxed">{a.content}</p>
-                      {a.expires_at && (
-                        <p className="text-[10px] text-amber-500 font-semibold mt-2">
-                          Expires: {new Date(a.expires_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-
-          {announcements.length > 4 && (
-            <div className="px-5 py-3 border-t border-gray-50 text-center">
-              <p className="text-xs text-gray-400">+{announcements.length - 4} more</p>
-            </div>
+            </button>
           )}
         </div>
+      </motion.section>
+
+      {quests.length > 0 && (
+        <section aria-labelledby="student-learning-title">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <span className="sb-kicker" data-tone="pink">Choose your next quest</span>
+              <h2 id="student-learning-title" className="sb-display mt-3 text-3xl">Where to next?</h2>
+            </div>
+            <p className="sb-hand">tap a card to jump in ↓</p>
+          </div>
+          <div className="sb-quests">
+            {quests.map((q, index) => (
+              <motion.button
+                key={q.key}
+                data-testid={`student-quest-${q.key}`}
+                custom={index}
+                variants={studentReveal}
+                initial={reduceMotion ? false : 'hidden'}
+                animate="visible"
+                onClick={() => onNavigate?.(q.key)}
+                className="sb-quest sb-press"
+                data-tone={q.tone}
+              >
+                <Sticker name={q.sticker} size="xl" tilt={q.tilt} />
+                <span className="sb-quest-arrow" aria-hidden="true"><ArrowUpRight size={17} /></span>
+                <span className="sb-quest-label">{q.label}</span>
+                <span className="sb-quest-desc">{q.description}</span>
+              </motion.button>
+            ))}
+          </div>
+        </section>
       )}
+
+      <NoticeCenter schoolId={schoolId} experience="student" />
     </div>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react'
+import NoticeCenter from '@/components/announcements/NoticeCenter'
 import { useRouter } from 'next/navigation'
 import { FullPageLoader } from '@/components/loaders'
 import Link from 'next/link'
@@ -14,6 +15,31 @@ import { useSectionNav } from '@/lib/useSectionNav'
 import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
 import { PORTAL_NAV_KEY_ALIASES } from '@/lib/features'
 import NotificationBell from '../components/NotificationBell'
+import { useNavNotifications, NavBadge } from '../components/navNotifications'
+import TestCalendar from '../components/TestCalendar'
+import AttendanceCalendar from '../components/AttendanceCalendar'
+import SchoolCalendarView from '../components/SchoolCalendarView'
+import PortalSidebar from '@/components/portal/PortalSidebar'
+import FeatureLauncher, { type LauncherSection } from '@/components/portal/FeatureLauncher'
+import { CalendarDays, Home, GraduationCap, LayoutGrid, Phone, School, UserRound } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
+import { unregisterPushDevice } from '@/lib/pushClient'
+
+// Used by printParentReceipt below — fee category names (admin-set),
+// transaction references (parent-typed, directly attacker-controlled) and
+// payment modes are stored text going into a raw HTML document via
+// document.write, not React JSX (which escapes automatically). Unescaped,
+// stored HTML/script metacharacters there could alter the printed receipt's
+// contents or, depending on the browser, execute.
+function escHtml(s: unknown): string {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
+}
+
+// tel: only wants digits (and a leading +) — the stored number may have spaces/dashes for
+// readability, so strip everything else before building the link.
+function telHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`
+}
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type Child = { id: number; name: string; grade: string; section: string; roll_number: string; school_id: number }
@@ -23,6 +49,11 @@ type Student = {
   parent_name: string | null; parent_phone: string | null
 }
 type ParentInfo = { id: number; name: string; email: string; school_id: number; school_name: string; children: Child[]; date_of_birth?: string | null }
+
+type SubjectMark = {
+  subject_name: string; max_marks: number; marks_obtained: number | null
+  is_absent: boolean; percentage: number | null; pass: boolean | null
+}
 
 type Summary = {
   upcoming_exams: Array<{
@@ -38,18 +69,12 @@ type Summary = {
   attendance_pct: number | null
 }
 
-type TimetablePeriod = {
-  period_number: number; time_from: string; time_to: string
-  subject_name: string | null; teacher_name: string | null; department: string | null
-}
 
-type AttendanceDay = { date: string; morning: string | null; afternoon: string | null; present: boolean }
-type AttendanceMonth = { month: string; present: number; absent: number; late: number; total: number; pct: number }
 
 type FeeLedger = {
   id: number; category_name: string; period_label: string; frequency: string
   amount_due: number; amount_paid: number; balance: number
-  due_date: string; status: string
+  due_date: string; status: string; source_academic_year?: string | null
 }
 type FeePayment = {
   id: number; receipt_number: string; amount: number; payment_mode: string
@@ -62,7 +87,8 @@ type FeeWaiver = {
   granted_by_name: string | null; created_at: string
   category_name: string; period_label: string; amount_due: number
 }
-type FeeSummary = { total_due: number; total_paid: number; total_outstanding: number; total_waived: number; overdue_count: number }
+type FeeSummary = { total_due: number; total_paid: number; total_outstanding: number; carried_outstanding?: number; total_waived: number; overdue_count: number }
+type PriorDues = { total: number; items: Array<{ id: number; academic_year: string; category_name: string; period_label: string; due_date: string; balance: number }> }
 
 type Activity = {
   id: number; action_type: string; action_detail: string | null; created_at: string
@@ -94,8 +120,8 @@ const STATUS_COLOR: Record<string, string> = {
 
 const NAV = [
   { key: 'overview',   label: 'Overview',          icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
-  { key: 'today',      label: "Today's Schedule",   icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
   { key: 'attendance', label: 'Attendance',         icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
+  { key: 'calendar',   label: 'School Calendar',    icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
   { key: 'fees',       label: 'Fees',               icon: 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z' },
   { key: 'exams',      label: 'Exam Calendar',      icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
   { key: 'results',    label: 'Results',            icon: 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' },
@@ -106,9 +132,8 @@ const NAV = [
 
 // Only nav keys that map to a plan-gated ALL_FEATURES entry get checked
 // against enabledFeatures — everything else (overview, profile) has always
-// been unconditionally available and stays that way. 'syllabus' and 'today'
-// resolve through PORTAL_NAV_KEY_ALIASES to 'curriculum'/'timetable'.
-const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'today', 'attendance', 'fees', 'exams', 'results'])
+// been unconditionally available and stays that way. 'syllabus' resolves through PORTAL_NAV_KEY_ALIASES to 'curriculum'.
+const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'attendance', 'fees', 'exams', 'results', 'calendar'])
 
 function fmt(n: number | string) { return `₹${Number(n).toLocaleString('en-IN')}` }
 function timeStr(t: string) { return t ? t.slice(0, 5) : '' }
@@ -130,6 +155,12 @@ function ParentDashboard() {
   const [showChildPicker, setShowChildPicker] = useState(false)
   const [student, setStudent] = useState<Student | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)
+  // Who to call: the class teacher and the school's own administration line/address —
+  // shown on Overview so a parent doesn't need to hunt for a separate screen.
+  const [contact, setContact] = useState<{
+    class_teacher: { name: string; phone: string | null } | null
+    school: { name: string; phone: string | null; email: string | null; address: string | null } | null
+  } | null>(null)
   // Sidebar section nav lives in the URL's `tab` param — real navigation, so
   // the browser/phone Back button moves through the portal's own screens.
   // resetNav replaces instead of pushing, used when switching between
@@ -160,19 +191,13 @@ function ParentDashboard() {
   const hasOnlinePayments = enabledFeatures === null ? true : enabledFeatures.has('online-payments')
 
   // Per-section data
-  const [timetable, setTimetable] = useState<TimetablePeriod[]>([])
-  const [timetableDay, setTimetableDay] = useState('')
-  const [timetableLoading, setTimetableLoading] = useState(false)
 
-  const [attDays, setAttDays] = useState<AttendanceDay[]>([])
-  const [attMonthly, setAttMonthly] = useState<AttendanceMonth[]>([])
-  const [attSummary, setAttSummary] = useState<{ totalDays: number; presentDays: number; absentDays: number; lateDays: number; pct: number | null } | null>(null)
-  const [attLoading, setAttLoading] = useState(false)
 
   const [feeLedger, setFeeLedger] = useState<FeeLedger[]>([])
   const [feePayments, setFeePayments] = useState<FeePayment[]>([])
   const [feeWaivers, setFeeWaivers] = useState<FeeWaiver[]>([])
   const [feeSummary, setFeeSummary] = useState<FeeSummary | null>(null)
+  const [priorDues, setPriorDues] = useState<PriorDues | null>(null)
   const [feeLoading, setFeeLoading] = useState(false)
   const [feeAcYear, setFeeAcYear] = useState('')
   const [feeAcYears, setFeeAcYears] = useState<string[]>([])
@@ -200,11 +225,29 @@ function ParentDashboard() {
   const [ackSaving, setAckSaving] = useState(false)
   const [ackError, setAckError]   = useState('')
 
-  type AnnouncementItem = { id: number; title: string; content: string; announcement_type: string; priority: string; created_by_name: string; expires_at: string | null; created_at: string }
-  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([])
-  const [annExpanded, setAnnExpanded] = useState<number | null>(null)
+  // Per-subject breakdown for a result card, loaded on demand when the
+  // parent expands it — the summary list only ever carried the overall
+  // total, never a subject-by-subject view.
+  const [expandedResultId, setExpandedResultId] = useState<number | null>(null)
+  const [resultSubjects, setResultSubjects] = useState<Record<number, SubjectMark[] | 'loading' | 'error'>>({})
+
+  async function toggleResultDetail(examId: number) {
+    if (expandedResultId === examId) { setExpandedResultId(null); return }
+    setExpandedResultId(examId)
+    if (resultSubjects[examId] || !student) return
+    setResultSubjects(prev => ({ ...prev, [examId]: 'loading' }))
+    try {
+      const data = await fetch(`/api/students/${student.id}/exams?school_id=${student.school_id}&class_id=${student.class_id}`).then(r => r.json())
+      const exam = Array.isArray(data) ? data.find((e: { exam_id: number }) => e.exam_id === examId) : null
+      setResultSubjects(prev => ({ ...prev, [examId]: exam?.subjects ?? 'error' }))
+    } catch {
+      setResultSubjects(prev => ({ ...prev, [examId]: 'error' }))
+    }
+  }
 
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const { counts: navCounts, latest: navLatest } = useNavNotifications('parent')
+  const [launcherOpen, setLauncherOpen] = useState(false)
 
   const [lang, setLang] = useState<Lang>('en')
   useEffect(() => {
@@ -225,40 +268,10 @@ function ParentDashboard() {
   // ── Data loaders ─────────────────────────────────────────────────────────────
   async function loadSummary(s: Student) {
     try {
-      const [summaryRes, annRes] = await Promise.all([
-        fetch(`/api/parent/child-summary?school_id=${s.school_id}&student_id=${s.id}&class_id=${s.class_id}`),
-        fetch(`/api/announcements?school_id=${s.school_id}&audience=parents`),
-      ])
+      const summaryRes = await fetch(`/api/parent/child-summary?school_id=${s.school_id}&student_id=${s.id}&class_id=${s.class_id}`)
       if (summaryRes.ok) setSummary(await summaryRes.json())
-      if (annRes.ok) {
-        const annData = await annRes.json()
-        setAnnouncements(Array.isArray(annData) ? annData : [])
-      }
     } catch { /* non-critical */ }
   }
-
-  const loadTimetable = useCallback(async (s: Student) => {
-    setTimetableLoading(true)
-    try {
-      const r = await fetch(`/api/parent/timetable?school_id=${s.school_id}&class_id=${s.class_id}`)
-      const d = await r.json()
-      setTimetable(d.periods || [])
-      setTimetableDay(d.day || '')
-    } catch { setTimetable([]) }
-    setTimetableLoading(false)
-  }, [])
-
-  const loadAttendance = useCallback(async (s: Student) => {
-    setAttLoading(true)
-    try {
-      const r = await fetch(`/api/parent/attendance?school_id=${s.school_id}&student_id=${s.id}&months=3`)
-      const d = await r.json()
-      setAttDays(d.days || [])
-      setAttMonthly(d.monthly || [])
-      setAttSummary(d.summary || null)
-    } catch { setAttDays([]); setAttMonthly([]) }
-    setAttLoading(false)
-  }, [])
 
   const loadFees = useCallback(async (s: Student, year: string) => {
     setFeeLoading(true)
@@ -269,6 +282,7 @@ function ParentDashboard() {
       setFeePayments(d.payments || [])
       setFeeWaivers(d.waivers || [])
       setFeeSummary(d.summary || null)
+      setPriorDues(d.prior_dues && d.prior_dues.total > 0 ? d.prior_dues : null)
     } catch { setFeeLedger([]); setFeePayments([]); setFeeWaivers([]) }
     setFeeLoading(false)
   }, [])
@@ -277,8 +291,6 @@ function ParentDashboard() {
   // Load section data on first visit
   useEffect(() => {
     if (!student) return
-    if (activeNav === 'today' && !timetable.length && !timetableLoading) loadTimetable(student)
-    if (activeNav === 'attendance' && !attDays.length && !attLoading) loadAttendance(student)
     if (activeNav === 'fees' && !feeLedger.length && !feeLoading) loadFees(student, feeAcYear)
   }, [activeNav, student]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -299,9 +311,14 @@ function ParentDashboard() {
     const s: Student = { ...child, class_id: cid, parent_name: null, parent_phone: null }
     setStudent(s)
     setShowChildPicker(false)
-    setSummary(null); setFeeLedger([]); setFeePayments([]); setFeeWaivers([]); setFeeSummary(null)
-    setTimetable([]); setAttDays([]); setAttMonthly([]); setAttSummary(null)
+    setSummary(null); setFeeLedger([]); setFeePayments([]); setFeeWaivers([]); setFeeSummary(null); setPriorDues(null)
+    setContact(null)
     resetNav('overview'); setVisited(new Set(['overview']))
+
+    fetch(`/api/parent/subjects?student_id=${child.id}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => setContact(d ? { class_teacher: d.class_teacher ?? null, school: d.school ?? null } : null))
+      .catch(() => setContact(null))
 
     await loadSummary(s)
     Promise.all([
@@ -370,6 +387,7 @@ function ParentDashboard() {
 
   async function handleLogout() {
     const usageSessionId = getUsageSessionId()
+    await unregisterPushDevice()
     await fetch('/api/parent/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -408,9 +426,14 @@ function ParentDashboard() {
       const isMulti = selectedLedgerIds.size > 0
       const ref = upiRef !== undefined ? upiRef : payUPI
       if (!payIdemKeyRef.current) payIdemKeyRef.current = crypto.randomUUID()
+      // Single-entry mode was missing `transaction_ref` — only multi sent it,
+      // so a single-bill submission left the backend's structured reference
+      // column null (the text survives in `notes` via upi_id, but reference
+      // lookup, exports and the printed receipt's "Transaction Ref" field all
+      // read transaction_ref specifically, not notes).
       const body = isMulti
         ? { school_id: student.school_id, student_id: student.id, ledger_ids: Array.from(selectedLedgerIds), total_amount: parseFloat(payAmount), transaction_ref: ref || null, upi_id: ref || null, idempotency_key: payIdemKeyRef.current }
-        : { school_id: student.school_id, student_id: student.id, ledger_id: payingLedger?.id, amount: parseFloat(payAmount), upi_id: ref || null, idempotency_key: payIdemKeyRef.current }
+        : { school_id: student.school_id, student_id: student.id, ledger_id: payingLedger?.id, amount: parseFloat(payAmount), transaction_ref: ref || null, upi_id: ref || null, idempotency_key: payIdemKeyRef.current }
       const r = await fetch('/api/parent/fees', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -463,6 +486,17 @@ function ParentDashboard() {
 
   function printParentReceipt(pmt: FeePayment) {
     const modeLabel: Record<string, string> = { cash: 'Cash', cheque: 'Cheque', dd: 'Demand Draft', upi: 'UPI', online: 'Online Transfer' }
+    // A multi-bill payment allocates across several bills but shares ONE
+    // receipt_number across all of them (see POST /api/parent/fees) — printing
+    // just the clicked row's own amount as "Total Paid" produced two different
+    // printouts for the SAME receipt number with two different totals (e.g. a
+    // ₹1,000 payment split ₹600/₹400 across two bills). Group every completed
+    // allocation sharing this receipt number and print them as line items with
+    // one combined total, so what's on paper actually matches the receipt number on it.
+    const allocations = feePayments.filter(p => p.receipt_number === pmt.receipt_number && p.payment_status === 'completed')
+    const rows = allocations.length > 0 ? allocations : [pmt]
+    const combinedTotal = rows.reduce((sum, p) => sum + Number(p.amount), 0)
+    const isPartial = rows.length > 1
     const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Receipt ${pmt.receipt_number}</title>
 <style>
   body{font-family:Arial,sans-serif;padding:32px;color:#222;max-width:680px;margin:0 auto}
@@ -470,6 +504,7 @@ function ParentDashboard() {
   .school{font-size:20px;font-weight:bold}
   .rtitle{font-size:14px;font-weight:bold;margin-top:6px;letter-spacing:1px}
   .rno{font-size:12px;color:#555;margin-top:4px}
+  .note{font-size:11px;color:#888;margin-top:2px}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
   .lbl{font-size:11px;color:#888;margin-bottom:2px}
   .val{font-size:13px;font-weight:500}
@@ -483,19 +518,20 @@ function ParentDashboard() {
 <div class="hdr">
   <div class="school">Fee Receipt</div>
   <div class="rtitle">PAYMENT CONFIRMATION</div>
-  <div class="rno">Receipt No: <strong>${pmt.receipt_number}</strong></div>
+  <div class="rno">Receipt No: <strong>${escHtml(pmt.receipt_number)}</strong></div>
+  ${isPartial ? `<div class="note">Covers ${rows.length} bills paid together under this one receipt</div>` : ''}
 </div>
 <table>
   <thead><tr><th>Fee Category</th><th>Period</th><th>Amount Paid</th></tr></thead>
   <tbody>
-    <tr><td>${pmt.category_name}</td><td>${pmt.period_label}</td><td>₹${Number(pmt.amount).toLocaleString('en-IN')}</td></tr>
+    ${rows.map(r => `<tr><td>${escHtml(r.category_name)}</td><td>${escHtml(r.period_label)}</td><td>₹${Number(r.amount).toLocaleString('en-IN')}</td></tr>`).join('')}
   </tbody>
-  <tfoot><tr class="tot"><td colspan="2" style="text-align:right">Total Paid:</td><td>₹${Number(pmt.amount).toLocaleString('en-IN')}</td></tr></tfoot>
+  <tfoot><tr class="tot"><td colspan="2" style="text-align:right">Total Paid:</td><td>₹${combinedTotal.toLocaleString('en-IN')}</td></tr></tfoot>
 </table>
 <div class="grid2">
-  <div><div class="lbl">Payment Mode</div><div class="val">${modeLabel[pmt.payment_mode] || pmt.payment_mode}</div></div>
-  <div><div class="lbl">Payment Date</div><div class="val">${pmt.paid_date}</div></div>
-  ${pmt.transaction_ref ? `<div><div class="lbl">Transaction Ref</div><div class="val">${pmt.transaction_ref}</div></div>` : ''}
+  <div><div class="lbl">Payment Mode</div><div class="val">${escHtml(modeLabel[pmt.payment_mode] || pmt.payment_mode)}</div></div>
+  <div><div class="lbl">Payment Date</div><div class="val">${escHtml(pmt.paid_date)}</div></div>
+  ${pmt.transaction_ref ? `<div><div class="lbl">Transaction Ref</div><div class="val">${escHtml(pmt.transaction_ref)}</div></div>` : ''}
 </div>
 <div class="ftr">Generated on ${new Date().toLocaleString('en-IN')} · Computer-generated receipt · No signature required.</div>
 </body></html>`
@@ -507,27 +543,27 @@ function ParentDashboard() {
   if (loading) return <FullPageLoader portal="parent" message="Loading parent dashboard" sub="Fetching your child's progress…" />
 
   if (showChildPicker && parentInfo) return (
-    <div className="min-h-screen bg-gradient-to-br from-pink-50 via-white to-purple-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
         <div className="text-center mb-6">
-          <div className="w-14 h-14 bg-pink-100 rounded-2xl flex items-center justify-center mx-auto mb-3">
-            <svg className="w-7 h-7 text-pink-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="w-14 h-14 bg-secondary rounded-lg flex items-center justify-center mx-auto mb-3">
+            <svg className="w-7 h-7 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
           </div>
           <h2 className="text-xl font-bold text-gray-900">Select a Child</h2>
           <p className="text-sm text-gray-500 mt-1">Welcome back, {parentInfo.name}</p>
         </div>
-        <div className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-100 shadow-sm overflow-hidden">
           {parentInfo.children.map(child => (
             <button key={child.id} onClick={() => selectChild(child)}
-              className="w-full flex items-center gap-4 px-5 py-4 hover:bg-pink-50 transition-colors text-left">
-              <div className="w-10 h-10 bg-pink-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <span className="text-pink-600 font-bold text-sm">{child.name.charAt(0)}</span>
+              className="w-full flex items-center gap-4 px-5 py-4 hover:bg-accent transition-colors text-left">
+              <div className="w-10 h-10 bg-secondary rounded-full flex items-center justify-center flex-shrink-0">
+                <span className="text-primary font-bold text-sm">{child.name.charAt(0)}</span>
               </div>
               <div className="min-w-0">
                 <p className="font-semibold text-gray-900 text-sm">{child.name}</p>
-                <p className="text-xs text-gray-400">Grade {child.grade}-{child.section} · Roll {child.roll_number}</p>
+                <p className="text-xs text-muted-foreground">Grade {child.grade}-{child.section} · Roll {child.roll_number}</p>
               </div>
               <svg className="w-4 h-4 text-gray-300 ml-auto flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -536,7 +572,7 @@ function ParentDashboard() {
           ))}
         </div>
         <button onClick={handleLogout}
-          className="w-full mt-4 text-sm text-gray-400 hover:text-red-500 py-2 transition-colors">
+          className="w-full mt-4 text-sm text-muted-foreground hover:text-red-500 py-2 transition-colors">
           Sign out
         </button>
       </div>
@@ -550,29 +586,60 @@ function ParentDashboard() {
   const latestPct = latestResult?.total_obtained !== null && latestResult?.total_max
     ? Math.round((latestResult.total_obtained! / latestResult.total_max!) * 100) : null
 
+  // "All features" window: the same visible items as the sidebar, grouped by purpose. Fees and Results
+  // carry the same overdue / to-sign counts the sidebar badges show (not the raw notification counts).
+  const visibleNav = NAV.filter(item => isNavItemVisible(item.key))
+  const launcherItem = (key: string) => {
+    const item = visibleNav.find(i => i.key === key)
+    return item ? [{
+      key,
+      label: T.nav[key as keyof typeof T.nav],
+      icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={item.icon} /></svg>,
+    }] : []
+  }
+  const launcherSections: LauncherSection[] = ([
+    { id: 'home', label: T.navGroups.home, icon: <Home className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['overview'] },
+    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['attendance', 'results', 'exams', 'syllabus', 'library'] },
+    { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['calendar', 'fees'] },
+    { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile'] },
+  ] as const)
+    .map(section => ({ id: section.id, label: section.label, icon: section.icon, items: section.keys.flatMap(launcherItem) }))
+    .filter(section => section.items.length > 0)
+  const launcherCounts: Record<string, number> = {
+    ...navCounts,
+    fees: feeSummary?.overdue_count ?? 0,
+    results: summary?.unacknowledged_count ?? 0,
+  }
+  const launcherHints: Record<string, string> = {
+    ...((feeSummary?.overdue_count ?? 0) > 0 ? { fees: T.feeOverdue(feeSummary!.overdue_count) } : {}),
+    ...((summary?.unacknowledged_count ?? 0) > 0 ? { results: T.resultsToSign(summary!.unacknowledged_count) } : {}),
+  }
+  const totalUnread = visibleNav.reduce((n, i) => n + (launcherCounts[i.key] ?? 0), 0)
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="portal-root" data-portal="parent">
+      <a href="#parent-content" className="portal-skip-link">Skip to content</a>
       {/* Header */}
-      <div className="bg-white border-b border-gray-200 px-4 sm:px-6 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <button onClick={() => setSidebarOpen(o => !o)} className="lg:hidden p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 flex-shrink-0">
+      <header className="portal-topbar">
+        <div className="flex min-w-0 max-sm:w-full items-center gap-3">
+          <button onClick={() => setSidebarOpen(o => !o)} aria-label="Open navigation" aria-expanded={sidebarOpen} aria-controls="portal-navigation" data-testid="parent-menu-toggle" className="portal-icon-button lg:hidden">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
-          <Link href="/" className="text-gray-400 hover:text-gray-600 text-sm hidden sm:inline">{T.home}</Link>
+          <Link href="/" className="text-muted-foreground hover:text-gray-600 text-sm hidden sm:inline">{T.home}</Link>
           <span className="text-gray-300 hidden sm:inline">|</span>
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-bold text-gray-900">{student.name}</p>
-            <p className="text-xs text-gray-400">{T.grade} {student.grade}-{student.section} · {parentInfo?.school_name}</p>
+            <p className="text-xs text-muted-foreground truncate">{T.grade} {student.grade}-{student.section} · {parentInfo?.school_name}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full">
           {feeAcYear && (
             <span
               data-testid="academic-year-badge"
               title="Active academic year — all data on this screen is scoped to this year"
-              className="hidden sm:inline-flex items-center gap-1 bg-gray-100 border border-gray-200 text-gray-500 text-[10px] font-medium px-2.5 py-1 rounded-full"
+              className="hidden sm:inline-flex items-center gap-1 bg-gray-100 border border-gray-200 text-gray-500 text-xs font-medium px-2.5 py-1 rounded-full"
             >
-              📅 {feeAcYear}
+              <CalendarDays size={14} aria-hidden="true" /> {feeAcYear}
             </span>
           )}
           {isNavItemVisible('results') && summary?.unacknowledged_count ? (
@@ -590,71 +657,104 @@ function ParentDashboard() {
           {parentInfo?.id && <NotificationBell parentId={parentInfo.id} onNavigate={key => navigateTo(key)} />}
           <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-0.5">
             {(['en', 'te'] as Lang[]).map(l => (
-              <button key={l} onClick={() => changeLang(l)}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${lang === l ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+              <button key={l} onClick={() => changeLang(l)} aria-pressed={lang === l} aria-label={l === 'en' ? 'English' : 'తెలుగు'}
+                className={`min-h-10 min-w-10 px-2.5 rounded-md text-xs font-semibold transition-colors ${lang === l ? 'bg-white text-primary' : 'text-muted-foreground hover:text-foreground'}`}>
                 {l === 'en' ? 'EN' : 'తె'}
               </button>
             ))}
           </div>
           {(parentInfo?.children?.length ?? 0) > 1 && (
             <button onClick={() => setShowChildPicker(true)}
-              className="text-xs text-gray-400 hover:text-gray-600 border border-gray-200 px-3 py-1.5 rounded-lg">
+              className="text-xs text-muted-foreground hover:text-gray-600 border border-gray-200 px-3 py-1.5 rounded-lg">
               {T.switchChild}
             </button>
           )}
           <button onClick={handleLogout}
-            className="text-xs text-gray-400 hover:text-red-500 border border-gray-200 hover:border-red-200 px-3 py-1.5 rounded-lg transition-colors">
+            className="text-xs text-muted-foreground hover:text-red-500 border border-gray-200 hover:border-red-200 px-3 py-1.5 rounded-lg transition-colors">
             Logout
           </button>
         </div>
-      </div>
+      </header>
 
-      <div className="flex h-[calc(100vh-57px)] relative">
-        {sidebarOpen && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+      <div className="portal-body">
         {/* Sidebar */}
-        <nav className={`fixed inset-y-0 left-0 z-40 lg:relative lg:inset-y-auto lg:left-auto w-48 bg-white border-r border-gray-100 flex flex-col py-3 shrink-0 overflow-y-auto transform transition-transform duration-300 ease-in-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+        <PortalSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} label={lang === 'te' ? 'నావిగేషన్' : 'Parent navigation'} portal="parent">
+          <div className="portal-identity">
+            <p className="text-sm font-semibold tracking-tight">WeLearnYouLearn</p>
+            <p className="mt-1 text-xs text-muted-foreground">{parentInfo?.school_name}</p>
+          </div>
+          <nav className="flex-1 overflow-y-auto p-3" aria-label={lang === 'te' ? 'నావిగేషన్' : 'Parent workspace'}>
+          {/* All-features window: every icon + name, grouped, one click to open */}
+          <div className="pb-3">
+            <button
+              type="button"
+              onClick={() => setLauncherOpen(true)}
+              data-testid="nav-launcher"
+              aria-haspopup="dialog"
+              className="flex h-10 w-full items-center gap-2.5 rounded-lg border border-[#c5d8c8] bg-[#dce9dc] px-3 text-[14px] font-semibold text-[#173e2f] transition-colors hover:bg-[#cfe1d0] focus-visible:outline-2 focus-visible:outline-[#235b46]"
+            >
+              <LayoutGrid className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+              <span className="flex-1 text-left">{T.allFeatures}</span>
+              <NavBadge navKey="launcher" count={totalUnread} className="!ml-0" />
+            </button>
+            <FeatureLauncher
+              open={launcherOpen}
+              onOpenChange={setLauncherOpen}
+              sections={launcherSections}
+              activeNav={activeNav}
+              counts={launcherCounts}
+              latest={navLatest}
+              hints={launcherHints}
+              text={{ title: T.allFeatures, findPlaceholder: T.findFeature, close: T.closeAllFeatures, whatsNew: T.whatsNew, unread: T.unreadCount, more: T.moreCount, noMatch: T.noFeatureMatch }}
+              onSelect={navigateTo}
+            />
+          </div>
           {NAV.filter(item => isNavItemVisible(item.key)).map(item => (
-            <button key={item.key} onClick={() => navigateTo(item.key)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium transition-colors mx-2 rounded-lg ${
-                activeNav === item.key ? 'bg-pink-50 text-pink-700' : 'text-gray-600 hover:bg-gray-50'
-              }`}>
+            <button key={item.key} onClick={() => navigateTo(item.key)} aria-current={activeNav === item.key ? 'page' : undefined}
+              className="portal-nav-item">
               <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={item.icon} />
               </svg>
               {T.nav[item.key as keyof typeof T.nav]}
+              {item.key !== 'fees' && item.key !== 'results' && <NavBadge count={navCounts[item.key]} navKey={item.key} />}
               {item.key === 'fees' && (feeSummary?.overdue_count ?? 0) > 0 && (
-                <span className="ml-auto bg-red-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+                <span className="ml-auto bg-red-500 text-white text-xs font-bold w-4 h-4 rounded-full flex items-center justify-center">
                   {feeSummary!.overdue_count}
                 </span>
               )}
               {item.key === 'results' && (summary?.unacknowledged_count ?? 0) > 0 && (
-                <span className="ml-auto bg-amber-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+                <span className="ml-auto bg-amber-500 text-white text-xs font-bold w-4 h-4 rounded-full flex items-center justify-center">
                   {summary!.unacknowledged_count}
                 </span>
               )}
             </button>
           ))}
-        </nav>
+          </nav>
+          <div className="portal-account">
+            <p className="truncate text-sm font-medium">{parentInfo?.name}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{T.yourChild}: {student.name}</p>
+          </div>
+        </PortalSidebar>
 
         {/* Main */}
-        <main className="flex-1 overflow-y-auto p-3 sm:p-6">
+        <main id="parent-content" tabIndex={-1} className="portal-main">
 
           {/* ── OVERVIEW ───────────────────────────────────────────────────── */}
           {visited.has('overview') && (
-          <div hidden={activeNav !== 'overview'} className="max-w-3xl space-y-5">
+          <div hidden={activeNav !== 'overview'} className="max-w-5xl space-y-6">
             {/* Hero card */}
-            <div className="bg-gradient-to-r from-pink-500 to-purple-600 rounded-2xl p-5 text-white">
-              <div className="flex items-center justify-between">
+            <div className="border-b border-border pb-6">
+              <div className="flex flex-wrap items-start justify-between gap-5">
                 <div>
-                  <p className="text-pink-200 text-xs font-semibold uppercase tracking-wide mb-1">{T.yourChild}</p>
-                  <h2 className="text-xl font-black">{student.name}</h2>
-                  <p className="text-pink-200 text-sm mt-0.5">{T.grade} {student.grade} · {T.section} {student.section} · {T.roll} {student.roll_number}</p>
+                  <p className="text-muted-foreground text-xs font-medium mb-2">{T.yourChild}</p>
+                  <h1 className="text-2xl font-semibold tracking-tight">{student.name}</h1>
+                  <p className="text-muted-foreground text-sm mt-2">{T.grade} {student.grade} · {T.section} {student.section} · {T.roll} {student.roll_number}</p>
                 </div>
                 <div className="text-right">
                   {isNavItemVisible('attendance') && summary?.attendance_pct !== null && summary?.attendance_pct !== undefined && (
                     <div>
-                      <div className="text-3xl font-black">{summary.attendance_pct}%</div>
-                      <div className="text-pink-200 text-xs">{T.thisMonth}</div>
+                      <div className="text-2xl font-semibold tabular-nums text-primary">{summary.attendance_pct}%</div>
+                      <div className="text-muted-foreground text-xs">{T.nav.attendance} · {T.thisMonth}</div>
                     </div>
                   )}
                 </div>
@@ -664,30 +764,24 @@ function ParentDashboard() {
             {/* Quick stats — each tile deep-links to a nav section, so it's
                 hidden right alongside that section rather than pointing
                 somewhere the school's plan doesn't actually include. */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {isNavItemVisible('today') && (
-                <button onClick={() => navigateTo('today')} className="bg-white rounded-xl border border-gray-200 p-4 text-center hover:border-pink-300 transition-colors group">
-                  <div className="text-2xl font-black text-blue-600 group-hover:text-pink-600">{timetable.length || '—'}</div>
-                  <div className="text-xs text-gray-500 mt-1">{T.todaysPeriods}</div>
-                </button>
-              )}
+            <div className="flex flex-wrap divide-x divide-border border-y border-border bg-white">
               {isNavItemVisible('exams') && (
-                <button onClick={() => navigateTo('exams')} className="bg-white rounded-xl border border-gray-200 p-4 text-center hover:border-pink-300 transition-colors group">
-                  <div className="text-2xl font-black text-purple-600 group-hover:text-pink-600">{summary?.upcoming_exams?.length ?? 0}</div>
+                <button onClick={() => navigateTo('exams')} className="portal-metric min-w-36 flex-1 transition-colors">
+                  <div className="text-2xl font-semibold tabular-nums text-foreground">{summary?.upcoming_exams?.length ?? 0}</div>
                   <div className="text-xs text-gray-500 mt-1">{T.upcomingExams}</div>
                 </button>
               )}
               {isNavItemVisible('results') && (
-                <button onClick={() => navigateTo('results')} className={`bg-white rounded-xl border p-4 text-center hover:border-pink-300 transition-colors group ${summary?.unacknowledged_count ? 'border-red-200 bg-red-50' : 'border-gray-200'}`}>
-                  <div className={`text-2xl font-black group-hover:text-pink-600 ${summary?.unacknowledged_count ? 'text-red-600' : 'text-gray-400'}`}>
+                <button onClick={() => navigateTo('results')} className="portal-metric min-w-36 flex-1 transition-colors">
+                  <div className={`text-2xl font-semibold tabular-nums ${summary?.unacknowledged_count ? 'text-red-700' : 'text-foreground'}`}>
                     {summary?.unacknowledged_count ?? 0}
                   </div>
                   <div className="text-xs text-gray-500 mt-1">{T.pendingSignoff}</div>
                 </button>
               )}
               {isNavItemVisible('fees') && (
-                <button onClick={() => navigateTo('fees')} className={`bg-white rounded-xl border p-4 text-center hover:border-pink-300 transition-colors group ${(feeSummary?.overdue_count ?? 0) > 0 ? 'border-amber-200 bg-amber-50' : 'border-gray-200'}`}>
-                  <div className={`text-lg font-black group-hover:text-pink-600 ${(feeSummary?.overdue_count ?? 0) > 0 ? 'text-amber-600' : 'text-gray-400'}`}>
+                <button onClick={() => navigateTo('fees')} className="portal-metric min-w-36 flex-1 transition-colors">
+                  <div className={`text-2xl font-semibold tabular-nums ${(feeSummary?.overdue_count ?? 0) > 0 ? 'text-amber-700' : 'text-foreground'}`}>
                     {feeSummary ? fmt(feeSummary.total_outstanding) : '—'}
                   </div>
                   <div className="text-xs text-gray-500 mt-1">{T.outstandingFees}</div>
@@ -695,30 +789,69 @@ function ParentDashboard() {
               )}
             </div>
 
+            {/* Contact & Support — who to call, right from Overview */}
+            {contact && (contact.class_teacher || contact.school) && (
+              <section className="border-b border-border pb-6" aria-labelledby="parent-contact">
+                <p id="parent-contact" className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Contact &amp; Support</p>
+                <div className="flex flex-wrap gap-3">
+                  {contact.class_teacher && (
+                    <div className="flex items-center justify-between gap-3 flex-1 min-w-64 rounded-lg border border-border bg-white px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-gray-800 truncate">{contact.class_teacher.name}</p>
+                        <p className="text-xs text-muted-foreground">Class teacher</p>
+                      </div>
+                      {contact.class_teacher.phone && (
+                        <a href={telHref(contact.class_teacher.phone)} data-testid="call-class-teacher"
+                          className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors" title={`Call ${contact.class_teacher.name}`}>
+                          <Phone size={17} aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                  {contact.school && (
+                    <div className="flex items-center justify-between gap-3 flex-1 min-w-64 rounded-lg border border-border bg-white px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-gray-800 truncate">{contact.school.name}</p>
+                        <p className="text-xs text-muted-foreground">School administration</p>
+                      </div>
+                      {contact.school.phone && (
+                        <a href={telHref(contact.school.phone)} data-testid="call-administration"
+                          className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors" title={`Call ${contact.school.name}`}>
+                          <Phone size={17} aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {contact.school?.address && (
+                  <p className="mt-3 text-xs text-muted-foreground whitespace-pre-line">{contact.school.address}</p>
+                )}
+              </section>
+            )}
 
             {/* Latest result */}
             {isNavItemVisible('results') && latestResult && (
-              <div className="bg-white rounded-xl border border-gray-200 p-4">
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">{T.latestResult}</p>
+              <section className="border-y border-gray-200 py-5" aria-labelledby="parent-latest-result">
+                <p id="parent-latest-result" className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{T.latestResult}</p>
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-semibold text-gray-800">{latestResult.exam_name}</p>
-                    <p className="text-xs text-gray-400">{EXAM_TYPE_LABELS[latestResult.exam_type] || latestResult.exam_type} · {latestResult.exam_date}</p>
+                    <p className="text-xs text-muted-foreground">{EXAM_TYPE_LABELS[latestResult.exam_type] || latestResult.exam_type} · {latestResult.exam_date}</p>
                   </div>
                   <div className="text-right">
-                    <div className={`text-2xl font-black ${latestPct !== null ? (latestPct >= latestResult.passing_pct ? 'text-green-600' : 'text-red-600') : 'text-gray-400'}`}>
+                    <div className={`text-2xl font-semibold ${latestPct !== null ? (latestPct >= latestResult.passing_pct ? 'text-green-600' : 'text-red-600') : 'text-muted-foreground'}`}>
                       {latestPct !== null ? `${latestPct}%` : '—'}
                     </div>
-                    {latestResult.total_obtained !== null && <div className="text-xs text-gray-400">{latestResult.total_obtained}/{latestResult.total_max}</div>}
+                    {latestResult.total_obtained !== null && <div className="text-xs text-muted-foreground">{latestResult.total_obtained}/{latestResult.total_max}</div>}
                   </div>
                 </div>
-              </div>
+              </section>
             )}
 
             {/* Upcoming exams */}
             {isNavItemVisible('exams') && summary?.upcoming_exams && summary.upcoming_exams.length > 0 && (
-              <div className="bg-white rounded-xl border border-gray-200 p-4">
-                <p className="text-sm font-bold text-gray-800 mb-3">{T.upcomingExams}</p>
+              <section className="border-y border-gray-200 py-5" aria-labelledby="parent-upcoming-exams">
+                <p id="parent-upcoming-exams" className="text-sm font-semibold text-gray-800 mb-3">{T.upcomingExams}</p>
                 <div className="space-y-2">
                   {summary.upcoming_exams.slice(0, 5).map(e => {
                     const days = Math.round((new Date(e.exam_date).getTime() - new Date().setHours(0,0,0,0)) / 86400000)
@@ -726,11 +859,11 @@ function ParentDashboard() {
                       <div key={e.id} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
                         <div>
                           <p className="text-sm font-semibold text-gray-800">{e.exam_name}</p>
-                          <p className="text-xs text-gray-400">{e.subjects.slice(0,3).join(', ')}{e.subjects.length > 3 ? ` +${e.subjects.length - 3}` : ''}</p>
+                          <p className="text-xs text-muted-foreground">{e.subjects.slice(0,3).join(', ')}{e.subjects.length > 3 ? ` +${e.subjects.length - 3}` : ''}</p>
                         </div>
                         <div className="text-right">
                           <p className="text-xs font-semibold text-gray-600">{new Date(e.exam_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</p>
-                          <p className={`text-[10px] font-bold ${days <= 3 ? 'text-red-600' : days <= 7 ? 'text-orange-500' : 'text-gray-400'}`}>
+                          <p className={`text-xs font-bold ${days <= 3 ? 'text-red-600' : days <= 7 ? 'text-orange-500' : 'text-muted-foreground'}`}>
                             {days === 0 ? T.today : days === 1 ? T.tomorrow : T.daysAway(days)}
                           </p>
                         </div>
@@ -738,21 +871,21 @@ function ParentDashboard() {
                     )
                   })}
                 </div>
-                <button onClick={() => navigateTo('exams')} className="mt-3 text-xs text-pink-600 font-semibold hover:underline">{T.viewFullCalendar}</button>
-              </div>
+                <button onClick={() => navigateTo('exams')} className="mt-3 text-xs text-primary font-semibold hover:underline">{T.viewFullCalendar}</button>
+              </section>
             )}
 
             {/* Sign-off alerts */}
             {isNavItemVisible('results') && summary?.released_results.filter(r => !r.parent_acknowledged).map(r => {
               const p = r.total_obtained !== null && r.total_max ? Math.round((r.total_obtained / r.total_max) * 100) : null
               return (
-                <div key={r.id} className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start justify-between gap-3">
+                <div key={r.id} className="bg-amber-50 border-l-2 border-amber-600 px-4 py-3 flex items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-bold text-amber-900">{r.exam_name} — {T.signOffNeeded}</p>
                     <p className="text-xs text-amber-700 mt-0.5">{EXAM_TYPE_LABELS[r.exam_type] || r.exam_type} · {r.exam_date}{p !== null ? ` · Score: ${p}%` : ''}</p>
                   </div>
                   <button onClick={() => { setAckingId(r.id); navigateTo('results') }}
-                    className="shrink-0 bg-amber-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-amber-700">
+                    className="shrink-0 bg-amber-700 text-white text-xs font-semibold px-3 py-2 rounded-md hover:bg-amber-800">
                     {T.signNow}
                   </button>
                 </div>
@@ -760,72 +893,8 @@ function ParentDashboard() {
             })}
 
 
-            {/* School announcements for parents */}
-            {announcements.length > 0 && (
-              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-                <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <svg className="w-4 h-4 text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
-                    </svg>
-                    <p className="text-sm font-bold text-gray-800">{T.schoolNotices}</p>
-                    {announcements.filter(a => a.priority === 'urgent').length > 0 && (
-                      <span className="text-[10px] bg-red-100 text-red-700 font-bold px-2 py-0.5 rounded-full">
-                        {announcements.filter(a => a.priority === 'urgent').length} {T.urgent}
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-xs text-gray-400">{T.notices(announcements.length)}</span>
-                </div>
-                <div className="divide-y divide-gray-50">
-                  {announcements.slice(0, 4).map(a => {
-                    const isUrgent = a.priority === 'urgent'
-                    const isHigh = a.priority === 'high'
-                    const isOpen = annExpanded === a.id
-                    return (
-                      <div key={a.id} className={`${isUrgent ? 'bg-red-50/40' : isHigh ? 'bg-amber-50/40' : ''}`}>
-                        <button
-                          onClick={() => setAnnExpanded(isOpen ? null : a.id)}
-                          className="w-full flex items-start gap-3 px-4 py-3 text-left hover:bg-gray-50 transition-colors"
-                        >
-                          <span className={`w-2 h-2 rounded-full flex-shrink-0 mt-1.5 ${
-                            isUrgent ? 'bg-red-500' : isHigh ? 'bg-amber-400' : 'bg-gray-300'}`} />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5 mb-0.5">
-                              {isUrgent && <span className="text-[9px] bg-red-100 text-red-600 font-bold px-1.5 py-0.5 rounded uppercase">{T.urgent}</span>}
-                              <span className="text-[10px] text-gray-400">
-                                {new Date(a.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                              </span>
-                            </div>
-                            <p className="text-sm font-semibold text-gray-800 truncate">{a.title}</p>
-                            {!isOpen && <p className="text-xs text-gray-400 mt-0.5 truncate">{a.content}</p>}
-                          </div>
-                          <svg className={`w-3.5 h-3.5 text-gray-300 flex-shrink-0 mt-1.5 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                          </svg>
-                        </button>
-                        {isOpen && (
-                          <div className="px-4 pb-4 pl-9">
-                            <p className="text-sm text-gray-600 whitespace-pre-wrap leading-relaxed">{a.content}</p>
-                            {a.expires_at && (
-                              <p className="text-xs text-amber-500 mt-1.5">
-                                {T.expires} {new Date(a.expires_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-                {announcements.length > 4 && (
-                  <div className="px-4 py-2.5 border-t border-gray-50 text-center">
-                    <p className="text-xs text-gray-400">{T.moreNotices(announcements.length - 4)}</p>
-                  </div>
-                )}
-              </div>
-            )}
+            {/* Notices: unread marks, animated greeting cards, acknowledgement (Telugu supported) */}
+            <NoticeCenter schoolId={student.school_id} lang={lang} schoolName={parentInfo?.school_name} />
           </div>
           )}
 
@@ -835,6 +904,7 @@ function ParentDashboard() {
             <ParentSyllabus
               schoolId={student.school_id}
               classId={student.class_id}
+              studentId={student.id}
               studentName={student.name}
               grade={student.grade}
               section={student.section}
@@ -856,158 +926,21 @@ function ParentDashboard() {
           </div>
           )}
 
-          {/* ── TODAY'S SCHEDULE ───────────────────────────────────────────── */}
-          {visited.has('today') && (
-          <div hidden={activeNav !== 'today'} className="max-w-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-bold text-gray-800">{T.nav.today}</h2>
-                {timetableDay && <p className="text-xs text-gray-400">{timetableDay} · {T.grade} {student.grade}-{student.section}</p>}
-              </div>
-              <button onClick={() => loadTimetable(student)} className="text-xs text-pink-600 hover:text-pink-800 border border-pink-200 px-3 py-1.5 rounded-lg">{T.refresh}</button>
-            </div>
-
-            {timetableLoading ? (
-              <div className="space-y-2">{[...Array(6)].map((_, i) => (
-                <div key={i} className="bg-white rounded-xl border border-gray-100 p-4 animate-pulse">
-                  <div className="h-3 bg-gray-100 rounded w-20 mb-2" />
-                  <div className="h-4 bg-gray-200 rounded w-40" />
-                </div>
-              ))}</div>
-            ) : timetable.length === 0 ? (
-              <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center">
-                <p className="text-gray-400 text-sm">{T.noTimetableToday}</p>
-                <p className="text-gray-300 text-xs mt-1">{T.noTimetableHint}</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {(() => {
-                  const now = new Date()
-                  const nowMins = now.getHours() * 60 + now.getMinutes()
-                  return timetable.map(p => {
-                    const [fh, fm] = p.time_from.split(':').map(Number)
-                    const [th, tm] = p.time_to.split(':').map(Number)
-                    const fromMins = fh * 60 + fm
-                    const toMins   = th * 60 + tm
-                    const isNow    = nowMins >= fromMins && nowMins <= toMins
-                    const isDone   = nowMins > toMins
-                    return (
-                      <div key={p.period_number} className={`rounded-xl border p-4 transition-all ${
-                        isNow ? 'border-pink-400 bg-pink-50 shadow-sm' : isDone ? 'border-gray-100 bg-gray-50 opacity-60' : 'border-gray-200 bg-white'
-                      }`}>
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ${
-                              isNow ? 'bg-pink-500 text-white' : 'bg-gray-100 text-gray-500'
-                            }`}>{p.period_number}</div>
-                            <div>
-                              <p className={`font-semibold text-sm ${isNow ? 'text-pink-800' : 'text-gray-800'}`}>
-                                {p.subject_name || T.freePeriod}
-                              </p>
-                              {p.teacher_name && <p className="text-xs text-gray-400">{p.teacher_name}</p>}
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className={`text-xs font-semibold ${isNow ? 'text-pink-600' : 'text-gray-500'}`}>
-                              {timeStr(p.time_from)} – {timeStr(p.time_to)}
-                            </p>
-                            {isNow && <span className="text-[10px] font-bold text-pink-600 bg-pink-100 px-1.5 py-0.5 rounded-full">{T.now}</span>}
-                            {isDone && <span className="text-[10px] text-gray-400">{T.done}</span>}
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })
-                })()}
-              </div>
-            )}
+          {/* ── ATTENDANCE ──────────────────────────────────────────────
+              Month calendar, percentages and trend for THIS child only (the API refuses any
+              student who is not linked to the logged-in parent). */}
+          {visited.has('attendance') && (
+          <div hidden={activeNav !== 'attendance'} className="max-w-3xl space-y-5">
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">{T.nav.attendance} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="attendance" />}</h2>
+            <AttendanceCalendar key={student.id} endpoint={`/api/parent/attendance?student_id=${student.id}`} who="parent" />
           </div>
           )}
 
-          {/* ── ATTENDANCE ─────────────────────────────────────────────────── */}
-          {visited.has('attendance') && (
-          <div hidden={activeNav !== 'attendance'} className="max-w-3xl space-y-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-gray-800">{T.nav.attendance}</h2>
-              <button onClick={() => loadAttendance(student)} className="text-xs text-pink-600 border border-pink-200 px-3 py-1.5 rounded-lg">{T.refresh}</button>
-            </div>
-
-            {attLoading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">{[...Array(4)].map((_, i) => (
-                <div key={i} className="bg-white rounded-xl border border-gray-100 p-4 animate-pulse h-20" />
-              ))}</div>
-            ) : attSummary ? (
-              <>
-                {/* Summary cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  {[
-                    { label: T.present,      value: attSummary.presentDays, color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-100' },
-                    { label: T.absent,       value: attSummary.absentDays,  color: 'text-red-600',   bg: 'bg-red-50',   border: 'border-red-100' },
-                    { label: T.late,         value: attSummary.lateDays,    color: 'text-orange-500', bg: 'bg-orange-50', border: 'border-orange-100' },
-                    { label: T.attendancePct, value: attSummary.pct !== null ? `${attSummary.pct}%` : '—', color: attSummary.pct !== null ? (attSummary.pct >= 75 ? 'text-green-600' : 'text-red-600') : 'text-gray-400', bg: 'bg-white', border: 'border-gray-200' },
-                  ].map(c => (
-                    <div key={c.label} className={`${c.bg} border ${c.border} rounded-xl p-4 text-center`}>
-                      <div className={`text-2xl font-black ${c.color}`}>{c.value}</div>
-                      <div className="text-xs text-gray-500 mt-1">{c.label}</div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Monthly breakdown */}
-                {attMonthly.length > 0 && (
-                  <div className="bg-white rounded-xl border border-gray-100 p-4">
-                    <p className="text-sm font-bold text-gray-700 mb-3">{T.monthlyBreakdown}</p>
-                    <div className="space-y-3">
-                      {attMonthly.map(m => (
-                        <div key={m.month}>
-                          <div className="flex justify-between items-center mb-1">
-                            <span className="text-sm text-gray-700">{new Date(m.month + '-01').toLocaleString('en-IN', { month: 'long', year: 'numeric' })}</span>
-                            <div className="flex items-center gap-3 text-xs text-gray-500">
-                              <span className="text-green-600 font-semibold">{m.present}P</span>
-                              <span className="text-red-500">{m.absent}A</span>
-                              {m.late > 0 && <span className="text-orange-500">{m.late}L</span>}
-                              <span className="font-bold text-gray-700">{m.pct}%</span>
-                            </div>
-                          </div>
-                          <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                            <div className={`h-full rounded-full ${m.pct >= 75 ? 'bg-green-500' : 'bg-red-500'}`} style={{ width: `${m.pct}%` }} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Day-by-day calendar view */}
-                {attDays.length > 0 && (
-                  <div className="bg-white rounded-xl border border-gray-100 p-4">
-                    <p className="text-sm font-bold text-gray-700 mb-3">{T.recentDays}</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {attDays.slice(0, 60).map(d => (
-                        <div key={d.date} title={`${d.date}: ${d.morning || 'no data'}`}
-                          className={`w-7 h-7 rounded-md flex items-center justify-center text-[10px] font-bold cursor-default ${
-                            d.morning === 'present' ? 'bg-green-500 text-white' :
-                            d.morning === 'absent'  ? 'bg-red-400 text-white' :
-                            d.morning === 'late'    ? 'bg-orange-400 text-white' : 'bg-gray-100 text-gray-400'
-                          }`}>
-                          {new Date(d.date).getDate()}
-                        </div>
-                      ))}
-                    </div>
-                    <div className="flex gap-3 mt-3 text-xs text-gray-500">
-                      <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-green-500" />{T.present}</span>
-                      <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-red-400" />{T.absent}</span>
-                      <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-orange-400" />{T.late}</span>
-                      <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-gray-100" />{T.noData}</span>
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center">
-                <p className="text-gray-400 text-sm">{T.noAttendance}</p>
-              </div>
-            )}
+          {/* ── SCHOOL CALENDAR (read-only; the school admin manages it) ── */}
+          {visited.has('calendar') && (
+          <div hidden={activeNav !== 'calendar'} className="max-w-3xl space-y-5">
+            <h2 className="text-base font-bold text-gray-800">{T.nav.calendar}</h2>
+            <SchoolCalendarView />
           </div>
           )}
 
@@ -1021,13 +954,13 @@ function ParentDashboard() {
                   className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white">
                   {feeAcYears.map(y => <option key={y} value={y}>{y}</option>)}
                 </select>
-                <button onClick={() => loadFees(student, feeAcYear)} className="text-xs text-pink-600 border border-pink-200 px-3 py-1.5 rounded-lg">{T.refresh}</button>
+                <button onClick={() => loadFees(student, feeAcYear)} className="text-xs text-primary border border-input px-3 py-1.5 rounded-lg">{T.refresh}</button>
               </div>
             </div>
 
             {/* Pay success — Receipt */}
             {paySuccess && (
-              <div className="bg-white border-2 border-green-200 rounded-2xl overflow-hidden shadow-sm">
+              <div className="bg-white border-2 border-green-200 rounded-lg overflow-hidden shadow-sm">
                 <div className="bg-green-500 px-5 py-4 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
@@ -1037,15 +970,15 @@ function ParentDashboard() {
                 </div>
                 <div className="px-5 py-4">
                   <p className="text-xs text-gray-500 mb-1">Receipt Number</p>
-                  <p className="text-xl font-black font-mono text-gray-800 tracking-wide">{paySuccess.receipt_number}</p>
+                  <p className="text-xl font-semibold font-mono text-gray-800 tracking-wide">{paySuccess.receipt_number}</p>
                   <div className="mt-3 pt-3 border-t border-dashed border-gray-200 flex items-center justify-between">
                     <div>
-                      <p className="text-xs text-gray-400">Amount Paid</p>
+                      <p className="text-xs text-muted-foreground">Amount Paid</p>
                       <p className="text-base font-bold text-gray-700">{fmt(paySuccess.total_amount)}</p>
                     </div>
                     {paySuccess.entries_count > 1 && (
                       <div className="text-right">
-                        <p className="text-xs text-gray-400">Entries</p>
+                        <p className="text-xs text-muted-foreground">Entries</p>
                         <p className="text-base font-bold text-gray-700">{paySuccess.entries_count}</p>
                       </div>
                     )}
@@ -1059,32 +992,53 @@ function ParentDashboard() {
             )}
 
             {feeLoading ? (
-              <div className="space-y-2">{[...Array(4)].map((_, i) => (
-                <div key={i} className="bg-white rounded-xl border border-gray-100 p-4 animate-pulse h-16" />
-              ))}</div>
+              <div className="space-y-2" role="status" aria-live="polite" aria-busy="true">
+                <span className="sr-only">Loading fee details</span>
+                {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-16" />)}
+              </div>
             ) : (
               <>
                 {/* Summary */}
                 {feeSummary && (
                   <div className={`grid gap-3 ${feeSummary.total_waived > 0 ? 'grid-cols-4' : 'grid-cols-3'}`}>
                     <div className="bg-white border border-gray-100 rounded-xl p-4 text-center">
-                      <p className="text-xs text-gray-400">{T.totalDue}</p>
-                      <p className="text-xl font-black text-gray-800 mt-1">{fmt(feeSummary.total_due)}</p>
+                      <p className="text-xs text-muted-foreground">{T.totalDue}</p>
+                      <p className="text-xl font-semibold text-gray-800 mt-1">{fmt(feeSummary.total_due)}</p>
                     </div>
                     <div className="bg-green-50 border border-green-100 rounded-xl p-4 text-center">
                       <p className="text-xs text-green-600">{T.paid}</p>
-                      <p className="text-xl font-black text-green-700 mt-1">{fmt(feeSummary.total_paid)}</p>
+                      <p className="text-xl font-semibold text-green-700 mt-1">{fmt(feeSummary.total_paid)}</p>
                     </div>
                     {feeSummary.total_waived > 0 && (
                       <div className="bg-purple-50 border border-purple-100 rounded-xl p-4 text-center">
                         <p className="text-xs text-purple-600">Waived</p>
-                        <p className="text-xl font-black text-purple-700 mt-1">{fmt(feeSummary.total_waived)}</p>
+                        <p className="text-xl font-semibold text-purple-700 mt-1">{fmt(feeSummary.total_waived)}</p>
                       </div>
                     )}
                     <div className={`${feeSummary.total_outstanding > 0 ? 'bg-red-50 border-red-100' : 'bg-gray-50 border-gray-100'} border rounded-xl p-4 text-center`}>
-                      <p className={`text-xs ${feeSummary.total_outstanding > 0 ? 'text-red-500' : 'text-gray-400'}`}>{T.outstanding}</p>
-                      <p className={`text-xl font-black mt-1 ${feeSummary.total_outstanding > 0 ? 'text-red-600' : 'text-gray-400'}`}>{fmt(feeSummary.total_outstanding)}</p>
+                      <p className={`text-xs ${feeSummary.total_outstanding > 0 ? 'text-red-500' : 'text-muted-foreground'}`}>{T.outstanding}</p>
+                      <p className={`text-xl font-semibold mt-1 ${feeSummary.total_outstanding > 0 ? 'text-red-600' : 'text-muted-foreground'}`}>{fmt(feeSummary.total_outstanding)}</p>
+                      {Number(feeSummary.carried_outstanding) > 0 && (
+                        <p className="text-[11px] text-amber-700 mt-1">incl. {fmt(Number(feeSummary.carried_outstanding))} carried from an earlier year</p>
+                      )}
                     </div>
+                  </div>
+                )}
+
+                {/* Unpaid bills from earlier years are not in the figures above — show them so they are never invisible */}
+                {priorDues && (
+                  <div data-testid="parent-prior-dues" className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                    <p className="text-sm font-semibold text-amber-900">
+                      {fmt(priorDues.total)} from earlier years is still unpaid
+                    </p>
+                    <p className="text-xs text-amber-800 mt-0.5">
+                      This is <strong>not included</strong> in the totals above. Please contact the school office to pay it.
+                    </p>
+                    <ul className="mt-2 space-y-0.5 text-xs text-amber-900">
+                      {[...new Set(priorDues.items.map(i => i.academic_year))].map(y => (
+                        <li key={y}>{y === 'passout' ? 'Passout dues' : y}: {fmt(priorDues.items.filter(i => i.academic_year === y).reduce((s, i) => s + Number(i.balance), 0))}</li>
+                      ))}
+                    </ul>
                   </div>
                 )}
 
@@ -1119,7 +1073,7 @@ function ParentDashboard() {
 
                 {/* Payment form (multi or single) */}
                 {hasOnlinePayments && payingLedger && (
-                  <div className="bg-white border border-blue-200 rounded-2xl overflow-hidden shadow-sm">
+                  <div className="bg-white border border-blue-200 rounded-lg overflow-hidden shadow-sm">
                     {/* Payment header */}
                     <div className="bg-blue-600 px-5 py-4">
                       {selectedLedgerIds.size > 0 ? (
@@ -1151,7 +1105,7 @@ function ParentDashboard() {
                             <input type="number" value={payAmount} onChange={e => setPayAmount(e.target.value)}
                               placeholder="Enter amount"
                               className="w-full border border-gray-200 rounded-xl px-4 py-3 text-lg font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-400" />
-                            <p className="text-xs text-gray-400 mt-1">Enter less for partial payment</p>
+                            <p className="text-xs text-muted-foreground mt-1">Enter less for partial payment</p>
                           </div>
                           <div className="flex gap-2">
                             <button
@@ -1194,11 +1148,11 @@ function ParentDashboard() {
                                 alt="UPI QR Code"
                                 width={220}
                                 height={220}
-                                className={`rounded-2xl border-2 border-gray-200 transition-all duration-500 ${!qrRevealed ? 'blur-xl scale-95' : 'blur-0 scale-100'}`}
+                                className={`rounded-lg border-2 border-gray-200 transition-all duration-500 ${!qrRevealed ? 'blur-xl scale-95' : 'blur-0 scale-100'}`}
                               />
                               {!qrRevealed && (
-                                <div className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl">
-                                  <div className="w-14 h-14 bg-white rounded-2xl shadow-lg flex items-center justify-center border border-gray-200">
+                                <div className="absolute inset-0 flex flex-col items-center justify-center rounded-lg">
+                                  <div className="w-14 h-14 bg-white rounded-lg shadow-lg flex items-center justify-center border border-gray-200">
                                     <svg className="w-7 h-7 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                                     </svg>
@@ -1218,7 +1172,7 @@ function ParentDashboard() {
                               {upiInfo?.upi_id && (
                                 <div className="flex items-center justify-between gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5">
                                   <div className="min-w-0">
-                                    <p className="text-[10px] text-gray-400 uppercase tracking-wide">Or pay manually to</p>
+                                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Or pay manually to</p>
                                     <p className="text-sm font-mono font-semibold text-gray-800 truncate">{upiInfo.upi_id}</p>
                                   </div>
                                   <button
@@ -1240,10 +1194,10 @@ function ParentDashboard() {
                               </button>
                             </div>
                           ) : (
-                            <p className="text-xs text-gray-400 text-center">Tap the QR above to reveal</p>
+                            <p className="text-xs text-muted-foreground text-center">Tap the QR above to reveal</p>
                           )}
 
-                          <button onClick={() => { setPayStep('form'); setQrRevealed(false) }} className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1">
+                          <button onClick={() => { setPayStep('form'); setQrRevealed(false) }} className="text-xs text-muted-foreground hover:text-gray-600 flex items-center gap-1">
                             <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
                             Back
                           </button>
@@ -1258,7 +1212,7 @@ function ParentDashboard() {
                               <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
                             </div>
                             <p className="text-sm font-bold text-gray-800">Payment Done! Enter Transaction ID</p>
-                            <p className="text-xs text-gray-400 mt-1">Copy the UPI transaction ID from your GPay / PhonePe / Paytm receipt and paste it below</p>
+                            <p className="text-xs text-muted-foreground mt-1">Copy the UPI transaction ID from your GPay / PhonePe / Paytm receipt and paste it below</p>
                           </div>
 
                           <div>
@@ -1270,7 +1224,7 @@ function ParentDashboard() {
                               onChange={e => setPayUPI(e.target.value)}
                               className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-green-400"
                             />
-                            <p className="text-xs text-gray-400 mt-1">Found in your UPI app under payment history / receipt</p>
+                            <p className="text-xs text-muted-foreground mt-1">Found in your UPI app under payment history / receipt</p>
                           </div>
 
                           <div className="bg-gray-50 rounded-xl p-3 text-xs text-gray-500 space-y-1">
@@ -1290,7 +1244,7 @@ function ParentDashboard() {
                             </button>
                           </div>
 
-                          <p className="text-xs text-gray-400 text-center">School admin will verify your transaction ID and confirm the payment</p>
+                          <p className="text-xs text-muted-foreground text-center">School admin will verify your transaction ID and confirm the payment</p>
                         </div>
                       )}
                     </div>
@@ -1300,7 +1254,7 @@ function ParentDashboard() {
                 {/* Ledger with checkboxes */}
                 {feeLedger.length === 0 ? (
                   <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center">
-                    <p className="text-gray-400 text-sm">{T.noFeeEntries(feeAcYear)}</p>
+                    <p className="text-muted-foreground text-sm">{T.noFeeEntries(feeAcYear)}</p>
                   </div>
                 ) : (
                   <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
@@ -1339,8 +1293,11 @@ function ParentDashboard() {
                             )}
                             {(!hasOnlinePayments || !isPending || payingLedger) && <div className="w-4 flex-shrink-0" />}
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-gray-800">{entry.category_name}</p>
-                              <p className="text-xs text-gray-400">{entry.period_label} · {T.dueDate} {entry.due_date}</p>
+                              <p className="text-sm font-medium text-gray-800">
+                                {entry.category_name}
+                                {entry.source_academic_year && <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">carried from {entry.source_academic_year}</span>}
+                              </p>
+                              <p className="text-xs text-muted-foreground">{entry.period_label} · {T.dueDate} {entry.due_date}</p>
                             </div>
                             <div className="flex items-center gap-3 flex-shrink-0">
                               <div className="text-right">
@@ -1375,11 +1332,11 @@ function ParentDashboard() {
                         <div key={w.id} className="px-4 py-3 flex items-center justify-between">
                           <div>
                             <p className="text-sm font-medium text-gray-800">{w.category_name} · {w.period_label}</p>
-                            <p className="text-xs text-gray-400">{w.reason}{w.granted_by_name ? ` · Approved by ${w.granted_by_name}` : ''}</p>
+                            <p className="text-xs text-muted-foreground">{w.reason}{w.granted_by_name ? ` · Approved by ${w.granted_by_name}` : ''}</p>
                           </div>
                           <div className="text-right">
                             <p className="text-sm font-bold text-purple-700">−{fmt(w.waiver_amount)}</p>
-                            <p className="text-[10px] text-purple-400 capitalize">{w.waiver_type.replace('_', ' ')} waiver</p>
+                            <p className="text-xs text-purple-400 capitalize">{w.waiver_type.replace('_', ' ')} waiver</p>
                           </div>
                         </div>
                       ))}
@@ -1399,7 +1356,7 @@ function ParentDashboard() {
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium text-gray-800">{pmt.category_name} · {pmt.period_label}</p>
-                              <p className="text-xs text-gray-400">{pmt.paid_date} · {pmt.payment_mode.toUpperCase()}{pmt.transaction_ref ? ` · ${pmt.transaction_ref}` : ''}</p>
+                              <p className="text-xs text-muted-foreground">{pmt.paid_date} · {pmt.payment_mode.toUpperCase()}{pmt.transaction_ref ? ` · ${pmt.transaction_ref}` : ''}</p>
                               {pmt.payment_status === 'rejected' && pmt.rejection_reason && (
                                 <p className="text-xs text-red-600 mt-1 font-medium">Rejected: {pmt.rejection_reason}</p>
                               )}
@@ -1408,10 +1365,10 @@ function ParentDashboard() {
                               )}
                             </div>
                             <div className="text-right flex-shrink-0">
-                              <p className={`text-sm font-bold ${pmt.payment_status === 'cancelled' ? 'text-gray-400 line-through' : 'text-green-700'}`}>{fmt(pmt.amount)}</p>
+                              <p className={`text-sm font-bold ${pmt.payment_status === 'cancelled' ? 'text-muted-foreground line-through' : 'text-green-700'}`}>{fmt(pmt.amount)}</p>
                               <div className="flex items-center gap-1.5 justify-end mt-0.5">
-                                <span className="text-[10px] font-mono text-gray-400">{pmt.receipt_number}</span>
-                                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
+                                <span className="text-xs font-mono text-muted-foreground">{pmt.receipt_number}</span>
+                                <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${
                                   pmt.payment_status === 'completed'           ? 'bg-green-100 text-green-700' :
                                   pmt.payment_status === 'rejected'            ? 'bg-red-100 text-red-600' :
                                   pmt.payment_status === 'cancelled'           ? 'bg-gray-200 text-gray-600' :
@@ -1425,7 +1382,7 @@ function ParentDashboard() {
                               {pmt.payment_status === 'completed' && (
                                 <button
                                   onClick={() => printParentReceipt(pmt)}
-                                  className="mt-1 text-[10px] text-blue-600 hover:text-blue-800 underline"
+                                  className="mt-1 text-xs text-blue-600 hover:text-blue-800 underline"
                                 >
                                   Download Receipt
                                 </button>
@@ -1445,7 +1402,8 @@ function ParentDashboard() {
           {/* ── EXAM CALENDAR ─────────────────────────────────────────────── */}
           {visited.has('exams') && (
           <div hidden={activeNav !== 'exams'} className="max-w-3xl space-y-4">
-            <h2 className="text-base font-bold text-gray-800">{T.examCalendar}</h2>
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">{T.examCalendar} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="exams" />}</h2>
+            <TestCalendar mode="parent" schoolId={student.school_id} studentId={student.id} />
             {summary?.upcoming_exams && summary.upcoming_exams.length > 0 ? (
               <div className="space-y-3">
                 {summary.upcoming_exams.map(e => {
@@ -1455,18 +1413,18 @@ function ParentDashboard() {
                       <div className="flex items-start justify-between">
                         <div>
                           <p className="font-semibold text-gray-800">{e.exam_name}</p>
-                          <p className="text-xs text-gray-400 mt-0.5">{EXAM_TYPE_LABELS[e.exam_type] || e.exam_type} · Grade {student.grade}-{student.section}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{EXAM_TYPE_LABELS[e.exam_type] || e.exam_type} · Grade {student.grade}-{student.section}</p>
                           {e.subjects.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-2">
                               {e.subjects.map(s => (
-                                <span key={s} className="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full">{s}</span>
+                                <span key={s} className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full">{s}</span>
                               ))}
                             </div>
                           )}
                         </div>
                         <div className="text-right shrink-0 ml-3">
                           <p className="text-sm font-bold text-gray-700">{new Date(e.exam_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-                          <p className={`text-xs font-bold mt-0.5 ${days === 0 ? 'text-red-600' : days <= 3 ? 'text-red-500' : days <= 7 ? 'text-amber-500' : 'text-gray-400'}`}>
+                          <p className={`text-xs font-bold mt-0.5 ${days === 0 ? 'text-red-600' : days <= 3 ? 'text-red-500' : days <= 7 ? 'text-amber-500' : 'text-muted-foreground'}`}>
                             {days === 0 ? `${T.today}!` : days === 1 ? T.tomorrow : T.daysAway(days)}
                           </p>
                         </div>
@@ -1477,7 +1435,7 @@ function ParentDashboard() {
               </div>
             ) : (
               <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center">
-                <p className="text-gray-400 text-sm">{T.noUpcomingExams}</p>
+                <p className="text-muted-foreground text-sm">{T.noUpcomingExams}</p>
               </div>
             )}
           </div>
@@ -1486,10 +1444,10 @@ function ParentDashboard() {
           {/* ── RESULTS ───────────────────────────────────────────────────── */}
           {visited.has('results') && (
           <div hidden={activeNav !== 'results'} className="max-w-2xl space-y-4">
-            <h2 className="text-base font-bold text-gray-800">{T.nav.results} & {T.parentSignoff}</h2>
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">{T.nav.results} & {T.parentSignoff} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="marks" />}</h2>
             {(!summary?.released_results || summary.released_results.length === 0) ? (
               <div className="bg-white rounded-xl border border-gray-200 py-16 text-center">
-                <p className="text-gray-400 text-sm">{T.noResults}</p>
+                <p className="text-muted-foreground text-sm">{T.noResults}</p>
               </div>
             ) : summary.released_results.map(r => {
               const p = r.total_obtained !== null && r.total_max ? Math.round((r.total_obtained / r.total_max) * 100) : null
@@ -1499,17 +1457,57 @@ function ParentDashboard() {
                   <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
                     <div>
                       <p className="font-semibold text-gray-800 text-sm">{r.exam_name}</p>
-                      <p className="text-xs text-gray-400">{EXAM_TYPE_LABELS[r.exam_type] || r.exam_type} · {r.exam_date}</p>
+                      <p className="text-xs text-muted-foreground">{EXAM_TYPE_LABELS[r.exam_type] || r.exam_type} · {r.exam_date}</p>
                     </div>
                     <div className="text-right">
                       {p !== null && (
                         <>
-                          <div className={`text-xl font-black ${pass ? 'text-green-600' : 'text-red-600'}`}>{p}%</div>
+                          <div className={`text-xl font-semibold ${pass ? 'text-green-600' : 'text-red-600'}`}>{p}%</div>
                           <div className={`text-xs font-bold ${pass ? 'text-green-500' : 'text-red-400'}`}>{pass ? T.passing.toUpperCase() : 'FAIL'} · {r.total_obtained}/{r.total_max}</div>
                         </>
                       )}
                     </div>
                   </div>
+                  <button onClick={() => toggleResultDetail(r.id)}
+                    className="w-full flex items-center justify-between px-4 py-2 text-xs font-semibold text-blue-600 border-b border-gray-100 hover:bg-blue-50/50 transition-colors">
+                    {expandedResultId === r.id ? 'Hide subject-wise marks' : 'View subject-wise marks'}
+                    <span className={`transition-transform ${expandedResultId === r.id ? 'rotate-180' : ''}`}>⌄</span>
+                  </button>
+                  {expandedResultId === r.id && (
+                    <div className="px-4 py-3 border-b border-gray-100 bg-gray-50/50">
+                      {resultSubjects[r.id] === 'loading' ? (
+                        <p className="text-xs text-muted-foreground text-center py-2">Loading subjects…</p>
+                      ) : resultSubjects[r.id] === 'error' || !resultSubjects[r.id] ? (
+                        <p className="text-xs text-red-500 text-center py-2">Couldn&rsquo;t load subject marks.</p>
+                      ) : (
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="text-left text-muted-foreground">
+                              <th className="font-semibold pb-1.5">Subject</th>
+                              <th className="font-semibold pb-1.5 text-right">Marks</th>
+                              <th className="font-semibold pb-1.5 text-right pl-3">Result</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100">
+                            {(resultSubjects[r.id] as SubjectMark[]).map(sub => (
+                              <tr key={sub.subject_name}>
+                                <td className="py-1.5 text-gray-700">{sub.subject_name}</td>
+                                <td className="py-1.5 text-right tabular-nums text-gray-700">
+                                  {sub.is_absent ? 'Absent' : sub.marks_obtained !== null ? `${sub.marks_obtained}/${sub.max_marks}` : '—'}
+                                </td>
+                                <td className="py-1.5 text-right pl-3">
+                                  {sub.pass === null ? <span className="text-gray-300">—</span> :
+                                    <span className={`font-bold px-1.5 py-0.5 rounded-full ${sub.pass ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
+                                      {sub.pass ? 'Pass' : 'Fail'}
+                                    </span>}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+                  )}
                   <div className="px-4 py-3">
                     {r.parent_acknowledged ? (
                       <div className="flex items-center gap-2 text-xs text-green-700 bg-green-50 rounded-lg px-3 py-2">

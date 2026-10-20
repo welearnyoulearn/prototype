@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import Pagination from '@/app/components/Pagination'
 
 type Trend = { day: string; login_count: number; unique_actors: number; total_duration_seconds: number }
 type RoleBreakdown = { actor_role: string; login_count: number; unique_actors: number; total_duration_seconds: number }
@@ -11,6 +12,7 @@ type Overview = {
   trend: Trend[]
   by_role: RoleBreakdown[]
   by_school: SchoolRow[]
+  by_hour: { hour: number; sessions: number }[]
 }
 
 type Segment = 'active' | 'cooling' | 'at_risk'
@@ -70,6 +72,10 @@ const SEGMENT_CHIP: Record<Segment, string> = {
 }
 const SEGMENT_LABEL: Record<Segment, string> = { active: 'Active', cooling: 'Cooling', at_risk: 'At Risk' }
 
+const PAGE_SIZE = 50
+// Keeps a page offset inside the list when it shrinks (refetch, filter).
+const pageStart = (offset: number, total: number) => Math.min(offset, Math.max(0, Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE))
+
 function fmt(n: number) { return n.toLocaleString('en-IN') }
 function fmtDuration(seconds: number) {
   const hrs = seconds / 3600
@@ -85,6 +91,10 @@ function fmtDateTime(s: string) {
 function fmtMonth(s: string) {
   return new Date(s).toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })
 }
+
+const hourLabel = (h: number) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`
+// Inlined at build time; set means the beacon is on the public pages.
+const CF_ANALYTICS_ON = Boolean(process.env.NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN)
 
 function Sparkline({ trend, valueKey }: { trend: Trend[]; valueKey: keyof Trend }) {
   if (trend.length === 0) return <div className="h-32 flex items-center justify-center text-gray-300 text-sm">No data yet</div>
@@ -105,7 +115,7 @@ function Sparkline({ trend, valueKey }: { trend: Trend[]; valueKey: keyof Trend 
               style={{ height: `${pct}%` }}
             />
             {(i === 0 || i === trend.length - 1 || i % Math.ceil(trend.length / 6) === 0) && (
-              <span className="text-[10px] text-gray-400 mt-1 whitespace-nowrap">{fmtDay(t.day)}</span>
+              <span className="text-xs text-muted-foreground mt-1 whitespace-nowrap">{fmtDay(t.day)}</span>
             )}
           </div>
         )
@@ -133,6 +143,9 @@ export default function UsageAnalyticsPage() {
   const [health, setHealth] = useState<{ risk_counts: Record<RiskLevel, number>; schools: SchoolHealthRow[] } | null>(null)
   const [healthLoading, setHealthLoading] = useState(true)
   const [riskFilter, setRiskFilter] = useState<RiskLevel | null>(null)
+  const [byOffset, setByOffset] = useState(0)
+  const [healthOffset, setHealthOffset] = useState(0)
+  const [actorsOffset, setActorsOffset] = useState(0)
 
   const [growth, setGrowth] = useState<Growth | null>(null)
   const [growthLoading, setGrowthLoading] = useState(true)
@@ -170,24 +183,32 @@ export default function UsageAnalyticsPage() {
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-change loaders
     if (view === 'adoption') loadAdoption()
     if (view === 'health') loadHealth()
     if (view === 'growth') loadGrowth()
   }, [view, loadAdoption, loadHealth, loadGrowth])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-change loaders
   useEffect(() => { loadOverview() }, [loadOverview])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-change loaders
     if (!selectedSchool) { setDetail(null); return }
     setDetailLoading(true)
     setSegmentFilter(null)
+    setActorsOffset(0)
     fetch(`/api/platform/usage-analytics/${selectedSchool.id}?days=${days}`)
       .then(r => r.ok ? r.json() : null)
       .then(d => setDetail(d))
       .finally(() => setDetailLoading(false))
   }, [selectedSchool, days])
 
+  const filteredSchools = health?.schools.filter(s => !riskFilter || s.risk_level === riskFilter) ?? []
+  const healthStart = pageStart(healthOffset, filteredSchools.length)
+  const byStart = pageStart(byOffset, overview?.by_school.length ?? 0)
   const filteredActors = detail?.actors.filter(a => !segmentFilter || a.segment === segmentFilter) ?? []
+  const actorsStart = pageStart(actorsOffset, filteredActors.length)
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -206,13 +227,13 @@ export default function UsageAnalyticsPage() {
         {/* Header */}
         <div className="flex items-start justify-between flex-wrap gap-3">
           <div>
-            <h1 className="text-xl font-bold text-gray-900">Usage Analytics</h1>
-            <p className="text-gray-400 text-sm mt-0.5">Logins and time spent across every school, all portals</p>
+            <h1 className="text-xl font-bold text-gray-900">Traffic</h1>
+            <p className="text-muted-foreground text-sm mt-0.5">Logins and time spent across every school, all portals</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex gap-1 bg-white border border-gray-200 rounded-lg p-1">
               {[7, 30, 90].map(d => (
-                <button key={d} onClick={() => setDays(d)}
+                <button key={d} onClick={() => { setDays(d); setByOffset(0); setHealthOffset(0) }}
                   className={`text-xs font-medium px-3 py-1.5 rounded-md transition-colors ${days === d ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-50'}`}>
                   {d}d
                 </button>
@@ -244,7 +265,7 @@ export default function UsageAnalyticsPage() {
             { key: 'growth', label: 'Growth & Retention' },
           ] as const).map(t => (
             <button key={t.key} onClick={() => setView(t.key)}
-              className={`px-4 py-2 text-sm font-medium transition-colors ${view === t.key ? 'border-b-2 border-gray-900 text-gray-900' : 'text-gray-400 hover:text-gray-600'}`}>
+              className={`px-4 py-2 text-sm font-medium transition-colors ${view === t.key ? 'border-b-2 border-gray-900 text-gray-900' : 'text-muted-foreground hover:text-gray-600'}`}>
               {t.label}
             </button>
           ))}
@@ -252,20 +273,20 @@ export default function UsageAnalyticsPage() {
 
         {view === 'growth' ? (
           growthLoading ? (
-            <div className="py-20 text-center text-gray-400 text-sm">Loading…</div>
+            <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
           ) : !growth ? (
-            <div className="py-20 text-center text-gray-400 text-sm">Failed to load growth analytics.</div>
+            <div className="py-20 text-center text-muted-foreground text-sm">Failed to load growth analytics.</div>
           ) : !growth.tracking_started ? (
-            <div className="py-20 text-center text-gray-400 text-sm max-w-md mx-auto">
+            <div className="py-20 text-center text-muted-foreground text-sm max-w-md mx-auto">
               Not enough usage history yet — monthly active schools and cohort retention build up once the nightly rollup has run for at least one full day.
             </div>
           ) : (
             <>
               {/* Monthly active schools */}
-              <div className="bg-white rounded-xl border border-gray-200 p-5">
+              <div className="bg-white rounded-md border border-gray-200 p-5">
                 <div className="flex items-center justify-between mb-4">
                   <p className="text-sm font-semibold text-gray-700">Monthly active schools</p>
-                  <p className="text-xs text-gray-400">{fmt(growth.total_active_schools)} schools total</p>
+                  <p className="text-xs text-muted-foreground">{fmt(growth.total_active_schools)} schools total</p>
                 </div>
                 {growth.monthly_active.length === 0 ? (
                   <div className="h-32 flex items-center justify-center text-gray-300 text-sm">No data yet</div>
@@ -280,7 +301,7 @@ export default function UsageAnalyticsPage() {
                             {fmtMonth(m.month)}: {fmt(m.active_schools)} schools
                           </div>
                           <div className="w-full bg-purple-400 group-hover:bg-purple-500 rounded-t transition-colors" style={{ height: `${pct}%` }} />
-                          <span className="text-[10px] text-gray-400 mt-1 whitespace-nowrap">{fmtMonth(m.month)}</span>
+                          <span className="text-xs text-muted-foreground mt-1 whitespace-nowrap">{fmtMonth(m.month)}</span>
                         </div>
                       )
                     })}
@@ -289,13 +310,13 @@ export default function UsageAnalyticsPage() {
               </div>
 
               {/* Cohort retention */}
-              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
                 <div className="px-5 py-3 border-b border-gray-100">
                   <p className="text-sm font-semibold text-gray-700">Cohort retention</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Schools grouped by onboarding month — % still active in each month after</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Schools grouped by onboarding month — % still active in each month after</p>
                 </div>
                 {growth.cohorts.length === 0 ? (
-                  <div className="py-8 text-center text-gray-400 text-sm">No cohorts in this window.</div>
+                  <div className="py-8 text-center text-muted-foreground text-sm">No cohorts in this window.</div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm min-w-[600px]">
@@ -333,9 +354,9 @@ export default function UsageAnalyticsPage() {
           )
         ) : view === 'health' ? (
           healthLoading ? (
-            <div className="py-20 text-center text-gray-400 text-sm">Loading…</div>
+            <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
           ) : !health ? (
-            <div className="py-20 text-center text-gray-400 text-sm">Failed to load school health.</div>
+            <div className="py-20 text-center text-muted-foreground text-sm">Failed to load school health.</div>
           ) : (
             <>
               <p className="text-sm text-gray-500">
@@ -345,24 +366,24 @@ export default function UsageAnalyticsPage() {
               <div className="grid grid-cols-3 gap-3">
                 {(['at_risk', 'watch', 'healthy'] as RiskLevel[]).map(level => (
                   <button key={level}
-                    onClick={() => setRiskFilter(f => f === level ? null : level)}
-                    className={`bg-white rounded-xl border px-4 py-3 text-left transition-all ${riskFilter === level ? 'border-gray-900 ring-1 ring-gray-900' : 'border-gray-200 hover:border-gray-300'}`}>
+                    onClick={() => { setRiskFilter(f => f === level ? null : level); setHealthOffset(0) }}
+                    className={`bg-white rounded-md border px-4 py-3 text-left transition-all ${riskFilter === level ? 'border-gray-900 ring-1 ring-gray-900' : 'border-gray-200 hover:border-gray-300'}`}>
                     <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full mb-2 ${RISK_CHIP[level]}`}>{RISK_LABEL[level]}</span>
                     <p className="text-xl font-bold text-gray-900">{fmt(health.risk_counts[level] || 0)}</p>
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-muted-foreground">
                       {level === 'healthy' ? 'score ≥ 60' : level === 'watch' ? 'score 30-59' : 'score < 30'}
                     </p>
                   </button>
                 ))}
               </div>
 
-              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
                 <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
                   <p className="text-sm font-semibold text-gray-700">
                     Schools {riskFilter ? `— ${RISK_LABEL[riskFilter]}` : ''}
                   </p>
                   {riskFilter && (
-                    <button onClick={() => setRiskFilter(null)} className="text-xs text-gray-400 hover:text-gray-600">Clear filter</button>
+                    <button onClick={() => { setRiskFilter(null); setHealthOffset(0) }} className="text-xs text-muted-foreground hover:text-gray-600">Clear filter</button>
                   )}
                 </div>
                 <div className="overflow-x-auto">
@@ -378,10 +399,10 @@ export default function UsageAnalyticsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {health.schools.filter(s => !riskFilter || s.risk_level === riskFilter).map(s => (
+                      {filteredSchools.slice(healthStart, healthStart + PAGE_SIZE).map(s => (
                         <tr key={s.school_id} className="hover:bg-gray-50">
                           <td className="px-5 py-3 font-medium text-gray-800">{s.school_name}</td>
-                          <td className="px-5 py-3 text-xs text-gray-400 capitalize">{s.tier}</td>
+                          <td className="px-5 py-3 text-xs text-muted-foreground capitalize">{s.tier}</td>
                           <td className="px-5 py-3 text-right text-xs text-gray-500">
                             {s.days_since_login == null ? 'Never' : s.days_since_login === 0 ? 'Today' : `${s.days_since_login}d ago`}
                           </td>
@@ -395,14 +416,15 @@ export default function UsageAnalyticsPage() {
                     </tbody>
                   </table>
                 </div>
+                <Pagination offset={healthStart} limit={PAGE_SIZE} total={filteredSchools.length} onChange={setHealthOffset} testId="school-health-pagination" itemLabel="schools" />
               </div>
             </>
           )
         ) : view === 'adoption' ? (
           adoptionLoading ? (
-            <div className="py-20 text-center text-gray-400 text-sm">Loading…</div>
+            <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
           ) : !adoption ? (
-            <div className="py-20 text-center text-gray-400 text-sm">Failed to load feature adoption.</div>
+            <div className="py-20 text-center text-muted-foreground text-sm">Failed to load feature adoption.</div>
           ) : (
             <>
               <div className="flex items-center justify-between flex-wrap gap-2">
@@ -423,7 +445,7 @@ export default function UsageAnalyticsPage() {
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm min-w-[640px]">
                     <thead className="bg-gray-50 border-b border-gray-200">
@@ -440,7 +462,7 @@ export default function UsageAnalyticsPage() {
                       {adoption.filter(f => !categoryFilter || f.category === categoryFilter).map(f => (
                         <tr key={f.key} className="hover:bg-gray-50">
                           <td className="px-5 py-3 font-medium text-gray-800">{f.label}</td>
-                          <td className="px-5 py-3 text-xs text-gray-400">{f.category}</td>
+                          <td className="px-5 py-3 text-xs text-muted-foreground">{f.category}</td>
                           <td className="px-5 py-3 text-right font-mono text-xs text-gray-600">{fmt(f.entitled_schools)}</td>
                           <td className="px-5 py-3 text-right font-mono text-xs text-gray-600">{fmt(f.active_schools)}</td>
                           <td className="px-5 py-3">
@@ -464,9 +486,9 @@ export default function UsageAnalyticsPage() {
             </>
           )
         ) : loading ? (
-          <div className="py-20 text-center text-gray-400 text-sm">Loading…</div>
+          <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
         ) : !overview ? (
-          <div className="py-20 text-center text-gray-400 text-sm">Failed to load usage analytics.</div>
+          <div className="py-20 text-center text-muted-foreground text-sm">Failed to load usage analytics.</div>
         ) : (
           <>
             {/* Summary cards */}
@@ -477,16 +499,16 @@ export default function UsageAnalyticsPage() {
                 { label: 'Unique users', value: fmt(overview.totals.unique_actors), sub: `last ${days}d`, color: 'text-gray-900' },
                 { label: 'Time in product', value: fmtDuration(overview.totals.total_duration_seconds), sub: `last ${days}d`, color: 'text-gray-900' },
               ].map(c => (
-                <div key={c.label} className="bg-white rounded-xl border border-gray-200 px-4 py-4">
-                  <p className="text-xs text-gray-400 font-medium uppercase tracking-wide mb-1">{c.label}</p>
+                <div key={c.label} className="bg-white rounded-md border border-gray-200 px-4 py-4">
+                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">{c.label}</p>
                   <p className={`text-2xl font-bold font-mono ${c.color}`}>{c.value}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">{c.sub}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{c.sub}</p>
                 </div>
               ))}
             </div>
 
             {/* Trend chart */}
-            <div className="bg-white rounded-xl border border-gray-200 p-5">
+            <div className="bg-white rounded-md border border-gray-200 p-5">
               <div className="flex items-center justify-between mb-4">
                 <p className="text-sm font-semibold text-gray-700">Engagement trend</p>
                 <div className="flex gap-1 bg-gray-50 border border-gray-200 rounded-lg p-1">
@@ -505,18 +527,68 @@ export default function UsageAnalyticsPage() {
               <Sparkline trend={overview.trend} valueKey={metric} />
             </div>
 
+            <div className="grid gap-3 md:grid-cols-3">
+              {/* Busiest hours */}
+              <div className="bg-white rounded-md border border-gray-200 p-5 md:col-span-2" data-testid="traffic-busiest-hours">
+                <p className="text-sm font-semibold text-gray-700 mb-4">Busiest hours <span className="font-normal text-muted-foreground">(sessions started, IST)</span></p>
+                {overview.by_hour.every(h => h.sessions === 0) ? (
+                  <div className="h-24 flex items-center justify-center text-gray-300 text-sm">No data yet</div>
+                ) : (
+                  <>
+                    <div className="flex items-end gap-0.5 h-24">
+                      {overview.by_hour.map(h => {
+                        const max = Math.max(...overview.by_hour.map(x => x.sessions), 1)
+                        return (
+                          <div key={h.hour} className="flex-1 flex flex-col items-center justify-end h-full group relative">
+                            <div className="absolute -top-7 hidden group-hover:block bg-gray-900 text-white text-xs rounded px-2 py-1 whitespace-nowrap z-10">
+                              {hourLabel(h.hour)}: {fmt(h.sessions)}
+                            </div>
+                            <div className="w-full bg-indigo-400 group-hover:bg-indigo-500 rounded-t transition-colors"
+                              style={{ height: `${h.sessions ? Math.max((h.sessions / max) * 100, 4) : 0}%` }} />
+                          </div>
+                        )
+                      })}
+                    </div>
+                    {/* Labels in their own row so they never sit beside a neighbouring bar. */}
+                    <div className="flex gap-0.5 mt-1">
+                      {overview.by_hour.map(h => (
+                        <span key={h.hour} className="flex-1 text-xs text-muted-foreground whitespace-nowrap">{h.hour % 3 === 0 ? hourLabel(h.hour) : ''}</span>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Website visitors (public pages, Cloudflare — nothing stored by us) */}
+              <div className="bg-white rounded-md border border-gray-200 p-5" data-testid="traffic-website-visitors">
+                <p className="text-sm font-semibold text-gray-700 mb-2">Website visitors</p>
+                {CF_ANALYTICS_ON ? (
+                  <>
+                    <p className="text-sm text-gray-500">Counted by Cloudflare Web Analytics (no cookies).</p>
+                    <a href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener noreferrer"
+                      data-testid="traffic-cf-dashboard-link"
+                      className="inline-block mt-3 text-sm font-medium text-indigo-600 hover:underline">
+                      Open Cloudflare dashboard ↗
+                    </a>
+                  </>
+                ) : (
+                  <p className="text-sm text-gray-500">Not set up: add NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN</p>
+                )}
+              </div>
+            </div>
+
             {/* Role breakdown */}
-            <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
               <div className="px-5 py-3 border-b border-gray-100">
                 <p className="text-sm font-semibold text-gray-700">By role</p>
               </div>
               <div className="divide-y divide-gray-100">
                 {overview.by_role.length === 0 ? (
-                  <div className="py-8 text-center text-gray-400 text-sm">No login activity yet in this window.</div>
+                  <div className="py-8 text-center text-muted-foreground text-sm">No login activity yet in this window.</div>
                 ) : overview.by_role.map(r => (
                   <div key={r.actor_role} className="px-5 py-3 flex items-center justify-between text-sm">
                     <span className="font-medium text-gray-700">{ROLE_LABEL[r.actor_role] || r.actor_role}</span>
-                    <div className="flex items-center gap-6 text-xs text-gray-400">
+                    <div className="flex items-center gap-6 text-xs text-muted-foreground">
                       <span>{fmt(r.login_count)} logins</span>
                       <span>{fmt(r.unique_actors)} users</span>
                       <span className="text-gray-600 font-medium">{fmtDuration(r.total_duration_seconds)}</span>
@@ -527,12 +599,12 @@ export default function UsageAnalyticsPage() {
             </div>
 
             {/* Per-school leaderboard */}
-            <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
               <div className="px-5 py-3 border-b border-gray-100">
                 <p className="text-sm font-semibold text-gray-700">By school</p>
               </div>
               {overview.by_school.length === 0 ? (
-                <div className="py-8 text-center text-gray-400 text-sm">No school activity yet in this window.</div>
+                <div className="py-8 text-center text-muted-foreground text-sm">No school activity yet in this window.</div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm min-w-[600px]">
@@ -546,19 +618,20 @@ export default function UsageAnalyticsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {overview.by_school.map(s => (
+                      {overview.by_school.slice(byStart, byStart + PAGE_SIZE).map(s => (
                         <tr key={s.school_id} className="hover:bg-gray-50 cursor-pointer" onClick={() => setSelectedSchool({ id: s.school_id, name: s.school_name })}>
                           <td className="px-5 py-3 font-medium text-gray-800">{s.school_name}</td>
                           <td className="px-5 py-3 text-right font-mono text-xs text-gray-600">{fmt(s.login_count)}</td>
                           <td className="px-5 py-3 text-right font-mono text-xs text-gray-600">{fmt(s.unique_actors)}</td>
                           <td className="px-5 py-3 text-right font-mono text-xs text-gray-600">{fmtDuration(s.total_duration_seconds)}</td>
-                          <td className="px-5 py-3 text-xs text-gray-400">{fmtDay(s.last_active_day)}</td>
+                          <td className="px-5 py-3 text-xs text-muted-foreground">{fmtDay(s.last_active_day)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               )}
+              <Pagination offset={byStart} limit={PAGE_SIZE} total={overview.by_school.length} onChange={setByOffset} testId="traffic-by-school-pagination" itemLabel="schools" />
             </div>
           </>
         )}
@@ -570,28 +643,28 @@ export default function UsageAnalyticsPage() {
           <div className="bg-gray-50 w-full max-w-2xl h-full overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
               <div>
-                <p className="text-xs text-gray-400">School drill-down</p>
+                <p className="text-xs text-muted-foreground">School drill-down</p>
                 <h2 className="text-lg font-bold text-gray-900">{selectedSchool.name}</h2>
               </div>
-              <button onClick={() => setSelectedSchool(null)} className="text-gray-400 hover:text-gray-600 text-xl leading-none">✕</button>
+              <button onClick={() => setSelectedSchool(null)} className="text-muted-foreground hover:text-gray-600 text-xl leading-none">✕</button>
             </div>
 
             <div className="p-6 space-y-6">
               {detailLoading ? (
-                <div className="py-16 text-center text-gray-400 text-sm">Loading…</div>
+                <div className="py-16 text-center text-muted-foreground text-sm">Loading…</div>
               ) : !detail ? (
-                <div className="py-16 text-center text-gray-400 text-sm">Failed to load school detail.</div>
+                <div className="py-16 text-center text-muted-foreground text-sm">Failed to load school detail.</div>
               ) : (
                 <>
                   {/* Segment summary */}
                   <div className="grid grid-cols-3 gap-3">
                     {(['active', 'cooling', 'at_risk'] as Segment[]).map(seg => (
                       <button key={seg}
-                        onClick={() => setSegmentFilter(f => f === seg ? null : seg)}
-                        className={`bg-white rounded-xl border px-4 py-3 text-left transition-all ${segmentFilter === seg ? 'border-gray-900 ring-1 ring-gray-900' : 'border-gray-200 hover:border-gray-300'}`}>
+                        onClick={() => { setSegmentFilter(f => f === seg ? null : seg); setActorsOffset(0) }}
+                        className={`bg-white rounded-md border px-4 py-3 text-left transition-all ${segmentFilter === seg ? 'border-gray-900 ring-1 ring-gray-900' : 'border-gray-200 hover:border-gray-300'}`}>
                         <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full mb-2 ${SEGMENT_CHIP[seg]}`}>{SEGMENT_LABEL[seg]}</span>
                         <p className="text-xl font-bold text-gray-900">{fmt(detail.segment_counts[seg] || 0)}</p>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-muted-foreground">
                           {seg === 'active' ? 'within 7 days' : seg === 'cooling' ? '8-21 days ago' : '22+ days ago'}
                         </p>
                       </button>
@@ -599,17 +672,17 @@ export default function UsageAnalyticsPage() {
                   </div>
 
                   {/* By role for this school */}
-                  <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                  <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
                     <div className="px-5 py-3 border-b border-gray-100">
                       <p className="text-sm font-semibold text-gray-700">By role</p>
                     </div>
                     <div className="divide-y divide-gray-100">
                       {detail.by_role.length === 0 ? (
-                        <div className="py-6 text-center text-gray-400 text-sm">No activity in this window.</div>
+                        <div className="py-6 text-center text-muted-foreground text-sm">No activity in this window.</div>
                       ) : detail.by_role.map(r => (
                         <div key={r.actor_role} className="px-5 py-2.5 flex items-center justify-between text-sm">
                           <span className="font-medium text-gray-700">{ROLE_LABEL[r.actor_role] || r.actor_role}</span>
-                          <div className="flex items-center gap-4 text-xs text-gray-400">
+                          <div className="flex items-center gap-4 text-xs text-muted-foreground">
                             <span>{fmt(r.login_count)} logins</span>
                             <span className="text-gray-600 font-medium">{fmtDuration(r.total_duration_seconds)}</span>
                           </div>
@@ -619,31 +692,32 @@ export default function UsageAnalyticsPage() {
                   </div>
 
                   {/* Actor list */}
-                  <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                  <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
                     <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
                       <p className="text-sm font-semibold text-gray-700">
                         Users {segmentFilter ? `— ${SEGMENT_LABEL[segmentFilter]}` : ''}
                       </p>
                       {segmentFilter && (
-                        <button onClick={() => setSegmentFilter(null)} className="text-xs text-gray-400 hover:text-gray-600">Clear filter</button>
+                        <button onClick={() => { setSegmentFilter(null); setActorsOffset(0) }} className="text-xs text-muted-foreground hover:text-gray-600">Clear filter</button>
                       )}
                     </div>
                     <div className="divide-y divide-gray-100 max-h-[420px] overflow-y-auto">
                       {filteredActors.length === 0 ? (
-                        <div className="py-8 text-center text-gray-400 text-sm">No users match this filter.</div>
-                      ) : filteredActors.map(a => (
+                        <div className="py-8 text-center text-muted-foreground text-sm">No users match this filter.</div>
+                      ) : filteredActors.slice(actorsStart, actorsStart + PAGE_SIZE).map(a => (
                         <div key={`${a.actor_role}-${a.actor_id}`} className="px-5 py-2.5 flex items-center justify-between text-sm">
                           <div>
                             <p className="font-medium text-gray-800">{a.actor_name || `#${a.actor_id}`}</p>
-                            <p className="text-xs text-gray-400">{ROLE_LABEL[a.actor_role] || a.actor_role} · {fmt(a.login_count)} logins · {fmtDuration(a.total_duration_seconds)}</p>
+                            <p className="text-xs text-muted-foreground">{ROLE_LABEL[a.actor_role] || a.actor_role} · {fmt(a.login_count)} logins · {fmtDuration(a.total_duration_seconds)}</p>
                           </div>
                           <div className="text-right">
                             <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${SEGMENT_CHIP[a.segment]}`}>{SEGMENT_LABEL[a.segment]}</span>
-                            <p className="text-xs text-gray-400 mt-1">{fmtDateTime(a.last_login_at)}</p>
+                            <p className="text-xs text-muted-foreground mt-1">{fmtDateTime(a.last_login_at)}</p>
                           </div>
                         </div>
                       ))}
                     </div>
+                    <Pagination offset={actorsStart} limit={PAGE_SIZE} total={filteredActors.length} onChange={setActorsOffset} testId="school-detail-users-pagination" itemLabel="users" />
                   </div>
                 </>
               )}

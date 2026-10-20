@@ -2,11 +2,13 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { Users } from 'lucide-react'
-import { isValidName, NAME_INVALID_MESSAGE } from '@/lib/nameValidation'
 import { EmptyState } from '@/components/ui/empty-state'
 import { GradesMultiSelect } from '@/components/ui/grades-multiselect'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { normalizeStaffInput } from '@/lib/staffValidation'
 
 type Props = { schoolId: number; refreshKey?: number }
+type SubjectOption = { name: string; source: 'master' | 'custom' }
 
 type Teacher = {
   id: number
@@ -27,30 +29,6 @@ type Teacher = {
 }
 
 type EditForm = Partial<Teacher>
-
-type TimetableSlot = {
-  id: number
-  day_of_week: string
-  period_number: number
-  time_from: string
-  time_to: string
-  subject: string
-  grade: string
-  section: string
-  room: string
-}
-
-type SubDuty = {
-  id: number
-  period_number: number
-  subject_name: string | null
-  original_teacher_name: string | null
-  original_teacher_department: string | null
-  grade: string
-  section: string
-}
-
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
   const sz = size === 'sm' ? 'w-8 h-8 text-xs' : size === 'lg' ? 'w-14 h-14 text-lg' : 'w-10 h-10 text-sm'
@@ -74,60 +52,35 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
   const [editing, setEditing] = useState(false)
   const [editForm, setEditForm] = useState<EditForm>({})
   const [saving, setSaving] = useState(false)
-  const [showTimetable, setShowTimetable] = useState(false)
-  const [teacherTimetable, setTeacherTimetable] = useState<TimetableSlot[]>([])
-  const [teacherSubDuties, setTeacherSubDuties] = useState<SubDuty[]>([])
-  const [timetableLoading, setTimetableLoading] = useState(false)
   const [detailTab, setDetailTab] = useState<'info' | 'analytics'>('info')
-  const [teacherAnalytics, setTeacherAnalytics] = useState<{
-    subDutyCount: number; periodsPerWeek: number
-  } | null>(null)
-  const [analyticsLoading, setAnalyticsLoading] = useState(false)
   const [showRemoveDialog, setShowRemoveDialog] = useState(false)
   const [removeConsequences, setRemoveConsequences] = useState<{
     subjects_teaching: { subject_name: string; grade: string; section: string }[]
     class_teacher_of: { grade: string; section: string }[]
-    timetable_slots: { subject_name: string; grade: string; section: string; day_of_week: string; period_number: number }[]
   } | null>(null)
   const [loadingConsequences, setLoadingConsequences] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [removeToast, setRemoveToast] = useState<{ name: string; summary: string[] } | null>(null)
+  const [credential, setCredential] = useState<{ email: string; temp_password: string } | null>(null)
+  const [resettingCredential, setResettingCredential] = useState(false)
 
-  // Primary/core subject dropdown — same source and fallback as
-  // StaffOnboarding's Subject field, so editing a teacher's core subject
-  // stays in sync with the same catalog they were onboarded against, instead
-  // of drifting into free-typed spelling variants over time. This is
-  // teachers.subject only — the per-class assignments made in Class
-  // Management (class_subjects) are a separate, free-text "other subjects
-  // taught" record and are never affected by this dropdown.
-  const [subscribedSubjectNames, setSubscribedSubjectNames] = useState<string[]>([])
-  const [subjectInputMode, setSubjectInputMode] = useState<'dropdown' | 'manual'>('dropdown')
+  // The same canonical catalog drives onboarding, editing, Excel and API
+  // validation: every master subject plus only this school's custom subjects.
+  const [subjectOptions, setSubjectOptions] = useState<SubjectOption[]>([])
 
   useEffect(() => { loadTeachers() }, [schoolId, refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`/api/school/subjects?school_id=${schoolId}`)
-        if (res.ok) {
-          const d = await res.json()
-          const rows: { subject_name: string }[] = Array.isArray(d.subjects) ? d.subjects : []
-          const names = Array.from(new Set(rows.map(r => r.subject_name))).sort()
-          if (names.length > 0) {
-            setSubscribedSubjectNames(names)
-            return
-          }
-        }
-        // No subscribed subjects — same fallback as onboarding: use the full
-        // platform master catalog rather than forcing free text.
-        const masterRes = await fetch('/api/platform/subjects')
-        if (masterRes.ok) {
-          const d = await masterRes.json()
-          const rows: { subject_name: string }[] = Array.isArray(d.subjects) ? d.subjects : []
-          const names = Array.from(new Set(rows.map(r => r.subject_name))).sort()
-          setSubscribedSubjectNames(names)
-        }
-      } catch { /* non-critical — falls back to free text */ }
+        const res = await fetch(`/api/teachers/subject-options?school_id=${schoolId}`)
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'Failed to load subjects')
+        setSubjectOptions(Array.isArray(data.subjects) ? data.subjects : [])
+      } catch (err) {
+        setSubjectOptions([])
+        setError(err instanceof Error ? err.message : 'Failed to load subjects')
+      }
     })()
   }, [schoolId])
 
@@ -136,23 +89,29 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
     try {
       const res = await fetch(`/api/teachers?school_id=${schoolId}`)
       const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to load teachers')
       setTeachers(Array.isArray(data) ? data : [])
-    } catch {
-      setError('Failed to load teachers')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load teachers')
     } finally {
       setLoading(false)
     }
   }
 
   function validateSave(): string | null {
-    const name = (editForm.name ?? selected?.name ?? '').trim()
-    const phone = (editForm.phone ?? selected?.phone ?? '').trim()
-    const email = (editForm.email ?? selected?.email ?? '').trim()
-    if (!name) return 'Name is required'
-    if (!isValidName(name)) return `Name: ${NAME_INVALID_MESSAGE}`
-    if (phone && !/^\+?[\d\s\-()\[\]]{7,15}$/.test(phone)) return 'Phone must be 7–15 digits'
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Enter a valid email address'
-    return null
+    if (!selected) return 'Select a staff member'
+    const result = normalizeStaffInput({
+      name: editForm.name ?? selected.name,
+      email: editForm.email ?? selected.email,
+      phone: editForm.phone ?? selected.phone,
+      subject: editForm.subject ?? selected.subject,
+      department: editForm.department ?? selected.department,
+      qualification: editForm.qualification ?? selected.qualification,
+      date_of_joining: editForm.date_of_joining ?? selected.date_of_joining,
+      staff_type: editForm.staff_type ?? selected.staff_type,
+      teaches_grades: editForm.teaches_grades ?? selected.teaches_grades,
+    })
+    return result.errors[0] ?? null
   }
 
   async function handleSave() {
@@ -190,37 +149,25 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
       if (!res.ok) throw new Error(data.error)
       setTeachers(prev => prev.map(t => t.id === teacher.id ? { ...t, status: newStatus } : t))
       if (selected?.id === teacher.id) setSelected(s => s ? { ...s, status: newStatus } : s)
-    } catch {
-      setError('Failed to update status')
+      if (data.temporary_credential) setCredential(data.temporary_credential)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update status')
     }
   }
 
-  async function loadTeacherTimetable(teacherId: number) {
-    setTimetableLoading(true)
-    const todayStr = new Date().toISOString().split('T')[0]
+  async function handleResetCredential() {
+    if (!selected || resettingCredential) return
+    setResettingCredential(true); setError('')
     try {
-      const [ttRes, subRes] = await Promise.all([
-        fetch(`/api/timetable?teacher_id=${teacherId}&school_id=${schoolId}`),
-        fetch(`/api/substitutes?school_id=${schoolId}&substitute_teacher_id=${teacherId}&date=${todayStr}`),
-      ])
-      const ttData = await ttRes.json()
-      const subData = await subRes.json()
-      setTeacherTimetable(Array.isArray(ttData) ? ttData : [])
-      setTeacherSubDuties(Array.isArray(subData) ? subData : [])
-    } catch { setError('Failed to load timetable') }
-    finally { setTimetableLoading(false) }
-  }
-
-  async function loadTeacherAnalytics(teacherId: number) {
-    setAnalyticsLoading(true); setTeacherAnalytics(null)
-    try {
-      const tt = await fetch(`/api/timetable?teacher_id=${teacherId}&school_id=${schoolId}`).then(r => r.json()).catch(() => [])
-      const ttArr = Array.isArray(tt) ? tt : []
-      setTeacherAnalytics({
-        subDutyCount: teacherSubDuties.length,
-        periodsPerWeek: ttArr.length,
-      })
-    } finally { setAnalyticsLoading(false) }
+      const res = await fetch(`/api/teachers/${selected.id}/reset-credentials`, { method: 'POST' })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to reset credentials')
+      setCredential({ email: selected.email, temp_password: data.temp_password })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reset credentials')
+    } finally {
+      setResettingCredential(false)
+    }
   }
 
   async function handleDelete(teacher: Teacher) {
@@ -230,13 +177,13 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
     try {
       const res = await fetch(`/api/teachers/${teacher.id}?consequences=true`)
       const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to fetch removal consequences')
       setRemoveConsequences({
         subjects_teaching: data.subjects_teaching ?? [],
         class_teacher_of:  data.class_teacher_of  ?? [],
-        timetable_slots:   data.timetable_slots   ?? [],
       })
-    } catch {
-      setError('Failed to fetch removal consequences')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch removal consequences')
       setShowRemoveDialog(false)
     } finally {
       setLoadingConsequences(false)
@@ -250,7 +197,8 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
     setRemoving(true)
     try {
       const res = await fetch(`/api/teachers/${selected.id}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error()
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to remove teacher')
       setTeachers(prev => prev.map(t => t.id === selected.id ? { ...t, status: 'removed' } : t))
       setShowRemoveDialog(false)
       setSelected(null)
@@ -261,13 +209,11 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
           summary.push(`Class teacher unlinked from ${impact.class_teacher_of.map(c => `Gr.${c.grade}-${c.section}`).join(', ')}`)
         if (impact.subjects_teaching.length > 0)
           summary.push(`Unassigned from ${impact.subjects_teaching.length} subject${impact.subjects_teaching.length !== 1 ? 's' : ''}`)
-        if (impact.timetable_slots.length > 0)
-          summary.push(`${impact.timetable_slots.length} timetable slot${impact.timetable_slots.length !== 1 ? 's' : ''} cleared`)
       }
       setRemoveToast({ name: teacherName, summary })
       setTimeout(() => setRemoveToast(null), 6000)
-    } catch {
-      setError('Failed to remove teacher')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove teacher')
       setShowRemoveDialog(false)
     } finally {
       setRemoving(false)
@@ -279,8 +225,6 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
     setEditing(false)
     setEditForm({})
     setDetailTab('info')
-    setShowTimetable(false)
-    setTeacherAnalytics(null)
   }
 
   const byType = useMemo(() => teachers.filter(t => (t.staff_type || 'teaching') === tab), [teachers, tab])
@@ -313,14 +257,14 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
   const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300'
 
 
-  if (loading) return <div className="py-12 text-center text-gray-400">Loading staff...</div>
+  if (loading) return <div className="py-12 text-center text-muted-foreground">Loading staff...</div>
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-xl font-bold text-gray-900">Staff Directory</h2>
         <div className="flex items-center gap-3">
-          <span className="text-sm text-gray-400">{teachers.length} total staff</span>
+          <span className="text-sm text-muted-foreground">{teachers.length} total staff</span>
           <button onClick={loadTeachers} disabled={loading}
             title="Refresh staff list"
             data-testid="staff-refresh"
@@ -334,7 +278,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
       </div>
 
       {error && (
-        <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex justify-between text-sm">
+        <div role="alert" aria-live="assertive" className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex justify-between text-sm">
           <span>{error}</span>
           <button onClick={() => setError('')} className="text-red-400 hover:text-red-600 ml-4">✕</button>
         </div>
@@ -345,9 +289,9 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
         {(['teaching', 'non_teaching'] as const).map(t => (
           <button key={t} onClick={() => { setTab(t); setDeptFilter('all'); setStatusFilter('active') }}
             data-testid={`staff-type-tab-${t}`}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${tab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${tab === t ? 'bg-white text-gray-900 ' : 'text-gray-500 hover:text-gray-700'}`}>
             {t === 'teaching' ? 'Teaching Staff' : 'Non-Teaching Staff'}
-            <span className="ml-1.5 text-xs text-gray-400">({teachers.filter(x => (x.staff_type || 'teaching') === t).length})</span>
+            <span className="ml-1.5 text-xs text-muted-foreground">({teachers.filter(x => (x.staff_type || 'teaching') === t).length})</span>
           </button>
         ))}
       </div>
@@ -365,10 +309,10 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
             return (
               <button key={s} onClick={() => setStatusFilter(s as typeof statusFilter)}
                 data-testid={`staff-status-filter-${s}`}
-                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${statusFilter === s ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${statusFilter === s ? 'bg-white text-gray-900 ' : 'text-gray-500 hover:text-gray-700'}`}>
                 {s === 'all' ? 'All' : s.charAt(0).toUpperCase() + s.slice(1)}
                 {count > 0 && (
-                  <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] ${s === 'removed' ? 'bg-red-100 text-red-600' : 'bg-gray-200 text-gray-600'}`}>{count}</span>
+                  <span className={`ml-1 rounded-full px-1.5 py-0.5 text-xs ${s === 'removed' ? 'bg-red-100 text-red-600' : 'bg-gray-200 text-gray-600'}`}>{count}</span>
                 )}
               </button>
             )
@@ -399,7 +343,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
       ) : tab === 'teaching' ? (
         <div className="space-y-5">
           {Object.entries(grouped).sort(([a], [b]) => a.localeCompare(b)).map(([dept, members]) => (
-            <div key={dept} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <div key={dept} className="bg-white rounded-md border border-gray-200 overflow-hidden">
               <div className="px-5 py-3 bg-blue-50 border-b border-blue-100 flex items-center justify-between">
                 <span className="font-semibold text-blue-800 text-sm">{dept}</span>
                 <span className="text-xs text-blue-500">{members.length} teacher{members.length !== 1 ? 's' : ''}</span>
@@ -408,37 +352,35 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                 {members.map(t => (
                   <TeacherCard key={t.id} teacher={t}
                     onClick={() => openDetail(t)}
-                    onToggle={() => handleToggleStatus(t)}
-                    onDelete={() => handleDelete(t)} />
+                    onToggle={() => handleToggleStatus(t)} />
                 ))}
               </div>
             </div>
           ))}
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
           <div className="divide-y divide-gray-100">
             {filtered.map(t => (
               <TeacherCard key={t.id} teacher={t}
                 onClick={() => openDetail(t)}
-                onToggle={() => handleToggleStatus(t)}
-                onDelete={() => handleDelete(t)} />
+                onToggle={() => handleToggleStatus(t)} />
             ))}
           </div>
         </div>
       )}
 
-      {/* ── Full-screen Detail Modal ── */}
-      {selected && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl w-full max-w-3xl my-6 shadow-2xl">
+      {/* ── Staff detail dialog ── */}
+      <Dialog open={Boolean(selected)} onOpenChange={open => { if (!open) { setSelected(null); setEditing(false) } }}>
+        {selected && (
+          <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-3xl">
 
             {/* Modal header */}
             <div className="flex items-center gap-4 px-6 py-4 border-b border-gray-100">
               <Avatar name={selected.name} size="lg" />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <h3 className="font-bold text-gray-900 text-lg">{selected.name}</h3>
+                  <DialogTitle className="font-bold text-gray-900 text-lg">{selected.name}</DialogTitle>
                   <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${selected.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
                     {selected.status}
                   </span>
@@ -448,10 +390,8 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                     </span>
                   )}
                 </div>
-                <p className="text-sm text-gray-400 mt-0.5">{selected.employee_id}</p>
+                <p className="text-sm text-muted-foreground mt-0.5">{selected.employee_id}</p>
               </div>
-              <button onClick={() => { setSelected(null); setEditing(false) }}
-                className="text-gray-400 hover:text-gray-600 text-2xl leading-none flex-shrink-0 ml-2">×</button>
             </div>
 
             {/* Sub-tabs */}
@@ -459,10 +399,9 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
               {(['info', 'analytics'] as const).map(t => (
                 <button key={t} onClick={() => {
                   setDetailTab(t)
-                  if (t === 'analytics' && !teacherAnalytics) loadTeacherAnalytics(selected.id)
                 }}
                   className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors -mb-px ${detailTab === t ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
-                  {t === 'info' ? 'Profile' : '360° View'}
+                  {t === 'info' ? 'Profile' : 'Details'}
                 </button>
               ))}
             </div>
@@ -471,7 +410,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
               {detailTab === 'info' && (
                 <>
                   {!editing ? (
-                    <div className="grid grid-cols-2 gap-x-8 gap-y-4 text-sm">
+                    <div className="grid grid-cols-1 gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
                       {[
                         { label: 'Subject', value: selected.subject },
                         { label: 'Department', value: selected.department },
@@ -483,67 +422,66 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                         { label: 'Teaches Grades', value: selected.teaches_grades },
                       ].map(({ label, value }) => value ? (
                         <div key={label}>
-                          <p className="text-xs text-gray-400 mb-0.5">{label}</p>
+                          <p className="text-xs text-muted-foreground mb-0.5">{label}</p>
                           <p className="text-gray-800 font-medium">{value}</p>
                         </div>
                       ) : null)}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       {[
                         { field: 'name', label: 'Name *', type: 'text', placeholder: 'Full name' },
-                        { field: 'email', label: 'Email', type: 'email', placeholder: 'teacher@school.com' },
-                        { field: 'phone', label: 'Phone', type: 'tel', placeholder: '10-digit number' },
+                        { field: 'email', label: 'Email *', type: 'email', placeholder: 'teacher@school.com' },
+                        { field: 'phone', label: 'Phone *', type: 'tel', placeholder: '10-digit number' },
                         { field: 'department', label: 'Department', type: 'text', placeholder: 'e.g. Science' },
                         { field: 'qualification', label: 'Qualification', type: 'text', placeholder: 'e.g. B.Ed, M.Sc' },
+                        { field: 'date_of_joining', label: 'Date of Joining', type: 'date', placeholder: '' },
                       ].map(({ field, label, type, placeholder }) => (
                         <div key={field}>
-                          <label className="block text-xs text-gray-500 mb-1">{label}</label>
-                          <input type={type} placeholder={placeholder}
+                          <label htmlFor={`staff-edit-${field}`} className="block text-xs text-gray-500 mb-1">{label}</label>
+                          <input id={`staff-edit-${field}`} type={type} placeholder={placeholder}
                             value={(editForm as Record<string, unknown>)[field] as string ?? (selected as Record<string, unknown>)[field] as string ?? ''}
                             onChange={e => setEditForm(f => ({ ...f, [field]: e.target.value }))}
                             className={inputCls} />
                         </div>
                       ))}
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Subject</label>
-                        {subscribedSubjectNames.length > 0 && subjectInputMode !== 'manual' ? (
-                          <select
-                            data-testid="staff-edit-subject-select"
-                            value={subscribedSubjectNames.includes((editForm.subject ?? selected.subject) as string) ? (editForm.subject ?? selected.subject) : ''}
-                            onChange={e => {
-                              if (e.target.value === '__other__') {
-                                setSubjectInputMode('manual')
-                                setEditForm(f => ({ ...f, subject: '' }))
-                              } else {
-                                setEditForm(f => ({ ...f, subject: e.target.value }))
-                              }
-                            }}
-                            className={inputCls}>
-                            <option value="">Select subject</option>
-                            {subscribedSubjectNames.map(name => (
-                              <option key={name} value={name}>{name}</option>
-                            ))}
-                            <option value="__other__">Other (type manually)…</option>
-                          </select>
-                        ) : (
-                          <div className="flex items-center gap-1">
-                            <input type="text" placeholder="e.g. Mathematics" data-testid="staff-edit-subject-input"
-                              value={editForm.subject ?? selected.subject ?? ''}
-                              onChange={e => setEditForm(f => ({ ...f, subject: e.target.value }))}
-                              className={inputCls} />
-                            {subscribedSubjectNames.length > 0 && (
-                              <button type="button" title="Pick from the subject list"
-                                onClick={() => setSubjectInputMode('dropdown')}
-                                className="text-[10px] text-blue-500 hover:text-blue-700 flex-shrink-0">↺</button>
-                            )}
-                          </div>
-                        )}
+                        <label className="block text-xs text-gray-500 mb-1">Subject <span className="text-red-500">*</span> <span className="text-muted-foreground">(teaching only)</span></label>
+                        <select
+                          data-testid="staff-edit-subject-select"
+                          required={(editForm.staff_type ?? selected.staff_type) === 'teaching'}
+                          aria-required={(editForm.staff_type ?? selected.staff_type) === 'teaching'}
+                          disabled={(editForm.staff_type ?? selected.staff_type) !== 'teaching'}
+                          value={editForm.subject ?? selected.subject ?? ''}
+                          onChange={e => setEditForm(f => ({ ...f, subject: e.target.value }))}
+                          className={inputCls}>
+                          <option value="">Select subject</option>
+                          {!!(editForm.subject ?? selected.subject)
+                            && !subjectOptions.some(option => option.name.toLowerCase() === String(editForm.subject ?? selected.subject).toLowerCase())
+                            && <option value={editForm.subject ?? selected.subject}>Current legacy value — choose a catalog subject</option>}
+                          {subjectOptions.some(option => option.source === 'master') && (
+                            <optgroup label="Master syllabus">
+                              {subjectOptions.filter(option => option.source === 'master').map(option => (
+                                <option key={`master-${option.name}`} value={option.name}>{option.name}</option>
+                              ))}
+                            </optgroup>
+                          )}
+                          {subjectOptions.some(option => option.source === 'custom') && (
+                            <optgroup label="This school’s custom subjects">
+                              {subjectOptions.filter(option => option.source === 'custom').map(option => (
+                                <option key={`custom-${option.name}`} value={option.name}>{option.name}</option>
+                              ))}
+                            </optgroup>
+                          )}
+                        </select>
                       </div>
                       <div>
                         <label className="block text-xs text-gray-500 mb-1">Staff Type</label>
                         <select value={editForm.staff_type ?? selected.staff_type ?? 'teaching'}
-                          onChange={e => setEditForm(f => ({ ...f, staff_type: e.target.value }))}
+                          onChange={e => {
+                            const staffType = e.target.value
+                            setEditForm(f => ({ ...f, staff_type: staffType, ...(staffType === 'non_teaching' ? { subject: '', teaches_grades: '' } : {}) }))
+                          }}
                           className={inputCls}>
                           <option value="teaching">Teaching</option>
                           <option value="non_teaching">Non-Teaching</option>
@@ -563,49 +501,12 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                     </div>
                   )}
 
-                  {/* Timetable toggle */}
-                  <div className="mt-6 border-t border-gray-100 pt-4">
-                    <button
-                      onClick={() => {
-                        const next = !showTimetable
-                        setShowTimetable(next)
-                        if (next) loadTeacherTimetable(selected.id)
-                      }}
-                      className="text-sm font-medium text-purple-600 hover:text-purple-800 flex items-center gap-2">
-                      {showTimetable ? '▲ Hide Timetable' : '▼ View Weekly Timetable'}
-                    </button>
-                    {showTimetable && (
-                      <div className="mt-3">
-                        <TeacherTimetableView
-                          timetable={teacherTimetable}
-                          loading={timetableLoading}
-                          teacherName={selected.name}
-                          subDuties={teacherSubDuties}
-                        />
-                      </div>
-                    )}
-                  </div>
                 </>
               )}
 
               {detailTab === 'analytics' && (
-                analyticsLoading ? (
-                  <div className="py-12 text-center">
-                    <div className="w-6 h-6 border-2 border-blue-400 border-t-transparent rounded-full animate-spin mx-auto" />
-                  </div>
-                ) : !teacherAnalytics ? null : (
                   <div className="space-y-4">
-                    <div className="grid grid-cols-1 gap-3">
-                      {[
-                        { label: 'Periods/Week', value: teacherAnalytics.periodsPerWeek, color: 'text-blue-600', bg: 'bg-blue-50' },
-                      ].map(({ label, value, color, bg }) => (
-                        <div key={label} className={`${bg} rounded-xl p-4 text-center`}>
-                          <p className={`text-3xl font-black ${color}`}>{value}</p>
-                          <p className="text-xs text-gray-500 mt-1">{label}</p>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="bg-gray-50 rounded-xl p-4 grid grid-cols-2 gap-3 text-sm">
+                    <div className="bg-gray-50 rounded-md p-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                       {[
                         { label: 'Subject', value: selected.subject },
                         { label: 'Department', value: selected.department },
@@ -613,13 +514,12 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                         { label: 'Class Teacher', value: selected.class_grade ? `Gr.${selected.class_grade}-${selected.class_section}` : null },
                       ].map(({ label, value }) => value ? (
                         <div key={label}>
-                          <p className="text-xs text-gray-400 mb-0.5">{label}</p>
+                          <p className="text-xs text-muted-foreground mb-0.5">{label}</p>
                           <p className="font-medium text-gray-700">{value}</p>
                         </div>
                       ) : null)}
                     </div>
                   </div>
-                )
               )}
             </div>
 
@@ -633,10 +533,12 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                       method: 'PUT', headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ status: 'active' }),
                     })
+                    const data = await res.json()
                     if (res.ok) {
                       setTeachers(prev => prev.map(t => t.id === selected.id ? { ...t, status: 'active' } : t))
                       setSelected(s => s ? { ...s, status: 'active' } : s)
-                    }
+                      if (data.temporary_credential) setCredential(data.temporary_credential)
+                    } else setError(data.error || 'Failed to restore teacher')
                   }} className="border border-green-300 text-green-700 hover:bg-green-50 px-5 py-2 rounded-lg text-sm font-medium transition-colors">
                     Restore Teacher
                   </button>
@@ -647,7 +549,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                     <>
                       <button onClick={handleSave} disabled={saving}
                         data-testid="staff-save-edit"
-                        className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
+                        className="bg-primary hover:bg-primary/90 text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
                         {saving ? 'Saving...' : 'Save Changes'}
                       </button>
                       <button onClick={() => { setEditing(false); setEditForm({}) }}
@@ -659,7 +561,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                   ) : (
                     <button onClick={() => setEditing(true)}
                       data-testid="staff-edit-details"
-                      className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors">
+                      className="bg-primary hover:bg-primary/90 text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors">
                       Edit Details
                     </button>
                   )}
@@ -668,6 +570,12 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                     className={`px-5 py-2 rounded-lg text-sm font-medium transition-colors border ${selected.status === 'active' ? 'border-orange-200 text-orange-600 hover:bg-orange-50' : 'border-green-200 text-green-600 hover:bg-green-50 font-semibold'}`}>
                     {selected.status === 'active' ? 'Deactivate' : 'Reactivate'}
                   </button>
+                  {selected.status === 'active' && !editing && (
+                    <button onClick={handleResetCredential} disabled={resettingCredential}
+                      className="border border-blue-200 text-blue-700 px-5 py-2 rounded-lg text-sm font-medium hover:bg-blue-50 disabled:opacity-50">
+                      {resettingCredential ? 'Resetting…' : 'Reset Login'}
+                    </button>
+                  )}
                   <button onClick={() => handleDelete(selected)}
                     data-testid="staff-remove"
                     className="ml-auto border border-red-200 text-red-600 px-5 py-2 rounded-lg text-sm font-medium hover:bg-red-50 transition-colors">
@@ -676,27 +584,27 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                 </>
               )}
             </div>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
 
       {/* ── Remove impact toast ── */}
       {removeToast && (
-        <div className="fixed bottom-5 right-5 z-[70] bg-gray-900 text-white rounded-xl shadow-2xl px-5 py-4 max-w-sm w-full animate-in slide-in-from-bottom-4">
+        <div className="fixed bottom-5 right-5 z-[70] bg-gray-900 text-white rounded-md shadow-2xl px-5 py-4 max-w-sm w-full animate-in slide-in-from-bottom-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-semibold">{removeToast.name} removed</p>
               {removeToast.summary.length > 0 ? (
                 <ul className="mt-1.5 space-y-0.5">
                   {removeToast.summary.map((s, i) => (
-                    <li key={i} className="text-xs text-gray-400 flex items-center gap-1.5">
+                    <li key={i} className="text-xs text-muted-foreground flex items-center gap-1.5">
                       <span className="w-1 h-1 rounded-full bg-orange-400 flex-shrink-0" />
                       {s}
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-gray-400 mt-1">No active assignments were affected.</p>
+                <p className="text-xs text-muted-foreground mt-1">No active assignments were affected.</p>
               )}
             </div>
             <button onClick={() => setRemoveToast(null)} className="text-gray-500 hover:text-gray-300 flex-shrink-0 mt-0.5">✕</button>
@@ -705,16 +613,15 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
       )}
 
       {/* ── Remove Consequences Dialog ── */}
-      {showRemoveDialog && (
-        <div className="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl">
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h3 className="font-bold text-gray-900">Remove {selected?.name}?</h3>
-              <p className="text-xs text-gray-500 mt-0.5">Their record is kept for history. All assignments will be unlinked.</p>
-            </div>
-            <div className="px-6 py-4 space-y-3 max-h-80 overflow-y-auto">
+      <Dialog open={showRemoveDialog} onOpenChange={open => { if (!removing) setShowRemoveDialog(open) }}>
+        <DialogContent className="sm:max-w-md" showCloseButton={!removing}>
+          <DialogHeader>
+            <DialogTitle>Remove {selected?.name}?</DialogTitle>
+            <DialogDescription>Their record is kept for history. All assignments will be unlinked.</DialogDescription>
+          </DialogHeader>
+            <div className="space-y-3 max-h-80 overflow-y-auto">
               {loadingConsequences ? (
-                <div className="py-6 text-center text-gray-400 text-sm">Checking impact...</div>
+                <div className="py-6 text-center text-muted-foreground text-sm">Checking impact...</div>
               ) : removeConsequences ? (
                 <>
                   {removeConsequences.class_teacher_of.length > 0 && (
@@ -733,19 +640,13 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                       ))}
                     </div>
                   )}
-                  {removeConsequences.timetable_slots.length > 0 && (
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                      <p className="text-xs font-semibold text-amber-700 mb-1">{removeConsequences.timetable_slots.length} timetable slot(s) will lose teacher</p>
-                      <p className="text-xs text-amber-600">Timetable slots will remain but teacher will be blank</p>
-                    </div>
-                  )}
-                  {removeConsequences.class_teacher_of.length === 0 && removeConsequences.subjects_teaching.length === 0 && removeConsequences.timetable_slots.length === 0 && (
+                  {removeConsequences.class_teacher_of.length === 0 && removeConsequences.subjects_teaching.length === 0 && (
                     <p className="text-sm text-gray-500 text-center py-2">No active assignments found. Safe to remove.</p>
                   )}
                 </>
               ) : null}
             </div>
-            <div className="flex gap-3 px-6 py-4 border-t border-gray-100">
+            <DialogFooter>
               <button onClick={() => setShowRemoveDialog(false)}
                 className="flex-1 border border-gray-200 text-gray-600 px-4 py-2 rounded-lg text-sm hover:bg-gray-50">
                 Cancel
@@ -755,139 +656,37 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                 className="flex-1 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
                 {removing ? 'Removing…' : 'Yes, Remove'}
               </button>
-            </div>
+            </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(credential)} onOpenChange={open => { if (!open) setCredential(null) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Temporary teacher login</DialogTitle>
+            <DialogDescription>The previous password and all earlier sessions are invalid. Share this password securely; it is shown only now.</DialogDescription>
+          </DialogHeader>
+          <div className="rounded-md border bg-muted/30 p-4 text-sm">
+            <p><span className="text-muted-foreground">Email:</span> <span className="font-medium">{credential?.email}</span></p>
+            <p className="mt-2"><span className="text-muted-foreground">Temporary password:</span> <span className="font-mono font-semibold">{credential?.temp_password}</span></p>
           </div>
-        </div>
-      )}
+          <DialogFooter>
+            <button type="button" onClick={() => credential && navigator.clipboard.writeText(`${credential.email}\t${credential.temp_password}`)} className="border rounded-md px-4 py-2 text-sm">Copy</button>
+            <button type="button" onClick={() => setCredential(null)} className="bg-primary text-white rounded-md px-4 py-2 text-sm">Done</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
 
-const ALL_PERIODS = [1, 2, 3, 4, 5, 6]
-const PERIOD_TIMES: Record<number, { from: string; to: string }> = {
-  1: { from: '08:00', to: '08:45' },
-  2: { from: '08:50', to: '09:35' },
-  3: { from: '09:40', to: '10:25' },
-  4: { from: '10:45', to: '11:30' },
-  5: { from: '11:35', to: '12:20' },
-  6: { from: '12:25', to: '13:10' },
-}
-const BREAK_ROWS = [{ afterPeriod: 3, label: 'Break', time: '10:25–10:45' }]
-
-function TeacherTimetableView({ timetable, loading, teacherName, subDuties }: { timetable: TimetableSlot[]; loading: boolean; teacherName: string; subDuties: SubDuty[] }) {
-  if (loading) return <div className="py-6 text-center text-gray-400 text-sm">Loading timetable...</div>
-  if (timetable.length === 0) {
-    return (
-      <div className="py-6 text-center">
-        <p className="text-gray-400 text-sm">No timetable generated yet</p>
-      </div>
-    )
-  }
-
-  const byDay: Record<string, TimetableSlot[]> = {}
-  DAYS.forEach(d => { byDay[d] = [] })
-  timetable.forEach(p => { if (byDay[p.day_of_week]) byDay[p.day_of_week].push(p) })
-
-  const today = (() => {
-    const d = new Date().getDay()
-    if (d === 0 || d === 6) return null
-    return DAYS[d - 1]
-  })()
-  const nowMins = new Date().getHours() * 60 + new Date().getMinutes()
-
-  const rows: ({ type: 'period'; num: number } | { type: 'break'; label: string; time: string })[] = []
-  for (const p of ALL_PERIODS) {
-    rows.push({ type: 'period', num: p })
-    const brk = BREAK_ROWS.find(b => b.afterPeriod === p)
-    if (brk) rows.push({ type: 'break', label: brk.label, time: brk.time })
-  }
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <p className="text-sm font-semibold text-gray-700">Weekly Timetable — {teacherName}</p>
-        {subDuties.length > 0 && (
-          <span className="text-xs bg-amber-100 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full font-semibold">
-            {subDuties.length} substitute period{subDuties.length > 1 ? 's' : ''} today
-          </span>
-        )}
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs border-collapse">
-          <thead>
-            <tr>
-              <th className="bg-slate-700 text-slate-200 px-2 py-1.5 text-left font-semibold rounded-tl-lg">P</th>
-              {DAYS.map(d => (
-                <th key={d} className={`px-2 py-1.5 text-center font-semibold ${d === today ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
-                  {d.slice(0, 3)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => {
-              if (row.type === 'break') {
-                return (
-                  <tr key={`brk-${i}`} className="bg-amber-50 border-y border-amber-100">
-                    <td className="px-2 py-1 text-amber-600 font-semibold text-center">{row.label}</td>
-                    <td colSpan={6} className="px-2 py-1 text-center text-amber-400 italic">{row.time}</td>
-                  </tr>
-                )
-              }
-              const pNum = row.num
-              const { from, to } = PERIOD_TIMES[pNum]
-              const pFromMins = parseInt(from.split(':')[0]) * 60 + parseInt(from.split(':')[1])
-              const pToMins = parseInt(to.split(':')[0]) * 60 + parseInt(to.split(':')[1])
-              const isCurrentPeriod = nowMins >= pFromMins && nowMins < pToMins
-              return (
-                <tr key={pNum} className={`border-b border-gray-100 ${isCurrentPeriod ? 'bg-orange-50/30' : ''}`}>
-                  <td className="px-2 py-1.5 bg-gray-50 font-semibold text-gray-500 border-r border-gray-100 text-center whitespace-nowrap">
-                    <span>{pNum}</span>
-                    <span className="block text-gray-300 font-normal" style={{ fontSize: '8px' }}>{from}</span>
-                  </td>
-                  {DAYS.map(day => {
-                    const slot = byDay[day].find(s => s.period_number === pNum)
-                    const isNow = day === today && isCurrentPeriod
-                    const subDuty = day === today ? subDuties.find(s => s.period_number === pNum) : undefined
-                    return (
-                      <td key={day} className="px-1 py-1 border-r border-gray-100 last:border-r-0">
-                        {slot ? (
-                          <div className={`rounded px-1 py-1 text-center ${isNow ? 'border border-orange-300 bg-orange-50' : 'bg-emerald-50 border border-emerald-100'}`}>
-                            <p className="font-semibold text-gray-800 leading-tight">{slot.subject}</p>
-                            <p className="text-gray-400 leading-tight">Gr.{slot.grade}-{slot.section}</p>
-                          </div>
-                        ) : subDuty ? (
-                          <div className="rounded px-1 py-1 text-center bg-amber-50 border-2 border-amber-300">
-                            <p className="font-semibold text-amber-800 leading-tight text-[10px]">
-                              {subDuty.subject_name || subDuty.original_teacher_department || '—'}
-                            </p>
-                            <p className="text-amber-600 leading-tight text-[10px]">Gr.{subDuty.grade}-{subDuty.section}</p>
-                          </div>
-                        ) : (
-                          <div className="rounded px-1 py-1 text-center bg-gray-50 border border-gray-100">
-                            <p className="text-gray-300 italic">Free</p>
-                          </div>
-                        )}
-                      </td>
-                    )
-                  })}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="text-xs text-gray-400 mt-2">{timetable.length} assigned period{timetable.length !== 1 ? 's' : ''}</p>
-    </div>
-  )
-}
-
-function TeacherCard({ teacher, onClick, onToggle, onDelete }:
-  { teacher: Teacher; onClick: () => void; onToggle: () => void; onDelete: () => void }) {
+function TeacherCard({ teacher, onClick, onToggle }:
+  { teacher: Teacher; onClick: () => void; onToggle: () => void }) {
   const isInactive = teacher.status === 'inactive'
   const isRemoved = teacher.status === 'removed'
   return (
-    <div onClick={onClick}
+    <div onClick={onClick} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onClick() } }}
+      role="button" tabIndex={0} aria-label={`Open ${teacher.name} staff details`}
       data-testid={`staff-card-${teacher.id}`}
       className={`flex items-center gap-4 px-5 py-3.5 cursor-pointer transition-colors hover:bg-gray-50 ${isInactive || isRemoved ? 'opacity-60' : ''}`}>
       <div className={`w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${
@@ -897,7 +696,7 @@ function TeacherCard({ teacher, onClick, onToggle, onDelete }:
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className={`font-medium text-sm ${isRemoved ? 'line-through text-gray-400' : 'text-gray-900'}`}>{teacher.name}</span>
+          <span className={`font-medium text-sm ${isRemoved ? 'line-through text-muted-foreground' : 'text-gray-900'}`}>{teacher.name}</span>
           {teacher.class_grade && !isRemoved && (
             <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-medium">
               CT: Gr.{teacher.class_grade}-{teacher.class_section}
@@ -912,7 +711,7 @@ function TeacherCard({ teacher, onClick, onToggle, onDelete }:
           {isRemoved && <span className="text-xs bg-red-100 text-red-500 px-1.5 py-0.5 rounded font-medium">Removed</span>}
         </div>
         <div className="flex items-center gap-2 mt-0.5">
-          {teacher.employee_id && <span className="text-xs text-gray-400 font-mono">{teacher.employee_id}</span>}
+          {teacher.employee_id && <span className="text-xs text-muted-foreground font-mono">{teacher.employee_id}</span>}
           {teacher.subject && <span className="text-xs text-gray-500">· {teacher.subject}</span>}
           {/* Show staff type label */}
           <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${
