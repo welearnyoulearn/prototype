@@ -87,7 +87,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 57
+const SCHEMA_VERSION = 58
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4145,6 +4145,32 @@ async function runIncrementalMigrations() {
   // First run only: seed rates and plan grants, and stop the old monthly-overage billing of
   // WhatsApp (the wallet replaces it; leaving both on would charge twice). Later schema bumps
   // must not undo a platform admin's edits, so this is gated on the rates table being empty.
+  // Online recharges of the WhatsApp wallet through Cashfree (WLYL's merchant account). One row per
+  // order; the wallet is credited once, keyed by the order id, only after Cashfree confirms it PAID.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS whatsapp_recharges (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      order_id VARCHAR(45) NOT NULL UNIQUE,
+      credit_amount NUMERIC(12,2) NOT NULL CHECK (credit_amount > 0),
+      gst_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+      total_amount NUMERIC(12,2) NOT NULL CHECK (total_amount > 0),
+      status VARCHAR(12) NOT NULL DEFAULT 'created' CHECK (status IN ('created', 'paid', 'failed', 'expired')),
+      cf_order_id TEXT,
+      cf_payment_id TEXT,
+      payment_method VARCHAR(40),
+      failure_reason TEXT,
+      created_by_user_id INTEGER,
+      created_by_name TEXT,
+      paid_at TIMESTAMPTZ,
+      last_checked_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_wa_recharges_school ON whatsapp_recharges(school_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_wa_recharges_pending ON whatsapp_recharges(created_at) WHERE status = 'created';
+  `)
+
   // Plan entitlement for the WhatsApp screen: same tiers that include WhatsApp in usage_prices.
   await pool.query(`
     INSERT INTO plan_features (feature_key, tier, enabled)

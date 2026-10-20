@@ -82,6 +82,30 @@ export type WaPlatformResponse = {
   byCategory: { category: WaCategory; messages: number; spent: number; ourCost: number }[]
   daily: { day: string; messages: number; spent: number }[]
   rates: Record<WaCategory, { ourCost: number; price: number }>
+  // Online recharges (Cashfree) — money collected into WLYL's account this month, and the latest orders.
+  recharges: {
+    paidCount: number
+    credit: number         // credit added to wallets
+    gst: number
+    collected: number      // credit + GST actually paid
+    pendingCount: number
+    recent: WaRechargeRow[]
+  }
   grants: { tier: string; monthlyCredit: number }[]
   schools: WaSchoolRow[]
+}
+
+export type WaRechargeRow = {
+  orderId: string
+  schoolId: number
+  schoolName: string
+  credit: number
+  total: number
+  status: 'created' | 'paid' | 'failed' | 'expired'
+  paymentId: string | null
+  method: string | null
+  failureReason: string | null
+  createdBy: string | null
+  createdAt: string
+  paidAt: string | null
 }

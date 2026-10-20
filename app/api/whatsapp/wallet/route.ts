@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getSession } from '@/lib/auth'
 import { ensureMonthlyGrant } from '@/lib/whatsappWallet'
 import { getSchoolDashboard } from '@/lib/whatsappDashboard'
+import { settlePendingForSchool } from '@/lib/whatsappRecharge'
 
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()
 
@@ -20,6 +21,8 @@ export async function GET(req: NextRequest) {
   try {
     const schoolId = session.schoolId // from the session only, never the query
     await ensureMonthlyGrant(schoolId)
+    // Picks up any online recharge whose webhook hasn't arrived yet.
+    await settlePendingForSchool(schoolId).catch(err => console.error('[API] whatsapp/wallet settle', err))
     return NextResponse.json(await getSchoolDashboard(schoolId, month.data))
   } catch (err) {
     console.error('[API] whatsapp/wallet', err)

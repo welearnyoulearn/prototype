@@ -22,6 +22,13 @@ const overview = {
   ],
   daily: [{ day: '2026-10-18', messages: 120, spent: 24 }, { day: '2026-10-19', messages: 100, spent: 20 }, { day: '2026-10-20', messages: 120, spent: 24 }],
   rates: { authentication: { ourCost: 0.13, price: 0.2 }, utility: { ourCost: 0.13, price: 0.2 }, marketing: { ourCost: 0.9, price: 1.2 } },
+  recharges: {
+    paidCount: 1, credit: 1000, gst: 180, collected: 1180, pendingCount: 1,
+    recent: [
+      { orderId: 'wa_2_mabc12_a1b2c3', schoolId: 2, schoolName: 'Beta Public School', credit: 500, total: 590, status: 'created', paymentId: null, method: null, failureReason: null, createdBy: 'Principal B', createdAt: '2026-10-20T06:00:00Z', paidAt: null },
+      { orderId: 'wa_1_mabc11_d4e5f6', schoolId: 1, schoolName: 'Alpha School', credit: 1000, total: 1180, status: 'paid', paymentId: '98765', method: 'upi', failureReason: null, createdBy: 'Admin A', createdAt: '2026-10-02T05:00:00Z', paidAt: '2026-10-02T05:01:00Z' },
+    ],
+  },
   grants: [{ tier: 'basic', monthlyCredit: 0 }, { tier: 'standard', monthlyCredit: 200 }, { tier: 'premium', monthlyCredit: 1000 }],
   schools: [
     school(1, 'Alpha School', { balance: 150, messages: 200, spent: 40, lastRechargeAt: '2026-10-02T05:00:00Z' }),
@@ -57,6 +64,7 @@ async function mock(page: Page) {
     const body = req.postData() ? JSON.parse(req.postData()!) : null
     calls.push({ url: url.pathname + url.search, method: req.method(), body })
     if (url.pathname.endsWith('/rates')) return r.fulfill({ json: { ok: true } })
+    if (url.pathname.endsWith('/recharge-check')) return r.fulfill({ json: { status: 'paid' } })
     if (/\/whatsapp\/\d+$/.test(url.pathname)) {
       if (req.method() === 'POST') return r.fulfill({ json: { ok: true, balance: 195.8 } })
       return r.fulfill({ json: dashboard(-4.2, 'negative') })
@@ -149,6 +157,16 @@ test.describe('Platform Admin — WhatsApp credits', () => {
     const put = calls.find(c => c.method === 'PUT')!.body as { rates: Record<string, { price: number }>; grants: { tier: string; monthlyCredit: number }[] }
     expect(put.rates.marketing.price).toBe(1.5)
     expect(put.grants.find(g => g.tier === 'standard')?.monthlyCredit).toBe(250)
+  })
+
+  test('online recharges: money collected this month and a support check on a pending order', async ({ page }) => {
+    const calls = await mock(page)
+    await page.goto('/platform-admin/whatsapp')
+    await expect(page.getByTestId('pwa-recharges-totals')).toContainText('1 paid · collected ₹1,180.00 (₹1,000.00 credit + ₹180.00 GST) · 1 waiting')
+    await expect(page.getByTestId('pwa-recharge-wa_1_mabc11_d4e5f6')).toContainText('98765 · upi')
+    await page.getByTestId('pwa-recharge-check-wa_2_mabc12_a1b2c3').click()
+    await expect(page.getByTestId('pwa-recharge-check-msg')).toContainText('Paid — credit added.')
+    expect(calls.find(c => c.url.includes('recharge-check'))?.body).toEqual({ orderId: 'wa_2_mabc12_a1b2c3' })
   })
 
   test('a failed load offers a retry', async ({ page }) => {

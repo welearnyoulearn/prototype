@@ -7,7 +7,7 @@ import { currentMonthIST, fetchJSON } from '@/components/billing/parts'
 import { inr } from '@/lib/billingFormat'
 import WaDashboardView, { MonthPicker } from '@/components/whatsapp/WaDashboardView'
 import { BalanceState, CategoryBreakdown, DailyBars, WaVizStyle } from '@/components/whatsapp/charts'
-import type { WaAlertState, WaCategory, WaDashboard, WaPlatformResponse, WaSchoolRow } from '@/lib/whatsappTypes'
+import type { WaAlertState, WaCategory, WaDashboard, WaPlatformResponse, WaRechargeRow, WaSchoolRow } from '@/lib/whatsappTypes'
 
 // Platform Admin → WhatsApp: every school's prepaid credit, what each category cost us against what we
 // billed, and the tools to credit a recharge. Schools recharge online; a recharge (or a correction) lands
@@ -110,6 +110,8 @@ export default function PlatformWhatsAppPage() {
             <div className="lg:col-span-2"><CategoryBreakdown testId="pwa-categories" showCost
               rows={data.byCategory.map(c => ({ ...c, price: data.rates[c.category].price }))} /></div>
           </div>
+
+          <RechargesPanel data={data.recharges} onChanged={load} />
 
           <div className="wa-card p-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -314,6 +316,62 @@ function RatesPanel({ data, onSaved }: { data: WaPlatformResponse; onSaved: () =
         <button type="button" onClick={save} disabled={!nums || busy} data-testid="pwa-rates-save" className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save prices'}</button>
         {msg && <span className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-700'}`} role="status" data-testid="pwa-rates-msg">{msg.text}</span>}
       </div>
+    </div>
+  )
+}
+
+// ── Online recharges (Cashfree → WLYL's account) ─────────────────────────────────────────────────────────
+
+const RECHARGE_STATUS: Record<WaRechargeRow['status'], string> = { paid: 'Paid', created: 'Waiting for payment', failed: 'Failed', expired: 'Expired' }
+const dateTimeIN = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+
+function RechargesPanel({ data, onChanged }: { data: WaPlatformResponse['recharges']; onChanged: () => void }) {
+  const [checking, setChecking] = useState<string | null>(null)
+  const [msg, setMsg] = useState('')
+  async function check(orderId: string) {
+    setChecking(orderId); setMsg('')
+    try {
+      const r = await fetchJSON<{ status: string }>('/api/platform/whatsapp/recharge-check', { method: 'POST', body: JSON.stringify({ orderId }) })
+      setMsg(r.status === 'paid' ? 'Paid — credit added.' : r.status === 'created' ? 'Still waiting for payment.' : `Order is ${r.status}.`)
+      onChanged()
+    } catch (e) { setMsg(errMsg(e)) } finally { setChecking(null) }
+  }
+  return (
+    <div className="wa-card p-4" data-testid="pwa-recharges">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-semibold" style={{ color: 'var(--wa-ink)' }}>Online recharges</p>
+        <p className="text-xs tabular-nums" style={{ color: 'var(--wa-ink-2)' }} data-testid="pwa-recharges-totals">
+          {data.paidCount} paid · collected <strong style={{ color: 'var(--wa-ink)' }}>{inr(data.collected)}</strong> ({inr(data.credit)} credit + {inr(data.gst)} GST)
+          {data.pendingCount > 0 ? ` · ${data.pendingCount} waiting` : ''}
+        </p>
+      </div>
+      {msg && <p className="mt-2 text-xs" role="status" style={{ color: 'var(--wa-ink-2)' }} data-testid="pwa-recharge-check-msg">{msg}</p>}
+      {data.recent.length === 0 ? (
+        <p className="py-6 text-center text-sm" style={{ color: 'var(--wa-muted)' }} data-testid="pwa-recharges-empty">No online recharges this month.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-sm" data-testid="pwa-recharges-table">
+            <thead><tr className="text-xs" style={{ color: 'var(--wa-muted)' }}>
+              <th className="py-2 font-medium">When</th><th className="py-2 font-medium">School</th><th className="py-2 font-medium">By</th>
+              <th className="py-2 text-right font-medium">Credit</th><th className="py-2 text-right font-medium">Paid</th>
+              <th className="py-2 pl-4 font-medium">Status</th><th className="py-2 font-medium">Payment</th><th className="py-2" /></tr></thead>
+            <tbody>{data.recent.map(r => (
+              <tr key={r.orderId} style={{ borderTop: '1px solid var(--wa-grid)', color: 'var(--wa-ink)' }} data-testid={`pwa-recharge-${r.orderId}`}>
+                <td className="py-2 whitespace-nowrap">{dateTimeIN(r.createdAt)}</td>
+                <td className="py-2">{r.schoolName}</td>
+                <td className="py-2" style={{ color: 'var(--wa-ink-2)' }}>{r.createdBy ?? '—'}</td>
+                <td className="py-2 text-right tabular-nums">{inr(r.credit)}</td>
+                <td className="py-2 text-right tabular-nums">{inr(r.total)}</td>
+                <td className="py-2 pl-4" title={r.failureReason ?? undefined}>{RECHARGE_STATUS[r.status]}</td>
+                <td className="py-2 text-xs" style={{ color: 'var(--wa-ink-2)' }}>{r.paymentId ? `${r.paymentId}${r.method ? ` · ${r.method}` : ''}` : r.orderId}</td>
+                <td className="py-2 text-right">{r.status === 'created' && (
+                  <button type="button" onClick={() => check(r.orderId)} disabled={checking === r.orderId} data-testid={`pwa-recharge-check-${r.orderId}`}
+                    className="rounded-md border border-gray-300 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">{checking === r.orderId ? 'Checking…' : 'Check now'}</button>
+                )}</td>
+              </tr>))}</tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,0 +1,58 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import pool from '@/lib/db'
+import { getSession } from '@/lib/auth'
+import { RECHARGE_MAX, RECHARGE_MIN, RechargeError, settleRecharge, startRecharge } from '@/lib/whatsappRecharge'
+
+const startSchema = z.object({
+  amount: z.number().min(RECHARGE_MIN).max(RECHARGE_MAX).refine(n => Math.round(n * 100) === n * 100, 'At most 2 decimals'),
+}).strict()
+const orderIdSchema = z.string().regex(/^wa_\d+_[a-z0-9]+_[a-f0-9]{6}$/)
+
+async function schoolAdmin() {
+  const session = await getSession()
+  if (!session) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  if (!['school_admin', 'principal'].includes(session.role) || !session.schoolId) {
+    return { error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+  }
+  return { session, schoolId: session.schoolId }
+}
+
+// POST /api/whatsapp/recharge { amount } — start an online recharge of the school's WhatsApp credit.
+// Returns the Cashfree payment session the browser opens checkout with. Credit is added only after
+// Cashfree confirms the payment (return page / webhook), never on this call.
+export async function POST(req: NextRequest) {
+  const auth = await schoolAdmin()
+  if ('error' in auth) return auth.error
+  const body = startSchema.safeParse(await req.json().catch(() => null))
+  if (!body.success) return NextResponse.json({ error: `Recharge between ₹${RECHARGE_MIN} and ₹${RECHARGE_MAX.toLocaleString('en-IN')}.` }, { status: 400 })
+  try {
+    const out = await startRecharge({
+      schoolId: auth.schoolId, credit: body.data.amount, userId: auth.session.userId, userName: auth.session.displayName ?? null,
+    })
+    return NextResponse.json(out)
+  } catch (err) {
+    if (err instanceof RechargeError) return NextResponse.json({ error: err.message }, { status: err.status })
+    console.error('[API] whatsapp/recharge POST', err)
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}
+
+// GET /api/whatsapp/recharge?order_id=… — where a returning payer lands: checks the order with
+// Cashfree (credits the wallet if paid) and reports the outcome. Own school's orders only.
+export async function GET(req: NextRequest) {
+  const auth = await schoolAdmin()
+  if ('error' in auth) return auth.error
+  const orderId = orderIdSchema.safeParse(req.nextUrl.searchParams.get('order_id'))
+  if (!orderId.success) return NextResponse.json({ error: 'Invalid order id' }, { status: 400 })
+  try {
+    const { rows: [own] } = await pool.query(`SELECT 1 FROM whatsapp_recharges WHERE order_id = $1 AND school_id = $2`, [orderId.data, auth.schoolId])
+    if (!own) return NextResponse.json({ error: 'Recharge not found' }, { status: 404 })
+    const result = await settleRecharge(orderId.data)
+    if (!result) return NextResponse.json({ error: 'Recharge not found' }, { status: 404 })
+    return NextResponse.json({ orderId: result.orderId, status: result.status, credit: result.credit, total: result.total })
+  } catch (err) {
+    console.error('[API] whatsapp/recharge GET', err)
+    return NextResponse.json({ error: 'Could not check the payment yet. It will be credited automatically once confirmed.' }, { status: 502 })
+  }
+}

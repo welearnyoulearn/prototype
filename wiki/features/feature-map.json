@@ -167,6 +167,7 @@
     "doc": "wiki/features/whatsapp.md",
     "ui": [
       "app/school-admin/components/WhatsAppCredits.tsx",
+      "app/school-admin/components/WhatsAppRecharge.tsx",
       "app/platform-admin/whatsapp/page.tsx"
     ]
   }
