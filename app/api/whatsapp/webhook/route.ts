@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool from '@/lib/db'
+import { refundMessage } from '@/lib/whatsappWallet'
 
 // Meta WhatsApp delivery-status webhook. Public route; auth = verify token (GET)
 // and HMAC signature (POST). Usage is counted at send time, never here.
@@ -63,10 +64,12 @@ export async function POST(request: NextRequest) {
           `UPDATE whatsapp_messages SET status='read', read_at=$2, delivered_at=COALESCE(delivered_at,$2)
             WHERE provider_message_id=$1 AND status IN ('sent','delivered')`, [s.id, at])
       } else if (s.status === 'failed') {
-        await pool.query(
+        const { rows } = await pool.query<{ id: number }>(
           `UPDATE whatsapp_messages SET status='failed', failure_reason=$2
-            WHERE provider_message_id=$1 AND status='sent'`,
+            WHERE provider_message_id=$1 AND status='sent' RETURNING id`,
           [s.id, (s.errors?.[0]?.title ?? 'failed').slice(0, 500)])
+        // Meta accepted it, then failed to deliver: give the credit back.
+        for (const r of rows) await refundMessage(r.id)
       }
     }
   } catch (err) {

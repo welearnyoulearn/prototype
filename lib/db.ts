@@ -87,7 +87,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 56
+const SCHEMA_VERSION = 57
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4096,4 +4096,66 @@ async function runIncrementalMigrations() {
       failed JSONB NOT NULL DEFAULT '[]'
     );
   `)
+
+  // WhatsApp credit wallet (prepaid). One balance per school, an append-only ledger, and the
+  // per-category price a school pays per delivered message. The balance may go negative:
+  // system messages (passwords, logins) are never blocked, and the next recharge pays the
+  // debt off first. Rates start as placeholders — set them from Meta's current India rate card.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS whatsapp_rates (
+      category VARCHAR(20) PRIMARY KEY CHECK (category IN ('authentication', 'utility', 'marketing')),
+      our_cost NUMERIC(10,4) NOT NULL DEFAULT 0,
+      price NUMERIC(10,4) NOT NULL DEFAULT 0,
+      updated_by VARCHAR(255),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS whatsapp_plan_grants (
+      tier VARCHAR(20) PRIMARY KEY,
+      monthly_credit NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (monthly_credit >= 0),
+      updated_by VARCHAR(255),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS whatsapp_wallets (
+      school_id INTEGER PRIMARY KEY REFERENCES schools(id) ON DELETE CASCADE,
+      balance NUMERIC(12,4) NOT NULL DEFAULT 0,
+      low_balance_alert NUMERIC(10,2) NOT NULL DEFAULT 50,
+      alert_state VARCHAR(10) NOT NULL DEFAULT 'ok' CHECK (alert_state IN ('ok', 'low', 'negative')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS whatsapp_wallet_ledger (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      entry_type VARCHAR(12) NOT NULL CHECK (entry_type IN ('grant', 'topup', 'debit', 'refund', 'adjustment')),
+      amount NUMERIC(12,4) NOT NULL CHECK (amount <> 0),
+      balance_after NUMERIC(12,4) NOT NULL,
+      category VARCHAR(20),
+      message_id INTEGER REFERENCES whatsapp_messages(id) ON DELETE SET NULL,
+      reference TEXT,
+      note TEXT,
+      idempotency_key TEXT,
+      created_by VARCHAR(255),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_wa_ledger_idem ON whatsapp_wallet_ledger(idempotency_key) WHERE idempotency_key IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_wa_ledger_school ON whatsapp_wallet_ledger(school_id, created_at DESC);
+    ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS category VARCHAR(20);
+    ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS charge NUMERIC(10,4) NOT NULL DEFAULT 0;
+  `)
+  // First run only: seed rates and plan grants, and stop the old monthly-overage billing of
+  // WhatsApp (the wallet replaces it; leaving both on would charge twice). Later schema bumps
+  // must not undo a platform admin's edits, so this is gated on the rates table being empty.
+  const { rows: [rateCount] } = await pool.query<{ c: number }>(`SELECT COUNT(*)::int AS c FROM whatsapp_rates`)
+  if (rateCount.c === 0) {
+    await pool.query(`
+      INSERT INTO whatsapp_rates (category, our_cost, price) VALUES
+        ('authentication', 0.13, 0.20),
+        ('utility',        0.13, 0.20),
+        ('marketing',      0.90, 1.20)
+      ON CONFLICT (category) DO NOTHING;
+      INSERT INTO whatsapp_plan_grants (tier, monthly_credit) VALUES ('basic', 0), ('standard', 200), ('premium', 1000)
+      ON CONFLICT (tier) DO NOTHING;
+      UPDATE usage_meters SET is_billable = FALSE WHERE key = 'whatsapp.message';
+    `)
+  }
 }

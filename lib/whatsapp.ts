@@ -1,5 +1,6 @@
 import pool from './db'
-import { checkAllowance, recordUsage } from './usage'
+import { recordUsage } from './usage'
+import { categoryForTemplate, chargeMessage, ensureMonthlyGrant, isWhatsappInPlan } from './whatsappWallet'
 
 // ─── WhatsApp messaging via Meta Cloud API ───────────────────────────────────
 //
@@ -9,7 +10,9 @@ import { checkAllowance, recordUsage } from './usage'
 // phone, checks the school's 'whatsapp.message' allowance (login/password
 // templates are exempt from the cap), sends, and writes one whatsapp_messages
 // row with the final status (blocked / queued / sent / failed). Usage is
-// recorded only when Meta accepts the message. If the env vars are unset the
+// recorded and the school's credit wallet debited only when Meta accepts the message (a
+// later "failed" status from the webhook refunds it). System messages are never blocked
+// for a low balance — it simply goes negative and the next recharge pays it off. If the env vars are unset the
 // message is logged as 'queued' and not sent (local dev). Delivery/read updates
 // arrive via app/api/whatsapp/webhook.
 
@@ -69,12 +72,6 @@ export type WhatsappSendParams = {
   recipientName?: string
   source?: string
 }
-
-// Login/password messages must always go out, even past the monthly cap.
-const EXEMPT = new Set<WhatsappTemplateName>([
-  'student_credentials', 'parent_credentials', 'staff_credentials',
-  'staff_reactivated', 'password_reset', 'contact_info_changed',
-])
 
 // The audit row must never hold a usable password or reset link.
 const SECRET_PARAMS = new Set(['temp_password', 'reset_url'])
@@ -144,10 +141,10 @@ export async function sendWhatsappMessage(params: WhatsappSendParams): Promise<v
     if (!phone) {
       result = { status: 'failed', providerMessageId: null, failureReason: 'invalid_phone' }
     } else {
-      const allowance = await checkAllowance(schoolId, 'whatsapp.message', 1, { exempt: EXEMPT.has(templateName) })
-      result = allowance.allowed
+      await ensureMonthlyGrant(schoolId)
+      result = await isWhatsappInPlan(schoolId)
         ? await callMeta(phone, templateName, templateParams)
-        : { status: 'blocked', providerMessageId: null, failureReason: allowance.reason ?? 'limit_reached' }
+        : { status: 'blocked', providerMessageId: null, failureReason: 'not_in_plan' }
     }
 
     const { rows } = await pool.query<{ id: number }>(
@@ -170,6 +167,7 @@ export async function sendWhatsappMessage(params: WhatsappSendParams): Promise<v
         ref: { type: 'whatsapp_message', id: rows[0].id },
         idempotencyKey: `wa:${result.providerMessageId}`,
       })
+      await chargeMessage(schoolId, rows[0].id, categoryForTemplate(templateName))
     } else if (result.status !== 'queued') {
       console.error(`[whatsapp] ${result.status} template=${templateName} school=${schoolId} reason=${result.failureReason}`)
     }
@@ -191,8 +189,9 @@ export async function sendWhatsappMessage(params: WhatsappSendParams): Promise<v
 // Env: WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN (required to send)
 //      WHATSAPP_OTP_TEMPLATE (default wlyl_parent_otp), WHATSAPP_OTP_LANG (default en),
 //      WHATSAPP_API_VERSION (default v21.0, shared with sendWhatsappMessage)
-// A delivered code counts as one 'whatsapp.message' of usage for the school, exempt from
-// the cap (a parent locked out of their account must always get the code).
+// A delivered code counts as one 'whatsapp.message' of usage and is charged to the school's
+// credit wallet at the authentication rate; it is never blocked for a low balance (a parent
+// locked out of their account must always get the code).
 // See DOCS/WHATSAPP-SETUP.md.
 
 export type WhatsappOtpResult =
@@ -230,6 +229,7 @@ async function logOtpMessage(params: {
         ref: { type: 'whatsapp_message', id: rows[0].id },
         idempotencyKey: `wa:${params.providerMessageId}`,
       })
+      await chargeMessage(params.schoolId, rows[0].id, 'authentication')
     }
   } catch (err) {
     console.error('[whatsapp] Failed to log OTP audit row:', err)
