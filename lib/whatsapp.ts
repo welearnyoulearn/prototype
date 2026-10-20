@@ -1,6 +1,6 @@
 import pool from './db'
 import { recordUsage } from './usage'
-import { categoryForTemplate, chargeMessage, ensureMonthlyGrant, isWhatsappInPlan } from './whatsappWallet'
+import { categoryForTemplate, chargeMessage, ensureMonthlyGrant, isWhatsappInPlan, type WhatsappCategory } from './whatsappWallet'
 
 // ─── WhatsApp messaging via Meta Cloud API ───────────────────────────────────
 //
@@ -80,7 +80,7 @@ function redact(params: Record<string, string>): Record<string, string> {
 }
 
 // Digits only, with country code; bare 10-digit numbers are Indian.
-function normalisePhone(raw: string): string | null {
+export function normalisePhone(raw: string): string | null {
   const digits = raw.replace(/\D/g, '')
   if (digits.length === 10) return `91${digits}`
   return digits.length > 10 ? digits : null
@@ -88,7 +88,15 @@ function normalisePhone(raw: string): string | null {
 
 type SendResult = { status: 'blocked' | 'queued' | 'sent' | 'failed'; providerMessageId: string | null; failureReason: string | null }
 
-async function callMeta(to: string, templateName: WhatsappTemplateName, templateParams: Record<string, string>): Promise<SendResult> {
+type MetaComponent =
+  | { type: 'body'; parameters: { type: 'text'; text: string }[] }
+  | { type: 'header'; parameters: ({ type: 'image'; image: { id: string } } | { type: 'document'; document: { id: string; filename?: string } })[] }
+
+export function isWhatsappConfigured(): boolean {
+  return !!(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID)
+}
+
+async function callMeta(to: string, templateName: string, language: string, components: MetaComponent[]): Promise<SendResult> {
   const token = process.env.WHATSAPP_ACCESS_TOKEN
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID
   if (!token || !phoneNumberId) {
@@ -105,14 +113,7 @@ async function callMeta(to: string, templateName: WhatsappTemplateName, template
         messaging_product: 'whatsapp',
         to,
         type: 'template',
-        template: {
-          name: templateName,
-          language: { code: process.env.WHATSAPP_TEMPLATE_LANG || 'en' },
-          components: [{
-            type: 'body',
-            parameters: WHATSAPP_TEMPLATES[templateName].params.map(p => ({ type: 'text', text: templateParams[p] ?? '' })),
-          }],
-        },
+        template: { name: templateName, language: { code: language }, components },
       }),
       signal: AbortSignal.timeout(10_000),
     })
@@ -143,7 +144,10 @@ export async function sendWhatsappMessage(params: WhatsappSendParams): Promise<v
     } else {
       await ensureMonthlyGrant(schoolId)
       result = await isWhatsappInPlan(schoolId)
-        ? await callMeta(phone, templateName, templateParams)
+        ? await callMeta(phone, templateName, process.env.WHATSAPP_TEMPLATE_LANG || 'en', [{
+            type: 'body',
+            parameters: WHATSAPP_TEMPLATES[templateName].params.map(p => ({ type: 'text' as const, text: templateParams[p] ?? '' })),
+          }])
         : { status: 'blocked', providerMessageId: null, failureReason: 'not_in_plan' }
     }
 
@@ -174,6 +178,74 @@ export async function sendWhatsappMessage(params: WhatsappSendParams): Promise<v
   } catch (err) {
     console.error('[whatsapp] send failed:', err instanceof Error ? err.message : err)
   }
+}
+
+// ─── Composer messages (campaigns) ───────────────────────────────────────────
+//
+// One message from the template library to one recipient. Unlike sendWhatsappMessage this returns the
+// outcome (the campaign worker records it per recipient). Same audit row, usage and wallet charge.
+// The caller has already checked plan, balance and opt-out.
+export async function sendTemplateMessage(input: {
+  schoolId: number
+  campaignId: number
+  to: string                       // already normalised (country code + number)
+  recipientName: string | null
+  metaName: string
+  language: string
+  category: WhatsappCategory
+  messageType: string              // 'campaign:<template key>'
+  bodyParams: string[]
+  header?: { type: 'image' | 'document'; mediaId: string; filename?: string | null }
+}): Promise<{ status: SendResult['status']; messageId: number; failureReason: string | null }> {
+  const components: MetaComponent[] = []
+  if (input.header) {
+    components.push({
+      type: 'header',
+      parameters: [input.header.type === 'image'
+        ? { type: 'image', image: { id: input.header.mediaId } }
+        : { type: 'document', document: { id: input.header.mediaId, ...(input.header.filename ? { filename: input.header.filename } : {}) } }],
+    })
+  }
+  components.push({ type: 'body', parameters: input.bodyParams.map(text => ({ type: 'text' as const, text })) })
+  const result = await callMeta(input.to, input.metaName, input.language, components)
+
+  const { rows } = await pool.query<{ id: number }>(
+    `INSERT INTO whatsapp_messages
+       (school_id, recipient_phone, recipient_name, message_type, template_name, template_params,
+        provider, provider_message_id, status, failure_reason, sent_at, campaign_id, category)
+     VALUES ($1,$2,$3,$4,$5,$6,'meta',$7,$8,$9,$10,$11,$12)
+     RETURNING id`,
+    [input.schoolId, input.to.slice(0, 20), input.recipientName, input.messageType, input.metaName,
+     JSON.stringify({ params: input.bodyParams }), result.providerMessageId, result.status, result.failureReason,
+     result.status === 'sent' ? new Date() : null, input.campaignId, input.category]
+  )
+  const messageId = rows[0].id
+  if (result.status === 'sent' && result.providerMessageId) {
+    await recordUsage({
+      schoolId: input.schoolId, meterKey: 'whatsapp.message', quantity: 1, source: input.messageType,
+      ref: { type: 'whatsapp_message', id: messageId }, idempotencyKey: `wa:${result.providerMessageId}`,
+    })
+    await chargeMessage(input.schoolId, messageId, input.category)
+  }
+  return { status: result.status, messageId, failureReason: result.failureReason }
+}
+
+// Uploads a picture or PDF to Meta for use as a template header (Meta keeps it 30 days).
+// Without WhatsApp configured (local dev) it returns a placeholder id and nothing is uploaded.
+export async function uploadWhatsappMedia(file: Blob, filename: string, mimeType: string): Promise<string> {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID
+  if (!token || !phoneNumberId) return `dev-media-${Date.now()}`
+  const form = new FormData()
+  form.append('messaging_product', 'whatsapp')
+  form.append('type', mimeType)
+  form.append('file', file, filename)
+  const res = await fetch(`https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION || 'v21.0'}/${phoneNumberId}/media`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form, signal: AbortSignal.timeout(30_000),
+  })
+  const body = await res.json().catch(() => null) as { id?: string; error?: { message?: string } } | null
+  if (!res.ok || !body?.id) throw new Error(body?.error?.message || `Upload failed (HTTP ${res.status})`)
+  return body.id
 }
 
 // ─── One-time codes (LIVE) ───────────────────────────────────────────────────

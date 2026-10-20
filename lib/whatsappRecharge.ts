@@ -5,6 +5,7 @@ import { randomBytes } from 'crypto'
 import pool from './db'
 import { cashfreeMode, createOrder, getOrder, getSuccessfulPayment, isCashfreeConfigured, type CashfreeMode } from './cashfree'
 import { addCredit } from './whatsappWallet'
+import { resumePausedCampaigns } from './whatsappCampaigns'
 
 export const GST_RATE = 0.18
 export const RECHARGE_MIN = 100
@@ -107,6 +108,8 @@ export async function settleRecharge(orderId: string): Promise<SettleResult | nu
       `UPDATE whatsapp_recharges SET status = 'paid', paid_at = NOW(), cf_payment_id = $2, payment_method = $3, updated_at = NOW()
         WHERE order_id = $1 AND status = 'created'`,
       [orderId, payment?.cfPaymentId ?? null, payment?.method ?? null])
+    // Messages that paused for lack of credit can go out now.
+    await resumePausedCampaigns(row.school_id).catch(err => console.error('[whatsapp-recharge] resume failed', err))
     return { ...base, status: 'paid' }
   }
   if (order.orderStatus === 'EXPIRED' || order.orderStatus === 'TERMINATED') {

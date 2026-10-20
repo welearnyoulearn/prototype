@@ -4,6 +4,7 @@ import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { addCredit, ensureMonthlyGrant } from '@/lib/whatsappWallet'
 import { getSchoolDashboard } from '@/lib/whatsappDashboard'
+import { resumePausedCampaigns } from '@/lib/whatsappCampaigns'
 
 const paramsSchema = z.object({ schoolId: z.coerce.number().int().positive() })
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()
@@ -64,6 +65,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ sch
       createdBy: session.displayName ?? `platform admin #${session.userId}`,
     })
     if (!res.applied) return NextResponse.json({ error: 'This payment reference was already applied' }, { status: 409 })
+    if (b.amount > 0) await resumePausedCampaigns(p.data.schoolId)
     return NextResponse.json({ ok: true, balance: res.balance })
   } catch (err) {
     console.error('[API] platform/whatsapp/[schoolId] POST', err)

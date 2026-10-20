@@ -87,7 +87,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 58
+const SCHEMA_VERSION = 59
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4169,6 +4169,66 @@ async function runIncrementalMigrations() {
     );
     CREATE INDEX IF NOT EXISTS idx_wa_recharges_school ON whatsapp_recharges(school_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_wa_recharges_pending ON whatsapp_recharges(created_at) WHERE status = 'created';
+  `)
+
+  // WhatsApp composer: the platform template library (rows seeded from lib/whatsappTemplates.ts on
+  // first use), campaigns a school sends from it, one row per recipient, and numbers that replied STOP.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS whatsapp_templates (
+      key VARCHAR(40) PRIMARY KEY,
+      meta_name VARCHAR(120) NOT NULL,
+      language VARCHAR(10) NOT NULL DEFAULT 'en',
+      category VARCHAR(20) NOT NULL CHECK (category IN ('utility', 'marketing')),
+      status VARCHAR(20) NOT NULL DEFAULT 'not_submitted'
+        CHECK (status IN ('not_submitted', 'pending', 'approved', 'rejected', 'disabled')),
+      rejected_reason TEXT,
+      updated_by VARCHAR(255),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS whatsapp_campaigns (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      template_key VARCHAR(40) NOT NULL,
+      category VARCHAR(20) NOT NULL,
+      price NUMERIC(10,4) NOT NULL,
+      inputs JSONB NOT NULL DEFAULT '{}',
+      audience VARCHAR(40) NOT NULL,
+      classes JSONB,
+      media_id TEXT,
+      media_name TEXT,
+      status VARCHAR(12) NOT NULL DEFAULT 'sending' CHECK (status IN ('sending', 'paused', 'done', 'cancelled')),
+      pause_reason VARCHAR(40),
+      total INTEGER NOT NULL DEFAULT 0,
+      created_by_user_id INTEGER,
+      created_by_name TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      finished_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS idx_wa_campaigns_school ON whatsapp_campaigns(school_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_wa_campaigns_active ON whatsapp_campaigns(status) WHERE status IN ('sending', 'paused');
+    CREATE TABLE IF NOT EXISTS whatsapp_campaign_recipients (
+      id SERIAL PRIMARY KEY,
+      campaign_id INTEGER NOT NULL REFERENCES whatsapp_campaigns(id) ON DELETE CASCADE,
+      role VARCHAR(10) NOT NULL,
+      ref_id INTEGER,
+      name TEXT,
+      phone VARCHAR(20) NOT NULL,
+      status VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sending', 'sent', 'failed', 'skipped')),
+      skip_reason VARCHAR(40),
+      message_id INTEGER REFERENCES whatsapp_messages(id) ON DELETE SET NULL,
+      attempted_at TIMESTAMPTZ,
+      UNIQUE (campaign_id, phone)
+    );
+    CREATE INDEX IF NOT EXISTS idx_wa_recipients_pending ON whatsapp_campaign_recipients(campaign_id, id) WHERE status = 'pending';
+    CREATE INDEX IF NOT EXISTS idx_wa_recipients_message ON whatsapp_campaign_recipients(message_id) WHERE message_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS whatsapp_optouts (
+      phone VARCHAR(20) PRIMARY KEY,
+      source VARCHAR(20) NOT NULL DEFAULT 'reply',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS campaign_id INTEGER REFERENCES whatsapp_campaigns(id) ON DELETE SET NULL;
+    CREATE INDEX IF NOT EXISTS idx_whatsapp_msg_campaign ON whatsapp_messages(campaign_id) WHERE campaign_id IS NOT NULL;
   `)
 
   // Plan entitlement for the WhatsApp screen: same tiers that include WhatsApp in usage_prices.
