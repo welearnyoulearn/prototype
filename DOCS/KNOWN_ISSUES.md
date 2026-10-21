@@ -2,6 +2,12 @@
 
 Current bugs and workarounds for the WLYL School prototype.
 
+### WhatsApp credits — not yet live / not yet built
+- **Severity:** High before launch
+- **Detail:** Real WhatsApp sending needs Meta setup (business verification, number, token, WABA id, webhook, 9 system + 9 composer templates approved). Live payments need Cashfree KYC, live keys, domain whitelisting and the webhook. Until then messages show "Not sent (WhatsApp not connected)" and are not charged.
+- **Also open:** GST invoices show one "GST 18%" line (no CGST/SGST vs IGST split, no buyer GSTIN, no PDF) and need `BILLING_GSTIN`, `BILLING_LEGAL_NAME`, `BILLING_ADDRESS`, `BILLING_SAC`; refunds of a recharge are manual in the Cashfree dashboard; when Meta's daily per-number limit is hit, extra messages fail and are refunded (no next-day queue); profit view does not subtract Cashfree fees or the cost of free plan credit; one shared WhatsApp number for all schools (see DOCS/WHATSAPP-HOW-IT-WORKS.md §9).
+- **Status:** See the go-live checklist in DOCS/WHATSAPP-HOW-IT-WORKS.md.
+
 <!-- 
 ## Active Issues
 

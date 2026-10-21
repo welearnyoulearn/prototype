@@ -88,7 +88,8 @@ The **5% fee is taken from the recharge amount only — never from the GST.** GS
    - whenever the WhatsApp screen is opened (and once a day by the safety-net job).
 5. If the balance was negative, the recharge pays that off first (−₹12.50 + ₹95 credit = ₹82.50).
 6. Messages that were **paused for lack of credit restart automatically**.
-7. On return the school sees: *"Payment received. ₹95 has been added"*, or *"Waiting for the bank to confirm — no need to pay again"*, or *"Payment not completed"*.
+7. A **tax invoice** is issued automatically (e.g. `WLYL-R-202610-147-512`: ₹100 + ₹18 GST = ₹118, marked paid, stating ₹95 credit and ₹5 fee), emailed to the school's admins, and listed in **Settings → Plan & billing → Bills** and **Platform Admin → Billing**.
+8. On return the school sees: *"Payment received. ₹95 has been added"*, or *"Waiting for the bank to confirm — no need to pay again"*, or *"Payment not completed"*.
 
 **Settings (Platform Admin → WhatsApp → Prices & plan credit):** the fee % (default 5) can be changed; each recharge keeps the fee it was charged, so a change never rewrites past recharges.
 
@@ -135,7 +136,8 @@ Credit for the whole message is **set aside** when the school presses Send, so t
 
 ### Safety rules
 - **One message per phone number** — a parent of two children, or a teacher who is also a parent, gets one.
-- **STOP / START** — anyone who replies STOP gets no more composer messages; START brings them back. Every template ends "Reply STOP to stop these messages".
+- **STOP / START** — anyone who replies STOP gets no more composer messages; START brings them back; both get a confirmation. Every template ends "Reply STOP to stop these messages".
+- **Other replies** — a parent who writes to our number gets one automatic message a day: "This number cannot read replies. Please contact your school directly."
 - **Limits** — 5,000 people per message, 10 messages per school per day (protects our shared number).
 - **No double sending** — messages go out in small batches; even if two batches run at once or a run crashes, nobody gets the same message twice. Stuck messages are retried after 10 minutes.
 - Line breaks typed in a blank are joined into one line (WhatsApp rejects them inside blanks).
@@ -157,7 +159,7 @@ Alerts reset after a recharge, so they come again next time.
 
 ## 8. What Platform Admin sees (Platform Admin → WhatsApp)
 
-- **Totals for the month:** billed to schools, our Meta cost, margin, credit held for schools, amount schools owe.
+- **Totals for the month:** billed to schools, our Meta cost, **WLYL earnings** (message margin + recharge fees, before Cashfree's fees), credit held for schools, amount schools owe.
 - **Messages per day**; cost vs billed for each kind.
 - **Online recharges:** money collected, recharge amounts, **WLYL fee earned**, credit given, GST, every order with its Cashfree payment id; *Check now* on a pending payment.
 - **Every school:** balance, status (healthy / running low / credit used up), messages, billed, last recharge — schools needing attention first; search and filter.
@@ -218,3 +220,41 @@ Alerts reset after a recharge, so they come again next time.
 | 11 | Commercial hosting plan (Vercel Hobby forbids commercial use) | WLYL | — |
 | 12 | Accountant confirms GST treatment of recharges | WLYL | — |
 | 13 | Real test: one sandbox payment, one real WhatsApp message to your own phone, one parent OTP | WLYL + Claude | — |
+
+---
+
+## 12. Yes / no — what happens
+
+| Question | Answer |
+|---|---|
+| Every plan has WhatsApp? | **Yes** (on/off per school in Platform Admin → WhatsApp → Schools) |
+| Free plan credit added on the 1st, once a month? | **Yes** |
+| School can recharge online? | **Yes** (Cashfree) |
+| ₹100 recharge → pay ₹118, get ₹95 credit, WLYL keeps ₹5? | **Yes** |
+| 5% taken from GST? | **No** |
+| Credit added automatically after payment? | **Yes** — "Add credit manually" is only for offline payments / corrections |
+| Credit added for a failed / unpaid / wrong-amount payment? | **No** |
+| Same payment credited twice? | **No** |
+| Tax invoice for every paid recharge, emailed? | **Yes** |
+| Password / login / OTP messages sent at ₹0 or below? | **Yes** (balance goes negative) |
+| School can send notices at ₹0 or below, or without enough credit? | **No** |
+| Any credit added pays the debt first? | **Yes** |
+| A message paused for credit continues after recharge, to the same people? | **Yes** |
+| Approval needed per message? | **No** — templates approved once |
+| Free text messages? | **No** (WhatsApp rule) — templates with blanks |
+| Same person gets a notice twice? | **No** (one per number) |
+| People who replied STOP get notices? | **No** |
+| Message charged if WhatsApp refuses / doesn't deliver it? | **No** / **refunded** |
+| Real WhatsApp messages today? | **No** — needs Meta setup |
+| Real payments today? | **Test mode yes** (sandbox keys); live after Cashfree KYC |
+
+## 13. Quality checks (what is tested)
+
+| Area | How | Result |
+|---|---|---|
+| Wallet, recharge, fee, invoice, payer mobile, webhook signature, platform totals | 22 checks on a throwaway database with the real code; Cashfree mocked | All pass |
+| End to end: audience, dedupe, opt-out, credit checks, reservation, sending, delivery and refunds, pause → recharge → resume, owing money, cancel, crash recovery, limits, auto-reply, ledger integrity | 27 scenarios with the real code and real webhook handlers; Meta and Cashfree mocked | All pass |
+| Screens: school (send, sent, credit, recharge, return) and platform (5 tabs, drawer, switch, settings, templates) | 24 browser tests with mocked APIs and no database | All pass |
+| Parent OTP | 32 logic + 12 screen tests | All pass |
+| Real Cashfree sandbox payment | Manual, 21 Oct 2026: ₹118 paid by test net banking → ₹95 credited once, payment id stored | Pass |
+| Real WhatsApp delivery | Needs Meta setup | Not yet tested |
