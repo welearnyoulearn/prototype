@@ -16,6 +16,7 @@ export const PURPOSE_LABEL: Record<WaPurposeKey, string> = {
 }
 const LEDGER_LABEL: Record<WaLedgerType, string> = {
   grant: 'Plan credit', topup: 'Recharge', debit: 'Message sent', refund: 'Refund (not delivered)', adjustment: 'Correction',
+  expiry: 'Plan credit expired', payout: 'Refunded on account closure',
 }
 const FIRST_MONTH = '2026-09'
 const dateTimeIN = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
@@ -77,6 +78,12 @@ export default function WaDashboardView({ data, month, onMonthChange, actions, t
                 : <span className="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium" style={{ color: 'var(--wa-ink-2)', border: '1px solid var(--wa-ring)' }} data-testid={`${testId}-state`}>WhatsApp off</span>}
               {data.planCreditPerMonth > 0 && <span className="text-xs" style={{ color: 'var(--wa-ink-2)' }}>Your plan adds {inr(data.planCreditPerMonth, 0)} on the 1st of every month.</span>}
             </div>
+            {data.balance > 0 && (
+              <p className="mt-2 text-xs" style={{ color: 'var(--wa-ink-2)' }} data-testid={`${testId}-split`}>
+                {data.planCreditLeft > 0 && <><strong style={{ color: 'var(--wa-ink)' }}>{inr(data.planCreditLeft)}</strong> plan credit — used first, expires {new Date(`${data.planCreditExpires}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })} · </>}
+                <strong style={{ color: 'var(--wa-ink)' }}>{inr(data.paidCredit)}</strong> paid credit — never expires
+              </p>
+            )}
           </div>
           {actions && <div className="flex flex-col items-end gap-1.5">{actions}</div>}
         </div>

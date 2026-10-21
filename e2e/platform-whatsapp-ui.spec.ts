@@ -14,7 +14,7 @@ const school = (id: number, name: string, over: Record<string, unknown>) => ({
 })
 const overview = {
   month: '2026-10',
-  totals: { schools: 3, messages: 340, spent: 68, ourCost: 44.2, margin: 23.8, credit: 170, owed: 4.2, negativeSchools: 1, lowSchools: 1 },
+  totals: { schools: 3, messages: 340, spent: 68, ourCost: 44.2, margin: 23.8, credit: 120, planCredit: 50, owed: 4.2, negativeSchools: 1, lowSchools: 1 },
   byCategory: [
     { category: 'authentication', messages: 40, spent: 8, ourCost: 5.2 },
     { category: 'utility', messages: 290, spent: 58, ourCost: 37.7 },
@@ -39,6 +39,7 @@ const overview = {
 const dashboard = (balance: number, alertState: string) => ({
   schoolName: 'Beta Public School', tier: 'standard',
   month: '2026-10', balance, alertState, lowBalanceAlert: 50, inPlan: true, planCreditPerMonth: 200, spent: 20, messages: 100,
+  planCreditLeft: balance > 0 ? 20 : 0, paidCredit: balance > 0 ? balance - 20 : 0, planCreditExpires: '2026-10-31', rechargeFeePercent: 5, rechargePhone: null,
   byCategory: [
     { category: 'authentication', messages: 10, spent: 2, price: 0.2 }, { category: 'utility', messages: 90, spent: 18, price: 0.2 },
     { category: 'marketing', messages: 0, spent: 0, price: 1.2 },
@@ -81,6 +82,8 @@ test.describe('Platform Admin — WhatsApp credits', () => {
     await mock(page)
     await page.goto('/platform-admin/whatsapp')
     await expect(page.getByTestId('pwa-tile-billed')).toContainText('₹68.00')
+    await expect(page.getByTestId('pwa-tile-credit')).toContainText('Paid credit held')
+    await expect(page.getByTestId('pwa-tile-credit')).toContainText('₹50.00 free plan credit (expires)')
     await expect(page.getByTestId('pwa-tile-cost')).toContainText('₹44.20')
     await expect(page.getByTestId('pwa-tile-margin')).toContainText('₹73.80')
     await expect(page.getByTestId('pwa-tile-margin')).toContainText('₹23.80 on messages + ₹50.00 recharge fees')
@@ -165,6 +168,27 @@ test.describe('Platform Admin — WhatsApp credits', () => {
     await page.getByTestId('pwa-open-2').click()
     await page.getByTestId('pwa-whatsapp-switch').click()
     await expect.poll(() => override).toEqual({ feature_key: 'whatsapp', enabled: false })
+  })
+
+  test('account closure: refunds only the paid credit, with a reference', async ({ page }) => {
+    const calls = await mock(page)
+    await page.unroute('**/api/platform/whatsapp**')
+    await page.route('**/api/platform/whatsapp**', async r => {
+      const req = r.request(); const url = new URL(req.url())
+      calls.push({ url: url.pathname + url.search, method: req.method(), body: req.postData() ? JSON.parse(req.postData()!) : null })
+      if (/\/whatsapp\/\d+$/.test(url.pathname)) return r.fulfill({ json: req.method() === 'POST' ? { ok: true, refunded: 130, expired: 20 } : dashboard(150, 'ok') })
+      return r.fulfill({ json: overview })
+    })
+    await page.goto('/platform-admin/whatsapp?tab=schools')
+    await expect(page.getByTestId('pwa-tile-credit')).toHaveCount(0)
+    await page.getByTestId('pwa-open-2').click()
+    await page.getByTestId('pwa-closure-open').click()
+    await expect(page.getByTestId('pwa-closure-amount')).toHaveText('₹130.00')
+    await expect(page.getByTestId('pwa-closure-form')).toContainText('₹20.00 of plan credit expires')
+    await expect(page.getByTestId('pwa-closure-submit')).toBeDisabled()
+    await page.getByTestId('pwa-closure-reference').fill('UTR998877')
+    await page.getByTestId('pwa-closure-submit').click()
+    await expect.poll(() => calls.find(c => c.method === 'POST')?.body).toEqual({ type: 'closure_refund', reference: 'UTR998877' })
   })
 
   test('a correction must say why', async ({ page }) => {

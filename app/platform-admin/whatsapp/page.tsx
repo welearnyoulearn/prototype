@@ -130,7 +130,7 @@ function WhatsAppPage() {
             <Tile testId="pwa-tile-cost" label="Our Meta cost" value={inr(data.totals.ourCost)} sub="at your prices in Settings" />
             <Tile testId="pwa-tile-margin" label="WLYL earnings" value={inr(Math.round((data.totals.margin + data.recharges.fee) * 100) / 100)}
               sub={`${inr(data.totals.margin)} on messages + ${inr(data.recharges.fee)} recharge fees · before Cashfree fees`} />
-            <Tile testId="pwa-tile-credit" label="Credit held for schools" value={inr(data.totals.credit)} sub="prepaid, not yet used" />
+            <Tile testId="pwa-tile-credit" label="Paid credit held" value={inr(data.totals.credit)} sub={`owed to schools as service · + ${inr(data.totals.planCredit)} free plan credit (expires)`} />
             <Tile testId="pwa-tile-owed" label="Owed by schools" value={inr(data.totals.owed)} tone={data.totals.owed > 0 ? 'crit' : undefined}
               sub={`${data.totals.negativeSchools} out of credit · ${data.totals.lowSchools} running low`} />
           </div>
@@ -232,6 +232,7 @@ function SchoolDrawer({ school, initialMonth, onChanged }: { school: WaSchoolRow
             actions={<>
               <AddCreditForm schoolId={school.schoolId} balance={data.balance} onDone={() => { load(); onChanged() }} />
               <WhatsAppSwitch schoolId={school.schoolId} on={data.inPlan} onDone={() => { load(); onChanged() }} />
+              <ClosureRefund schoolId={school.schoolId} paidCredit={data.paidCredit} planCredit={data.planCreditLeft} onDone={() => { load(); onChanged() }} />
             </>} />
         )}
       </div>
@@ -452,5 +453,40 @@ function WhatsAppSwitch({ schoolId, on, onDone }: { schoolId: number; on: boolea
       </button>
       {err && <span className="text-xs text-red-700" role="alert">{err}</span>}
     </span>
+  )
+}
+
+// Account closure: refund the school's unused paid credit (WLYL pays it out by bank transfer or a Cashfree
+// refund first, then records the reference here); unused plan credit expires; unfinished messages stop.
+function ClosureRefund({ schoolId, paidCredit, planCredit, onDone }: { schoolId: number; paidCredit: number; planCredit: number; onDone: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [reference, setReference] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (reference.trim().length < 3 || busy) return
+    setBusy(true); setErr('')
+    try {
+      await fetchJSON(`/api/platform/whatsapp/${schoolId}`, { method: 'POST', body: JSON.stringify({ type: 'closure_refund', reference: reference.trim() }) })
+      setOpen(false); setReference(''); onDone()
+    } catch (x) { setErr(errMsg(x)) } finally { setBusy(false) }
+  }
+  if (!open) return (
+    <button type="button" onClick={() => setOpen(true)} data-testid="pwa-closure-open" className="text-xs text-gray-600 underline">Account closure: refund paid credit</button>
+  )
+  return (
+    <form onSubmit={submit} className="w-72 space-y-2 rounded-lg border border-red-200 bg-white p-3 text-left text-xs" data-testid="pwa-closure-form">
+      <p className="text-gray-800">Refund <strong data-testid="pwa-closure-amount">{inr(paidCredit)}</strong> of unused paid credit to the school.
+        {planCredit > 0 ? ` ${inr(planCredit)} of plan credit expires.` : ''} Unfinished messages are stopped and the balance becomes ₹0.</p>
+      <p className="text-gray-500">Pay the school first (bank transfer or Cashfree refund), then record its reference.</p>
+      <label className="block text-gray-600">Refund reference (UTR / refund id)
+        <input value={reference} onChange={e => setReference(e.target.value)} data-testid="pwa-closure-reference" className={field} /></label>
+      {err && <p className="text-red-700" role="alert">{err}</p>}
+      <div className="flex gap-2">
+        <button type="submit" disabled={reference.trim().length < 3 || busy} data-testid="pwa-closure-submit" className="flex-1 rounded-md bg-red-700 px-3 py-1.5 text-white disabled:opacity-50">{busy ? 'Saving…' : 'Record refund'}</button>
+        <button type="button" onClick={() => setOpen(false)} className="rounded-md border border-gray-300 px-3 py-1.5 text-gray-700">Cancel</button>
+      </div>
+    </form>
   )
 }

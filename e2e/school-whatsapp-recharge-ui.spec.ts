@@ -9,7 +9,8 @@ const SECRET = process.env.JWT_SECRET || 'wlyl-dev-only-secret-not-for-productio
 const ORDER = 'wa_1_mabc12_a1b2c3'
 
 const wallet = (balance: number, alertState: string, rechargePhone: string | null = '9876543210') => ({
-  month: '2026-10', balance, alertState, lowBalanceAlert: 50, inPlan: true, planCreditPerMonth: 200, rechargeFeePercent: 5, rechargePhone, spent: 12, messages: 60,
+  month: '2026-10', balance, alertState, lowBalanceAlert: 50, inPlan: true, planCreditPerMonth: 200, rechargeFeePercent: 5, rechargePhone,
+  planCreditLeft: balance > 0 ? Math.min(150, balance) : 0, paidCredit: balance > 0 ? Math.max(balance - 150, 0) : 0, planCreditExpires: '2026-10-31', spent: 12, messages: 60,
   byCategory: [
     { category: 'authentication', messages: 10, spent: 2, price: 0.2 }, { category: 'utility', messages: 50, spent: 10, price: 0.2 },
     { category: 'marketing', messages: 0, spent: 0, price: 1.2 },
@@ -65,6 +66,7 @@ test.describe('School Admin — WhatsApp credit and online recharge', () => {
     await expect(page.getByTestId('wa-recharge-fee')).toHaveText('−₹100.00')
     await expect(page.getByTestId('wa-recharge-credit')).toHaveText('₹1,900.00')
     await expect(page.getByTestId('wa-recharge-after')).toContainText('₹1,887.50')
+    await expect(page.getByTestId('wa-recharge-terms')).toContainText('refundable only if your school')
     await expect(page.getByTestId('wa-recharge-after')).toContainText('clears ₹12.50 owed')
     await page.screenshot({ path: 'test-results/tour/s5-recharge-dialog.png', fullPage: true })
     await page.getByTestId('wa-recharge-pay').click()
@@ -112,6 +114,8 @@ test.describe('School Admin — WhatsApp credit and online recharge', () => {
     const calls = await setup(page, { balance: 1987.5 })
     await page.goto(`/school-admin?tab=whatsapp&recharge_order=${ORDER}`)
     await expect(page.getByTestId('wa-recharge-outcome-paid')).toContainText('₹2,000.00 has been added')
+    await expect(page.getByTestId('wa-split')).toContainText('₹150.00 plan credit — used first, expires 31 Oct')
+    await expect(page.getByTestId('wa-split')).toContainText('₹1,837.50 paid credit — never expires')
     await page.screenshot({ path: 'test-results/tour/s6-payment-received.png', fullPage: true })
     expect(calls.some(c => c.method === 'GET' && c.path.includes(`order_id=${ORDER}`))).toBe(true)
     await expect(page).not.toHaveURL(/recharge_order=/)

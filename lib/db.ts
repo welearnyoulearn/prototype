@@ -87,7 +87,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 63
+const SCHEMA_VERSION = 64
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4262,6 +4262,28 @@ async function runIncrementalMigrations() {
         ON CONFLICT (feature_key, tier) DO UPDATE SET enabled = TRUE`)
     }
   }
+
+  // Plan credit expires at the end of its month; paid credit never expires (decided 2026-10-21).
+  // plan_credit = how much of the balance is this month's free plan credit (spent first);
+  // plan_month = the month it belongs to. 'expiry' and 'payout' (refund on account closure) join the ledger.
+  await pool.query(`
+    ALTER TABLE whatsapp_wallets ADD COLUMN IF NOT EXISTS plan_credit NUMERIC(12,4) NOT NULL DEFAULT 0;
+    ALTER TABLE whatsapp_wallets ADD COLUMN IF NOT EXISTS plan_month DATE;
+    ALTER TABLE whatsapp_wallet_ledger DROP CONSTRAINT IF EXISTS whatsapp_wallet_ledger_entry_type_check;
+    ALTER TABLE whatsapp_wallet_ledger ADD CONSTRAINT whatsapp_wallet_ledger_entry_type_check
+      CHECK (entry_type IN ('grant', 'topup', 'debit', 'refund', 'adjustment', 'expiry', 'payout'));
+    -- Wallets that already got this month's plan credit: work out how much of it is still unspent
+    -- (messages this month are taken from it first).
+    UPDATE whatsapp_wallets w
+       SET plan_month = date_trunc('month', NOW() AT TIME ZONE 'Asia/Kolkata')::date,
+           plan_credit = LEAST(GREATEST(w.balance, 0), GREATEST(g.amount - COALESCE(d.spent, 0), 0))
+      FROM (SELECT school_id, amount FROM whatsapp_wallet_ledger
+             WHERE entry_type = 'grant' AND idempotency_key = 'grant:' || school_id || ':' || to_char(NOW() AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM')) g
+      LEFT JOIN (SELECT school_id, SUM(-amount) AS spent FROM whatsapp_wallet_ledger
+                  WHERE entry_type = 'debit' AND created_at >= date_trunc('month', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
+                  GROUP BY school_id) d ON d.school_id = g.school_id
+     WHERE w.school_id = g.school_id AND w.plan_month IS NULL;
+  `)
 
   // Plan entitlement for the WhatsApp screen: same tiers that include WhatsApp in usage_prices.
   await pool.query(`

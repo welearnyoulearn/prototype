@@ -10,7 +10,7 @@ import { monthBoundsIST } from './usage'
 import type { WhatsappTemplateName } from './whatsapp'
 
 export type WhatsappCategory = 'authentication' | 'utility' | 'marketing'
-export type LedgerType = 'grant' | 'topup' | 'debit' | 'refund' | 'adjustment'
+export type LedgerType = 'grant' | 'topup' | 'debit' | 'refund' | 'adjustment' | 'expiry' | 'payout'
 
 // Meta's category for each message we send today. Campaign templates carry their own.
 const TEMPLATE_CATEGORY: Record<WhatsappTemplateName, WhatsappCategory> = {
@@ -74,9 +74,16 @@ async function applyEntryOn(client: PoolClient, e: Entry): Promise<EntryResult> 
   }
   await client.query(`INSERT INTO whatsapp_wallets (school_id) VALUES ($1) ON CONFLICT (school_id) DO NOTHING`, [e.schoolId])
   // The UPDATE takes the row lock, so concurrent sends for one school apply one at a time.
+  // plan_credit (this month's free credit) is spent first, grows with a grant, and can never be more than
+  // the positive balance — so a grant that lands on a debt only leaves what is left after paying it.
   const { rows: [w] } = await client.query<{ balance: string }>(
-    `UPDATE whatsapp_wallets SET balance = balance + $2, updated_at = NOW() WHERE school_id = $1 RETURNING balance`,
-    [e.schoolId, amount]
+    `UPDATE whatsapp_wallets
+        SET balance = balance + $2,
+            plan_credit = LEAST(GREATEST(CASE WHEN $3::text IN ('debit', 'expiry', 'grant') THEN plan_credit + $2 ELSE plan_credit END, 0),
+                                GREATEST(balance + $2, 0)),
+            updated_at = NOW()
+      WHERE school_id = $1 RETURNING balance`,
+    [e.schoolId, amount, e.type]
   )
   const balance = Number(w.balance)
   const { rowCount } = await client.query(
@@ -120,24 +127,96 @@ export async function getBalance(schoolId: number): Promise<number> {
   return Number(w?.balance ?? 0)
 }
 
-// Plan credit for the current IST month, added once (the key makes it safe to call on every read).
+// The month's plan credit. On the first visit of a new month (any page, any send): last month's unused plan
+// credit expires, then this month's is added — both once (ledger keys), in one locked step. Plan credit is
+// spent before paid credit; paid credit never expires. If the school owes money, the new plan credit pays
+// that first and only the rest is spendable.
 export async function ensureMonthlyGrant(schoolId: number): Promise<void> {
   try {
-    const { month } = monthBoundsIST()
+    const { month, start } = monthBoundsIST()
     const { rows: [g] } = await pool.query<{ monthly_credit: string }>(
       `SELECT g.monthly_credit FROM school_subscriptions ss
          JOIN whatsapp_plan_grants g ON g.tier = ss.tier WHERE ss.school_id = $1`,
       [schoolId]
     )
     const credit = Number(g?.monthly_credit ?? 0)
-    if (!(credit > 0)) return
-    await applyEntry({
-      schoolId, type: 'grant', amount: credit, idempotencyKey: `grant:${schoolId}:${month}`,
-      note: `Plan credit for ${month}`, createdBy: 'system',
-    })
-    await syncAlertState(schoolId)
+    const client = await pool.connect()
+    let changed = false
+    try {
+      await client.query('BEGIN')
+      await client.query(`INSERT INTO whatsapp_wallets (school_id) VALUES ($1) ON CONFLICT (school_id) DO NOTHING`, [schoolId])
+      const { rows: [cur] } = await client.query<{ plan_credit: string; plan_month: string | null }>(
+        `SELECT plan_credit, to_char(plan_month, 'YYYY-MM-DD') AS plan_month FROM whatsapp_wallets WHERE school_id = $1 FOR UPDATE`, [schoolId])
+      if (cur.plan_month === start) { await client.query('ROLLBACK'); return }   // this month is already done
+      const seen = async (key: string) => (await client.query(`SELECT 1 FROM whatsapp_wallet_ledger WHERE idempotency_key = $1`, [key])).rowCount
+      const leftover = Number(cur.plan_credit)
+      const expireKey = `expire:${schoolId}:${cur.plan_month ?? 'before'}`
+      if (leftover > 0 && !await seen(expireKey)) {
+        await applyEntryOn(client, {
+          schoolId, type: 'expiry', amount: -leftover, idempotencyKey: expireKey, createdBy: 'system',
+          note: cur.plan_month ? `Unused plan credit for ${cur.plan_month.slice(0, 7)} expired` : 'Unused plan credit expired',
+        })
+        changed = true
+      }
+      const grantKey = `grant:${schoolId}:${month}`
+      if (credit > 0 && !await seen(grantKey)) {
+        await applyEntryOn(client, { schoolId, type: 'grant', amount: credit, idempotencyKey: grantKey, note: `Plan credit for ${month}`, createdBy: 'system' })
+        changed = true
+      }
+      await client.query(`UPDATE whatsapp_wallets SET plan_month = $2::date WHERE school_id = $1`, [schoolId, start])
+      await client.query('COMMIT')
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {})
+      throw err
+    } finally {
+      client.release()
+    }
+    if (changed) await syncAlertState(schoolId)
   } catch (err) {
     console.error('[whatsapp-wallet] monthly grant failed', err)
+  }
+}
+
+// How the balance splits: this month's plan credit (expires at month end) and paid credit (never expires).
+export async function creditSplit(schoolId: number): Promise<{ balance: number; planCredit: number; paidCredit: number }> {
+  const { start } = monthBoundsIST()
+  const { rows: [w] } = await pool.query<{ balance: string; plan_credit: string; plan_month: string | null }>(
+    `SELECT balance, plan_credit, to_char(plan_month, 'YYYY-MM-DD') AS plan_month FROM whatsapp_wallets WHERE school_id = $1`, [schoolId])
+  const balance = Number(w?.balance ?? 0)
+  const planCredit = w && w.plan_month === start ? Math.min(Number(w.plan_credit), Math.max(balance, 0)) : 0
+  return { balance, planCredit: r4(planCredit), paidCredit: r4(Math.max(balance, 0) - planCredit) }
+}
+
+// Account closure: the school's unused PAID credit is refunded (paid out by WLYL by bank transfer or a
+// Cashfree refund — the reference is recorded); unused plan credit expires. Leaves the balance at 0
+// (a debt, if any, stays owed). Returns the amount to refund.
+export async function closeWalletAndRefund(schoolId: number, input: { reference: string; note?: string; by: string }): Promise<{ refunded: number; expired: number }> {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    await client.query(`INSERT INTO whatsapp_wallets (school_id) VALUES ($1) ON CONFLICT (school_id) DO NOTHING`, [schoolId])
+    const { rows: [cur] } = await client.query<{ balance: string; plan_credit: string }>(
+      `SELECT balance, plan_credit FROM whatsapp_wallets WHERE school_id = $1 FOR UPDATE`, [schoolId])
+    const plan = r4(Math.min(Number(cur.plan_credit), Math.max(Number(cur.balance), 0)))
+    const paid = r4(Math.max(Number(cur.balance), 0) - plan)
+    const stamp = Date.now().toString(36)
+    if (plan > 0) {
+      await applyEntryOn(client, { schoolId, type: 'expiry', amount: -plan, idempotencyKey: `close-expire:${schoolId}:${stamp}`, note: 'Plan credit expired on account closure', createdBy: input.by })
+    }
+    if (paid > 0) {
+      await applyEntryOn(client, {
+        schoolId, type: 'payout', amount: -paid, idempotencyKey: `close-payout:${schoolId}:${stamp}`, reference: input.reference,
+        note: input.note ? `Refunded on account closure — ${input.note}` : 'Refunded on account closure', createdBy: input.by,
+      })
+    }
+    await client.query('COMMIT')
+    await syncAlertState(schoolId)
+    return { refunded: paid, expired: plan }
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {})
+    throw err
+  } finally {
+    client.release()
   }
 }
 

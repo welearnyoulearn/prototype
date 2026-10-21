@@ -2,7 +2,7 @@
 // Months are IST calendar months ('YYYY-MM'), like lib/usage.ts. Money is rupees.
 import pool from './db'
 import { monthBoundsIST } from './usage'
-import { getRates, isWhatsappInPlan } from './whatsappWallet'
+import { creditSplit, getRates, isWhatsappInPlan } from './whatsappWallet'
 import { getRechargeFeePercent, suggestedPayerPhone } from './whatsappRecharge'
 import type {
   WaAlertState, WaCategory, WaDashboard, WaLedgerRow, WaMessageRow, WaPlatformResponse, WaPurposeKey, WaRechargeRow, WaSchoolRow,
@@ -11,6 +11,7 @@ import type {
 const CATEGORIES: WaCategory[] = ['authentication', 'utility', 'marketing']
 const ACCEPTED = `('sent','delivered','read')`
 const r2 = (n: number) => Math.round(n * 100) / 100
+const lastDayOfMonth = (m: string) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10) }
 
 // Which screen bucket a stored message_type belongs to.
 const PURPOSE_SQL = `CASE
@@ -71,6 +72,10 @@ export async function getSchoolDashboard(schoolId: number, monthParam?: string):
     inPlan,
     planCreditPerMonth: Number(grant.rows[0]?.monthly_credit ?? 0),
     rechargeFeePercent: await getRechargeFeePercent(),
+    ...await (async () => {
+      const split = await creditSplit(schoolId)
+      return { planCreditLeft: split.planCredit, paidCredit: split.paidCredit, planCreditExpires: lastDayOfMonth(month) }
+    })(),
     rechargePhone: await suggestedPayerPhone(schoolId),
     spent: r2(byCategory.reduce((a, c) => a + c.spent, 0)),
     messages: byCategory.reduce((a, c) => a + c.messages, 0),
@@ -91,10 +96,11 @@ export async function getPlatformOverview(monthParam?: string): Promise<WaPlatfo
   const [rates, schools, perCat, daily, grants, recharges, rechargeTotals, recentRecharges] = await Promise.all([
     getRates(),
     pool.query<{ id: number; name: string; school_code: string | null; tier: string | null; deactivated: boolean;
-                 balance: string | null; alert_state: WaAlertState | null }>(
+                 balance: string | null; alert_state: WaAlertState | null; plan_credit: string | null }>(
       `SELECT s.id, s.name, s.school_code, ss.tier,
               (COALESCE(s.status,'active') <> 'active' OR s.deleted_at IS NOT NULL) AS deactivated,
-              w.balance, w.alert_state
+              w.balance, w.alert_state,
+              CASE WHEN w.plan_month = date_trunc('month', NOW() AT TIME ZONE 'Asia/Kolkata')::date THEN LEAST(w.plan_credit, GREATEST(w.balance, 0)) ELSE 0 END AS plan_credit
          FROM schools s
          LEFT JOIN school_subscriptions ss ON ss.school_id = s.id
          LEFT JOIN whatsapp_wallets w ON w.school_id = s.id
@@ -144,6 +150,7 @@ export async function getPlatformOverview(monthParam?: string): Promise<WaPlatfo
     }
   })
 
+  const planCreditTotal = schools.rows.reduce((a, s) => a + Number(s.plan_credit ?? 0), 0)
   const byCategory = CATEGORIES.map(category => {
     const mine = perCat.rows.filter(r => r.category === category)
     const messages = mine.reduce((a, r) => a + r.messages, 0)
@@ -162,7 +169,8 @@ export async function getPlatformOverview(monthParam?: string): Promise<WaPlatfo
       schools: rows.length,
       messages: byCategory.reduce((a, c) => a + c.messages, 0),
       spent, ourCost, margin: r2(spent - ourCost),
-      credit: r2(rows.filter(r => r.balance > 0).reduce((a, r) => a + r.balance, 0)),
+      credit: r2(rows.filter(r => r.balance > 0).reduce((a, r) => a + r.balance, 0) - planCreditTotal),
+      planCredit: r2(planCreditTotal),
       owed: r2(-rows.filter(r => r.balance < 0).reduce((a, r) => a + r.balance, 0)),
       negativeSchools: rows.filter(r => r.alertState === 'negative').length,
       lowSchools: rows.filter(r => r.alertState === 'low').length,

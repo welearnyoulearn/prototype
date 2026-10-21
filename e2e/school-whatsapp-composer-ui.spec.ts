@@ -20,7 +20,7 @@ const templates = [
 ]
 
 const wallet = (balance: number) => ({
-  month: '2026-10', balance, alertState: balance < 0 ? 'negative' : balance <= 50 ? 'low' : 'ok', lowBalanceAlert: 50, inPlan: true, planCreditPerMonth: 200, rechargeFeePercent: 5,
+  month: '2026-10', balance, alertState: balance < 0 ? 'negative' : balance <= 50 ? 'low' : 'ok', lowBalanceAlert: 50, inPlan: true, planCreditPerMonth: 200, rechargeFeePercent: 5, planCreditLeft: 0, paidCredit: Math.max(balance, 0), planCreditExpires: '2026-10-31',
   spent: 0, messages: 0, byCategory: [], byPurpose: [], status: { sent: 0, delivered: 0, read: 0, failed: 0, blocked: 0, queued: 0 }, daily: [], ledger: [], recent: [],
 })
 const campaign = (over: Record<string, unknown>) => ({

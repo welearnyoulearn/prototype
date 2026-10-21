@@ -3,7 +3,7 @@
 
 export type WaCategory = 'authentication' | 'utility' | 'marketing'
 export type WaAlertState = 'ok' | 'low' | 'negative'
-export type WaLedgerType = 'grant' | 'topup' | 'debit' | 'refund' | 'adjustment'
+export type WaLedgerType = 'grant' | 'topup' | 'debit' | 'refund' | 'adjustment' | 'expiry' | 'payout'
 
 export type WaPurposeKey = 'login_details' | 'password_reset' | 'account_changes' | 'announcements' | 'other'
 
@@ -41,6 +41,9 @@ export type WaDashboard = {
   lowBalanceAlert: number
   inPlan: boolean
   planCreditPerMonth: number
+  planCreditLeft: number                          // of the balance: this month's plan credit (spent first, expires)
+  planCreditExpires: string                       // 'YYYY-MM-DD', last day of the month
+  paidCredit: number                              // of the balance: paid credit (never expires; refundable on closure)
   rechargePhone: string | null                   // suggested mobile for Cashfree's receipt (last used, else school profile)
   rechargeFeePercent: number                      // WLYL's fee on every online recharge (₹100 → ₹95 credit at 5%)
   spent: number                                   // ₹ debited this month, net of refunds
@@ -76,7 +79,8 @@ export type WaPlatformResponse = {
     spent: number          // billed to schools
     ourCost: number        // owed to Meta
     margin: number
-    credit: number         // sum of positive balances (we hold this for schools)
+    credit: number         // paid credit held for schools (never expires; refundable on closure)
+    planCredit: number     // free plan credit still unused this month (expires)
     owed: number           // sum of negative balances (schools owe us)
     negativeSchools: number
     lowSchools: number
