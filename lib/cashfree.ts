@@ -105,3 +105,24 @@ export function verifyWebhookSignature(rawBody: string, timestamp: string | null
   const given = Buffer.from(signature)
   return given.length === expected.length && timingSafeEqual(given, expected)
 }
+
+// ── Refunds (back to the original payment method) ───────────────────────────────────────────────────
+
+export type CashfreeRefundStatus = 'pending' | 'success' | 'failed'
+const refundStatus = (s: string | undefined): CashfreeRefundStatus =>
+  s === 'SUCCESS' ? 'success' : s === 'CANCELLED' || s === 'FAILED' ? 'failed' : 'pending'
+
+export async function createRefund(orderId: string, input: { refundId: string; amount: number; note: string }): Promise<{ cfRefundId: string | null; status: CashfreeRefundStatus }> {
+  const body = await call<{ cf_refund_id?: string | number; refund_status?: string }>(`/orders/${encodeURIComponent(orderId)}/refunds`, {
+    method: 'POST',
+    headers: headers({ 'x-idempotency-key': input.refundId }),
+    body: JSON.stringify({ refund_amount: Math.round(input.amount * 100) / 100, refund_id: input.refundId, refund_note: input.note.slice(0, 100), refund_speed: 'STANDARD' }),
+  })
+  return { cfRefundId: body.cf_refund_id != null ? String(body.cf_refund_id) : null, status: refundStatus(body.refund_status) }
+}
+
+export async function getRefund(orderId: string, refundId: string): Promise<{ status: CashfreeRefundStatus; cfRefundId: string | null }> {
+  const body = await call<{ cf_refund_id?: string | number; refund_status?: string }>(
+    `/orders/${encodeURIComponent(orderId)}/refunds/${encodeURIComponent(refundId)}`, { method: 'GET', headers: headers() })
+  return { status: refundStatus(body.refund_status), cfRefundId: body.cf_refund_id != null ? String(body.cf_refund_id) : null }
+}

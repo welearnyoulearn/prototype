@@ -76,7 +76,19 @@ Example: on 1 Oct the plan adds ₹149; the school also recharges ₹95 of credi
 
 If the school owes money when the new plan credit arrives, the debt is paid first and only the rest is usable that month.
 
-**Account closure:** WLYL pays the school its unused **paid** credit (bank transfer or Cashfree refund), then records it in Platform Admin → WhatsApp → Schools → open the school → *Account closure: refund paid credit* (reference required). Plan credit expires, unfinished messages stop, the balance becomes ₹0. The school's screen and the recharge dialog state this policy.
+### Closing a school's account
+
+1. The school asks WLYL to close its account.
+2. **Platform Admin → WhatsApp → Schools → open the school → *Close WhatsApp account (refund)*.** Before confirming it shows exactly what will happen:
+   - WhatsApp is turned off for the school and unfinished messages stop;
+   - unused **plan credit expires**;
+   - unused **paid credit goes back to the original payments** through Cashfree (the same UPI / card / bank), **newest payment first**, never more than was paid on that payment. Each refund = credit + its GST share (₹95 credit → ₹112.10). WLYL keeps the 5% fee (a service already given);
+   - credit that came in **offline** ("Add credit manually") can't go back through Cashfree — pay it by bank transfer and enter its reference (closure won't run without it);
+   - any amount the school **owes** is shown; collect it outside the app.
+3. Confirm. Refunds are sent to Cashfree (usually 5–7 working days to reach the payer). Their status (processing / refunded / failed) is shown in the same panel and updated by Cashfree's webhook and the daily job. If Cashfree cannot complete a refund, that credit is put back on the balance — press *Close* again to retry, or refund by bank transfer.
+4. Then deactivate or delete the school as usual (Platform Admin → Schools). If you try that first, the confirmation warns you: *"WhatsApp: ₹95 of unused paid credit (refund ₹112.10 incl. GST). Refund it first…"*.
+
+Whatever the order, a **deactivated or deleted school never sends WhatsApp** — messages in progress stop and credit is not used. Everything is recorded in the school's credit history and the platform audit log.
 
 ---
 

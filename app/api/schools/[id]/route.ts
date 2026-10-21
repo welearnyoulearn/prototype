@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requireFeeAccess, requirePlatformAdmin } from '@/lib/auth'
+import { stopSchoolWhatsapp } from '@/lib/whatsappClosure'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -49,6 +50,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         )
         return NextResponse.json(r.rows[0])
       }
+
+      // A deactivated school sends nothing on WhatsApp: stop anything still going.
+      if (status === 'inactive') await stopSchoolWhatsapp(Number(id)).catch(err => console.error('[schools/put] stop whatsapp', err))
 
       const VALID_SIZES = new Set(['sm', 'md', 'lg', 'xl'])
       const VALID_ALIGNS = new Set(['left', 'center', 'right'])
@@ -117,6 +121,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
         [id]
       )
       if (result.rowCount === 0) return NextResponse.json({ error: 'School not found' }, { status: 404 })
+      // A deleted school sends nothing on WhatsApp: stop anything still going.
+      await stopSchoolWhatsapp(Number(id)).catch(err => console.error('[schools/delete] stop whatsapp', err))
 
       // Log to audit trail
       await pool.query(

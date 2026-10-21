@@ -259,6 +259,7 @@ export async function drainCampaigns(opts: { schoolId?: number; campaignId?: num
       `UPDATE whatsapp_campaign_recipients SET status = 'sending', attempted_at = NOW()
         WHERE id IN (
           SELECT cr.id FROM whatsapp_campaign_recipients cr JOIN whatsapp_campaigns c ON c.id = cr.campaign_id
+           JOIN schools s ON s.id = c.school_id AND COALESCE(s.status, 'active') = 'active' AND s.deleted_at IS NULL
            WHERE cr.status = 'pending' AND c.status = 'sending'
              AND ($1::int IS NULL OR c.school_id = $1) AND ($2::int IS NULL OR c.id = $2)
            ORDER BY cr.id LIMIT $3 FOR UPDATE OF cr SKIP LOCKED)

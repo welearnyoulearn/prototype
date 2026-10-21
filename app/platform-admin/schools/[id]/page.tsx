@@ -10,6 +10,7 @@ import { planStatus, nextTerm, daysBetween, addDays } from '@/lib/planExpiry'
 import { todayIST } from '@/lib/istDate'
 import type { PlanRow, PlanTerm } from '@/lib/billingTypes'
 import { PLAN_STATUS_STYLE, planStatusLabel } from '@/lib/planStatusUi'
+import { whatsappClosureWarning } from '@/components/whatsapp/closureWarning'
 
 type SchoolDetail = {
   id: number
@@ -319,7 +320,8 @@ export default function SchoolDetailPage() {
   }
 
   async function handleDelete() {
-    const ok = await confirm(`Permanently delete "${school?.name}"?`, { title: 'Delete school?', confirmText: 'Delete', destructive: true })
+    const wa = await whatsappClosureWarning(Number(schoolId))
+    const ok = await confirm(`Permanently delete "${school?.name}"?${wa ? `\n\n${wa}` : ''}`, { title: 'Delete school?', confirmText: 'Delete', destructive: true })
     if (!ok) return
     try {
       const res = await fetch(`/api/schools/${schoolId}`, { method: 'DELETE' })

@@ -87,7 +87,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 64
+const SCHEMA_VERSION = 65
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4283,6 +4283,32 @@ async function runIncrementalMigrations() {
                   WHERE entry_type = 'debit' AND created_at >= date_trunc('month', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
                   GROUP BY school_id) d ON d.school_id = g.school_id
      WHERE w.school_id = g.school_id AND w.plan_month IS NULL;
+  `)
+
+  // Account closure refunds: unused paid credit goes back to the original payments through Cashfree
+  // (newest first, never more than was paid on an order); credit that came in offline is refunded by bank
+  // transfer. One row per refund; the recharge keeps how much of it has been refunded.
+  await pool.query(`
+    ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS refunded_credit NUMERIC(12,2) NOT NULL DEFAULT 0;
+    ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS refunded_amount NUMERIC(12,2) NOT NULL DEFAULT 0;
+    CREATE TABLE IF NOT EXISTS whatsapp_refunds (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      order_id VARCHAR(45),
+      refund_id VARCHAR(60) NOT NULL UNIQUE,
+      method VARCHAR(10) NOT NULL CHECK (method IN ('cashfree', 'manual')),
+      credit_amount NUMERIC(12,2) NOT NULL,
+      amount NUMERIC(12,2) NOT NULL,
+      status VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'success', 'failed')),
+      cf_refund_id TEXT,
+      reference TEXT,
+      failure_reason TEXT,
+      created_by VARCHAR(255),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_wa_refunds_school ON whatsapp_refunds(school_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_wa_refunds_pending ON whatsapp_refunds(created_at) WHERE status = 'pending';
   `)
 
   // Plan entitlement for the WhatsApp screen: same tiers that include WhatsApp in usage_prices.

@@ -170,25 +170,32 @@ test.describe('Platform Admin — WhatsApp credits', () => {
     await expect.poll(() => override).toEqual({ feature_key: 'whatsapp', enabled: false })
   })
 
-  test('account closure: refunds only the paid credit, with a reference', async ({ page }) => {
-    const calls = await mock(page)
-    await page.unroute('**/api/platform/whatsapp**')
-    await page.route('**/api/platform/whatsapp**', async r => {
-      const req = r.request(); const url = new URL(req.url())
-      calls.push({ url: url.pathname + url.search, method: req.method(), body: req.postData() ? JSON.parse(req.postData()!) : null })
-      if (/\/whatsapp\/\d+$/.test(url.pathname)) return r.fulfill({ json: req.method() === 'POST' ? { ok: true, refunded: 130, expired: 20 } : dashboard(150, 'ok') })
-      return r.fulfill({ json: overview })
+  test('close WhatsApp account: refunds go back to the original payments; offline part needs a bank reference', async ({ page }) => {
+    await mock(page)
+    let posted: unknown = null
+    const plan = {
+      balance: 150, planCredit: 20, paidCredit: 130, debt: 0, totalRefund: 153.4, pendingRefunds: 0, whatsappOn: true,
+      cashfree: [{ orderId: 'wa_2_x_aaaaaa', paidOn: '2026-10-05', paid: 118, credit: 95, amount: 112.1 }],
+      manualCredit: 35, manualAmount: 41.3, refunds: [],
+    }
+    await page.route('**/api/platform/whatsapp/2/closure', r => {
+      if (r.request().method() === 'POST') { posted = JSON.parse(r.request().postData() ?? 'null'); return r.fulfill({ json: { refunded: [{ amount: 112.1, status: 'pending' }, { amount: 41.3, status: 'success' }], planExpired: 20, debt: 0 } }) }
+      return r.fulfill({ json: plan })
     })
+    page.on('dialog', d => d.accept())
     await page.goto('/platform-admin/whatsapp?tab=schools')
-    await expect(page.getByTestId('pwa-tile-credit')).toHaveCount(0)
     await page.getByTestId('pwa-open-2').click()
     await page.getByTestId('pwa-closure-open').click()
-    await expect(page.getByTestId('pwa-closure-amount')).toHaveText('₹130.00')
-    await expect(page.getByTestId('pwa-closure-form')).toContainText('₹20.00 of plan credit expires')
+    await expect(page.getByTestId('pwa-closure-plan')).toContainText('₹20.00 of plan credit expires')
+    await expect(page.getByTestId('pwa-closure-cashfree')).toContainText('₹112.10')
+    await expect(page.getByTestId('pwa-closure-manual')).toContainText('₹41.30 came in offline')
+    await expect(page.getByTestId('pwa-closure-total')).toHaveText('₹153.40')
     await expect(page.getByTestId('pwa-closure-submit')).toBeDisabled()
-    await page.getByTestId('pwa-closure-reference').fill('UTR998877')
+    await page.getByTestId('pwa-closure-reference').fill('UTR-OUT-1')
+    await page.screenshot({ path: 'test-results/tour/p7-closure.png', fullPage: true })
     await page.getByTestId('pwa-closure-submit').click()
-    await expect.poll(() => calls.find(c => c.method === 'POST')?.body).toEqual({ type: 'closure_refund', reference: 'UTR998877' })
+    await expect.poll(() => posted).toEqual({ manualReference: 'UTR-OUT-1' })
+    await expect(page.getByTestId('pwa-closure-done')).toContainText('Refunds started: ₹153.40')
   })
 
   test('a correction must say why', async ({ page }) => {

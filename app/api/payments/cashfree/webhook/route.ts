@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { verifyWebhookSignature } from '@/lib/cashfree'
 import { settleRecharge } from '@/lib/whatsappRecharge'
+import { settleRefund } from '@/lib/whatsappClosure'
 
 // Cashfree payment webhook (notify_url). Public route; auth = HMAC signature over timestamp + raw body.
 // The payload is only used to learn WHICH order changed — settleRecharge() asks Cashfree for the real
@@ -11,6 +12,8 @@ const payloadSchema = z.object({
   type: z.string().optional(),
   data: z.object({ order: z.object({ order_id: z.string().min(3).max(45) }) }),
 })
+// Refund results (REFUND_STATUS_WEBHOOK): only which refund changed; settleRefund asks Cashfree for the result.
+const refundSchema = z.object({ data: z.object({ refund: z.object({ refund_id: z.string().min(3).max(60) }) }) })
 
 export async function POST(req: NextRequest) {
   const raw = await req.text()
@@ -19,6 +22,13 @@ export async function POST(req: NextRequest) {
   }
   let json: unknown
   try { json = JSON.parse(raw) } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
+  const refund = refundSchema.safeParse(json)
+  if (refund.success) {
+    const refundId = refund.data.data.refund.refund_id
+    if (!refundId.startsWith('wrf_')) return NextResponse.json({ ok: true })
+    try { await settleRefund(refundId); return NextResponse.json({ ok: true }) }
+    catch (err) { console.error('[cashfree-webhook] refund settle failed', refundId, err); return NextResponse.json({ error: 'Temporary failure' }, { status: 500 }) }
+  }
   const parsed = payloadSchema.safeParse(json)
   // Events we don't act on (or other shapes) are acknowledged so Cashfree stops retrying.
   if (!parsed.success) return NextResponse.json({ ok: true })

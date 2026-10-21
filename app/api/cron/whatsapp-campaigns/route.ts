@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { drainCampaigns, resumePausedCampaigns } from '@/lib/whatsappCampaigns'
 import { issueMissingRechargeInvoices, settlePendingForSchool } from '@/lib/whatsappRecharge'
+import { settlePendingRefunds } from '@/lib/whatsappClosure'
 
 export const maxDuration = 60
 
@@ -31,6 +32,7 @@ async function run(req: NextRequest) {
     await resumePausedCampaigns(s.school_id).catch(err => console.error('[cron/whatsapp-campaigns] resume', s.school_id, err))
   }
   const invoices = await issueMissingRechargeInvoices()
+  const refunds = await settlePendingRefunds()
   const sent = await drainCampaigns({ maxMs: 45_000 })
-  return NextResponse.json({ ok: true, schools: schools.length, sent, invoices })
+  return NextResponse.json({ ok: true, schools: schools.length, sent, invoices, refunds })
 }

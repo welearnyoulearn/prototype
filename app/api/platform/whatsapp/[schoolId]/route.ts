@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
-import { addCredit, closeWalletAndRefund, ensureMonthlyGrant } from '@/lib/whatsappWallet'
+import { addCredit, ensureMonthlyGrant } from '@/lib/whatsappWallet'
 import { getSchoolDashboard } from '@/lib/whatsappDashboard'
-import { cancelCampaign, resumePausedCampaigns } from '@/lib/whatsappCampaigns'
+import { resumePausedCampaigns } from '@/lib/whatsappCampaigns'
 
 const paramsSchema = z.object({ schoolId: z.coerce.number().int().positive() })
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()
@@ -16,13 +16,6 @@ const creditSchema = z.discriminatedUnion('type', [
     type: z.literal('topup'),
     amount: z.number().positive().max(1_000_000),
     reference: z.string().trim().min(1).max(120),
-    note: z.string().trim().max(300).optional(),
-  }).strict(),
-  // Account closure: refund the unused paid credit (already paid out by WLYL — reference required);
-  // unused plan credit expires; unfinished messages are stopped.
-  z.object({
-    type: z.literal('closure_refund'),
-    reference: z.string().trim().min(3).max(120),
     note: z.string().trim().max(300).optional(),
   }).strict(),
   z.object({
@@ -66,12 +59,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ sch
     if (!rowCount) return NextResponse.json({ error: 'School not found' }, { status: 404 })
     const b = body.data
     const by = session.displayName ?? `platform admin #${session.userId}`
-    if (b.type === 'closure_refund') {
-      const { rows: active } = await pool.query<{ id: number }>(`SELECT id FROM whatsapp_campaigns WHERE school_id = $1 AND status IN ('sending', 'paused')`, [p.data.schoolId])
-      for (const c of active) await cancelCampaign(p.data.schoolId, c.id)
-      const out = await closeWalletAndRefund(p.data.schoolId, { reference: b.reference, note: b.note, by })
-      return NextResponse.json({ ok: true, ...out })
-    }
     // A recharge reference (payment id / UTR) can only be applied once.
     const res = await addCredit({
       schoolId: p.data.schoolId, amount: b.amount, type: b.type, reference: b.reference, note: b.note,

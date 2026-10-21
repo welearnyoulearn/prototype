@@ -232,7 +232,7 @@ function SchoolDrawer({ school, initialMonth, onChanged }: { school: WaSchoolRow
             actions={<>
               <AddCreditForm schoolId={school.schoolId} balance={data.balance} onDone={() => { load(); onChanged() }} />
               <WhatsAppSwitch schoolId={school.schoolId} on={data.inPlan} onDone={() => { load(); onChanged() }} />
-              <ClosureRefund schoolId={school.schoolId} paidCredit={data.paidCredit} planCredit={data.planCreditLeft} onDone={() => { load(); onChanged() }} />
+              <ClosurePanel schoolId={school.schoolId} onDone={() => { load(); onChanged() }} />
             </>} />
         )}
       </div>
@@ -456,37 +456,99 @@ function WhatsAppSwitch({ schoolId, on, onDone }: { schoolId: number; on: boolea
   )
 }
 
-// Account closure: refund the school's unused paid credit (WLYL pays it out by bank transfer or a Cashfree
-// refund first, then records the reference here); unused plan credit expires; unfinished messages stop.
-function ClosureRefund({ schoolId, paidCredit, planCredit, onDone }: { schoolId: number; paidCredit: number; planCredit: number; onDone: () => void }) {
+// Close this school's WhatsApp account: shows exactly what will happen, then does it in one step —
+// WhatsApp off, messages stopped, plan credit expires, paid credit refunded to the original payments
+// through Cashfree (offline credit: bank transfer reference). Also lists earlier refunds and their status.
+type ClosurePlan = {
+  balance: number; planCredit: number; paidCredit: number; debt: number; totalRefund: number; pendingRefunds: number; whatsappOn: boolean
+  cashfree: { orderId: string; paidOn: string | null; paid: number; credit: number; amount: number }[]
+  manualCredit: number; manualAmount: number
+  refunds: { refundId: string; orderId: string | null; method: 'cashfree' | 'manual'; amount: number; status: string; reference: string | null; failureReason: string | null; createdAt: string }[]
+}
+const REFUND_STATUS: Record<string, string> = { pending: 'Processing at Cashfree', success: 'Refunded', failed: 'Failed — credit restored' }
+
+function ClosurePanel({ schoolId, onDone }: { schoolId: number; onDone: () => void }) {
   const [open, setOpen] = useState(false)
-  const [reference, setReference] = useState('')
+  const [plan, setPlan] = useState<ClosurePlan | null>(null)
+  const [manualRef, setManualRef] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    if (reference.trim().length < 3 || busy) return
+  const [done, setDone] = useState<string | null>(null)
+  const loadPlan = useCallback(async () => {
+    setErr('')
+    try { setPlan(await fetchJSON<ClosurePlan>(`/api/platform/whatsapp/${schoolId}/closure`)) } catch (e) { setErr(errMsg(e)) }
+  }, [schoolId])
+  async function close() {
+    if (!plan || busy) return
+    if (!window.confirm(`Close this school's WhatsApp account and refund ${inr(plan.totalRefund)}? This cannot be undone.`)) return
     setBusy(true); setErr('')
     try {
-      await fetchJSON(`/api/platform/whatsapp/${schoolId}`, { method: 'POST', body: JSON.stringify({ type: 'closure_refund', reference: reference.trim() }) })
-      setOpen(false); setReference(''); onDone()
-    } catch (x) { setErr(errMsg(x)) } finally { setBusy(false) }
+      const out = await fetchJSON<{ refunded: { amount: number; status: string; error?: string }[] }>(`/api/platform/whatsapp/${schoolId}/closure`, {
+        method: 'POST', body: JSON.stringify(plan.manualCredit > 0 ? { manualReference: manualRef.trim() } : {}),
+      })
+      const failed = out.refunded.filter(r => r.status === 'failed')
+      setDone(failed.length
+        ? `Closed. ${failed.length} refund(s) failed at Cashfree — that credit is back on the balance; retry the closure or refund by bank transfer.`
+        : `Closed. Refunds started: ${inr(out.refunded.reduce((a, r) => a + r.amount, 0))}. Cashfree usually completes them in 5–7 working days.`)
+      await loadPlan(); onDone()
+    } catch (e) { setErr(errMsg(e)) } finally { setBusy(false) }
   }
   if (!open) return (
-    <button type="button" onClick={() => setOpen(true)} data-testid="pwa-closure-open" className="text-xs text-gray-600 underline">Account closure: refund paid credit</button>
+    <button type="button" onClick={() => { setOpen(true); loadPlan() }} data-testid="pwa-closure-open" className="text-xs text-gray-600 underline">Close WhatsApp account (refund)</button>
   )
+  const needsRef = !!plan && plan.manualCredit > 0
   return (
-    <form onSubmit={submit} className="w-72 space-y-2 rounded-lg border border-red-200 bg-white p-3 text-left text-xs" data-testid="pwa-closure-form">
-      <p className="text-gray-800">Refund <strong data-testid="pwa-closure-amount">{inr(paidCredit)}</strong> of unused paid credit to the school.
-        {planCredit > 0 ? ` ${inr(planCredit)} of plan credit expires.` : ''} Unfinished messages are stopped and the balance becomes ₹0.</p>
-      <p className="text-gray-500">Pay the school first (bank transfer or Cashfree refund), then record its reference.</p>
-      <label className="block text-gray-600">Refund reference (UTR / refund id)
-        <input value={reference} onChange={e => setReference(e.target.value)} data-testid="pwa-closure-reference" className={field} /></label>
-      {err && <p className="text-red-700" role="alert">{err}</p>}
+    <div className="w-80 space-y-2 rounded-lg border border-red-200 bg-white p-3 text-left text-xs" data-testid="pwa-closure-panel">
+      <p className="text-sm font-semibold text-gray-900">Close WhatsApp account</p>
+      {!plan && !err && <Skeleton className="h-20 w-full" />}
+      {plan && (
+        <>
+          <ul className="space-y-1 text-gray-700">
+            <li>• WhatsApp is turned off for this school and unfinished messages stop.</li>
+            {plan.planCredit > 0 && <li data-testid="pwa-closure-plan">• {inr(plan.planCredit)} of plan credit expires.</li>}
+            {plan.debt > 0 && <li className="text-red-700" data-testid="pwa-closure-debt">• The school owes {inr(plan.debt)} — collect it outside the app.</li>}
+            {plan.paidCredit <= 0 && <li data-testid="pwa-closure-nothing">• No paid credit to refund.</li>}
+          </ul>
+          {plan.cashfree.length > 0 && (
+            <div data-testid="pwa-closure-cashfree">
+              <p className="font-medium text-gray-800">Back to the original payments (Cashfree)</p>
+              {plan.cashfree.map(l => (
+                <p key={l.orderId} className="flex justify-between gap-2 text-gray-700">
+                  <span>{l.paidOn ?? '—'} · {inr(l.credit)} credit</span><span className="tabular-nums">{inr(l.amount)}</span>
+                </p>
+              ))}
+            </div>
+          )}
+          {needsRef && (
+            <label className="block text-gray-700" data-testid="pwa-closure-manual">
+              {inr(plan.manualAmount)} came in offline — pay it by bank transfer, then enter the reference
+              <input value={manualRef} onChange={e => setManualRef(e.target.value)} data-testid="pwa-closure-reference" className={field} />
+            </label>
+          )}
+          {plan.paidCredit > 0 && <p className="flex justify-between border-t border-gray-100 pt-1 font-semibold text-gray-900"><span>Total refund (incl. GST)</span><span data-testid="pwa-closure-total">{inr(plan.totalRefund)}</span></p>}
+          <p className="text-gray-500">WLYL keeps the platform fee already charged. The refund includes the GST share of the unused credit.</p>
+          {plan.refunds.length > 0 && (
+            <div className="border-t border-gray-100 pt-1" data-testid="pwa-closure-history">
+              <p className="font-medium text-gray-800">Refunds</p>
+              {plan.refunds.map(r => (
+                <p key={r.refundId} className="flex justify-between gap-2 text-gray-700">
+                  <span>{r.method === 'manual' ? `Bank transfer ${r.reference ?? ''}` : 'Cashfree'}</span>
+                  <span className="tabular-nums">{inr(r.amount)} · {REFUND_STATUS[r.status] ?? r.status}</span>
+                </p>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      {done && <p className="text-green-800" role="status" data-testid="pwa-closure-done">{done}</p>}
+      {err && <p className="text-red-700" role="alert" data-testid="pwa-closure-error">{err}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={reference.trim().length < 3 || busy} data-testid="pwa-closure-submit" className="flex-1 rounded-md bg-red-700 px-3 py-1.5 text-white disabled:opacity-50">{busy ? 'Saving…' : 'Record refund'}</button>
-        <button type="button" onClick={() => setOpen(false)} className="rounded-md border border-gray-300 px-3 py-1.5 text-gray-700">Cancel</button>
+        {plan && (plan.whatsappOn || plan.paidCredit > 0) && (
+          <button type="button" onClick={close} disabled={busy || (needsRef && manualRef.trim().length < 3)} data-testid="pwa-closure-submit"
+            className="flex-1 rounded-md bg-red-700 px-3 py-1.5 text-white disabled:opacity-50">{busy ? 'Closing…' : plan.paidCredit > 0 ? `Close and refund ${inr(plan.totalRefund)}` : 'Close WhatsApp account'}</button>
+        )}
+        <button type="button" onClick={() => setOpen(false)} className="rounded-md border border-gray-300 px-3 py-1.5 text-gray-700">Done</button>
       </div>
-    </form>
+    </div>
   )
 }

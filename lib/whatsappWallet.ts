@@ -48,7 +48,11 @@ export async function getRates(): Promise<WalletRates> {
 // Whether this school may use WhatsApp: the single switch is the 'whatsapp' feature — on per plan in
 // Plans & Pricing → Features per plan (every plan by default), and on/off per school from
 // Platform Admin → WhatsApp → Schools. (The old usage_prices row no longer decides this.)
+// A deactivated or deleted school never sends.
 export async function isWhatsappInPlan(schoolId: number): Promise<boolean> {
+  const { rows: [s] } = await pool.query<{ open: boolean }>(
+    `SELECT (COALESCE(status, 'active') = 'active' AND deleted_at IS NULL) AS open FROM schools WHERE id = $1`, [schoolId])
+  if (!s?.open) return false
   return schoolHasFeature(schoolId, 'whatsapp')
 }
 
@@ -185,39 +189,6 @@ export async function creditSplit(schoolId: number): Promise<{ balance: number; 
   const balance = Number(w?.balance ?? 0)
   const planCredit = w && w.plan_month === start ? Math.min(Number(w.plan_credit), Math.max(balance, 0)) : 0
   return { balance, planCredit: r4(planCredit), paidCredit: r4(Math.max(balance, 0) - planCredit) }
-}
-
-// Account closure: the school's unused PAID credit is refunded (paid out by WLYL by bank transfer or a
-// Cashfree refund — the reference is recorded); unused plan credit expires. Leaves the balance at 0
-// (a debt, if any, stays owed). Returns the amount to refund.
-export async function closeWalletAndRefund(schoolId: number, input: { reference: string; note?: string; by: string }): Promise<{ refunded: number; expired: number }> {
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-    await client.query(`INSERT INTO whatsapp_wallets (school_id) VALUES ($1) ON CONFLICT (school_id) DO NOTHING`, [schoolId])
-    const { rows: [cur] } = await client.query<{ balance: string; plan_credit: string }>(
-      `SELECT balance, plan_credit FROM whatsapp_wallets WHERE school_id = $1 FOR UPDATE`, [schoolId])
-    const plan = r4(Math.min(Number(cur.plan_credit), Math.max(Number(cur.balance), 0)))
-    const paid = r4(Math.max(Number(cur.balance), 0) - plan)
-    const stamp = Date.now().toString(36)
-    if (plan > 0) {
-      await applyEntryOn(client, { schoolId, type: 'expiry', amount: -plan, idempotencyKey: `close-expire:${schoolId}:${stamp}`, note: 'Plan credit expired on account closure', createdBy: input.by })
-    }
-    if (paid > 0) {
-      await applyEntryOn(client, {
-        schoolId, type: 'payout', amount: -paid, idempotencyKey: `close-payout:${schoolId}:${stamp}`, reference: input.reference,
-        note: input.note ? `Refunded on account closure — ${input.note}` : 'Refunded on account closure', createdBy: input.by,
-      })
-    }
-    await client.query('COMMIT')
-    await syncAlertState(schoolId)
-    return { refunded: paid, expired: plan }
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {})
-    throw err
-  } finally {
-    client.release()
-  }
 }
 
 // ─── Spending ───────────────────────────────────────────────────────────────

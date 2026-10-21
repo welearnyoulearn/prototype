@@ -9,6 +9,7 @@ import { overLimitMessage } from '@/lib/planChangeMessage'
 import { planStatus } from '@/lib/planExpiry'
 import { PLAN_STATUS_STYLE, planStatusLabel } from '@/lib/planStatusUi'
 import { RefreshCw, Users } from 'lucide-react'
+import { whatsappClosureWarning } from '@/components/whatsapp/closureWarning'
 
 type School = {
   id: number
@@ -245,6 +246,10 @@ export default function PlatformAdmin() {
 
   async function toggleStatus(school: School) {
     const newStatus = school.status === 'active' ? 'inactive' : 'active'
+    if (newStatus === 'inactive') {
+      const wa = await whatsappClosureWarning(school.id)
+      if (wa && !await confirm(`Deactivate "${school.name}"?\n\n${wa}`, { title: 'Deactivate school?', confirmText: 'Deactivate', destructive: true })) return
+    }
     try {
       const res  = await fetch(`/api/schools/${school.id}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -258,7 +263,8 @@ export default function PlatformAdmin() {
   }
 
   async function handleDelete(id: number, name: string) {
-    const ok = await confirm(`Delete "${name}"?\n\nThe school will be soft-deleted — all data is preserved and can be restored later.`, { title: 'Delete school?', confirmText: 'Delete', destructive: true })
+    const wa = await whatsappClosureWarning(id)
+    const ok = await confirm(`Delete "${name}"?\n\nThe school will be soft-deleted — all data is preserved and can be restored later.${wa ? `\n\n${wa}` : ''}`, { title: 'Delete school?', confirmText: 'Delete', destructive: true })
     if (!ok) return
     try {
       const res = await fetch(`/api/schools/${id}`, { method: 'DELETE' })
