@@ -1,6 +1,7 @@
-// A school recharging its WhatsApp credit online, through Cashfree. The school chooses how much credit
-// it wants; it pays that plus GST; once Cashfree confirms the order PAID the wallet is credited (once,
-// keyed by the order id) — any negative balance is paid off first because the wallet is one number.
+// A school recharging its WhatsApp credit online, through Cashfree. The school chooses a recharge amount
+// (say ₹100) and pays it plus GST. WLYL keeps a platform fee on every recharge (5%, Platform Admin can
+// change it) and the rest becomes credit (₹95). Once Cashfree confirms the order PAID the wallet is
+// credited (once, keyed by the order id) — any negative balance is paid off first (the wallet is one number).
 import { randomBytes } from 'crypto'
 import pool from './db'
 import { cashfreeMode, createOrder, getOrder, getSuccessfulPayment, isCashfreeConfigured, type CashfreeMode } from './cashfree'
@@ -12,10 +13,23 @@ export const RECHARGE_MIN = 100
 export const RECHARGE_MAX = 100_000
 
 const r2 = (n: number) => Math.round(n * 100) / 100
-export function rechargeTotals(credit: number): { credit: number; gst: number; total: number } {
-  const c = r2(credit)
-  const gst = r2(c * GST_RATE)
-  return { credit: c, gst, total: r2(c + gst) }
+export const DEFAULT_FEE_PERCENT = 5
+export const MAX_FEE_PERCENT = 50
+
+export type RechargeTotals = { amount: number; feePercent: number; fee: number; credit: number; gst: number; total: number }
+
+// ₹100 at 5%: fee ₹5, credit ₹95; GST ₹18 on the ₹100 the school pays for the recharge; total ₹118.
+export function rechargeTotals(amount: number, feePercent: number): RechargeTotals {
+  const a = r2(amount)
+  const pct = Math.min(Math.max(feePercent, 0), MAX_FEE_PERCENT)
+  const fee = r2((a * pct) / 100)
+  const gst = r2(a * GST_RATE)
+  return { amount: a, feePercent: pct, fee, credit: r2(a - fee), gst, total: r2(a + gst) }
+}
+
+export async function getRechargeFeePercent(): Promise<number> {
+  const { rows: [s] } = await pool.query<{ value: string }>(`SELECT value FROM whatsapp_settings WHERE key = 'recharge_fee_percent'`)
+  return s ? Number(s.value) : DEFAULT_FEE_PERCENT
 }
 
 export type RechargeStatus = 'created' | 'paid' | 'failed' | 'expired'
@@ -32,10 +46,10 @@ function tenDigits(raw: string | null | undefined): string | null {
 }
 
 export async function startRecharge(input: {
-  schoolId: number; credit: number; userId: number; userName: string | null; userEmail?: string | null
-}): Promise<{ orderId: string; paymentSessionId: string; mode: CashfreeMode; total: number }> {
+  schoolId: number; amount: number; userId: number; userName: string | null; userEmail?: string | null
+}): Promise<{ orderId: string; paymentSessionId: string; mode: CashfreeMode; total: number; credit: number; fee: number }> {
   if (!isCashfreeConfigured()) throw new RechargeError('Online recharge is not set up yet. Please contact WLYL support.', 503)
-  if (!(input.credit >= RECHARGE_MIN && input.credit <= RECHARGE_MAX)) {
+  if (!(input.amount >= RECHARGE_MIN && input.amount <= RECHARGE_MAX)) {
     throw new RechargeError(`Recharge between ₹${RECHARGE_MIN} and ₹${RECHARGE_MAX.toLocaleString('en-IN')}.`)
   }
   const { rows: [school] } = await pool.query<{ name: string; phone: string | null; email: string | null }>(
@@ -44,12 +58,12 @@ export async function startRecharge(input: {
   const phone = tenDigits(school.phone)
   if (!phone) throw new RechargeError('Add the school\'s 10-digit mobile number in School Settings → School Profile before paying online.')
 
-  const { credit, gst, total } = rechargeTotals(input.credit)
+  const { amount, feePercent, fee, credit, gst, total } = rechargeTotals(input.amount, await getRechargeFeePercent())
   const orderId = `wa_${input.schoolId}_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`
   await pool.query(
-    `INSERT INTO whatsapp_recharges (school_id, order_id, credit_amount, gst_amount, total_amount, created_by_user_id, created_by_name)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    [input.schoolId, orderId, credit, gst, total, input.userId, input.userName])
+    `INSERT INTO whatsapp_recharges (school_id, order_id, recharge_amount, fee_percent, fee_amount, credit_amount, gst_amount, total_amount, created_by_user_id, created_by_name)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [input.schoolId, orderId, amount, feePercent, fee, credit, gst, total, input.userId, input.userName])
 
   const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '')
   try {
@@ -60,11 +74,11 @@ export async function startRecharge(input: {
       returnUrl: `${appUrl}/school-admin?tab=whatsapp&recharge_order=${orderId}`,
       // Cashfree only calls https URLs; on localhost we rely on the return-page check instead.
       notifyUrl: appUrl.startsWith('https://') ? `${appUrl}/api/payments/cashfree/webhook` : undefined,
-      note: `WhatsApp credit ₹${credit} + GST`,
+      note: `WhatsApp recharge ₹${amount} + GST (₹${credit} credit after ${feePercent}% fee)`,
       tags: { purpose: 'whatsapp_recharge', school_id: String(input.schoolId) },
     })
     await pool.query(`UPDATE whatsapp_recharges SET cf_order_id = $2, updated_at = NOW() WHERE order_id = $1`, [orderId, order.cfOrderId])
-    return { orderId, paymentSessionId: order.paymentSessionId, mode: cashfreeMode(), total }
+    return { orderId, paymentSessionId: order.paymentSessionId, mode: cashfreeMode(), total, credit, fee }
   } catch (err) {
     await pool.query(
       `UPDATE whatsapp_recharges SET status = 'failed', failure_reason = $2, updated_at = NOW() WHERE order_id = $1`,
@@ -79,8 +93,8 @@ export type SettleResult = { orderId: string; schoolId: number; status: Recharge
 // Asks Cashfree for the order's real state and, if paid, credits the wallet. Safe to call any number
 // of times from anywhere (return page, webhook, wallet load): the credit is keyed by the order id.
 export async function settleRecharge(orderId: string): Promise<SettleResult | null> {
-  const { rows: [row] } = await pool.query<{ school_id: number; status: RechargeStatus; credit_amount: string; total_amount: string; created_by_name: string | null }>(
-    `SELECT school_id, status, credit_amount, total_amount, created_by_name FROM whatsapp_recharges WHERE order_id = $1`, [orderId])
+  const { rows: [row] } = await pool.query<{ school_id: number; status: RechargeStatus; credit_amount: string; total_amount: string; recharge_amount: string | null; fee_amount: string; fee_percent: string; created_by_name: string | null }>(
+    `SELECT school_id, status, credit_amount, total_amount, recharge_amount, fee_amount, fee_percent, created_by_name FROM whatsapp_recharges WHERE order_id = $1`, [orderId])
   if (!row) return null
   const base = { orderId, schoolId: row.school_id, credit: Number(row.credit_amount), total: Number(row.total_amount) }
   if (row.status !== 'created') return { ...base, status: row.status }
@@ -101,7 +115,9 @@ export async function settleRecharge(orderId: string): Promise<SettleResult | nu
     await addCredit({
       schoolId: row.school_id, amount: base.credit, type: 'topup',
       reference: payment ? `Cashfree ${payment.cfPaymentId}` : `Cashfree ${orderId}`,
-      note: `Online recharge · paid ₹${base.total.toFixed(2)} incl. GST`,
+      note: Number(row.fee_amount) > 0
+        ? `Online recharge ₹${Number(row.recharge_amount ?? base.credit).toFixed(2)} − ${Number(row.fee_percent)}% fee ₹${Number(row.fee_amount).toFixed(2)} · paid ₹${base.total.toFixed(2)} incl. GST`
+        : `Online recharge · paid ₹${base.total.toFixed(2)} incl. GST`,
       idempotencyKey: `recharge:${orderId}`, createdBy: row.created_by_name ?? 'school',
     })
     await pool.query(

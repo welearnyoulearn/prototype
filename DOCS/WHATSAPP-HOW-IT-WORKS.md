@@ -41,9 +41,10 @@ A message is charged only when WhatsApp accepts it. If WhatsApp later reports it
 
 1. School Admin → **WhatsApp** → **Recharge online** → pick ₹500 / ₹1,000 / ₹2,000 / ₹5,000 or any amount (₹100 – ₹1,00,000).
 2. They pay that amount **+ 18% GST** by UPI, card or net banking on Cashfree's page. The money goes to WLYL's Cashfree account.
-3. Credit is added **only after Cashfree itself confirms** the payment, for exactly the right amount. The app checks in three ways (when the school comes back, when Cashfree's webhook arrives, and whenever the WhatsApp screen loads), so a payment is never missed and never counted twice.
-4. If the balance was negative, the recharge pays that off first.
-5. Platform Admin sees every recharge (money collected, GST, payment id) and can press **Check now** on a pending one. Platform Admin can also add credit by hand (with a payment reference) or make a correction (with a reason).
+3. **WLYL keeps 5% of every recharge as its platform fee; the rest becomes credit.** Example: recharge ₹100 → pay ₹118 (₹100 + ₹18 GST) → **₹95 of credit**, ₹5 is WLYL's. Recharge ₹2,000 → pay ₹2,360 → ₹1,900 credit, ₹100 fee. The dialog shows this before paying. Platform Admin can change the % (Prices & plan credit); past recharges keep the % they were charged.
+4. Credit is added **only after Cashfree itself confirms** the payment, for exactly the right amount. The app checks in three ways (when the school comes back, when Cashfree's webhook arrives, and whenever the WhatsApp screen loads), so a payment is never missed and never counted twice.
+5. If the balance was negative, the recharge pays that off first.
+6. Platform Admin sees every recharge (amount, fee earned, credit given, GST, payment id) and can press **Check now** on a pending one. Platform Admin can also add credit by hand (with a payment reference) or make a correction (with a reason).
 
 ## 4. When credit runs out
 

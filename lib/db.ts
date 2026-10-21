@@ -87,7 +87,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 59
+const SCHEMA_VERSION = 60
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4229,6 +4229,21 @@ async function runIncrementalMigrations() {
     );
     ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS campaign_id INTEGER REFERENCES whatsapp_campaigns(id) ON DELETE SET NULL;
     CREATE INDEX IF NOT EXISTS idx_whatsapp_msg_campaign ON whatsapp_messages(campaign_id) WHERE campaign_id IS NOT NULL;
+  `)
+
+  // Platform fee on every online recharge: a school recharging ₹100 gets ₹95 of credit at the default 5%;
+  // the ₹5 is WLYL's. Stored per recharge so changing the fee never rewrites past orders.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS whatsapp_settings (
+      key VARCHAR(40) PRIMARY KEY,
+      value NUMERIC(10,4) NOT NULL,
+      updated_by VARCHAR(255),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    INSERT INTO whatsapp_settings (key, value) VALUES ('recharge_fee_percent', 5) ON CONFLICT (key) DO NOTHING;
+    ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS recharge_amount NUMERIC(12,2);
+    ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS fee_percent NUMERIC(6,2) NOT NULL DEFAULT 0;
+    ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(12,2) NOT NULL DEFAULT 0;
   `)
 
   // Plan entitlement for the WhatsApp screen: same tiers that include WhatsApp in usage_prices.

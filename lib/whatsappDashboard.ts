@@ -3,6 +3,7 @@
 import pool from './db'
 import { monthBoundsIST } from './usage'
 import { getRates, isWhatsappInPlan } from './whatsappWallet'
+import { getRechargeFeePercent } from './whatsappRecharge'
 import type {
   WaAlertState, WaCategory, WaDashboard, WaLedgerRow, WaMessageRow, WaPlatformResponse, WaPurposeKey, WaRechargeRow, WaSchoolRow,
 } from './whatsappTypes'
@@ -69,6 +70,7 @@ export async function getSchoolDashboard(schoolId: number, monthParam?: string):
     lowBalanceAlert: Number(w?.low_balance_alert ?? 50),
     inPlan,
     planCreditPerMonth: Number(grant.rows[0]?.monthly_credit ?? 0),
+    rechargeFeePercent: await getRechargeFeePercent(),
     spent: r2(byCategory.reduce((a, c) => a + c.spent, 0)),
     messages: byCategory.reduce((a, c) => a + c.messages, 0),
     byCategory,
@@ -105,15 +107,18 @@ export async function getPlatformOverview(monthParam?: string): Promise<WaPlatfo
     pool.query<{ tier: string; monthly_credit: string }>(`SELECT tier, monthly_credit FROM whatsapp_plan_grants ORDER BY tier`),
     pool.query<{ school_id: number; last_at: string }>(
       `SELECT school_id, MAX(created_at) AS last_at FROM whatsapp_wallet_ledger WHERE entry_type = 'topup' GROUP BY school_id`),
-    pool.query<{ paid: number; credit: string; gst: string; collected: string; pending: number }>(
+    pool.query<{ paid: number; credit: string; gst: string; collected: string; amount: string; fee: string; pending: number }>(
       `SELECT COUNT(*) FILTER (WHERE status = 'paid' AND paid_at >= $1::date AND paid_at < $2::date)::int AS paid,
               COALESCE(SUM(credit_amount) FILTER (WHERE status = 'paid' AND paid_at >= $1::date AND paid_at < $2::date), 0) AS credit,
               COALESCE(SUM(gst_amount) FILTER (WHERE status = 'paid' AND paid_at >= $1::date AND paid_at < $2::date), 0) AS gst,
               COALESCE(SUM(total_amount) FILTER (WHERE status = 'paid' AND paid_at >= $1::date AND paid_at < $2::date), 0) AS collected,
+              COALESCE(SUM(COALESCE(recharge_amount, credit_amount)) FILTER (WHERE status = 'paid' AND paid_at >= $1::date AND paid_at < $2::date), 0) AS amount,
+              COALESCE(SUM(fee_amount) FILTER (WHERE status = 'paid' AND paid_at >= $1::date AND paid_at < $2::date), 0) AS fee,
               COUNT(*) FILTER (WHERE status = 'created' AND created_at > NOW() - INTERVAL '2 days')::int AS pending
          FROM whatsapp_recharges`, range),
     pool.query<WaRechargeRow>(
       `SELECT r.order_id AS "orderId", r.school_id AS "schoolId", s.name AS "schoolName", r.credit_amount::float8 AS credit,
+              COALESCE(r.recharge_amount, r.credit_amount)::float8 AS amount, r.fee_amount::float8 AS fee,
               r.total_amount::float8 AS total, r.status, r.cf_payment_id AS "paymentId", r.payment_method AS method,
               r.failure_reason AS "failureReason", r.created_by_name AS "createdBy", r.created_at AS "createdAt", r.paid_at AS "paidAt"
          FROM whatsapp_recharges r JOIN schools s ON s.id = r.school_id
@@ -168,6 +173,9 @@ export async function getPlatformOverview(monthParam?: string): Promise<WaPlatfo
       credit: r2(Number(rechargeTotals.rows[0].credit)),
       gst: r2(Number(rechargeTotals.rows[0].gst)),
       collected: r2(Number(rechargeTotals.rows[0].collected)),
+      amount: r2(Number(rechargeTotals.rows[0].amount)),
+      fee: r2(Number(rechargeTotals.rows[0].fee)),
+      feePercent: await getRechargeFeePercent(),
       pendingCount: rechargeTotals.rows[0].pending,
       recent: recentRecharges.rows,
     },

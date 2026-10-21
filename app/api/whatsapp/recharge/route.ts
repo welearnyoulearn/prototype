@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   if (!body.success) return NextResponse.json({ error: `Recharge between ₹${RECHARGE_MIN} and ₹${RECHARGE_MAX.toLocaleString('en-IN')}.` }, { status: 400 })
   try {
     const out = await startRecharge({
-      schoolId: auth.schoolId, credit: body.data.amount, userId: auth.session.userId, userName: auth.session.displayName ?? null,
+      schoolId: auth.schoolId, amount: body.data.amount, userId: auth.session.userId, userName: auth.session.displayName ?? null,
     })
     return NextResponse.json(out)
   } catch (err) {

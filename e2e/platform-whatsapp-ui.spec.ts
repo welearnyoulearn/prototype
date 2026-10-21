@@ -23,10 +23,10 @@ const overview = {
   daily: [{ day: '2026-10-18', messages: 120, spent: 24 }, { day: '2026-10-19', messages: 100, spent: 20 }, { day: '2026-10-20', messages: 120, spent: 24 }],
   rates: { authentication: { ourCost: 0.13, price: 0.2 }, utility: { ourCost: 0.13, price: 0.2 }, marketing: { ourCost: 0.9, price: 1.2 } },
   recharges: {
-    paidCount: 1, credit: 1000, gst: 180, collected: 1180, pendingCount: 1,
+    paidCount: 1, amount: 1000, fee: 50, feePercent: 5, credit: 950, gst: 180, collected: 1180, pendingCount: 1,
     recent: [
-      { orderId: 'wa_2_mabc12_a1b2c3', schoolId: 2, schoolName: 'Beta Public School', credit: 500, total: 590, status: 'created', paymentId: null, method: null, failureReason: null, createdBy: 'Principal B', createdAt: '2026-10-20T06:00:00Z', paidAt: null },
-      { orderId: 'wa_1_mabc11_d4e5f6', schoolId: 1, schoolName: 'Alpha School', credit: 1000, total: 1180, status: 'paid', paymentId: '98765', method: 'upi', failureReason: null, createdBy: 'Admin A', createdAt: '2026-10-02T05:00:00Z', paidAt: '2026-10-02T05:01:00Z' },
+      { orderId: 'wa_2_mabc12_a1b2c3', schoolId: 2, schoolName: 'Beta Public School', amount: 500, fee: 25, credit: 475, total: 590, status: 'created', paymentId: null, method: null, failureReason: null, createdBy: 'Principal B', createdAt: '2026-10-20T06:00:00Z', paidAt: null },
+      { orderId: 'wa_1_mabc11_d4e5f6', schoolId: 1, schoolName: 'Alpha School', amount: 1000, fee: 50, credit: 950, total: 1180, status: 'paid', paymentId: '98765', method: 'upi', failureReason: null, createdBy: 'Admin A', createdAt: '2026-10-02T05:00:00Z', paidAt: '2026-10-02T05:01:00Z' },
     ],
   },
   grants: [{ tier: 'basic', monthlyCredit: 0 }, { tier: 'standard', monthlyCredit: 200 }, { tier: 'premium', monthlyCredit: 1000 }],
@@ -152,17 +152,21 @@ test.describe('Platform Admin — WhatsApp credits', () => {
     await page.getByTestId('pwa-rates-toggle').click()
     await page.getByTestId('pwa-rate-price-marketing').fill('1.5')
     await page.getByTestId('pwa-grant-standard').fill('250')
+    await expect(page.getByTestId('pwa-recharge-fee-example')).toContainText('₹95.00 of credit; ₹5.00 is WLYL')
+    await page.getByTestId('pwa-recharge-fee').fill('6')
+    await expect(page.getByTestId('pwa-recharge-fee-example')).toContainText('₹94.00 of credit')
     await page.getByTestId('pwa-rates-save').click()
     await expect(page.getByTestId('pwa-rates-msg')).toContainText('Saved')
     const put = calls.find(c => c.method === 'PUT')!.body as { rates: Record<string, { price: number }>; grants: { tier: string; monthlyCredit: number }[] }
     expect(put.rates.marketing.price).toBe(1.5)
     expect(put.grants.find(g => g.tier === 'standard')?.monthlyCredit).toBe(250)
+    expect((put as unknown as { rechargeFeePercent: number }).rechargeFeePercent).toBe(6)
   })
 
   test('online recharges: money collected this month and a support check on a pending order', async ({ page }) => {
     const calls = await mock(page)
     await page.goto('/platform-admin/whatsapp')
-    await expect(page.getByTestId('pwa-recharges-totals')).toContainText('1 paid · collected ₹1,180.00 (₹1,000.00 credit + ₹180.00 GST) · 1 waiting')
+    await expect(page.getByTestId('pwa-recharges-totals')).toContainText('1 paid · collected ₹1,180.00 (₹1,000.00 recharged + ₹180.00 GST) · WLYL fee ₹50.00 · credit given ₹950.00 · 1 waiting')
     await expect(page.getByTestId('pwa-recharge-wa_1_mabc11_d4e5f6')).toContainText('98765 · upi')
     await page.getByTestId('pwa-recharge-check-wa_2_mabc12_a1b2c3').click()
     await expect(page.getByTestId('pwa-recharge-check-msg')).toContainText('Paid — credit added.')

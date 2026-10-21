@@ -9,7 +9,7 @@ const SECRET = process.env.JWT_SECRET || 'wlyl-dev-only-secret-not-for-productio
 const ORDER = 'wa_1_mabc12_a1b2c3'
 
 const wallet = (balance: number, alertState: string) => ({
-  month: '2026-10', balance, alertState, lowBalanceAlert: 50, inPlan: true, planCreditPerMonth: 200, spent: 12, messages: 60,
+  month: '2026-10', balance, alertState, lowBalanceAlert: 50, inPlan: true, planCreditPerMonth: 200, rechargeFeePercent: 5, spent: 12, messages: 60,
   byCategory: [
     { category: 'authentication', messages: 10, spent: 2, price: 0.2 }, { category: 'utility', messages: 50, spent: 10, price: 0.2 },
     { category: 'marketing', messages: 0, spent: 0, price: 1.2 },
@@ -51,7 +51,7 @@ async function setup(page: Page, opts: { balance?: number; startError?: string; 
 }
 
 test.describe('School Admin — WhatsApp credit and online recharge', () => {
-  test('shows the owed balance and opens Cashfree checkout for credit + GST', async ({ page }) => {
+  test('shows the owed balance and opens Cashfree checkout: 5% fee, credit, GST', async ({ page }) => {
     const calls = await setup(page)
     await page.goto('/school-admin?tab=whatsapp')
     await expect(page.getByTestId('wa-strip-balance')).toHaveText('−₹12.50')
@@ -61,7 +61,9 @@ test.describe('School Admin — WhatsApp credit and online recharge', () => {
     await page.getByTestId('wa-recharge-btn').click()
     await page.getByTestId('wa-recharge-preset-2000').click()
     await expect(page.getByTestId('wa-recharge-total')).toHaveText('₹2,360.00')
-    await expect(page.getByTestId('wa-recharge-after')).toContainText('₹1,987.50')
+    await expect(page.getByTestId('wa-recharge-fee')).toHaveText('−₹100.00')
+    await expect(page.getByTestId('wa-recharge-credit')).toHaveText('₹1,900.00')
+    await expect(page.getByTestId('wa-recharge-after')).toContainText('₹1,887.50')
     await expect(page.getByTestId('wa-recharge-after')).toContainText('clears ₹12.50 owed')
     await page.screenshot({ path: 'test-results/wa-recharge-dialog.png' })
     await page.getByTestId('wa-recharge-pay').click()

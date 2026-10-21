@@ -41,6 +41,7 @@ export type WaDashboard = {
   lowBalanceAlert: number
   inPlan: boolean
   planCreditPerMonth: number
+  rechargeFeePercent: number                      // WLYL's fee on every online recharge (₹100 → ₹95 credit at 5%)
   spent: number                                   // ₹ debited this month, net of refunds
   messages: number                                // messages accepted by Meta this month
   byCategory: { category: WaCategory; messages: number; spent: number; price: number }[]
@@ -87,7 +88,10 @@ export type WaPlatformResponse = {
     paidCount: number
     credit: number         // credit added to wallets
     gst: number
-    collected: number      // credit + GST actually paid
+    collected: number      // recharge amount + GST actually paid
+    amount: number         // recharge amounts (before GST)
+    fee: number            // WLYL's platform fee kept from those recharges
+    feePercent: number     // fee applied to new recharges
     pendingCount: number
     recent: WaRechargeRow[]
   }
@@ -99,6 +103,8 @@ export type WaRechargeRow = {
   orderId: string
   schoolId: number
   schoolName: string
+  amount: number           // what the school recharged (before GST)
+  fee: number              // WLYL's platform fee
   credit: number
   total: number
   status: 'created' | 'paid' | 'failed' | 'expired'

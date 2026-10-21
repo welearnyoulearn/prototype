@@ -18,7 +18,7 @@ Every WhatsApp message WLYL sends for a school (login details, password resets, 
 - **Plan credit:** each plan adds a monthly amount on the 1st (Standard ₹200, Premium ₹1,000 by default; Basic has no WhatsApp). Applied once per month, lazily, so no cron is needed.
 - **Never blocks system messages.** If credit runs out the balance goes negative; password and login messages keep going out. The next recharge pays off the debt first. Announcements/campaigns (when built) will require a positive balance.
 - **Alerts:** school admins and the principal get one email when the balance drops to the low-balance level (₹50) and one when it goes negative; the state resets after a recharge.
-- **Online recharge (Cashfree, WLYL's merchant account):** the school picks the credit (₹100 – ₹1,00,000; presets ₹500 – ₹5,000) and pays it plus 18% GST at Cashfree checkout (UPI, card, net banking). Cashfree needs the school's 10-digit mobile number (School Settings → School Profile).
+- **Online recharge (Cashfree, WLYL's merchant account):** the school picks a recharge amount (₹100 – ₹1,00,000; presets ₹500 – ₹5,000) and pays it plus 18% GST at Cashfree checkout (UPI, card, net banking). **WLYL keeps a 5% platform fee on every recharge** (₹100 → ₹95 of credit; Platform Admin → WhatsApp → Prices & plan credit can change the %; each order stores the fee it was charged, so a change never rewrites past orders). Cashfree needs the school's 10-digit mobile number (School Settings → School Profile).
   - Credit is added only after **Cashfree itself** reports the order PAID, for exactly the amount we asked. The browser and the webhook only say *which* order to check; three paths check it — the return page, the signed webhook (`/api/payments/cashfree/webhook`, HMAC-SHA256 of timestamp + raw body), and every wallet load (pending orders under 2 days old). Each order credits once (ledger key `recharge:<order_id>`), and a negative balance is paid off first.
   - Platform Admin → WhatsApp → *Online recharges* shows money collected (credit + GST), every order with its Cashfree payment id, and a *Check now* button for pending orders.
 - **Manual credit:** platform admin can still add a recharge with its payment reference (each reference applies once) or a correction with a reason.
@@ -77,7 +77,8 @@ Every WhatsApp message WLYL sends for a school (login details, password resets, 
 | `whatsapp_rates` | Our Meta cost and the school price per category |
 | `whatsapp_plan_grants` | Monthly credit per plan tier |
 | `whatsapp_messages` | `category` and `charge` columns added |
-| `whatsapp_recharges` | One row per Cashfree order: credit, GST, total, status, payment id |
+| `whatsapp_recharges` | One row per Cashfree order: recharge amount, fee %, fee, credit, GST, total, status, payment id |
+| `whatsapp_settings` | `recharge_fee_percent` (default 5) |
 | `whatsapp_templates` | Library status at Meta, category, Meta name |
 | `whatsapp_campaigns`, `whatsapp_campaign_recipients` | Each message a school sends; one row per person |
 | `whatsapp_optouts` | Numbers that replied STOP |
@@ -119,3 +120,4 @@ API routes these screens call (all exist):
 | 2026-10-21 | Wallet, school and platform dashboards, manual crediting | — |
 | 2026-10-21 | Online recharge through Cashfree | — |
 | 2026-10-21 | Message composer with template library | — |
+| 2026-10-21 | 5% platform fee on every recharge | — |
