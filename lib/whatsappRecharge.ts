@@ -38,7 +38,8 @@ export class RechargeError extends Error {
   constructor(message: string, readonly status = 400) { super(message) }
 }
 
-// Cashfree requires a 10-digit customer phone. We use the school's own number.
+// Cashfree requires a 10-digit customer phone on every order (receipt, risk checks). The payer types it
+// in the recharge dialog; we suggest their last one, else the school's profile number.
 function tenDigits(raw: string | null | undefined): string | null {
   const d = (raw ?? '').replace(/\D/g, '')
   const last10 = d.length >= 10 ? d.slice(-10) : null
@@ -46,7 +47,7 @@ function tenDigits(raw: string | null | undefined): string | null {
 }
 
 export async function startRecharge(input: {
-  schoolId: number; amount: number; userId: number; userName: string | null; userEmail?: string | null
+  schoolId: number; amount: number; phone: string; userId: number; userName: string | null; userEmail?: string | null
 }): Promise<{ orderId: string; paymentSessionId: string; mode: CashfreeMode; total: number; credit: number; fee: number }> {
   if (!isCashfreeConfigured()) throw new RechargeError('Online recharge is not set up yet. Please contact WLYL support.', 503)
   if (!(input.amount >= RECHARGE_MIN && input.amount <= RECHARGE_MAX)) {
@@ -55,15 +56,15 @@ export async function startRecharge(input: {
   const { rows: [school] } = await pool.query<{ name: string; phone: string | null; email: string | null }>(
     `SELECT name, phone, email FROM schools WHERE id = $1`, [input.schoolId])
   if (!school) throw new RechargeError('School not found', 404)
-  const phone = tenDigits(school.phone)
-  if (!phone) throw new RechargeError('Add the school\'s 10-digit mobile number in School Settings → School Profile before paying online.')
+  const phone = /^[6-9]\d{9}$/.test(input.phone) ? input.phone : null
+  if (!phone) throw new RechargeError('Enter a valid 10-digit mobile number for the payment receipt.')
 
   const { amount, feePercent, fee, credit, gst, total } = rechargeTotals(input.amount, await getRechargeFeePercent())
   const orderId = `wa_${input.schoolId}_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`
   await pool.query(
-    `INSERT INTO whatsapp_recharges (school_id, order_id, recharge_amount, fee_percent, fee_amount, credit_amount, gst_amount, total_amount, created_by_user_id, created_by_name)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-    [input.schoolId, orderId, amount, feePercent, fee, credit, gst, total, input.userId, input.userName])
+    `INSERT INTO whatsapp_recharges (school_id, order_id, recharge_amount, fee_percent, fee_amount, credit_amount, gst_amount, total_amount, payer_phone, created_by_user_id, created_by_name)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+    [input.schoolId, orderId, amount, feePercent, fee, credit, gst, total, phone, input.userId, input.userName])
 
   const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '')
   try {
@@ -144,4 +145,14 @@ export async function settlePendingForSchool(schoolId: number): Promise<void> {
         AND (last_checked_at IS NULL OR last_checked_at < NOW() - INTERVAL '1 minute')
       ORDER BY created_at DESC LIMIT 3`, [schoolId])
   for (const r of rows) await settleRecharge(r.order_id).catch(err => console.error('[whatsapp-recharge] settle failed', r.order_id, err))
+}
+
+// The number to suggest in the recharge dialog: the one used on this school's last recharge, else the
+// school's profile number (only if it is a valid Indian mobile), else nothing.
+export async function suggestedPayerPhone(schoolId: number): Promise<string | null> {
+  const { rows: [last] } = await pool.query<{ payer_phone: string | null }>(
+    `SELECT payer_phone FROM whatsapp_recharges WHERE school_id = $1 AND payer_phone IS NOT NULL ORDER BY id DESC LIMIT 1`, [schoolId])
+  if (last?.payer_phone) return last.payer_phone
+  const { rows: [s] } = await pool.query<{ phone: string | null }>(`SELECT phone FROM schools WHERE id = $1`, [schoolId])
+  return tenDigits(s?.phone)
 }

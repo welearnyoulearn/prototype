@@ -8,8 +8,8 @@ try { process.loadEnvFile('.env.local') } catch { /* fall back to the dev defaul
 const SECRET = process.env.JWT_SECRET || 'wlyl-dev-only-secret-not-for-production'
 const ORDER = 'wa_1_mabc12_a1b2c3'
 
-const wallet = (balance: number, alertState: string) => ({
-  month: '2026-10', balance, alertState, lowBalanceAlert: 50, inPlan: true, planCreditPerMonth: 200, rechargeFeePercent: 5, spent: 12, messages: 60,
+const wallet = (balance: number, alertState: string, rechargePhone: string | null = '9876543210') => ({
+  month: '2026-10', balance, alertState, lowBalanceAlert: 50, inPlan: true, planCreditPerMonth: 200, rechargeFeePercent: 5, rechargePhone, spent: 12, messages: 60,
   byCategory: [
     { category: 'authentication', messages: 10, spent: 2, price: 0.2 }, { category: 'utility', messages: 50, spent: 10, price: 0.2 },
     { category: 'marketing', messages: 0, spent: 0, price: 1.2 },
@@ -20,7 +20,7 @@ const wallet = (balance: number, alertState: string) => ({
   ledger: [], recent: [],
 })
 
-async function setup(page: Page, opts: { balance?: number; startError?: string; recharge?: { status: string; credit: number } } = {}) {
+async function setup(page: Page, opts: { balance?: number; startError?: string; recharge?: { status: string; credit: number }; phone?: string | null } = {}) {
   const token = jwt.sign({ userId: 5, role: 'school_admin', schoolId: 1, schoolCode: 'S1', firstLogin: false, profileCompleted: true, sid: 'e2e' }, SECRET, { expiresIn: '1h' })
   await page.context().addCookies([{ name: 'wlyl-auth', value: token, url: 'http://localhost:3000' }])
   const calls: { path: string; method: string; body: unknown }[] = []
@@ -31,7 +31,7 @@ async function setup(page: Page, opts: { balance?: number; startError?: string; 
   await page.route('**/api/schools/1/subscription', r => r.fulfill({ json: { tier: 'standard' } }))
   await page.route('**/api/school/enabled-features**', r => r.fulfill({ json: { enabled: ['whatsapp'] } }))
   const balance = opts.balance ?? -12.5
-  await page.route('**/api/whatsapp/wallet**', r => r.fulfill({ json: wallet(balance, balance < 0 ? 'negative' : 'ok') }))
+  await page.route('**/api/whatsapp/wallet**', r => r.fulfill({ json: wallet(balance, balance < 0 ? 'negative' : 'ok', opts.phone === undefined ? '9876543210' : opts.phone) }))
   await page.route('**/api/whatsapp/recharge**', async r => {
     const req = r.request()
     const url = new URL(req.url())
@@ -68,7 +68,22 @@ test.describe('School Admin — WhatsApp credit and online recharge', () => {
     await page.screenshot({ path: 'test-results/wa-recharge-dialog.png' })
     await page.getByTestId('wa-recharge-pay').click()
     await expect.poll(() => page.evaluate(() => (window as unknown as { __cf?: unknown }).__cf)).toEqual({ mode: 'sandbox', session: 'session_test_123', target: '_self' })
-    expect(calls.find(c => c.method === 'POST')?.body).toEqual({ amount: 2000 })
+    expect(calls.find(c => c.method === 'POST')?.body).toEqual({ amount: 2000, phone: '9876543210' })
+  })
+
+  test('the receipt mobile is required: empty or invalid blocks Pay; a pasted +91 number is cleaned', async ({ page }) => {
+    const calls = await setup(page, { phone: null })
+    await page.goto('/school-admin?tab=whatsapp')
+    await page.getByTestId('wa-recharge-btn').click()
+    await expect(page.getByTestId('wa-recharge-phone')).toHaveValue('')
+    await expect(page.getByTestId('wa-recharge-pay')).toBeDisabled()
+    await page.getByTestId('wa-recharge-phone').fill('12345')
+    await expect(page.getByTestId('wa-recharge-phone-invalid')).toBeVisible()
+    await expect(page.getByTestId('wa-recharge-pay')).toBeDisabled()
+    await page.getByTestId('wa-recharge-phone').fill('+91 98765-11111')
+    await expect(page.getByTestId('wa-recharge-phone')).toHaveValue('9876511111')
+    await page.getByTestId('wa-recharge-pay').click()
+    await expect.poll(() => calls.find(c => c.method === 'POST')?.body).toEqual({ amount: 1000, phone: '9876511111' })
   })
 
   test('amounts outside ₹100 – ₹1,00,000 cannot be paid', async ({ page }) => {
@@ -84,11 +99,11 @@ test.describe('School Admin — WhatsApp credit and online recharge', () => {
   })
 
   test('a server refusal is shown and nothing opens', async ({ page }) => {
-    await setup(page, { startError: "Add the school's 10-digit mobile number in School Settings → School Profile before paying online." })
+    await setup(page, { startError: 'Online recharge is not set up yet. Please contact WLYL support.' })
     await page.goto('/school-admin?tab=whatsapp')
     await page.getByTestId('wa-recharge-btn').click()
     await page.getByTestId('wa-recharge-pay').click()
-    await expect(page.getByTestId('wa-recharge-error')).toContainText('10-digit mobile number')
+    await expect(page.getByTestId('wa-recharge-error')).toContainText('not set up yet')
     expect(await page.evaluate(() => (window as unknown as { __cf?: unknown }).__cf)).toBeUndefined()
   })
 

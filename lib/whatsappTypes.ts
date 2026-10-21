@@ -41,6 +41,7 @@ export type WaDashboard = {
   lowBalanceAlert: number
   inPlan: boolean
   planCreditPerMonth: number
+  rechargePhone: string | null                   // suggested mobile for Cashfree's receipt (last used, else school profile)
   rechargeFeePercent: number                      // WLYL's fee on every online recharge (₹100 → ₹95 credit at 5%)
   spent: number                                   // ₹ debited this month, net of refunds
   messages: number                                // messages accepted by Meta this month

@@ -75,7 +75,7 @@ export default function WhatsAppCredits({ schoolId }: { schoolId: number }) {
             {data.inPlan && <button type="button" onClick={() => setRechargeOpen(true)} data-testid="wa-recharge-btn"
               className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800">Recharge online</button>}
           </div>
-          <WhatsAppRecharge balance={data.balance} feePercent={data.rechargeFeePercent} open={rechargeOpen} onOpenChange={setRechargeOpen} />
+          <WhatsAppRecharge balance={data.balance} feePercent={data.rechargeFeePercent} defaultPhone={data.rechargePhone} open={rechargeOpen} onOpenChange={setRechargeOpen} />
           <div role="tablist" aria-label="WhatsApp" className="flex gap-1 border-b border-gray-200">
             {TABS.map(x => (
               <button key={x.key} role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)} data-testid={`wa-tab-${x.key}`}

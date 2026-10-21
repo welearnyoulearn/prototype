@@ -3,7 +3,7 @@
 import pool from './db'
 import { monthBoundsIST } from './usage'
 import { getRates, isWhatsappInPlan } from './whatsappWallet'
-import { getRechargeFeePercent } from './whatsappRecharge'
+import { getRechargeFeePercent, suggestedPayerPhone } from './whatsappRecharge'
 import type {
   WaAlertState, WaCategory, WaDashboard, WaLedgerRow, WaMessageRow, WaPlatformResponse, WaPurposeKey, WaRechargeRow, WaSchoolRow,
 } from './whatsappTypes'
@@ -71,6 +71,7 @@ export async function getSchoolDashboard(schoolId: number, monthParam?: string):
     inPlan,
     planCreditPerMonth: Number(grant.rows[0]?.monthly_credit ?? 0),
     rechargeFeePercent: await getRechargeFeePercent(),
+    rechargePhone: await suggestedPayerPhone(schoolId),
     spent: r2(byCategory.reduce((a, c) => a + c.spent, 0)),
     messages: byCategory.reduce((a, c) => a + c.messages, 0),
     byCategory,

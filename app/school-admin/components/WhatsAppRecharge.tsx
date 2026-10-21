@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { fetchJSON } from '@/components/billing/parts'
 import { inr } from '@/lib/billingFormat'
+import { INDIAN_MOBILE_ERROR, normalizeIndianMobile, sanitizeMobileTyping } from '@/lib/phone'
 
 // "Recharge online" for the school's WhatsApp credit. The school picks the credit it wants and pays that
 // plus 18% GST through Cashfree's checkout (WLYL's merchant account). Credit is added only once Cashfree
@@ -32,7 +33,10 @@ function loadSdk(): Promise<void> {
 }
 
 // open/onOpenChange are owned by the WhatsApp screen so other places (a paused message, the composer) can open it too.
-export default function WhatsAppRecharge({ balance, feePercent, open, onOpenChange: setOpen }: { balance: number; feePercent: number; open: boolean; onOpenChange: (o: boolean) => void }) {
+export default function WhatsAppRecharge({ balance, feePercent, defaultPhone, open, onOpenChange: setOpen }: { balance: number; feePercent: number; defaultPhone: string | null; open: boolean; onOpenChange: (o: boolean) => void }) {
+  // Cashfree needs a mobile number on every payment (it sends the receipt there).
+  const [phone, setPhone] = useState(defaultPhone ?? '')
+  const phoneOk = normalizeIndianMobile(phone) !== null
   const [amount, setAmount] = useState('1000')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -46,11 +50,11 @@ export default function WhatsAppRecharge({ balance, feePercent, open, onOpenChan
   const after = r2(balance + credit)
 
   async function pay() {
-    if (!valid || busy) return
+    if (!valid || !phoneOk || busy) return
     setBusy(true); setError('')
     try {
       const order = await fetchJSON<{ orderId: string; paymentSessionId: string; mode: 'sandbox' | 'production' }>(
-        '/api/whatsapp/recharge', { method: 'POST', body: JSON.stringify({ amount: recharge }) })
+        '/api/whatsapp/recharge', { method: 'POST', body: JSON.stringify({ amount: recharge, phone: normalizeIndianMobile(phone) }) })
       await loadSdk()
       if (!window.Cashfree) throw new Error('Could not load the payment page.')
       // Leaves this page; Cashfree sends the payer back to /school-admin?tab=whatsapp&recharge_order=…
@@ -92,8 +96,15 @@ export default function WhatsAppRecharge({ balance, feePercent, open, onOpenChan
                   <dd data-testid="wa-recharge-after">{after < 0 ? '−' : ''}{inr(Math.abs(after))}{balance < 0 ? ` (clears ${inr(Math.abs(balance))} owed)` : ''}</dd></div>
               </dl>
             )}
+            <label className="block text-sm text-gray-700">Mobile number for payment receipt
+              <input value={phone} onChange={e => setPhone(sanitizeMobileTyping(e.target.value))} type="tel" inputMode="numeric" autoComplete="tel-national"
+                placeholder="10-digit mobile" data-testid="wa-recharge-phone" aria-invalid={phone.length > 0 && !phoneOk}
+                className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm ${phone.length > 0 && !phoneOk ? 'border-red-400' : 'border-gray-300'}`} />
+              <span className="mt-1 block text-xs text-gray-500">Cashfree sends the payment confirmation to this number.</span>
+            </label>
+            {phone.length > 0 && !phoneOk && <p className="text-xs text-red-700" data-testid="wa-recharge-phone-invalid">{INDIAN_MOBILE_ERROR}</p>}
             {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert" data-testid="wa-recharge-error">{error}</p>}
-            <button type="button" onClick={pay} disabled={!valid || busy} data-testid="wa-recharge-pay"
+            <button type="button" onClick={pay} disabled={!valid || !phoneOk || busy} data-testid="wa-recharge-pay"
               className="w-full rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">
               {busy ? 'Opening payment…' : valid ? `Pay ${inr(total)}` : 'Pay'}
             </button>

@@ -3,9 +3,12 @@ import { z } from 'zod'
 import pool from '@/lib/db'
 import { getSession } from '@/lib/auth'
 import { RECHARGE_MAX, RECHARGE_MIN, RechargeError, settleRecharge, startRecharge } from '@/lib/whatsappRecharge'
+import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/phone'
 
 const startSchema = z.object({
   amount: z.number().min(RECHARGE_MIN).max(RECHARGE_MAX).refine(n => Math.round(n * 100) === n * 100, 'At most 2 decimals'),
+  // For Cashfree's receipt; "+91 98765-43210" is accepted and stored as 9876543210.
+  phone: z.string().max(20).transform(v => normalizeIndianMobile(v)).refine((v): v is string => v !== null, INDIAN_MOBILE_ERROR),
 }).strict()
 const orderIdSchema = z.string().regex(/^wa_\d+_[a-z0-9]+_[a-f0-9]{6}$/)
 
@@ -25,10 +28,13 @@ export async function POST(req: NextRequest) {
   const auth = await schoolAdmin()
   if ('error' in auth) return auth.error
   const body = startSchema.safeParse(await req.json().catch(() => null))
-  if (!body.success) return NextResponse.json({ error: `Recharge between ₹${RECHARGE_MIN} and ₹${RECHARGE_MAX.toLocaleString('en-IN')}.` }, { status: 400 })
+  if (!body.success) {
+    const phoneIssue = body.error.issues.some(i => i.path[0] === 'phone')
+    return NextResponse.json({ error: phoneIssue ? INDIAN_MOBILE_ERROR : `Recharge between ₹${RECHARGE_MIN} and ₹${RECHARGE_MAX.toLocaleString('en-IN')}.` }, { status: 400 })
+  }
   try {
     const out = await startRecharge({
-      schoolId: auth.schoolId, amount: body.data.amount, userId: auth.session.userId, userName: auth.session.displayName ?? null,
+      schoolId: auth.schoolId, amount: body.data.amount, phone: body.data.phone, userId: auth.session.userId, userName: auth.session.displayName ?? null,
     })
     return NextResponse.json(out)
   } catch (err) {

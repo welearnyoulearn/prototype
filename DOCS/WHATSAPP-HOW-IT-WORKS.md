@@ -80,6 +80,7 @@ The **5% fee is taken from the recharge amount only — never from the GST.** GS
 **Step by step:**
 1. School Admin → **WhatsApp** → **Recharge online** → pick ₹500 / ₹1,000 / ₹2,000 / ₹5,000 or type any amount from ₹100 to ₹1,00,000.
 2. The screen shows: recharge, platform fee 5%, **credit added**, GST, **you pay**, and the balance after (including any amount owed being cleared).
+   It also asks for a **mobile number for the payment receipt** — Cashfree requires one on every payment (it sends the confirmation there and uses it for fraud checks). It is filled in for them: the number used on the school's last recharge, else the school's profile number; they can change it. `+91 98765-43210` is accepted and cleaned.
 3. *Pay* opens Cashfree's page (UPI, card, net banking). The money goes to **WLYL's Cashfree account**.
 4. Credit is added **only when Cashfree itself confirms** the payment, for exactly the amount asked. We check in three ways so a payment is never missed and never counted twice:
    - when the school comes back from Cashfree,
@@ -214,7 +215,6 @@ Alerts reset after a recharge, so they come again next time.
 | 8 | Cashfree account + KYC; `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY` (sandbox first, then `CASHFREE_ENV=production`) | WLYL | Vercel env vars |
 | 9 | Cashfree webhook → `https://<domain>/api/payments/cashfree/webhook` (payment events) | WLYL | Cashfree dashboard |
 | 10 | `CRON_SECRET` (daily safety net `/api/cron/whatsapp-campaigns`) | WLYL | Vercel env vars |
-| 11 | Each school's 10-digit mobile number (Cashfree needs it) | School | School Settings → School Profile |
-| 12 | Commercial hosting plan (Vercel Hobby forbids commercial use) | WLYL | — |
-| 13 | Accountant confirms GST treatment of recharges | WLYL | — |
-| 14 | Real test: one sandbox payment, one real WhatsApp message to your own phone, one parent OTP | WLYL + Claude | — |
+| 11 | Commercial hosting plan (Vercel Hobby forbids commercial use) | WLYL | — |
+| 12 | Accountant confirms GST treatment of recharges | WLYL | — |
+| 13 | Real test: one sandbox payment, one real WhatsApp message to your own phone, one parent OTP | WLYL + Claude | — |

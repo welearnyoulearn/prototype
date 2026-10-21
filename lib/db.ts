@@ -4244,6 +4244,8 @@ async function runIncrementalMigrations() {
     ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS recharge_amount NUMERIC(12,2);
     ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS fee_percent NUMERIC(6,2) NOT NULL DEFAULT 0;
     ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(12,2) NOT NULL DEFAULT 0;
+    -- Mobile number the payer gave for Cashfree's receipt (Cashfree requires one per order).
+    ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS payer_phone VARCHAR(10);
   `)
 
   // Plan entitlement for the WhatsApp screen: same tiers that include WhatsApp in usage_prices.
