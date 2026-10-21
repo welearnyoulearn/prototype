@@ -9,6 +9,7 @@ All notable changes to the WLYL School prototype are documented here.
 - **Online recharge through Cashfree** (WLYL's account): recharge + 18% GST, WLYL keeps a 5% platform fee (₹100 → ₹95 credit); credited only after Cashfree confirms; payer mobile asked in the dialog; a **tax invoice** (WLYL-R-…) is issued and emailed for every paid recharge.
 - **Message composer**: 9 Meta-approved templates (approved once, used by every school), audience by parents / teachers / students and class, live preview with reach, skipped people, cost and credit; needs enough credit; pauses if credit runs out and resumes after any credit arrives; stop sending; STOP / START opt-out with confirmations; auto-reply to other replies (once a day per number).
 - **Platform Admin → WhatsApp**: Overview (billed, Meta cost, WLYL earnings, credit held, owed), Schools (balance, open, add credit manually, WhatsApp on/off), Recharges (fees, invoices, check now), Settings (prices per message type, plan credit, fee %), Templates (Meta status and type; submit / sync).
+- Monthly plan credit is spent first and expires at month end; paid credit never expires and is refundable only on account closure (Platform Admin records the refund).
 - Parent forgot/reset password by WhatsApp one-time code (#152).
 
 ### Changed

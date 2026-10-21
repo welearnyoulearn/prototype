@@ -15,7 +15,8 @@ Every WhatsApp message WLYL sends for a school (login details, password resets, 
 
 - **One balance per school**, in rupees, with an append-only ledger (`grant`, `topup`, `debit`, `refund`, `adjustment`).
 - **Charged per delivered message by Meta category** (authentication, utility, marketing) at the price set in Platform Admin → WhatsApp → Prices. The debit happens when Meta accepts the message; a later "failed" status from the webhook refunds it once.
-- **Plan credit:** each plan adds a monthly amount on the 1st (Standard ₹200, Premium ₹1,000 by default; Basic has no WhatsApp). Applied once per month, lazily, so no cron is needed.
+- **Plan credit:** each plan adds a monthly amount on the 1st (set per plan in Settings). Applied once per month, lazily, so no cron is needed. **Plan credit is spent first and expires at month end; paid credit never expires** (`whatsapp_wallets.plan_credit`, `plan_month`; ledger `expiry`). A plan credit landing on a debt pays the debt first.
+- **Refund on account closure only:** Platform Admin records the payout of unused paid credit with its reference (ledger `payout`); plan credit expires; unfinished messages stop.
 - **Never blocks system messages.** If credit runs out the balance goes negative; password and login messages keep going out. The next recharge pays off the debt first. Announcements/campaigns (when built) will require a positive balance.
 - **Alerts:** school admins and the principal get one email when the balance drops to the low-balance level (₹50) and one when it goes negative; the state resets after a recharge.
 - **Online recharge (Cashfree, WLYL's merchant account):** the school picks a recharge amount (₹100 – ₹1,00,000; presets ₹500 – ₹5,000) and pays it plus 18% GST at Cashfree checkout (UPI, card, net banking). **WLYL keeps a 5% platform fee on every recharge** (₹100 → ₹95 of credit; Platform Admin → WhatsApp → Prices & plan credit can change the %; each order stores the fee it was charged, so a change never rewrites past orders). Cashfree requires a payer mobile on every order: the dialog asks for it, pre-filled with the number from the school's last recharge, else the school's profile number (stored as `whatsapp_recharges.payer_phone`).
@@ -127,3 +128,4 @@ API routes these screens call (all exist):
 | 2026-10-21 | Payer mobile asked in the recharge dialog (school profile number no longer required) | — |
 | 2026-10-21 | One on/off switch (feature), WhatsApp on every plan, tabbed platform page | — |
 | 2026-10-21 | Tax invoice per recharge; auto-reply; UX review fixes | — |
+| 2026-10-21 | Plan credit expires monthly (spent first); paid credit never; refund on account closure | — |

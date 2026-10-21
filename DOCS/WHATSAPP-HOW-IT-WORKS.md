@@ -62,7 +62,21 @@ School Admin → **WhatsApp** → **Send message** — notices, holidays, exams,
 | **Online recharge** | School pays through Cashfree; credit added automatically once payment is confirmed | Recharge ₹100 → ₹95 credit |
 | **Manual credit** (Platform Admin) | For payments outside Cashfree, or a correction (reason required) | Add ₹500 with UTR reference |
 
-Every change is written in a history that can never be edited: plan credit, recharge, message sent, refund, correction.
+Every change is written in a history that can never be edited: plan credit, recharge, message sent, refund, correction, plan credit expired, refund on closure.
+
+### Plan credit expires, paid credit never does
+
+| | Plan credit (free, from the plan) | Paid credit (recharges) |
+|---|---|---|
+| Spent | **First** | After plan credit is used up |
+| Unused at month end | **Expires** (history: "Plan credit expired") | **Stays** — never expires |
+| Refundable | No | **Only when the school's account is closed** |
+
+Example: on 1 Oct the plan adds ₹149; the school also recharges ₹95 of credit → balance ₹244 (₹149 plan + ₹95 paid). They use ₹100 in October → it comes from plan credit → ₹49 plan + ₹95 paid. On 1 Nov the ₹49 expires and a new ₹149 arrives → ₹149 plan + ₹95 paid.
+
+If the school owes money when the new plan credit arrives, the debt is paid first and only the rest is usable that month.
+
+**Account closure:** WLYL pays the school its unused **paid** credit (bank transfer or Cashfree refund), then records it in Platform Admin → WhatsApp → Schools → open the school → *Account closure: refund paid credit* (reference required). Plan credit expires, unfinished messages stop, the balance becomes ₹0. The school's screen and the recharge dialog state this policy.
 
 ---
 
@@ -229,6 +243,9 @@ Alerts reset after a recharge, so they come again next time.
 |---|---|
 | Every plan has WhatsApp? | **Yes** (on/off per school in Platform Admin → WhatsApp → Schools) |
 | Free plan credit added on the 1st, once a month? | **Yes** |
+| Unused plan credit carries to next month? | **No** — it expires at month end (used first) |
+| Paid (recharged) credit expires? | **No** — never |
+| Paid credit refundable? | **Only on account closure** |
 | School can recharge online? | **Yes** (Cashfree) |
 | ₹100 recharge → pay ₹118, get ₹95 credit, WLYL keeps ₹5? | **Yes** |
 | 5% taken from GST? | **No** |
