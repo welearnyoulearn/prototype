@@ -87,7 +87,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 62
+const SCHEMA_VERSION = 63
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4248,6 +4248,8 @@ async function runIncrementalMigrations() {
     ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS payer_phone VARCHAR(10);
     -- The tax invoice (saas_invoices, kind 'recharge') issued for this recharge once paid; -1 = being issued.
     ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS invoice_id INTEGER;
+    -- Last "we can't read replies" auto-reply per number (at most one a day).
+    CREATE TABLE IF NOT EXISTS whatsapp_autoreplies (phone VARCHAR(20) PRIMARY KEY, last_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
   `)
 
   // WhatsApp is part of every plan by default (decided 2026-10-21). Applied once — a marker row stops a

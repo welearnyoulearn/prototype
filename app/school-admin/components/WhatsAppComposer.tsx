@@ -228,6 +228,7 @@ export default function WhatsAppComposer({ schoolId, onSent, onRecharge }: { sch
 
           <aside className="space-y-3 lg:col-span-2" data-testid="wa-preview">
             <p className="text-sm font-semibold text-gray-800">Preview</p>
+            {t.vars.some(v => v.source === 'recipient') && <p className="-mt-2 text-xs text-gray-500" data-testid="wa-preview-example-note">Example for one person — each person sees their own name.</p>}
             <div className="rounded-xl bg-[#e7ddd3] p-3">
               <div className="rounded-lg bg-white p-3 text-sm text-gray-900 shadow-sm">
                 {t.header !== 'none' && (
@@ -257,6 +258,7 @@ export default function WhatsAppComposer({ schoolId, onSent, onRecharge }: { sch
                   <div className="flex justify-between"><dt className="text-gray-600">Cost</dt><dd data-testid="wa-preview-cost">{inr(shown.cost)}</dd></div>
                   <div className="flex justify-between"><dt className="text-gray-600">Credit available</dt>
                     <dd data-testid="wa-preview-available" className={shown.available < shown.cost ? 'text-red-700' : ''}>{shown.available < 0 ? '−' : ''}{inr(Math.abs(shown.available))}</dd></div>
+                  {shown.canSend && <div className="flex justify-between text-xs text-gray-500"><dt>Credit after sending</dt><dd data-testid="wa-preview-after">{inr(Math.round((shown.available - shown.cost) * 100) / 100)}</dd></div>}
                 </dl>
                 {shown.blockerMessage && (
                   <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-900" role="status" data-testid={`wa-blocker-${shown.blocker}`}>

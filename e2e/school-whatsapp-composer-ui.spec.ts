@@ -87,7 +87,9 @@ test.describe('School Admin — WhatsApp composer', () => {
     await expect(page.getByTestId('wa-preview-skipped')).toContainText('1 without a WhatsApp number')
     await expect(page.getByTestId('wa-preview-skipped')).toContainText('1 who replied STOP')
     await expect(page.getByTestId('wa-preview-cost')).toHaveText('₹0.60')
-    await page.screenshot({ path: 'test-results/wa-composer.png', fullPage: true })
+    await expect(page.getByTestId('wa-preview-after')).toHaveText('₹119.40')
+    await expect(page.getByTestId('wa-preview-example-note')).toBeVisible()
+    await page.screenshot({ path: 'test-results/tour/s1-send-message.png', fullPage: true })
     await page.getByTestId('wa-send-btn').click()
     await page.getByRole('button', { name: 'Send now' }).click()
     await expect.poll(() => calls.find(c => c.method === 'POST' && c.path === '/api/whatsapp/campaigns')?.body).toEqual({
@@ -105,6 +107,7 @@ test.describe('School Admin — WhatsApp composer', () => {
     await page.getByTestId('wa-template-general_notice').click()
     await page.getByTestId('wa-input-message').fill('PTM tomorrow')
     await expect(page.getByTestId('wa-blocker-no_credit')).toContainText('You have no WhatsApp credit')
+    await page.screenshot({ path: 'test-results/tour/s2-send-no-credit.png', fullPage: true })
     await expect(page.getByTestId('wa-send-btn')).toBeDisabled()
     await page.getByTestId('wa-blocker-recharge').click()
     await expect(page.getByTestId('wa-recharge-dialog')).toBeVisible()
@@ -147,6 +150,7 @@ test.describe('School Admin — WhatsApp composer', () => {
     await page.getByTestId('wa-tab-sent').click()
     await expect(page.getByTestId('wa-campaign-status-41')).toHaveText('Paused')
     await expect(page.getByTestId('wa-campaign-paused-41')).toContainText('your WhatsApp credit ran out. 2 messages will go out automatically after you recharge')
+    await page.screenshot({ path: 'test-results/tour/s3-sent-paused.png', fullPage: true })
     await page.getByTestId('wa-campaign-recharge-41').click()
     await expect(page.getByTestId('wa-recharge-dialog')).toBeVisible()
     // The school pays; Cashfree sends them back; the server credits and resumes the message.

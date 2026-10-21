@@ -127,8 +127,9 @@ function WhatsAppPage() {
           {tab === 'overview' && <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <Tile testId="pwa-tile-billed" label="Billed to schools" value={inr(data.totals.spent)} sub={`${data.totals.messages.toLocaleString('en-IN')} messages`} />
-            <Tile testId="pwa-tile-cost" label="Our Meta cost" value={inr(data.totals.ourCost)} sub="at the rates below" />
-            <Tile testId="pwa-tile-margin" label="Margin" value={inr(data.totals.margin)} sub={data.totals.spent > 0 ? `${Math.round((data.totals.margin / data.totals.spent) * 100)}% of billed` : undefined} />
+            <Tile testId="pwa-tile-cost" label="Our Meta cost" value={inr(data.totals.ourCost)} sub="at your prices in Settings" />
+            <Tile testId="pwa-tile-margin" label="WLYL earnings" value={inr(Math.round((data.totals.margin + data.recharges.fee) * 100) / 100)}
+              sub={`${inr(data.totals.margin)} on messages + ${inr(data.recharges.fee)} recharge fees · before Cashfree fees`} />
             <Tile testId="pwa-tile-credit" label="Credit held for schools" value={inr(data.totals.credit)} sub="prepaid, not yet used" />
             <Tile testId="pwa-tile-owed" label="Owed by schools" value={inr(data.totals.owed)} tone={data.totals.owed > 0 ? 'crit' : undefined}
               sub={`${data.totals.negativeSchools} out of credit · ${data.totals.lowSchools} running low`} />
@@ -265,7 +266,7 @@ function AddCreditForm({ schoolId, balance, onDone }: { schoolId: number; balanc
     } catch (x) { setErr(errMsg(x)) } finally { setBusy(false) }
   }
 
-  if (!open) return <button type="button" onClick={() => setOpen(true)} data-testid="pwa-credit-open" className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white">Add credit</button>
+  if (!open) return <button type="button" onClick={() => setOpen(true)} data-testid="pwa-credit-open" className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white" title="For payments made outside Cashfree (bank transfer, cheque, cash) or a correction. Online recharges are credited automatically.">Add credit manually</button>
   return (
     <form onSubmit={submit} className="w-72 space-y-2 rounded-lg border border-gray-200 bg-white p-3 text-left" data-testid="pwa-credit-form">
       <div className="flex gap-1" role="radiogroup" aria-label="Type of entry">
@@ -401,7 +402,7 @@ function RechargesPanel({ data, onChanged }: { data: WaPlatformResponse['recharg
         <p className="py-6 text-center text-sm" style={{ color: 'var(--wa-muted)' }} data-testid="pwa-recharges-empty">No online recharges this month.</p>
       ) : (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm" data-testid="pwa-recharges-table">
+          <table className="w-full min-w-[980px] text-left text-sm [&_td]:px-2 [&_th]:px-2" data-testid="pwa-recharges-table">
             <thead><tr className="text-xs" style={{ color: 'var(--wa-muted)' }}>
               <th className="py-2 font-medium">When</th><th className="py-2 font-medium">School</th><th className="py-2 font-medium">By</th>
               <th className="py-2 text-right font-medium">Recharge</th><th className="py-2 text-right font-medium">Fee</th><th className="py-2 text-right font-medium">Credit</th><th className="py-2 text-right font-medium">Paid</th>
@@ -416,7 +417,7 @@ function RechargesPanel({ data, onChanged }: { data: WaPlatformResponse['recharg
                 <td className="py-2 text-right tabular-nums">{inr(r.credit)}</td>
                 <td className="py-2 text-right tabular-nums">{inr(r.total)}</td>
                 <td className="py-2 pl-4" title={r.failureReason ?? undefined}>{RECHARGE_STATUS[r.status]}</td>
-                <td className="py-2 text-xs" style={{ color: 'var(--wa-ink-2)' }}>{r.paymentId ? `${r.paymentId}${r.method ? ` · ${r.method}` : ''}` : r.orderId}</td>
+                <td className="py-2 text-xs" style={{ color: 'var(--wa-ink-2)' }}>{r.paymentId ? `${r.paymentId}${r.method ? ` · ${r.method.replace('_', ' ')}` : ''}` : <span title={`Order ${r.orderId}`}>—</span>}</td>
                 <td className="py-2 text-xs" style={{ color: 'var(--wa-ink-2)' }} data-testid={`pwa-recharge-invoice-${r.orderId}`}>{r.invoiceNumber ?? (r.status === 'paid' ? 'Being issued' : '—')}</td>
                 <td className="py-2 text-right">{r.status === 'created' && (
                   <button type="button" onClick={() => check(r.orderId)} disabled={checking === r.orderId} data-testid={`pwa-recharge-check-${r.orderId}`}

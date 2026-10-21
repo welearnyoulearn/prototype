@@ -14,9 +14,9 @@ export const CATEGORY_LABEL: Record<WaCategory, string> = {
   utility: 'Utility', authentication: 'Authentication', marketing: 'Marketing',
 }
 export const CATEGORY_HELP: Record<WaCategory, string> = {
-  utility: 'Login details, account changes',
-  authentication: 'Password-reset codes',
-  marketing: 'Announcements and campaigns',
+  utility: 'Login details, reset links, account changes, most school messages',
+  authentication: 'Parent password-reset codes',
+  marketing: 'Event invitations and other messages Meta files as Marketing',
 }
 const CATEGORY_VAR: Record<WaCategory, string> = {
   utility: 'var(--wa-series-1)', authentication: 'var(--wa-series-2)', marketing: 'var(--wa-series-3)',

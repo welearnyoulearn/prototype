@@ -82,16 +82,18 @@ test.describe('Platform Admin — WhatsApp credits', () => {
     await page.goto('/platform-admin/whatsapp')
     await expect(page.getByTestId('pwa-tile-billed')).toContainText('₹68.00')
     await expect(page.getByTestId('pwa-tile-cost')).toContainText('₹44.20')
-    await expect(page.getByTestId('pwa-tile-margin')).toContainText('₹23.80')
+    await expect(page.getByTestId('pwa-tile-margin')).toContainText('₹73.80')
+    await expect(page.getByTestId('pwa-tile-margin')).toContainText('₹23.80 on messages + ₹50.00 recharge fees')
     await expect(page.getByTestId('pwa-tile-owed')).toContainText('1 out of credit · 1 running low')
     await expect(page.getByTestId('pwa-categories-marketing')).toContainText('Marketing')
+    await page.screenshot({ path: 'test-results/tour/p1-overview.png', fullPage: true })
     await page.getByTestId('pwa-tab-schools').click()
     // Out-of-credit school first, then running low, then healthy.
     const ids = await page.locator('[data-testid^="pwa-school-"]').evaluateAll(els => els.map(e => e.getAttribute('data-testid')))
     expect(ids.filter(i => /^pwa-school-\d+$/.test(i ?? ''))).toEqual(['pwa-school-2', 'pwa-school-3', 'pwa-school-1'])
     await expect(page.getByTestId('pwa-state-2')).toContainText('Credit used up')
     await expect(page.getByTestId('pwa-state-3')).toContainText('Running low')
-    await page.screenshot({ path: 'test-results/pwa-overview.png', fullPage: true })
+    await page.screenshot({ path: 'test-results/tour/p2-schools.png', fullPage: true })
   })
 
   test('filter and search narrow the school list', async ({ page }) => {
@@ -129,7 +131,7 @@ test.describe('Platform Admin — WhatsApp credits', () => {
     await page.getByTestId('pwa-credit-reference').fill('UTR12345')
     await expect(page.getByTestId('pwa-credit-preview')).toContainText('₹195.80')
     await expect(page.getByTestId('pwa-credit-preview')).toContainText('cleared first')
-    await page.screenshot({ path: 'test-results/pwa-drawer.png', fullPage: true })
+    await page.screenshot({ path: 'test-results/tour/p3-school-drawer.png', fullPage: true })
     await page.getByTestId('pwa-credit-submit').click()
     await expect.poll(() => calls.find(c => c.method === 'POST')?.body).toEqual({ type: 'topup', amount: 200, reference: 'UTR12345' })
     await expect(page.getByTestId('pwa-credit-form')).toHaveCount(0)
@@ -137,12 +139,18 @@ test.describe('Platform Admin — WhatsApp credits', () => {
 
   test('tabs explain themselves; templates and settings are their own tabs', async ({ page }) => {
     await mock(page)
-    await page.route('**/api/platform/whatsapp/templates', r => r.fulfill({ json: { templates: [], footer: 'Reply STOP to stop these messages', metaConnected: false } }))
+    await page.route('**/api/platform/whatsapp/templates', r => r.fulfill({ json: { footer: 'Reply STOP to stop these messages', metaConnected: false, templates: [
+      { key: 'general_notice', metaName: 'wlyl_general_notice', title: 'General notice', description: '', header: 'none', category: 'utility', status: 'approved', rejectedReason: null, body: 'Notice from {{1}}:\n\n{{2}}', price: 0.2 },
+      { key: 'notice_with_image', metaName: 'wlyl_notice_image', title: 'Notice with picture', description: '', header: 'image', category: 'utility', status: 'pending', rejectedReason: null, body: 'Notice from {{1}}:\n\n{{2}}', price: 0.2 },
+      { key: 'event', metaName: 'wlyl_event', title: 'Event / celebration', description: '', header: 'none', category: 'marketing', status: 'rejected', rejectedReason: 'INVALID_FORMAT', body: 'Dear {{1}}, {{2}} warmly invites you to {{3}} on {{4}}. {{5}}', price: 1.2 },
+      { key: 'holiday', metaName: 'wlyl_holiday', title: 'Holiday', description: '', header: 'none', category: 'utility', status: 'not_submitted', rejectedReason: null, body: 'Dear {{1}}, {{2}} will remain closed on {{3}}…', price: 0.2 },
+    ] } }))
     await page.goto('/platform-admin/whatsapp')
     await expect(page.getByTestId('pwa-tab-help')).toContainText('This month across all schools')
     await page.getByTestId('pwa-tab-templates').click()
     await expect(page.getByTestId('pwa-tab-help')).toContainText('Meta also decides its type')
     await expect(page.getByTestId('pwa-templates-not-connected')).toBeVisible()
+    await page.screenshot({ path: 'test-results/tour/p6-templates.png', fullPage: true })
     await page.getByTestId('pwa-tab-settings').click()
     await expect(page.getByTestId('pwa-rate-used-marketing')).toContainText('Marketing')
     await expect(page.getByTestId('pwa-month')).toHaveCount(0)
@@ -176,6 +184,7 @@ test.describe('Platform Admin — WhatsApp credits', () => {
     await page.goto('/platform-admin/whatsapp')
     await page.getByTestId('pwa-tab-settings').click()
     await expect(page.getByTestId('pwa-rate-used-authentication')).toContainText('password-reset codes')
+    await page.screenshot({ path: 'test-results/tour/p5-settings.png', fullPage: true })
     await page.getByTestId('pwa-rate-price-marketing').fill('1.5')
     await page.getByTestId('pwa-grant-standard').fill('250')
     await expect(page.getByTestId('pwa-recharge-fee-example')).toContainText('₹95.00 of credit; ₹5.00 is WLYL')
@@ -193,6 +202,8 @@ test.describe('Platform Admin — WhatsApp credits', () => {
     const calls = await mock(page)
     await page.goto('/platform-admin/whatsapp')
     await page.getByTestId('pwa-tab-recharges').click()
+    await expect(page.getByTestId('pwa-recharges-totals')).toBeVisible()
+    await page.screenshot({ path: 'test-results/tour/p4-recharges.png', fullPage: true })
     await expect(page.getByTestId('pwa-recharges-totals')).toContainText('1 paid · collected ₹1,180.00 (₹1,000.00 recharged + ₹180.00 GST) · WLYL fee ₹50.00 · credit given ₹950.00 · 1 waiting')
     await expect(page.getByTestId('pwa-recharge-wa_1_mabc11_d4e5f6')).toContainText('98765 · upi')
     await page.getByTestId('pwa-recharge-check-wa_2_mabc12_a1b2c3').click()

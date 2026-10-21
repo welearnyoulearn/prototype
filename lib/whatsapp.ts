@@ -180,6 +180,26 @@ export async function sendWhatsappMessage(params: WhatsappSendParams): Promise<v
   }
 }
 
+// A plain-text reply to someone who has just written to our number (allowed without a template inside
+// WhatsApp's 24-hour window). Platform cost, not charged to any school. Returns whether Meta accepted it.
+export async function sendWhatsappText(to: string, body: string): Promise<boolean> {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID
+  if (!token || !phoneNumberId) return false
+  try {
+    const res = await fetch(`https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION || 'v21.0'}/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body } }),
+      signal: AbortSignal.timeout(10_000),
+    })
+    return res.ok
+  } catch (err) {
+    console.error('[whatsapp] text reply failed', err instanceof Error ? err.message : err)
+    return false
+  }
+}
+
 // ─── Composer messages (campaigns) ───────────────────────────────────────────
 //
 // One message from the template library to one recipient. Unlike sendWhatsappMessage this returns the

@@ -17,7 +17,7 @@ import { schoolHasFeature } from './auth'
 import { computeRecipients } from './announcementAudience'
 import { normaliseAudience, normaliseClasses, type TargetClass } from './announcements'
 import { getRates, isWhatsappInPlan, ensureMonthlyGrant } from './whatsappWallet'
-import { normalisePhone, sendTemplateMessage } from './whatsapp'
+import { normalisePhone, sendTemplateMessage, sendWhatsappText } from './whatsapp'
 import {
   TEMPLATE_LIBRARY, TEMPLATE_BY_KEY, fillTemplate, missingInputs,
   type TemplateCategory, type TemplateDef, type TemplateHeader, type TemplateStatus,
@@ -422,17 +422,32 @@ export async function campaignRecipients(schoolId: number, campaignId: number): 
 const STOP_WORDS = new Set(['STOP', 'UNSUBSCRIBE', 'STOP ALL', 'OPT OUT', 'OPTOUT'])
 const START_WORDS = new Set(['START', 'SUBSCRIBE', 'UNSTOP'])
 
-export async function handleIncomingText(fromRaw: string, text: string): Promise<'opted_out' | 'opted_in' | null> {
+export const REPLY_TEXT = {
+  stop: 'You will no longer receive school notices from WLYL on WhatsApp. Login and password messages may still be sent. Reply START to receive notices again.',
+  start: 'You will receive school notices from WLYL on WhatsApp again. Reply STOP to stop them.',
+  other: 'This WhatsApp number only sends messages from your school and cannot read replies. Please contact your school directly. Reply STOP to stop school notices.',
+}
+
+// Someone wrote to our number. STOP / START change their opt-out and get a confirmation; anything else gets
+// a short "we can't read replies, contact your school" note — at most once per number per 24 hours.
+export async function handleIncomingText(fromRaw: string, text: string): Promise<'opted_out' | 'opted_in' | 'auto_replied' | null> {
   const phone = normalisePhone(fromRaw)
   if (!phone) return null
   const word = text.trim().toUpperCase().replace(/[.!]+$/, '')
   if (STOP_WORDS.has(word)) {
     await pool.query(`INSERT INTO whatsapp_optouts (phone, source) VALUES ($1, 'reply') ON CONFLICT (phone) DO NOTHING`, [phone])
+    await sendWhatsappText(phone, REPLY_TEXT.stop)
     return 'opted_out'
   }
   if (START_WORDS.has(word)) {
     await pool.query(`DELETE FROM whatsapp_optouts WHERE phone = $1`, [phone])
+    await sendWhatsappText(phone, REPLY_TEXT.start)
     return 'opted_in'
   }
-  return null
+  const { rowCount } = await pool.query(
+    `INSERT INTO whatsapp_autoreplies (phone, last_at) VALUES ($1, NOW())
+     ON CONFLICT (phone) DO UPDATE SET last_at = NOW() WHERE whatsapp_autoreplies.last_at < NOW() - INTERVAL '24 hours'`, [phone])
+  if (!rowCount) return null
+  await sendWhatsappText(phone, REPLY_TEXT.other)
+  return 'auto_replied'
 }
