@@ -108,7 +108,7 @@ export default function WhatsAppRecharge({ balance, feePercent, defaultPhone, op
               className="w-full rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">
               {busy ? 'Opening payment…' : valid ? `Pay ${inr(total)}` : 'Pay'}
             </button>
-            <p className="text-center text-xs text-gray-500" data-testid="wa-recharge-terms">Paid credit never expires and is refundable only if your school&apos;s account is closed. Monthly plan credit is used first and expires at the end of each month.</p>
+            <p className="text-center text-xs text-gray-500" data-testid="wa-recharge-terms">Paid credit never expires and is refundable only if your school&apos;s account is closed. Monthly plan credit is used first and expires at the end of each month. <a href="/refund-policy" target="_blank" rel="noopener" className="underline" data-testid="wa-recharge-policy-link">Refund policy</a></p>
             <p className="text-center text-xs text-gray-500">Payments are processed securely by Cashfree. WLYL never sees your card or bank details.</p>
           </div>
         </DialogContent>
