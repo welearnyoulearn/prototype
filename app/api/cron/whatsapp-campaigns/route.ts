@@ -1,12 +1,13 @@
 // GET/POST /api/cron/whatsapp-campaigns
 // Safety net for the WhatsApp composer: sends any campaign messages still pending (normally they go out
 // right after the school presses Send, and while the page is open), resumes campaigns paused for credit
-// once their school has credit again, and settles online recharges whose webhook never arrived.
+// once their school has credit again, settles online recharges whose webhook never arrived, and issues any
+// recharge invoice that failed to be created.
 // Protected: requires Authorization: Bearer <CRON_SECRET> header.
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { drainCampaigns, resumePausedCampaigns } from '@/lib/whatsappCampaigns'
-import { settlePendingForSchool } from '@/lib/whatsappRecharge'
+import { issueMissingRechargeInvoices, settlePendingForSchool } from '@/lib/whatsappRecharge'
 
 export const maxDuration = 60
 
@@ -29,6 +30,7 @@ async function run(req: NextRequest) {
     await settlePendingForSchool(s.school_id).catch(err => console.error('[cron/whatsapp-campaigns] settle', s.school_id, err))
     await resumePausedCampaigns(s.school_id).catch(err => console.error('[cron/whatsapp-campaigns] resume', s.school_id, err))
   }
-  const sent = await drainCampaigns({ maxMs: 50_000 })
-  return NextResponse.json({ ok: true, schools: schools.length, sent })
+  const invoices = await issueMissingRechargeInvoices()
+  const sent = await drainCampaigns({ maxMs: 45_000 })
+  return NextResponse.json({ ok: true, schools: schools.length, sent, invoices })
 }

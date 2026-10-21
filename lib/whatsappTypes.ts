@@ -110,6 +110,7 @@ export type WaRechargeRow = {
   total: number
   status: 'created' | 'paid' | 'failed' | 'expired'
   paymentId: string | null
+  invoiceNumber: string | null
   method: string | null
   failureReason: string | null
   createdBy: string | null

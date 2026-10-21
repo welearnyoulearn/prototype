@@ -120,9 +120,10 @@ export async function getPlatformOverview(monthParam?: string): Promise<WaPlatfo
     pool.query<WaRechargeRow>(
       `SELECT r.order_id AS "orderId", r.school_id AS "schoolId", s.name AS "schoolName", r.credit_amount::float8 AS credit,
               COALESCE(r.recharge_amount, r.credit_amount)::float8 AS amount, r.fee_amount::float8 AS fee,
-              r.total_amount::float8 AS total, r.status, r.cf_payment_id AS "paymentId", r.payment_method AS method,
+              r.total_amount::float8 AS total, r.status, r.cf_payment_id AS "paymentId", r.payment_method AS method, inv.invoice_number AS "invoiceNumber",
               r.failure_reason AS "failureReason", r.created_by_name AS "createdBy", r.created_at AS "createdAt", r.paid_at AS "paidAt"
          FROM whatsapp_recharges r JOIN schools s ON s.id = r.school_id
+         LEFT JOIN saas_invoices inv ON inv.id = r.invoice_id
         WHERE r.created_at >= $1::date AND r.created_at < $2::date
         ORDER BY r.created_at DESC LIMIT 50`, range),
   ])

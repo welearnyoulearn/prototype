@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool from '@/lib/db'
 import { getSession } from '@/lib/auth'
-import { RECHARGE_MAX, RECHARGE_MIN, RechargeError, settleRecharge, startRecharge } from '@/lib/whatsappRecharge'
+import { RECHARGE_MAX, RECHARGE_MIN, RechargeError, rechargeInvoiceNumber, settleRecharge, startRecharge } from '@/lib/whatsappRecharge'
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/phone'
 
 const startSchema = z.object({
@@ -56,7 +56,8 @@ export async function GET(req: NextRequest) {
     if (!own) return NextResponse.json({ error: 'Recharge not found' }, { status: 404 })
     const result = await settleRecharge(orderId.data)
     if (!result) return NextResponse.json({ error: 'Recharge not found' }, { status: 404 })
-    return NextResponse.json({ orderId: result.orderId, status: result.status, credit: result.credit, total: result.total })
+    const invoiceNumber = result.status === 'paid' ? await rechargeInvoiceNumber(result.orderId) : null
+    return NextResponse.json({ orderId: result.orderId, status: result.status, credit: result.credit, total: result.total, invoiceNumber })
   } catch (err) {
     console.error('[API] whatsapp/recharge GET', err)
     return NextResponse.json({ error: 'Could not check the payment yet. It will be credited automatically once confirmed.' }, { status: 502 })

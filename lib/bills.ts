@@ -1,4 +1,4 @@
-// Usage and plan bills, payments, adjustments and reminders (#358).
+// Usage, plan and WhatsApp-recharge bills, payments, adjustments and reminders (#358).
 // Bills are created automatically (runMonthlyBills from the cron, createPlanBill from plan terms);
 // a closed bill never changes: corrections are billing_adjustments that land on the next usage bill.
 import type { PoolClient } from 'pg'
@@ -41,7 +41,7 @@ export function gstFor(subtotal: number): number {
 // ── Reading ─────────────────────────────────────────────────────────────────
 
 type InvoiceRow = {
-  id: number; invoice_number: string; school_id: number; school_name: string; kind: 'usage' | 'plan'; notes: string | null
+  id: number; invoice_number: string; school_id: number; school_name: string; kind: 'usage' | 'plan' | 'recharge'; notes: string | null
   bill_month: string | null; invoice_date: string; due_date: string; subtotal: number; gst: number; total: number; paid: number
 }
 
@@ -52,7 +52,7 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
             to_char(i.due_date, 'YYYY-MM-DD') AS due_date, i.subtotal::float8 AS subtotal, i.gst_amount::float8 AS gst,
             i.total_amount::float8 AS total, i.paid_amount::float8 AS paid
      FROM saas_invoices i JOIN schools s ON s.id = i.school_id
-     WHERE i.kind IN ('usage', 'plan') AND (${where})
+     WHERE i.kind IN ('usage', 'plan', 'recharge') AND (${where})
      ORDER BY i.invoice_date DESC, s.name, i.id`,
     params,
   )
@@ -126,10 +126,11 @@ async function emailBill(bill: Bill, reminder = false): Promise<number> {
     ? [process.env.BILLING_LEGAL_NAME, process.env.BILLING_ADDRESS, `GSTIN ${gstin}`, process.env.BILLING_SAC && `SAC ${process.env.BILLING_SAC}`]
         .filter(Boolean).map(s => escapeHtml(String(s))).join('<br>')
     : 'GST details pending'
+  const receipt = bill.kind === 'recharge'
   const subject = reminder
     ? `Reminder: ${bill.title} bill ${bill.number} is overdue`
-    : `${bill.schoolName}: ${bill.title} bill ${bill.number}`
-  const html = `<p>${reminder ? `This bill was due on ${dateLabel(bill.dueDate)} and ${inr(left)} is still unpaid.` : `Your bill for <strong>${escapeHtml(bill.title)}</strong> is ready.`}</p>
+    : receipt ? `${bill.schoolName}: payment received — invoice ${bill.number}` : `${bill.schoolName}: ${bill.title} bill ${bill.number}`
+  const html = `<p>${reminder ? `This bill was due on ${dateLabel(bill.dueDate)} and ${inr(left)} is still unpaid.` : receipt ? `Thank you — we received your payment. This is the tax invoice for <strong>${escapeHtml(bill.title)}</strong>.` : `Your bill for <strong>${escapeHtml(bill.title)}</strong> is ready.`}</p>
 <p>Bill ${escapeHtml(bill.number ?? '')} · dated ${dateLabel(bill.billDate)} · due ${dateLabel(bill.dueDate)}</p>
 <table style="border-collapse:collapse;font-size:14px">
 ${bill.lines.map(l => row(escapeHtml(l.description), inr(l.amount))).join('\n')}
@@ -160,7 +161,7 @@ async function sendAndStamp(billId: number): Promise<void> {
 type NewLine = { type: BillLine['type']; meterKey: string | null; description: string; quantity: number; unitRate: number; amount: number; used?: number; included?: number }
 
 async function insertInvoice(c: PoolClient, inv: {
-  id: number; schoolId: number; kind: 'usage' | 'plan'; number: string; billMonth: string | null; planTermId: number | null
+  id: number; schoolId: number; kind: 'usage' | 'plan' | 'recharge'; number: string; billMonth: string | null; planTermId: number | null
   notes: string | null; billDate: string; lines: NewLine[]; createdBy: string
 }): Promise<boolean> {
   const subtotal = inv.lines.reduce((s, l) => s + paise(l.amount), 0) / 100
@@ -311,6 +312,39 @@ export async function createPlanBill(input: { schoolId: number; termId: number; 
   })
   await sendAndStamp(id).catch(err => console.error('[bills] send failed', id, err))
   return id
+}
+
+// A paid online WhatsApp recharge: a tax invoice for the recharge amount (+18% GST), created already paid
+// (Cashfree collected it), emailed, and listed with the school's other bills. The credit and the 5% fee are
+// stated on it. Called once per paid recharge; the recharge row keeps the bill id so it is never made twice.
+export async function createRechargeBill(input: {
+  schoolId: number; orderId: string; amount: number; credit: number; fee: number; feePercent: number
+  paymentRef: string | null; paidOn: string; createdBy: string
+}): Promise<{ id: number; number: string }> {
+  const out = await inTransaction(async c => {
+    const id = await nextInvoiceId(c)
+    const number = `WLYL-R-${input.paidOn.slice(0, 7).replace('-', '')}-${input.schoolId}-${id}`
+    const title = `WhatsApp credit recharge ${inr(input.amount)}`
+    await insertInvoice(c, {
+      id, schoolId: input.schoolId, kind: 'recharge', number, billMonth: null, planTermId: null, notes: title,
+      billDate: input.paidOn, createdBy: input.createdBy,
+      lines: [{
+        type: 'recharge', meterKey: null, quantity: 1, unitRate: input.amount, amount: input.amount,
+        description: input.fee > 0
+          ? `WhatsApp credit recharge (${inr(input.credit)} credit added after ${input.feePercent}% platform fee ${inr(input.fee)})`
+          : `WhatsApp credit recharge (${inr(input.credit)} credit added)`,
+      }],
+    })
+    const { rows: [inv] } = await c.query<{ total: number }>(`SELECT total_amount::float8 AS total FROM saas_invoices WHERE id = $1`, [id])
+    await c.query(
+      `INSERT INTO saas_payments (school_id, invoice_id, amount, payment_mode, transaction_ref, payment_date, recorded_by, notes)
+       VALUES ($1, $2, $3, 'cashfree', $4, $5::date, 'Cashfree (automatic)', $6)`,
+      [input.schoolId, id, inv.total, input.paymentRef, input.paidOn, `Order ${input.orderId}`])
+    await c.query(`UPDATE saas_invoices SET paid_amount = total_amount, paid_at = NOW(), status = 'paid', updated_at = NOW() WHERE id = $1`, [id])
+    return { id, number }
+  })
+  await sendAndStamp(out.id).catch(err => console.error('[bills] recharge bill email failed', out.id, err))
+  return out
 }
 
 // ── Reminders, payments, adjustments ────────────────────────────────────────

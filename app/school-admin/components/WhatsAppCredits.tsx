@@ -14,7 +14,7 @@ import WhatsAppCampaigns from './WhatsAppCampaigns'
 // School Admin → WhatsApp: the school's prepaid WhatsApp credit — balance, what it was spent on, delivery —
 // and online recharge through Cashfree.
 
-type Outcome = { status: 'paid' | 'created' | 'failed' | 'expired' | 'error'; credit?: number; message?: string }
+type Outcome = { status: 'paid' | 'created' | 'failed' | 'expired' | 'error'; credit?: number; message?: string; invoiceNumber?: string | null }
 
 type Tab = 'send' | 'sent' | 'credit'
 const TABS: { key: Tab; label: string }[] = [{ key: 'send', label: 'Send message' }, { key: 'sent', label: 'Sent messages' }, { key: 'credit', label: 'Credit & usage' }]
@@ -44,8 +44,8 @@ export default function WhatsAppCredits({ schoolId }: { schoolId: number }) {
     if (!orderId) return
     params.delete('recharge_order')
     window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`)
-    fetchJSON<{ status: Outcome['status']; credit: number }>(`/api/whatsapp/recharge?order_id=${encodeURIComponent(orderId)}`)
-      .then(r => { setOutcome({ status: r.status, credit: r.credit }); load() })
+    fetchJSON<{ status: Outcome['status']; credit: number; invoiceNumber: string | null }>(`/api/whatsapp/recharge?order_id=${encodeURIComponent(orderId)}`)
+      .then(r => { setOutcome({ status: r.status, credit: r.credit, invoiceNumber: r.invoiceNumber }); load() })
       .catch(e => setOutcome({ status: 'error', message: e instanceof Error ? e.message : 'Could not check the payment.' }))
   }, [load])
 
@@ -95,7 +95,7 @@ export default function WhatsAppCredits({ schoolId }: { schoolId: number }) {
 
 function RechargeOutcome({ outcome, onClose }: { outcome: Outcome; onClose: () => void }) {
   const view = outcome.status === 'paid'
-    ? { icon: CircleCheck, cls: 'border-green-200 bg-green-50 text-green-800', text: `Payment received. ${inr(outcome.credit ?? 0)} has been added to your WhatsApp credit.` }
+    ? { icon: CircleCheck, cls: 'border-green-200 bg-green-50 text-green-800', text: `Payment received. ${inr(outcome.credit ?? 0)} has been added to your WhatsApp credit.${outcome.invoiceNumber ? ` Invoice ${outcome.invoiceNumber} has been emailed to you and is in Settings → Plan & billing → Bills.` : ''}` }
     : outcome.status === 'created'
       ? { icon: Clock, cls: 'border-amber-200 bg-amber-50 text-amber-800', text: 'We are waiting for the bank to confirm your payment. Credit is added automatically once it does — no need to pay again.' }
       : outcome.status === 'error'

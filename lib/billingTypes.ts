@@ -88,7 +88,7 @@ export type MyUsageResponse = {
 export type BillStatus = 'due' | 'overdue' | 'part_paid' | 'paid' | 'no_charge'
 export type BillLine = {
   id: number
-  type: 'usage' | 'plan_fee' | 'adjustment'
+  type: 'usage' | 'plan_fee' | 'adjustment' | 'recharge'
   meterKey: string | null
   description: string      // 'WhatsApp messages: 1,240 used, 1,000 included'
   quantity: number
@@ -101,7 +101,7 @@ export type Bill = {
   number: string | null    // null for a ₹0 "no charge" bill
   schoolId: number
   schoolName: string
-  kind: 'usage' | 'plan'
+  kind: 'usage' | 'plan' | 'recharge'   // recharge = a paid WhatsApp credit recharge (tax invoice, already paid)
   title: string            // 'September 2026 usage' / 'Plan · Standard 2026–27'
   billMonth: string | null // 'YYYY-MM' for usage bills
   billDate: string         // 'YYYY-MM-DD'

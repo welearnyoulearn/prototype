@@ -7,6 +7,7 @@ import pool from './db'
 import { cashfreeMode, createOrder, getOrder, getSuccessfulPayment, isCashfreeConfigured, type CashfreeMode } from './cashfree'
 import { addCredit } from './whatsappWallet'
 import { resumePausedCampaigns } from './whatsappCampaigns'
+import { createRechargeBill, todayIST } from './bills'
 
 export const GST_RATE = 0.18
 export const RECHARGE_MIN = 100
@@ -91,6 +92,12 @@ export async function startRecharge(input: {
 
 export type SettleResult = { orderId: string; schoolId: number; status: RechargeStatus; credit: number; total: number }
 
+export async function rechargeInvoiceNumber(orderId: string): Promise<string | null> {
+  const { rows: [r] } = await pool.query<{ invoice_number: string }>(
+    `SELECT i.invoice_number FROM whatsapp_recharges r JOIN saas_invoices i ON i.id = r.invoice_id WHERE r.order_id = $1`, [orderId])
+  return r?.invoice_number ?? null
+}
+
 // Asks Cashfree for the order's real state and, if paid, credits the wallet. Safe to call any number
 // of times from anywhere (return page, webhook, wallet load): the credit is keyed by the order id.
 export async function settleRecharge(orderId: string): Promise<SettleResult | null> {
@@ -121,10 +128,12 @@ export async function settleRecharge(orderId: string): Promise<SettleResult | nu
         : `Online recharge · paid ₹${base.total.toFixed(2)} incl. GST`,
       idempotencyKey: `recharge:${orderId}`, createdBy: row.created_by_name ?? 'school',
     })
-    await pool.query(
+    // Only the caller that flips the order to paid makes the invoice, so it is never made twice.
+    const { rowCount: flipped } = await pool.query(
       `UPDATE whatsapp_recharges SET status = 'paid', paid_at = NOW(), cf_payment_id = $2, payment_method = $3, updated_at = NOW()
         WHERE order_id = $1 AND status = 'created'`,
       [orderId, payment?.cfPaymentId ?? null, payment?.method ?? null])
+    if (flipped) await issueRechargeInvoice(orderId).catch(err => console.error('[whatsapp-recharge] invoice failed (the daily job retries)', orderId, err))
     // Messages that paused for lack of credit can go out now.
     await resumePausedCampaigns(row.school_id).catch(err => console.error('[whatsapp-recharge] resume failed', err))
     return { ...base, status: 'paid' }
@@ -155,4 +164,41 @@ export async function suggestedPayerPhone(schoolId: number): Promise<string | nu
   if (last?.payer_phone) return last.payer_phone
   const { rows: [s] } = await pool.query<{ phone: string | null }>(`SELECT phone FROM schools WHERE id = $1`, [schoolId])
   return tenDigits(s?.phone)
+}
+
+// The tax invoice for a paid recharge (lib/bills.ts). Safe to call again: it does nothing once the recharge
+// has its invoice, so the daily job can retry any that failed.
+export async function issueRechargeInvoice(orderId: string): Promise<string | null> {
+  const { rows: [r] } = await pool.query<{
+    school_id: number; recharge_amount: string | null; credit_amount: string; fee_amount: string; fee_percent: string
+    cf_payment_id: string | null; paid_on: string | null; invoice_id: number | null; created_by_name: string | null
+  }>(
+    `SELECT school_id, recharge_amount, credit_amount, fee_amount, fee_percent, cf_payment_id,
+            to_char((paid_at AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD') AS paid_on, invoice_id, created_by_name
+       FROM whatsapp_recharges WHERE order_id = $1 AND status = 'paid'`, [orderId])
+  if (!r || r.invoice_id) return null
+  // Claim the recharge first so two runs can't both invoice it.
+  const { rowCount } = await pool.query(`UPDATE whatsapp_recharges SET invoice_id = -1 WHERE order_id = $1 AND invoice_id IS NULL`, [orderId])
+  if (!rowCount) return null
+  try {
+    const bill = await createRechargeBill({
+      schoolId: r.school_id, orderId, amount: Number(r.recharge_amount ?? r.credit_amount), credit: Number(r.credit_amount),
+      fee: Number(r.fee_amount), feePercent: Number(r.fee_percent), paymentRef: r.cf_payment_id,
+      paidOn: r.paid_on ?? todayIST(), createdBy: r.created_by_name ?? 'school',
+    })
+    await pool.query(`UPDATE whatsapp_recharges SET invoice_id = $2, updated_at = NOW() WHERE order_id = $1`, [orderId, bill.id])
+    return bill.number
+  } catch (err) {
+    await pool.query(`UPDATE whatsapp_recharges SET invoice_id = NULL WHERE order_id = $1 AND invoice_id = -1`, [orderId])
+    throw err
+  }
+}
+
+// Paid recharges still without an invoice (an earlier attempt failed) — for the daily job.
+export async function issueMissingRechargeInvoices(): Promise<number> {
+  const { rows } = await pool.query<{ order_id: string }>(
+    `SELECT order_id FROM whatsapp_recharges WHERE status = 'paid' AND invoice_id IS NULL ORDER BY id LIMIT 50`)
+  let n = 0
+  for (const r of rows) if (await issueRechargeInvoice(r.order_id).catch(err => { console.error('[whatsapp-recharge] invoice retry failed', r.order_id, err); return null })) n++
+  return n
 }

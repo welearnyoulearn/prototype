@@ -405,7 +405,7 @@ function RechargesPanel({ data, onChanged }: { data: WaPlatformResponse['recharg
             <thead><tr className="text-xs" style={{ color: 'var(--wa-muted)' }}>
               <th className="py-2 font-medium">When</th><th className="py-2 font-medium">School</th><th className="py-2 font-medium">By</th>
               <th className="py-2 text-right font-medium">Recharge</th><th className="py-2 text-right font-medium">Fee</th><th className="py-2 text-right font-medium">Credit</th><th className="py-2 text-right font-medium">Paid</th>
-              <th className="py-2 pl-4 font-medium">Status</th><th className="py-2 font-medium">Payment</th><th className="py-2" /></tr></thead>
+              <th className="py-2 pl-4 font-medium">Status</th><th className="py-2 font-medium">Payment</th><th className="py-2 font-medium">Invoice</th><th className="py-2" /></tr></thead>
             <tbody>{data.recent.map(r => (
               <tr key={r.orderId} style={{ borderTop: '1px solid var(--wa-grid)', color: 'var(--wa-ink)' }} data-testid={`pwa-recharge-${r.orderId}`}>
                 <td className="py-2 whitespace-nowrap">{dateTimeIN(r.createdAt)}</td>
@@ -417,6 +417,7 @@ function RechargesPanel({ data, onChanged }: { data: WaPlatformResponse['recharg
                 <td className="py-2 text-right tabular-nums">{inr(r.total)}</td>
                 <td className="py-2 pl-4" title={r.failureReason ?? undefined}>{RECHARGE_STATUS[r.status]}</td>
                 <td className="py-2 text-xs" style={{ color: 'var(--wa-ink-2)' }}>{r.paymentId ? `${r.paymentId}${r.method ? ` · ${r.method}` : ''}` : r.orderId}</td>
+                <td className="py-2 text-xs" style={{ color: 'var(--wa-ink-2)' }} data-testid={`pwa-recharge-invoice-${r.orderId}`}>{r.invoiceNumber ?? (r.status === 'paid' ? 'Being issued' : '—')}</td>
                 <td className="py-2 text-right">{r.status === 'created' && (
                   <button type="button" onClick={() => check(r.orderId)} disabled={checking === r.orderId} data-testid={`pwa-recharge-check-${r.orderId}`}
                     className="rounded-md border border-gray-300 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">{checking === r.orderId ? 'Checking…' : 'Check now'}</button>
