@@ -85,6 +85,7 @@ test.describe('Platform Admin — WhatsApp credits', () => {
     await expect(page.getByTestId('pwa-tile-margin')).toContainText('₹23.80')
     await expect(page.getByTestId('pwa-tile-owed')).toContainText('1 out of credit · 1 running low')
     await expect(page.getByTestId('pwa-categories-marketing')).toContainText('Marketing')
+    await page.getByTestId('pwa-tab-schools').click()
     // Out-of-credit school first, then running low, then healthy.
     const ids = await page.locator('[data-testid^="pwa-school-"]').evaluateAll(els => els.map(e => e.getAttribute('data-testid')))
     expect(ids.filter(i => /^pwa-school-\d+$/.test(i ?? ''))).toEqual(['pwa-school-2', 'pwa-school-3', 'pwa-school-1'])
@@ -95,7 +96,7 @@ test.describe('Platform Admin — WhatsApp credits', () => {
 
   test('filter and search narrow the school list', async ({ page }) => {
     await mock(page)
-    await page.goto('/platform-admin/whatsapp')
+    await page.goto('/platform-admin/whatsapp?tab=schools')
     await page.getByTestId('pwa-filter').selectOption('negative')
     await expect(page.getByTestId('pwa-school-2')).toBeVisible()
     await expect(page.getByTestId('pwa-school-1')).toHaveCount(0)
@@ -118,7 +119,7 @@ test.describe('Platform Admin — WhatsApp credits', () => {
 
   test('school drawer shows the negative balance and recharge preview, and posts the credit', async ({ page }) => {
     const calls = await mock(page)
-    await page.goto('/platform-admin/whatsapp')
+    await page.goto('/platform-admin/whatsapp?tab=schools')
     await page.getByTestId('pwa-open-2').click()
     await expect(page.getByTestId('pwa-school-view-balance')).toHaveText('−₹4.20')
     await expect(page.getByTestId('pwa-school-view-negative-note')).toContainText('owed')
@@ -134,9 +135,33 @@ test.describe('Platform Admin — WhatsApp credits', () => {
     await expect(page.getByTestId('pwa-credit-form')).toHaveCount(0)
   })
 
+  test('tabs explain themselves; templates and settings are their own tabs', async ({ page }) => {
+    await mock(page)
+    await page.route('**/api/platform/whatsapp/templates', r => r.fulfill({ json: { templates: [], footer: 'Reply STOP to stop these messages', metaConnected: false } }))
+    await page.goto('/platform-admin/whatsapp')
+    await expect(page.getByTestId('pwa-tab-help')).toContainText('This month across all schools')
+    await page.getByTestId('pwa-tab-templates').click()
+    await expect(page.getByTestId('pwa-tab-help')).toContainText('Meta also decides its type')
+    await expect(page.getByTestId('pwa-templates-not-connected')).toBeVisible()
+    await page.getByTestId('pwa-tab-settings').click()
+    await expect(page.getByTestId('pwa-rate-used-marketing')).toContainText('Marketing')
+    await expect(page.getByTestId('pwa-month')).toHaveCount(0)
+  })
+
+  test('WhatsApp can be turned off for one school', async ({ page }) => {
+    await mock(page)
+    let override: unknown = null
+    await page.route('**/api/platform/schools/2/feature-overrides', r => { override = JSON.parse(r.request().postData() ?? 'null'); return r.fulfill({ json: { ok: true } }) })
+    page.on('dialog', d => d.accept())
+    await page.goto('/platform-admin/whatsapp?tab=schools')
+    await page.getByTestId('pwa-open-2').click()
+    await page.getByTestId('pwa-whatsapp-switch').click()
+    await expect.poll(() => override).toEqual({ feature_key: 'whatsapp', enabled: false })
+  })
+
   test('a correction must say why', async ({ page }) => {
     await mock(page)
-    await page.goto('/platform-admin/whatsapp')
+    await page.goto('/platform-admin/whatsapp?tab=schools')
     await page.getByTestId('pwa-open-2').click()
     await page.getByTestId('pwa-credit-open').click()
     await page.getByTestId('pwa-credit-type-adjustment').click()
@@ -149,7 +174,8 @@ test.describe('Platform Admin — WhatsApp credits', () => {
   test('prices and plan credit save as one request', async ({ page }) => {
     const calls = await mock(page)
     await page.goto('/platform-admin/whatsapp')
-    await page.getByTestId('pwa-rates-toggle').click()
+    await page.getByTestId('pwa-tab-settings').click()
+    await expect(page.getByTestId('pwa-rate-used-authentication')).toContainText('password-reset codes')
     await page.getByTestId('pwa-rate-price-marketing').fill('1.5')
     await page.getByTestId('pwa-grant-standard').fill('250')
     await expect(page.getByTestId('pwa-recharge-fee-example')).toContainText('₹95.00 of credit; ₹5.00 is WLYL')
@@ -166,6 +192,7 @@ test.describe('Platform Admin — WhatsApp credits', () => {
   test('online recharges: money collected this month and a support check on a pending order', async ({ page }) => {
     const calls = await mock(page)
     await page.goto('/platform-admin/whatsapp')
+    await page.getByTestId('pwa-tab-recharges').click()
     await expect(page.getByTestId('pwa-recharges-totals')).toContainText('1 paid · collected ₹1,180.00 (₹1,000.00 recharged + ₹180.00 GST) · WLYL fee ₹50.00 · credit given ₹950.00 · 1 waiting')
     await expect(page.getByTestId('pwa-recharge-wa_1_mabc11_d4e5f6')).toContainText('98765 · upi')
     await page.getByTestId('pwa-recharge-check-wa_2_mabc12_a1b2c3').click()

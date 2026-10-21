@@ -84,7 +84,7 @@ export default function WhatsAppCredits({ schoolId }: { schoolId: number }) {
           </div>
           {tab === 'send' && (data.inPlan
             ? <WhatsAppComposer schoolId={schoolId} onRecharge={() => setRechargeOpen(true)} onSent={() => { setSentKey(k => k + 1); setTab('sent'); load() }} />
-            : <p className="rounded-lg border border-gray-200 bg-white px-4 py-6 text-sm text-gray-600" data-testid="wa-compose-not-in-plan">WhatsApp messages are not part of your plan.</p>)}
+            : <p className="rounded-lg border border-gray-200 bg-white px-4 py-6 text-sm text-gray-600" data-testid="wa-compose-not-in-plan">WhatsApp is turned off for your school. Contact WLYL to turn it on.</p>)}
           {tab === 'sent' && <WhatsAppCampaigns refreshKey={sentKey} onRecharge={() => setRechargeOpen(true)} />}
           {tab === 'credit' && <WaDashboardView data={data} month={month} onMonthChange={setMonth} testId="wa" />}
         </>

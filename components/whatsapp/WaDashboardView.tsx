@@ -73,7 +73,8 @@ export default function WaDashboardView({ data, month, onMonthChange, actions, t
               {negative ? '−' : ''}{inr(Math.abs(data.balance))}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <BalanceState state={data.alertState} testId={`${testId}-state`} />
+              {data.inPlan ? <BalanceState state={data.alertState} testId={`${testId}-state`} />
+                : <span className="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium" style={{ color: 'var(--wa-ink-2)', border: '1px solid var(--wa-ring)' }} data-testid={`${testId}-state`}>WhatsApp off</span>}
               {data.planCreditPerMonth > 0 && <span className="text-xs" style={{ color: 'var(--wa-ink-2)' }}>Your plan adds {inr(data.planCreditPerMonth, 0)} on the 1st of every month.</span>}
             </div>
           </div>
@@ -87,7 +88,7 @@ export default function WaDashboardView({ data, month, onMonthChange, actions, t
         )}
         {!data.inPlan && (
           <p className="mt-4 rounded-lg px-3 py-2 text-sm" role="status" data-testid={`${testId}-not-in-plan`} style={{ color: 'var(--wa-ink-2)', border: '1px solid var(--wa-ring)' }}>
-            WhatsApp is not part of this school&apos;s plan, so no messages are sent.
+            WhatsApp is turned off for this school, so no messages are sent. WLYL can turn it on (Platform Admin → WhatsApp → Schools).
           </p>
         )}
       </div>

@@ -35,7 +35,8 @@ export async function GET() {
     const nextStart = monthBoundsIST(next).start
     const [meters, prices] = await Promise.all([
       // Charged services (even switched off) plus active track-only ones, which never have a price.
-      pool.query<Meter>(`${METERS_SQL} WHERE is_billable OR is_active ORDER BY sort_order, key`).then(r => r.rows),
+      // WhatsApp is priced on its own page (prepaid credit), not here.
+      pool.query<Meter>(`${METERS_SQL} WHERE (is_billable OR is_active) AND key <> 'whatsapp.message' ORDER BY sort_order, key`).then(r => r.rows),
       pool.query<PriceRow>(`SELECT ${PRICE_COLS} FROM usage_prices WHERE effective_month <= $1::date ORDER BY effective_month`, [nextStart]),
     ])
     const current = new Map<string, PriceRow>()

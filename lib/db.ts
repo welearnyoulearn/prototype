@@ -87,7 +87,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 60
+const SCHEMA_VERSION = 61
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4247,6 +4247,17 @@ async function runIncrementalMigrations() {
     -- Mobile number the payer gave for Cashfree's receipt (Cashfree requires one per order).
     ALTER TABLE whatsapp_recharges ADD COLUMN IF NOT EXISTS payer_phone VARCHAR(10);
   `)
+
+  // WhatsApp is part of every plan by default (decided 2026-10-21). Applied once — a marker row stops a
+  // later schema bump from switching it back on for a plan a platform admin turned off.
+  {
+    const { rowCount } = await pool.query(
+      `INSERT INTO whatsapp_settings (key, value, updated_by) VALUES ('all_plans_default_applied', 1, 'migration') ON CONFLICT (key) DO NOTHING`)
+    if (rowCount) {
+      await pool.query(`INSERT INTO plan_features (feature_key, tier, enabled) VALUES ('whatsapp','basic',true),('whatsapp','standard',true),('whatsapp','premium',true)
+        ON CONFLICT (feature_key, tier) DO UPDATE SET enabled = TRUE`)
+    }
+  }
 
   // Plan entitlement for the WhatsApp screen: same tiers that include WhatsApp in usage_prices.
   await pool.query(`

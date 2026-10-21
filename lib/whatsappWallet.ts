@@ -4,6 +4,7 @@
 // debt off before adding credit. Amounts are rupees with 4 decimals.
 import type { PoolClient } from 'pg'
 import pool from './db'
+import { schoolHasFeature } from './auth'
 import { sendMail, escapeHtml } from './email'
 import { monthBoundsIST } from './usage'
 import type { WhatsappTemplateName } from './whatsapp'
@@ -44,24 +45,11 @@ export async function getRates(): Promise<WalletRates> {
   return out
 }
 
-// Whether the school's plan includes WhatsApp at all (usage_prices.in_plan, with a school
-// override winning). Mirrors getEffectivePrice but ignores whether the meter is billed.
+// Whether this school may use WhatsApp: the single switch is the 'whatsapp' feature — on per plan in
+// Plans & Pricing → Features per plan (every plan by default), and on/off per school from
+// Platform Admin → WhatsApp → Schools. (The old usage_prices row no longer decides this.)
 export async function isWhatsappInPlan(schoolId: number): Promise<boolean> {
-  const { start } = monthBoundsIST()
-  const { rows: [r] } = await pool.query<{ in_plan: boolean | null; o_inc: string | null }>(
-    `SELECT p.in_plan, o.included_per_month AS o_inc
-       FROM school_subscriptions ss
-       LEFT JOIN LATERAL (
-         SELECT in_plan FROM usage_prices
-          WHERE meter_key = 'whatsapp.message' AND tier = ss.tier AND effective_month <= $2::date
-          ORDER BY effective_month DESC LIMIT 1
-       ) p ON TRUE
-       LEFT JOIN school_usage_overrides o ON o.school_id = ss.school_id AND o.meter_key = 'whatsapp.message'
-      WHERE ss.school_id = $1`,
-    [schoolId, start]
-  )
-  if (!r) return false
-  return r.in_plan === true || r.o_inc != null
+  return schoolHasFeature(schoolId, 'whatsapp')
 }
 
 type Entry = {

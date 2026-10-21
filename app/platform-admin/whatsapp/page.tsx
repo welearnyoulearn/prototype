@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { currentMonthIST, fetchJSON } from '@/components/billing/parts'
@@ -15,6 +16,14 @@ import TemplatesPanel from './TemplatesPanel'
 // here as a ledger entry and clears any negative balance first.
 
 type StateFilter = 'all' | WaAlertState
+type PageTab = 'overview' | 'schools' | 'recharges' | 'settings' | 'templates'
+const PAGE_TABS: { key: PageTab; label: string; help: string }[] = [
+  { key: 'overview', label: 'Overview', help: 'This month across all schools: what we billed, what Meta cost us, credit we hold, and what schools owe.' },
+  { key: 'schools', label: 'Schools', help: 'Every school\'s credit balance. Open a school to see its usage, add credit, or turn WhatsApp on or off for it.' },
+  { key: 'recharges', label: 'Recharges', help: 'Online recharges paid by schools through Cashfree, and the 5% fee WLYL kept.' },
+  { key: 'settings', label: 'Settings', help: 'The prices: what each type of message costs, the free credit each plan gets every month, and the fee on recharges.' },
+  { key: 'templates', label: 'Templates', help: 'The ready-made messages schools can send. Each is approved by Meta once; Meta also decides its type (Utility or Marketing), which sets its price.' },
+]
 type SortKey = 'attention' | 'name' | 'balance' | 'messages' | 'spent'
 const field = 'block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white'
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong')
@@ -32,7 +41,14 @@ function Tile({ label, value, sub, testId, tone }: { label: string; value: strin
   )
 }
 
+// The tab can be opened directly (?tab=settings, e.g. from Plans & Pricing). Reading it with
+// useSearchParams inside Suspense keeps the server render and the browser render the same.
 export default function PlatformWhatsAppPage() {
+  return <Suspense fallback={null}><WhatsAppPage /></Suspense>
+}
+
+function WhatsAppPage() {
+  const params = useSearchParams()
   const [month, setMonth] = useState(currentMonthIST)
   const [data, setData] = useState<WaPlatformResponse | null>(null)
   const [error, setError] = useState('')
@@ -41,8 +57,10 @@ export default function PlatformWhatsAppPage() {
   const [sort, setSort] = useState<SortKey>('attention')
   const [limit, setLimit] = useState(PAGE)
   const [open, setOpen] = useState<WaSchoolRow | null>(null)
-  const [showRates, setShowRates] = useState(false)
-  const [showTemplates, setShowTemplates] = useState(false)
+  const [tab, setTab] = useState<PageTab>(() => {
+    const t = params.get('tab')
+    return PAGE_TABS.some(x => x.key === t) ? t as PageTab : 'overview'
+  })
 
   const load = useCallback(async () => {
     setError('')
@@ -80,13 +98,17 @@ export default function PlatformWhatsAppPage() {
           <p className="text-sm text-muted-foreground">Prepaid credit per school, what each message type cost us, and what we billed.</p>
         </div>
         <div className="flex items-center gap-2">
-          <MonthPicker month={month} onChange={m => { setMonth(m); setLimit(PAGE) }} testId="pwa-month" />
-          <button type="button" onClick={() => setShowRates(s => !s)} data-testid="pwa-rates-toggle"
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">{showRates ? 'Hide prices' : 'Prices & plan credit'}</button>
-          <button type="button" onClick={() => setShowTemplates(s => !s)} data-testid="pwa-templates-toggle"
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">{showTemplates ? 'Hide templates' : 'Message templates'}</button>
+          {(tab === 'overview' || tab === 'schools' || tab === 'recharges') && <MonthPicker month={month} onChange={m => { setMonth(m); setLimit(PAGE) }} testId="pwa-month" />}
         </div>
       </div>
+
+      <div role="tablist" aria-label="WhatsApp" className="flex flex-wrap gap-1 border-b border-gray-200">
+        {PAGE_TABS.map(x => (
+          <button key={x.key} role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)} data-testid={`pwa-tab-${x.key}`}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === x.key ? 'border-gray-900 font-semibold text-gray-900' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>{x.label}</button>
+        ))}
+      </div>
+      <p className="text-sm text-gray-600" data-testid="pwa-tab-help">{PAGE_TABS.find(x => x.key === tab)!.help}</p>
 
       {error && (
         <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert" data-testid="pwa-error">
@@ -98,9 +120,11 @@ export default function PlatformWhatsAppPage() {
 
       {data && (
         <>
-          {showRates && <RatesPanel data={data} onSaved={load} />}
-          {showTemplates && <TemplatesPanel />}
+          {tab === 'settings' && <RatesPanel data={data} onSaved={load} />}
+          {tab === 'templates' && <TemplatesPanel />}
+          {tab === 'recharges' && <RechargesPanel data={data.recharges} onChanged={load} />}
 
+          {tab === 'overview' && <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <Tile testId="pwa-tile-billed" label="Billed to schools" value={inr(data.totals.spent)} sub={`${data.totals.messages.toLocaleString('en-IN')} messages`} />
             <Tile testId="pwa-tile-cost" label="Our Meta cost" value={inr(data.totals.ourCost)} sub="at the rates below" />
@@ -116,9 +140,9 @@ export default function PlatformWhatsAppPage() {
               rows={data.byCategory.map(c => ({ ...c, price: data.rates[c.category].price }))} /></div>
           </div>
 
-          <RechargesPanel data={data.recharges} onChanged={load} />
+          </>}
 
-          <div className="wa-card p-4">
+          {tab === 'schools' && <div className="wa-card p-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <p className="text-sm font-semibold" style={{ color: 'var(--wa-ink)' }}>Schools</p>
               <div className="flex flex-wrap items-center gap-2">
@@ -166,7 +190,7 @@ export default function PlatformWhatsAppPage() {
                 )}
               </div>
             )}
-          </div>
+          </div>}
         </>
       )}
 
@@ -204,7 +228,10 @@ function SchoolDrawer({ school, initialMonth, onChanged }: { school: WaSchoolRow
         {!data && !error && <div className="space-y-3"><Skeleton className="h-28 w-full" /><Skeleton className="h-40 w-full" /></div>}
         {data && (
           <WaDashboardView data={data} month={month} onMonthChange={setMonth} testId="pwa-school-view"
-            actions={<AddCreditForm schoolId={school.schoolId} balance={data.balance} onDone={() => { load(); onChanged() }} />} />
+            actions={<>
+              <AddCreditForm schoolId={school.schoolId} balance={data.balance} onDone={() => { load(); onChanged() }} />
+              <WhatsAppSwitch schoolId={school.schoolId} on={data.inPlan} onDone={() => { load(); onChanged() }} />
+            </>} />
         )}
       </div>
     </>
@@ -271,6 +298,11 @@ function AddCreditForm({ schoolId, balance, onDone }: { schoolId: number; balanc
 // ── Prices (what a message costs us / a school) and the credit each plan includes ────────────────────────
 
 const CATEGORY_NAME: Record<WaCategory, string> = { utility: 'Utility', authentication: 'Authentication', marketing: 'Marketing' }
+const CATEGORY_USED_FOR: Record<WaCategory, string> = {
+  authentication: 'Parent password-reset codes (OTP).',
+  utility: 'Login details, password-reset links, account changes, and templates Meta approved as Utility.',
+  marketing: 'Templates Meta approved as Marketing (e.g. Event / celebration).',
+}
 
 function RatesPanel({ data, onSaved }: { data: WaPlatformResponse; onSaved: () => void }) {
   const cats = Object.keys(CATEGORY_NAME) as WaCategory[]
@@ -300,12 +332,13 @@ function RatesPanel({ data, onSaved }: { data: WaPlatformResponse; onSaved: () =
 
   return (
     <div className="wa-card p-4" data-testid="pwa-rates">
-      <p className="text-sm font-semibold" style={{ color: 'var(--wa-ink)' }}>Prices per delivered message</p>
-      <p className="text-xs" style={{ color: 'var(--wa-muted)' }}>Set &quot;Our cost&quot; from Meta&apos;s current India rate card (WhatsApp Manager → Pricing). &quot;School pays&quot; is what comes off a school&apos;s credit.</p>
+      <p className="text-sm font-semibold" style={{ color: 'var(--wa-ink)' }}>1. Price of each type of message</p>
+      <p className="text-xs" style={{ color: 'var(--wa-muted)' }}>Meta charges by message type. &quot;Our cost&quot; = what Meta charges WLYL (from Meta&apos;s India rate card). &quot;School pays&quot; = what is taken from the school&apos;s credit per message. Set them equal if the 5% recharge fee is your only profit.</p>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {cats.map(c => (
           <div key={c} className="rounded-lg border p-3" style={{ borderColor: 'var(--wa-ring)' }}>
             <p className="text-sm font-medium" style={{ color: 'var(--wa-ink)' }}>{CATEGORY_NAME[c]}</p>
+            <p className="mt-0.5 text-[11px]" style={{ color: 'var(--wa-muted)' }} data-testid={`pwa-rate-used-${c}`}>{CATEGORY_USED_FOR[c]}</p>
             <label className="mt-2 block text-xs text-gray-600">Our cost (₹)
               <input value={rates[c].ourCost} onChange={e => setRates(r => ({ ...r, [c]: { ...r[c], ourCost: e.target.value } }))} inputMode="decimal" data-testid={`pwa-rate-cost-${c}`} className={field} /></label>
             <label className="mt-2 block text-xs text-gray-600">School pays (₹)
@@ -313,14 +346,15 @@ function RatesPanel({ data, onSaved }: { data: WaPlatformResponse; onSaved: () =
           </div>
         ))}
       </div>
-      <p className="mt-4 text-sm font-semibold" style={{ color: 'var(--wa-ink)' }}>Credit each plan adds on the 1st of every month (₹)</p>
+      <p className="mt-5 text-sm font-semibold" style={{ color: 'var(--wa-ink)' }}>2. Free credit each plan gets on the 1st of every month (₹)</p>
+      <p className="text-xs" style={{ color: 'var(--wa-muted)' }}>Added automatically to every school on that plan. 0 = no free credit (the school can still recharge).</p>
       <div className="mt-2 grid grid-cols-3 gap-3">
         {data.grants.map(g => (
           <label key={g.tier} className="block text-xs text-gray-600">{tierName(g.tier)}
             <input value={grants[g.tier] ?? ''} onChange={e => setGrants(x => ({ ...x, [g.tier]: e.target.value }))} inputMode="decimal" data-testid={`pwa-grant-${g.tier}`} className={field} /></label>
         ))}
       </div>
-      <p className="mt-4 text-sm font-semibold" style={{ color: 'var(--wa-ink)' }}>WLYL fee on every online recharge</p>
+      <p className="mt-5 text-sm font-semibold" style={{ color: 'var(--wa-ink)' }}>3. WLYL fee on every online recharge</p>
       <div className="mt-2 flex flex-wrap items-end gap-3">
         <label className="block w-40 text-xs text-gray-600">Fee (%)
           <input value={feePct} onChange={e => setFeePct(e.target.value)} inputMode="decimal" data-testid="pwa-recharge-fee" className={field} /></label>
@@ -392,5 +426,29 @@ function RechargesPanel({ data, onChanged }: { data: WaPlatformResponse['recharg
         </div>
       )}
     </div>
+  )
+}
+
+// Turns WhatsApp on or off for one school (a per-school override of its plan). Off stops every message,
+// including password resets, so it asks first.
+function WhatsAppSwitch({ schoolId, on, onDone }: { schoolId: number; on: boolean; onDone: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  async function flip() {
+    if (on && !window.confirm('Turn WhatsApp off for this school? No messages will be sent for it at all — including login details and password resets — until it is turned back on.')) return
+    setBusy(true); setErr('')
+    try {
+      await fetchJSON(`/api/platform/schools/${schoolId}/feature-overrides`, { method: 'POST', body: JSON.stringify({ feature_key: 'whatsapp', enabled: !on }) })
+      onDone()
+    } catch (e) { setErr(errMsg(e)) } finally { setBusy(false) }
+  }
+  return (
+    <span className="flex flex-col items-end gap-1">
+      <button type="button" onClick={flip} disabled={busy} data-testid="pwa-whatsapp-switch"
+        className={`rounded-lg border px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${on ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-green-300 text-green-800 hover:bg-green-50'}`}>
+        {busy ? 'Saving…' : on ? 'Turn WhatsApp off for this school' : 'Turn WhatsApp on for this school'}
+      </button>
+      {err && <span className="text-xs text-red-700" role="alert">{err}</span>}
+    </span>
   )
 }

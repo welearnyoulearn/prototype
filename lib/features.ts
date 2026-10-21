@@ -56,7 +56,7 @@ export const CATEGORY_ORDER = ['Core', 'Scheduling', 'Analytics', 'Finance', 'Co
 // taking precedence over the tier-level plan_features setting.
 // NOTE: 'api-monitoring' (Watchline) is deliberately NOT in ALL_FEATURES: it is not a plan feature. It is switched on
 // per school only (Platform Admin -> school -> Watchline), stored as an override, and read by the logger.
-export const OVERRIDABLE_FEATURE_KEYS = ['student-portal', 'parent-portal', 'api-monitoring', 'online-payments']
+export const OVERRIDABLE_FEATURE_KEYS = ['student-portal', 'parent-portal', 'api-monitoring', 'online-payments', 'whatsapp']
 
 // A portal's nav key doesn't always match the ALL_FEATURES key that gates it
 // (e.g. student/parent portals call it 'syllabus', school-admin calls the

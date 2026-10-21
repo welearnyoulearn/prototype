@@ -115,7 +115,8 @@ export default function PlansPricingPage() {
 
       {tab === 'prices' && (
         <>
-          {pricing && <p className="mt-5 text-sm text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">Changes here apply from <strong>{fullFirstOf(pricing.nextMonth)}</strong>. {monthLabel(pricing.month).split(' ')[0]} keeps the prices it started with.</p>}
+          <p className="mt-5 text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2" data-testid="prices-whatsapp-note">WhatsApp messages are not priced here — they use prepaid credit. Manage prices, plan credit and the recharge fee in <Link href="/platform-admin/whatsapp?tab=settings" className="font-medium text-purple-700 underline">WhatsApp → Settings</Link>.</p>
+          {pricing && <p className="mt-3 text-sm text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">Changes here apply from <strong>{fullFirstOf(pricing.nextMonth)}</strong>. {monthLabel(pricing.month).split(' ')[0]} keeps the prices it started with.</p>}
           {loadError && (
             <p className="mt-5 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 flex flex-wrap items-center gap-2" role="alert" data-testid="prices-error">
               Couldn&apos;t load prices. Try again. <span className="text-xs text-red-600">({loadError})</span>

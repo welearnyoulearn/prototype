@@ -90,6 +90,7 @@ Screens: `app/school-admin/components/WhatsAppCredits.tsx`, `app/school-admin/co
 
 API routes these screens call (all exist):
 - `GET/POST` /api/classes
+- `DELETE/GET/POST` /api/platform/schools/{}/feature-overrides
 - `GET` /api/platform/whatsapp
 - `PUT` /api/platform/whatsapp/rates
 - `POST` /api/platform/whatsapp/recharge-check

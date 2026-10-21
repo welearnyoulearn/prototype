@@ -181,7 +181,7 @@ export async function previewCampaign(schoolId: number, input: ComposeInput): Pr
 }
 
 export const BLOCKER_MESSAGE: Record<NonNullable<Preview['blocker']>, string> = {
-  not_in_plan: 'WhatsApp is not part of your plan.',
+  not_in_plan: 'WhatsApp is turned off for your school. Contact WLYL to turn it on.',
   feature_off: 'WhatsApp is switched off for your school.',
   missing_inputs: 'Fill in every field of the message.',
   missing_media: 'Attach the picture or PDF for this template.',
