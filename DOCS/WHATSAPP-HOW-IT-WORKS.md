@@ -1,104 +1,220 @@
-# WhatsApp in WLYL — how it works (plain language)
+# WhatsApp in WLYL — how it works, end to end (plain language)
 
-## The big picture
+**Last updated:** 2026-10-21 · **Branch:** `feature/whatsapp-credits-wallet` (built on `feature/152-parent-whatsapp-otp`) · Technical detail: `wiki/features/whatsapp.md` · Meta setup steps: `DOCS/WHATSAPP-SETUP.md`
 
-WLYL owns **one WhatsApp business number**. Every school's messages go out from it. Meta (WhatsApp) charges WLYL for every message it delivers; WLYL charges each school from that school's **prepaid WhatsApp credit**, a little above what Meta charges us.
+---
+
+## 1. The big picture
+
+- WLYL owns **one WhatsApp business number** and **one Cashfree account**. Every school uses both.
+- Each school has a **WhatsApp credit balance** (in rupees). Every WhatsApp message WLYL sends for a school takes a few paise from it.
+- Schools get credit two ways: **free monthly credit from their plan**, and **online recharge** (WLYL keeps 5% of each recharge).
+- Meta (WhatsApp) bills WLYL for delivered messages. WLYL earns the 5% recharge fee, plus the difference between what Meta charges us and what we charge per message (if we keep one).
 
 ```
- School pays (online, Cashfree) ──► WLYL's bank account
-                                     │
-                                     ▼
-                       School's WhatsApp credit (₹ balance)
-                                     │  each message takes a few paise
-                                     ▼
-              Meta sends the message ──► parent / teacher / student
-                                     │
-                       Meta bills WLYL for delivered messages
+ School recharges ₹100 + ₹18 GST ──► Cashfree ──► WLYL's bank account (₹118)
+                                                     │  ₹5  = WLYL fee (5%)
+                                                     │  ₹18 = GST (paid to government)
+                                                     ▼
+                              School's WhatsApp credit + ₹95
+                                                     │  each message: ₹0.20 (example price)
+                                                     ▼
+                     Meta delivers the message ──► parent / teacher / student
+                                                     │
+                                Meta bills WLYL per delivered message
 ```
 
-## 1. Credit (the school's wallet)
+---
 
-- Every school has one balance in rupees.
-- **Plan credit:** on the 1st of every month the school's plan adds credit automatically (default: Standard ₹200, Premium ₹1,000, Basic has no WhatsApp). Platform Admin can change these amounts.
-- **Recharge:** the school adds more any time (see section 3).
-- Every change is written in a history that can never be edited: plan credit, recharge, message sent, refund, correction.
+## 2. Which messages go out on WhatsApp
 
-## 2. What a message costs
+### a) Automatic "system" messages (the school never presses a button)
 
-Meta has three kinds of message. We charge per message, by kind (Platform Admin → WhatsApp → *Prices & plan credit*; set "Our cost" from Meta's India rate card):
-
-| Kind | What we use it for | Placeholder price to school |
+| When | Who gets it | Message |
 |---|---|---|
-| **Authentication** | Password-reset codes (OTP) | ₹0.20 |
-| **Utility** | Login details, account changes, and 8 of the 9 composer templates (notices, holiday, exams, PTM, fees, timings, circulars) | ₹0.20 |
+| A student is added (single, bulk import) | Student, and parent | Login details with a temporary password |
+| A teacher / staff member is added or reactivated | That person | Login details with a temporary password |
+| A student or staff member is removed | That person / parent | Account deactivated notice |
+| A login phone or email is changed by the school | That person | "Your login was changed" |
+| Teacher or student uses **Forgot password** | That person | Password reset link (also sent by email) |
+| Parent uses **Forgot password** | Parent | **6-digit code** (OTP) — enter it, then set a new password (#152) |
+
+These **always go out, even when the school has no credit** — a school must never be locked out of its own accounts. The balance simply goes negative and the next recharge clears it.
+
+**Parent password reset with a code (#152), step by step:**
+1. Parent → *Forgot password?* → enters the 10-digit mobile number the school has on record.
+2. A 6-digit code arrives on WhatsApp ("123456 is your verification code", with a copy button).
+3. Code is valid 5 minutes, works once, locks after 5 wrong tries; a new code can be asked for after 30 seconds (3 per hour per number, 10 per hour per device).
+4. Correct code → set a new password → sign in.
+5. The screen looks the same whether or not the number is registered, so nobody can use it to find out who is a parent. "Use email instead" sends a reset link by email.
+
+### b) Messages the school sends (the composer)
+
+School Admin → **WhatsApp** → **Send message** — notices, holidays, exams, PTMs, fee reminders, timings, circulars, events (section 6). These **need credit**.
+
+---
+
+## 3. Where credit comes from
+
+| Source | How | Example |
+|---|---|---|
+| **Plan credit** | Added automatically on the 1st of every month | Standard ₹200, Premium ₹1,000, Basic: no WhatsApp |
+| **Online recharge** | School pays through Cashfree; credit added automatically once payment is confirmed | Recharge ₹100 → ₹95 credit |
+| **Manual credit** (Platform Admin) | For payments outside Cashfree, or a correction (reason required) | Add ₹500 with UTR reference |
+
+Every change is written in a history that can never be edited: plan credit, recharge, message sent, refund, correction.
+
+---
+
+## 4. Recharging — the money, exactly
+
+The **5% fee is taken from the recharge amount only — never from the GST.** GST is added on top, collected by WLYL and paid to the government; it is not WLYL's income.
+
+| | ₹100 | ₹500 | ₹1,000 | ₹2,000 | ₹5,000 |
+|---|---|---|---|---|---|
+| WLYL fee (5% of recharge) | ₹5 | ₹25 | ₹50 | ₹100 | ₹250 |
+| **Credit the school gets** | **₹95** | **₹475** | **₹950** | **₹1,900** | **₹4,750** |
+| GST 18% on the recharge | ₹18 | ₹90 | ₹180 | ₹360 | ₹900 |
+| **School pays** | **₹118** | **₹590** | **₹1,180** | **₹2,360** | **₹5,900** |
+
+**Step by step:**
+1. School Admin → **WhatsApp** → **Recharge online** → pick ₹500 / ₹1,000 / ₹2,000 / ₹5,000 or type any amount from ₹100 to ₹1,00,000.
+2. The screen shows: recharge, platform fee 5%, **credit added**, GST, **you pay**, and the balance after (including any amount owed being cleared).
+3. *Pay* opens Cashfree's page (UPI, card, net banking). The money goes to **WLYL's Cashfree account**.
+4. Credit is added **only when Cashfree itself confirms** the payment, for exactly the amount asked. We check in three ways so a payment is never missed and never counted twice:
+   - when the school comes back from Cashfree,
+   - when Cashfree's webhook arrives (signature-checked),
+   - whenever the WhatsApp screen is opened (and once a day by the safety-net job).
+5. If the balance was negative, the recharge pays that off first (−₹12.50 + ₹95 credit = ₹82.50).
+6. Messages that were **paused for lack of credit restart automatically**.
+7. On return the school sees: *"Payment received. ₹95 has been added"*, or *"Waiting for the bank to confirm — no need to pay again"*, or *"Payment not completed"*.
+
+**Settings (Platform Admin → WhatsApp → Prices & plan credit):** the fee % (default 5) can be changed; each recharge keeps the fee it was charged, so a change never rewrites past recharges.
+
+**Accounting note:** GST is charged on the full recharge amount (the school is buying a ₹100 recharge from WLYL). If the accountant decides GST should apply only to the 5% fee, that is a one-line change.
+
+---
+
+## 5. What a message costs
+
+Meta has three kinds of message; we charge per message by kind (Platform Admin → WhatsApp → *Prices & plan credit*):
+
+| Kind | Used for | Example price to school* |
+|---|---|---|
+| **Authentication** | Parent password-reset code (OTP) | ₹0.20 |
+| **Utility** | Login details, password reset links, account changes, and 8 of the 9 composer templates | ₹0.20 |
 | **Marketing** | "Event / celebration" invitations | ₹1.20 |
 
-**Important:** Meta, not WLYL, decides the final kind when it approves a template. If Meta files a template under Marketing, it costs more; when we sync the template from Meta, the app automatically starts charging the marketing price for it.
+\* Placeholders. Set "Our cost" from Meta's current India rate card. "School pays" can equal "Our cost" (profit only from the 5% recharge fee) or be higher (profit from both).
 
-A message is charged only when WhatsApp accepts it. If WhatsApp later reports it was not delivered, the charge is **refunded automatically**.
+- **Meta decides the final kind** when it approves a template. If it files one under Marketing, the app picks that up and charges the marketing price — we never lose money on it.
+- A message is charged only when WhatsApp **accepts** it; one WhatsApp refuses is never charged; one WhatsApp later reports **undelivered is refunded automatically**.
 
-## 3. Recharging (online, Cashfree)
+---
 
-1. School Admin → **WhatsApp** → **Recharge online** → pick ₹500 / ₹1,000 / ₹2,000 / ₹5,000 or any amount (₹100 – ₹1,00,000).
-2. They pay that amount **+ 18% GST** by UPI, card or net banking on Cashfree's page. The money goes to WLYL's Cashfree account.
-3. **WLYL keeps 5% of every recharge as its platform fee; the rest becomes credit.** Example: recharge ₹100 → pay ₹118 (₹100 + ₹18 GST) → **₹95 of credit**, ₹5 is WLYL's. Recharge ₹2,000 → pay ₹2,360 → ₹1,900 credit, ₹100 fee. The dialog shows this before paying. Platform Admin can change the % (Prices & plan credit); past recharges keep the % they were charged.
-4. Credit is added **only after Cashfree itself confirms** the payment, for exactly the right amount. The app checks in three ways (when the school comes back, when Cashfree's webhook arrives, and whenever the WhatsApp screen loads), so a payment is never missed and never counted twice.
-5. If the balance was negative, the recharge pays that off first.
-6. Platform Admin sees every recharge (amount, fee earned, credit given, GST, payment id) and can press **Check now** on a pending one. Platform Admin can also add credit by hand (with a payment reference) or make a correction (with a reason).
+## 6. Sending a message (the composer)
 
-## 4. When credit runs out
+School Admin → **WhatsApp** has three tabs: **Send message**, **Sent messages**, **Credit & usage**.
 
-| Message | What happens at zero or negative credit |
-|---|---|
-| Password reset, login details, account changes (system messages) | **Still sent.** The balance goes negative (e.g. −₹4.20); the next recharge clears it. A school must never be locked out of its own accounts. |
-| Anything the school sends from the composer | **Blocked.** The composer says "You have no WhatsApp credit. Recharge to send messages." with a Recharge button. |
+### Send message
+1. **Choose a message** — 9 ready-made templates: General notice · Notice with picture · Circular (PDF) · Holiday · Exam schedule · Parent-teacher meeting · Fee reminder · Timing change · Event.
+2. **Fill in the blanks.** School name and each person's own name fill themselves. Pictures (JPG/PNG) and PDFs up to 4 MB can be attached where the template has one.
+3. **Choose who gets it** — Parents / Teachers / Students (any mix), whole school or chosen classes (6-A, 7-B…; teachers = teachers of those classes).
+4. **Preview** — the exact WhatsApp message, how many people it reaches, who is skipped and why (no WhatsApp number · number shared · replied STOP), the cost, and the credit available.
+5. **Send** — allowed only if the available credit covers **every** message. Otherwise the screen says *"You have no WhatsApp credit"* or *"Not enough WhatsApp credit… Recharge or narrow the audience"*, with a **Recharge** button.
 
-School admins get **one email** when credit is running low (₹50 or less) and **one** when it goes negative.
+### Why there is no approval per message
+WhatsApp only allows **pre-approved templates** for messages a business starts. WLYL gets each template approved by Meta **once**; after that every school uses it instantly, forever. Schools only see approved templates and only fill in the blanks. Free-text messages are not possible (WhatsApp rule), except replying within 24 hours after a parent messages us.
 
-## 5. Sending a message (the composer)
+### Sent messages
+Each message shows progress — sent · delivered · read · failed (refunded) · not sent · waiting — and *See who got it* lists every person's result (phone numbers masked). A message can be **stopped**; messages not yet sent cost nothing.
 
-School Admin → **WhatsApp** → **Send message**:
+### When credit runs out half-way
+Credit for the whole message is **set aside** when the school presses Send, so two sends can never spend the same rupees. If system messages (password resets) use up the credit meanwhile, the message **pauses** and shows: *"Paused: your WhatsApp credit ran out. N messages will go out automatically after you recharge."* After the recharge it **continues by itself, to the same people and classes that were chosen**.
 
-1. **Choose a message** — one of 9 ready-made templates: General notice, Notice with picture, Circular (PDF), Holiday, Exam schedule, Parent-teacher meeting, Fee reminder, Timing change, Event.
-2. **Fill in the blanks.** School name and each person's name fill themselves.
-3. **Choose who gets it** — Parents / Teachers / Students, whole school or chosen classes.
-4. **Check the preview** — the exact text, how many people it reaches, who is skipped and why (no WhatsApp number, replied STOP, number shared), the cost, and the credit available.
-5. **Send.** It is accepted only if the school's credit covers **every** message. If it doesn't, the screen says so and offers Recharge.
+### Safety rules
+- **One message per phone number** — a parent of two children, or a teacher who is also a parent, gets one.
+- **STOP / START** — anyone who replies STOP gets no more composer messages; START brings them back. Every template ends "Reply STOP to stop these messages".
+- **Limits** — 5,000 people per message, 10 messages per school per day (protects our shared number).
+- **No double sending** — messages go out in small batches; even if two batches run at once or a run crashes, nobody gets the same message twice. Stuck messages are retried after 10 minutes.
+- Line breaks typed in a blank are joined into one line (WhatsApp rejects them inside blanks).
 
-**Why no approval per message:** WhatsApp only allows pre-approved templates for messages a business starts. WLYL gets each template approved by Meta **once**; after that every school uses it instantly, forever. Schools only ever see approved templates. (Platform Admin → WhatsApp → *Message templates* shows each one's status; text templates can be submitted to Meta from there, picture/PDF ones are created once in WhatsApp Manager.)
+---
 
-**Sent messages** tab shows each message's progress (sent, delivered, read, failed, waiting), and who got it. A message can be stopped; messages not yet sent cost nothing.
+## 7. Alerts
 
-### If credit runs out half-way
-
-Credit for the whole message is set aside when the school presses Send, so normally it finishes. If system messages (password resets) use up the credit meanwhile, the message **pauses** and the Sent messages tab shows: *"Paused: your WhatsApp credit ran out. N messages will go out automatically after you recharge."* After the recharge it **continues by itself** to the same people that were chosen.
-
-### Safety rules built in
-
-- Each phone number gets **one** message (a parent of two children, or a teacher who is also a parent, gets one).
-- Anyone who replies **STOP** gets no more composer messages; **START** brings them back. Every template ends with "Reply STOP to stop these messages".
-- At most **5,000 people per message** and **10 messages per school per day**, to protect our shared number's quality rating with Meta (one school spamming would hurt every school).
-- Sending runs in small batches and can never send the same message twice, even if two batches run at once or a run crashes.
-
-## 6. What Platform Admin sees (Platform Admin → WhatsApp)
-
-- Billed to schools, our Meta cost, margin, credit held for schools, amount owed by schools.
-- Messages per day; cost vs billed per kind.
-- Online recharges this month (money collected incl. GST, every order).
-- Every school: balance, status (healthy / running low / credit used up), messages, billed, last recharge — "needs attention" first. Open a school to see exactly what the school sees, and add credit.
-- Prices per kind and plan credit; message templates and their Meta status.
-
-## 7. What is needed to go live
-
-| Item | Who | Where it goes |
+| Who | When | How |
 |---|---|---|
-| Meta Business verification, WhatsApp number, display name "WeLearnYouLearn", payment method | WLYL (owner) | business.facebook.com — see `DOCS/WHATSAPP-SETUP.md` |
-| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WABA_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | WLYL | Vercel env vars |
-| Meta webhook → `https://<domain>/api/whatsapp/webhook`, subscribe to **messages** and **message_template_status_update** | WLYL | Meta app dashboard |
-| Submit the 9 templates (Platform Admin → WhatsApp → Message templates), wait for approval | WLYL | — |
-| Set real "Our cost" per kind from Meta's India rate card | Platform Admin | Prices & plan credit |
-| Cashfree account + KYC, `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV=production` | WLYL | Vercel env vars |
-| Cashfree webhook → `https://<domain>/api/payments/cashfree/webhook` | WLYL | Cashfree dashboard |
-| `CRON_SECRET` (daily safety net `/api/cron/whatsapp-campaigns`) | WLYL | Vercel env vars |
-| Each school's 10-digit mobile number (Cashfree needs it) | School | School Settings → School Profile |
-| Hosting on a commercial plan (Vercel Hobby forbids commercial use) | WLYL | — |
+| School admins & principal | Credit drops to ₹50 or less | One email |
+| School admins & principal | Credit goes negative | One email ("password and login messages keep going; recharge to send announcements") |
+| School admin | Composer blocked for credit | On screen, with Recharge button |
+| School admin | A message paused for credit | On screen in Sent messages, with Recharge button |
+
+Alerts reset after a recharge, so they come again next time.
+
+---
+
+## 8. What Platform Admin sees (Platform Admin → WhatsApp)
+
+- **Totals for the month:** billed to schools, our Meta cost, margin, credit held for schools, amount schools owe.
+- **Messages per day**; cost vs billed for each kind.
+- **Online recharges:** money collected, recharge amounts, **WLYL fee earned**, credit given, GST, every order with its Cashfree payment id; *Check now* on a pending payment.
+- **Every school:** balance, status (healthy / running low / credit used up), messages, billed, last recharge — schools needing attention first; search and filter.
+- **Open a school:** exactly what the school sees, plus *Add credit* (recharge with payment reference — each reference works once) or *Correction* (reason required).
+- **Prices & plan credit:** price per kind, our cost per kind, monthly plan credit per plan, recharge fee %.
+- **Message templates:** each template's Meta status (not submitted / waiting / approved / rejected / switched off) and kind; *Submit to Meta*, *Sync from Meta*, or set a status by hand. Meta's approvals and rejections also arrive automatically.
+
+---
+
+## 9. One WhatsApp number and one Cashfree account for hundreds of schools
+
+**Cashfree — one account is right.** Schools are buying WLYL's credits, so all money correctly goes to WLYL. Each payment is tagged with its school; hundreds or thousands of schools make no difference. (Only if schools later collect *their own* fees online would we need Cashfree split payments — a separate setup.)
+
+**WhatsApp — one number is right to start, with care:**
+
+| Topic | What to know |
+|---|---|
+| Sending speed | About 80 messages a second by default — far more than needed. |
+| Daily limit | Meta limits how many *different people* one number can message in 24 hours. It starts low and rises automatically (10K → 100K → unlimited) while volume grows and quality stays good. Ramp up gradually. |
+| Shared quality | If one school's messages get blocked or reported a lot, the number's rating drops for **every** school (lower limits, a template paused for all). Our protection: approved templates only, STOP, daily limits. |
+| Sender name | Parents see **WeLearnYouLearn**; every message names the school inside the text. |
+| Parent replies | Replies come to WLYL's number and nobody reads them yet → **auto-reply planned** ("please contact your school"). |
+| Single point of failure | If Meta restricts the number, every school's WhatsApp stops (email resets still work). |
+
+**Growth plan:** one number up to ~100 active schools → add more numbers under WLYL's Meta account and assign schools to them (limits problems to one group, multiplies capacity) → optionally "own WhatsApp number" for large schools via Meta Embedded Signup.
+
+---
+
+## 10. What is done, tested, and not yet done
+
+**Built:** wallet and plan credit; negative balance for system messages; online recharge with 5% fee; webhooks for Meta and Cashfree; composer with 9 templates; pause/resume/stop; STOP/START; both dashboards; alerts; parent OTP reset.
+
+**Tested (everything mocked, nothing real touched):**
+- 21 wallet & recharge checks and 23 end-to-end scenarios against a throwaway database, using the real code and real webhook handlers (Meta and Cashfree mocked) — including: no credit blocks sending; credit set aside so two sends can't overspend; credit runs out mid-send → pause → school recharges ₹100 → ₹95 added → message resumes to the same people; fee recorded per recharge; forged/replayed webhooks rejected; failed messages refunded; STOP works; no double sending.
+- 19 screen tests (school and platform), 32 OTP logic + 12 OTP screen tests.
+
+**Not yet done:**
+- Never run against **real** WhatsApp, **real** Cashfree, or a **real** database (migrations 56–60 not applied anywhere safe yet).
+- Auto-reply to parent replies; Platform Admin "pause this school's sending"; GST invoice PDF per recharge; queuing messages when Meta's daily limit is hit; per-school custom templates; multiple WhatsApp numbers.
+- GitHub issues / PRs; nothing pushed; production (`wlylV1_main`) needs explicit approval.
+
+---
+
+## 11. Go-live checklist
+
+| # | Item | Who | Where |
+|---|---|---|---|
+| 1 | Safe database to run migrations 56–60 and the database tests | WLYL | local Postgres or a dev Supabase (not the main database) |
+| 2 | Meta Business verification, WhatsApp number, display name **WeLearnYouLearn**, payment method | WLYL | business.facebook.com — `DOCS/WHATSAPP-SETUP.md` |
+| 3 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WABA_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | WLYL | Vercel env vars |
+| 4 | Meta webhook → `https://<domain>/api/whatsapp/webhook`, subscribe to **messages** and **message_template_status_update** | WLYL | Meta app dashboard |
+| 5 | **System templates** created in WhatsApp Manager (exact names): `student_credentials`, `parent_credentials`, `staff_credentials`, `staff_reactivated`, `student_removed`, `staff_removed`, `contact_info_changed`, `password_reset` (Utility) and `wlyl_parent_otp` (Authentication, copy-code button) | WLYL | WhatsApp Manager — texts in `lib/whatsapp.ts` |
+| 6 | **Composer templates** — submit the 9 (Platform Admin → WhatsApp → Message templates); picture/PDF ones created in WhatsApp Manager | WLYL | Platform Admin |
+| 7 | Real "Our cost" per kind from Meta's India rate card; decide "School pays" | Platform Admin | Prices & plan credit |
+| 8 | Cashfree account + KYC; `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY` (sandbox first, then `CASHFREE_ENV=production`) | WLYL | Vercel env vars |
+| 9 | Cashfree webhook → `https://<domain>/api/payments/cashfree/webhook` (payment events) | WLYL | Cashfree dashboard |
+| 10 | `CRON_SECRET` (daily safety net `/api/cron/whatsapp-campaigns`) | WLYL | Vercel env vars |
+| 11 | Each school's 10-digit mobile number (Cashfree needs it) | School | School Settings → School Profile |
+| 12 | Commercial hosting plan (Vercel Hobby forbids commercial use) | WLYL | — |
+| 13 | Accountant confirms GST treatment of recharges | WLYL | — |
+| 14 | Real test: one sandbox payment, one real WhatsApp message to your own phone, one parent OTP | WLYL + Claude | — |
