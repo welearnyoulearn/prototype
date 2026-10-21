@@ -4,6 +4,7 @@ import { getSession } from '@/lib/auth'
 import { ensureMonthlyGrant } from '@/lib/whatsappWallet'
 import { getSchoolDashboard } from '@/lib/whatsappDashboard'
 import { settlePendingForSchool } from '@/lib/whatsappRecharge'
+import { resumePausedCampaigns } from '@/lib/whatsappCampaigns'
 
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()
 
@@ -23,6 +24,8 @@ export async function GET(req: NextRequest) {
     await ensureMonthlyGrant(schoolId)
     // Picks up any online recharge whose webhook hasn't arrived yet.
     await settlePendingForSchool(schoolId).catch(err => console.error('[API] whatsapp/wallet settle', err))
+    // Any new credit (monthly plan credit too) restarts messages that paused for lack of it.
+    await resumePausedCampaigns(schoolId).catch(err => console.error('[API] whatsapp/wallet resume', err))
     return NextResponse.json(await getSchoolDashboard(schoolId, month.data))
   } catch (err) {
     console.error('[API] whatsapp/wallet', err)

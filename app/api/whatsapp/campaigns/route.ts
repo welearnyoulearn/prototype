@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server'
 import { requireWhatsappAdmin } from '@/lib/whatsappAuth'
-import { CampaignError, createCampaign, drainCampaigns, listCampaigns } from '@/lib/whatsappCampaigns'
+import { CampaignError, createCampaign, drainCampaigns, listCampaigns, resumePausedCampaigns } from '@/lib/whatsappCampaigns'
+import { ensureMonthlyGrant } from '@/lib/whatsappWallet'
 import { composeSchema } from './schema'
 
 export const maxDuration = 60
@@ -11,6 +12,10 @@ export async function GET() {
   const auth = await requireWhatsappAdmin()
   if ('error' in auth) return auth.error
   try {
+    // Credit may have arrived another way (monthly plan credit, manual credit): restart anything that
+    // paused for lack of credit before listing.
+    await ensureMonthlyGrant(auth.schoolId)
+    await resumePausedCampaigns(auth.schoolId)
     const list = await listCampaigns(auth.schoolId)
     if (list.some(c => c.status === 'sending')) after(() => drainCampaigns({ schoolId: auth.schoolId, maxMs: 40_000 }).catch(err => console.error('[whatsapp] drain', err)))
     return NextResponse.json(list)
