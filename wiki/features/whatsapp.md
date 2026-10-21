@@ -2,7 +2,7 @@
 
 **Platform Admin feature key:** `whatsapp`
 **Portal:** School Admin (own credit) · Platform Admin (all schools)
-**Status:** Partial — wallet, dashboards, online recharge (Cashfree) built; message composer not yet built
+**Status:** Built (code complete; not yet run against real Meta / Cashfree / database — see DOCS/WHATSAPP-HOW-IT-WORKS.md)
 **Last updated:** 2026-10-21
 
 ---
@@ -23,6 +23,11 @@ Every WhatsApp message WLYL sends for a school (login details, password resets, 
   - Platform Admin → WhatsApp → *Online recharges* shows money collected (credit + GST), every order with its Cashfree payment id, and a *Check now* button for pending orders.
 - **Manual credit:** platform admin can still add a recharge with its payment reference (each reference applies once) or a correction with a reason.
 - The old postpaid "WhatsApp messages" overage billing is switched off by the migration (the wallet replaces it).
+- **Composer (Send message):** schools pick one of 9 ready-made templates (`lib/whatsappTemplates.ts`), fill the blanks (school name and each person's name fill themselves), optionally attach a picture/PDF (uploaded straight to Meta), choose Parents / Teachers / Students and classes, see the exact text, reach, cost and credit, and send. No approval per message: WLYL gets each template approved by Meta **once**; Platform Admin → WhatsApp → *Message templates* submits / syncs them, and Meta's decisions also arrive by webhook.
+  - **Needs credit:** a message is accepted only if *available* credit (balance minus what the school's unfinished messages still need) covers all of it — checked under the wallet lock, so two sends can't spend the same rupees. No or negative credit → composer shows why and offers Recharge.
+  - **Reach:** each phone number gets one message (a parent of two children, or a teacher who is also a parent, gets one); people without a valid number and those who replied STOP are skipped and counted.
+  - **Sending:** in batches right after Send, while *Sent messages* is open, and from the daily cron safety net. If credit runs out mid-way (e.g. password messages used it) the message **pauses** and says so; after an online or manual recharge it resumes by itself. Schools can stop a message; unsent ones cost nothing. Failed messages are refunded.
+  - **Limits:** 5,000 people per message, 10 messages per school per day. Variables are flattened to one line (WhatsApp rejects newlines in them).
 
 ## Key files
 
@@ -36,6 +41,9 @@ Every WhatsApp message WLYL sends for a school (login details, password resets, 
 | `app/platform-admin/whatsapp/page.tsx` | Platform dashboard, recharge form, prices |
 | `lib/cashfree.ts`, `lib/whatsappRecharge.ts` | Cashfree client; start/settle a recharge |
 | `app/school-admin/components/WhatsAppRecharge.tsx` | Recharge dialog and Cashfree checkout |
+| `lib/whatsappTemplates.ts`, `lib/whatsappCampaigns.ts`, `lib/whatsappTemplateAdmin.ts` | Template library; composer engine (preview, credit check, sending, pause/resume, cancel, STOP); Meta submit/sync |
+| `app/school-admin/components/WhatsAppComposer.tsx`, `WhatsAppCampaigns.tsx` | Send message; Sent messages |
+| `app/platform-admin/whatsapp/TemplatesPanel.tsx` | Template approval status |
 | `components/whatsapp/WaDashboardView.tsx`, `components/whatsapp/charts.tsx` | Shared dashboard and charts |
 
 ## API endpoints
@@ -51,6 +59,14 @@ Every WhatsApp message WLYL sends for a school (login details, password resets, 
 | GET | `/api/whatsapp/recharge?order_id=` | Check a recharge after returning from Cashfree |
 | POST | `/api/payments/cashfree/webhook` | Cashfree payment webhook (signature-verified) |
 | POST | `/api/platform/whatsapp/recharge-check` | Support: check a pending order now |
+| GET | `/api/whatsapp/templates` | Approved templates with price |
+| POST | `/api/whatsapp/campaigns/preview` | Text, reach, skipped, cost, credit, what blocks sending |
+| GET/POST | `/api/whatsapp/campaigns` | List / send (needs credit) |
+| GET | `/api/whatsapp/campaigns/[id]` | Progress and per-person result |
+| POST | `/api/whatsapp/campaigns/[id]/cancel` | Stop a message |
+| POST | `/api/whatsapp/media` | Upload picture/PDF to Meta |
+| GET/POST | `/api/platform/whatsapp/templates` | Template statuses; submit / sync / set |
+| GET/POST | `/api/cron/whatsapp-campaigns` | Daily safety net (CRON_SECRET) |
 
 ## Database tables
 
@@ -62,18 +78,29 @@ Every WhatsApp message WLYL sends for a school (login details, password resets, 
 | `whatsapp_plan_grants` | Monthly credit per plan tier |
 | `whatsapp_messages` | `category` and `charge` columns added |
 | `whatsapp_recharges` | One row per Cashfree order: credit, GST, total, status, payment id |
+| `whatsapp_templates` | Library status at Meta, category, Meta name |
+| `whatsapp_campaigns`, `whatsapp_campaign_recipients` | Each message a school sends; one row per person |
+| `whatsapp_optouts` | Numbers that replied STOP |
 
 <!-- AUTO:evidence:whatsapp:start (generated by scripts/product-docs.mjs — do not edit by hand) -->
 **Code evidence** — checked against the repository on every run of `node scripts/product-docs.mjs`.
 
-Screens: `app/school-admin/components/WhatsAppCredits.tsx`, `app/school-admin/components/WhatsAppRecharge.tsx`, `app/platform-admin/whatsapp/page.tsx`
+Screens: `app/school-admin/components/WhatsAppCredits.tsx`, `app/school-admin/components/WhatsAppRecharge.tsx`, `app/school-admin/components/WhatsAppComposer.tsx`, `app/school-admin/components/WhatsAppCampaigns.tsx`, `app/platform-admin/whatsapp/page.tsx`, `app/platform-admin/whatsapp/TemplatesPanel.tsx`
 
 API routes these screens call (all exist):
+- `GET/POST` /api/classes
 - `GET` /api/platform/whatsapp
 - `PUT` /api/platform/whatsapp/rates
 - `POST` /api/platform/whatsapp/recharge-check
+- `GET/POST` /api/platform/whatsapp/templates
 - `GET/POST` /api/platform/whatsapp/{}
+- `GET/POST` /api/whatsapp/campaigns
+- `POST` /api/whatsapp/campaigns/preview
+- `GET` /api/whatsapp/campaigns/{}
+- `POST` /api/whatsapp/campaigns/{}/cancel
+- `POST` /api/whatsapp/media
 - `GET/POST` /api/whatsapp/recharge
+- `GET` /api/whatsapp/templates
 - `GET` /api/whatsapp/wallet
 
 ✅ Every API route the screens call exists.
@@ -82,7 +109,7 @@ API routes these screens call (all exist):
 ## Not built yet
 
 - Production Cashfree keys and KYC; GST invoice PDF for each recharge.
-- Message composer: custom templates submitted to Meta, audience picker, campaign queue.
+- Per-school custom templates (only the shared library for now).
 - Rates are placeholders until set from Meta's India rate card.
 
 ## Status history
@@ -91,3 +118,4 @@ API routes these screens call (all exist):
 |------|--------|-------|
 | 2026-10-21 | Wallet, school and platform dashboards, manual crediting | — |
 | 2026-10-21 | Online recharge through Cashfree | — |
+| 2026-10-21 | Message composer with template library | — |

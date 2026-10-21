@@ -54,6 +54,8 @@ test.describe('School Admin — WhatsApp credit and online recharge', () => {
   test('shows the owed balance and opens Cashfree checkout for credit + GST', async ({ page }) => {
     const calls = await setup(page)
     await page.goto('/school-admin?tab=whatsapp')
+    await expect(page.getByTestId('wa-strip-balance')).toHaveText('−₹12.50')
+    await page.getByTestId('wa-tab-credit').click()
     await expect(page.getByTestId('wa-balance')).toHaveText('−₹12.50')
     await expect(page.getByTestId('wa-negative-note')).toBeVisible()
     await page.getByTestId('wa-recharge-btn').click()

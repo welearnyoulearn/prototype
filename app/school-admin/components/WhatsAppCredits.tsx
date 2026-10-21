@@ -8,13 +8,22 @@ import { inr } from '@/lib/billingFormat'
 import WaDashboardView from '@/components/whatsapp/WaDashboardView'
 import type { WaDashboard } from '@/lib/whatsappTypes'
 import WhatsAppRecharge from './WhatsAppRecharge'
+import WhatsAppComposer from './WhatsAppComposer'
+import WhatsAppCampaigns from './WhatsAppCampaigns'
 
 // School Admin → WhatsApp: the school's prepaid WhatsApp credit — balance, what it was spent on, delivery —
 // and online recharge through Cashfree.
 
 type Outcome = { status: 'paid' | 'created' | 'failed' | 'expired' | 'error'; credit?: number; message?: string }
 
-export default function WhatsAppCredits() {
+type Tab = 'send' | 'sent' | 'credit'
+const TABS: { key: Tab; label: string }[] = [{ key: 'send', label: 'Send message' }, { key: 'sent', label: 'Sent messages' }, { key: 'credit', label: 'Credit & usage' }]
+
+export default function WhatsAppCredits({ schoolId }: { schoolId: number }) {
+  // Coming back from Cashfree lands on the credit tab, where the outcome shows.
+  const [tab, setTab] = useState<Tab>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('recharge_order') ? 'credit' : 'send')
+  const [rechargeOpen, setRechargeOpen] = useState(false)
+  const [sentKey, setSentKey] = useState(0)
   const [month, setMonth] = useState(currentMonthIST)
   const [data, setData] = useState<WaDashboard | null>(null)
   const [error, setError] = useState('')
@@ -59,8 +68,26 @@ export default function WhatsAppCredits() {
         <div className="space-y-3" data-testid="whatsapp-credits-loading"><Skeleton className="h-32 w-full" /><Skeleton className="h-24 w-full" /><Skeleton className="h-48 w-full" /></div>
       )}
       {data && (
-        <WaDashboardView data={data} month={month} onMonthChange={setMonth} testId="wa"
-          actions={data.inPlan ? <WhatsAppRecharge balance={data.balance} /> : undefined} />
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3" data-testid="wa-balance-strip">
+            <p className="text-sm text-gray-700">Credit: <strong className={data.balance < 0 ? 'text-red-700' : 'text-gray-900'} data-testid="wa-strip-balance">{data.balance < 0 ? '−' : ''}{inr(Math.abs(data.balance))}</strong>
+              {data.balance <= 0 && <span className="ml-2 text-xs text-red-700">Recharge to send messages.</span>}</p>
+            {data.inPlan && <button type="button" onClick={() => setRechargeOpen(true)} data-testid="wa-recharge-btn"
+              className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800">Recharge online</button>}
+          </div>
+          <WhatsAppRecharge balance={data.balance} open={rechargeOpen} onOpenChange={setRechargeOpen} />
+          <div role="tablist" aria-label="WhatsApp" className="flex gap-1 border-b border-gray-200">
+            {TABS.map(x => (
+              <button key={x.key} role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)} data-testid={`wa-tab-${x.key}`}
+                className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === x.key ? 'border-gray-900 font-semibold text-gray-900' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>{x.label}</button>
+            ))}
+          </div>
+          {tab === 'send' && (data.inPlan
+            ? <WhatsAppComposer schoolId={schoolId} onRecharge={() => setRechargeOpen(true)} onSent={() => { setSentKey(k => k + 1); setTab('sent'); load() }} />
+            : <p className="rounded-lg border border-gray-200 bg-white px-4 py-6 text-sm text-gray-600" data-testid="wa-compose-not-in-plan">WhatsApp messages are not part of your plan.</p>)}
+          {tab === 'sent' && <WhatsAppCampaigns refreshKey={sentKey} onRecharge={() => setRechargeOpen(true)} />}
+          {tab === 'credit' && <WaDashboardView data={data} month={month} onMonthChange={setMonth} testId="wa" />}
+        </>
       )}
     </div>
   )

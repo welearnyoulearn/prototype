@@ -31,8 +31,8 @@ function loadSdk(): Promise<void> {
   })
 }
 
-export default function WhatsAppRecharge({ balance }: { balance: number }) {
-  const [open, setOpen] = useState(false)
+// open/onOpenChange are owned by the WhatsApp screen so other places (a paused message, the composer) can open it too.
+export default function WhatsAppRecharge({ balance, open, onOpenChange: setOpen }: { balance: number; open: boolean; onOpenChange: (o: boolean) => void }) {
   const [amount, setAmount] = useState('1000')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -60,9 +60,7 @@ export default function WhatsAppRecharge({ balance }: { balance: number }) {
 
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); setError('') }} data-testid="wa-recharge-btn"
-        className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800">Recharge online</button>
-      <Dialog open={open} onOpenChange={o => !busy && setOpen(o)}>
+      <Dialog open={open} onOpenChange={o => { if (!busy) { setOpen(o); setError('') } }}>
         <DialogContent className="sm:max-w-md" data-testid="wa-recharge-dialog">
           <DialogHeader>
             <DialogTitle>Recharge WhatsApp credit</DialogTitle>

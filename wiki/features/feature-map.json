@@ -168,7 +168,10 @@
     "ui": [
       "app/school-admin/components/WhatsAppCredits.tsx",
       "app/school-admin/components/WhatsAppRecharge.tsx",
-      "app/platform-admin/whatsapp/page.tsx"
+      "app/school-admin/components/WhatsAppComposer.tsx",
+      "app/school-admin/components/WhatsAppCampaigns.tsx",
+      "app/platform-admin/whatsapp/page.tsx",
+      "app/platform-admin/whatsapp/TemplatesPanel.tsx"
     ]
   }
 }

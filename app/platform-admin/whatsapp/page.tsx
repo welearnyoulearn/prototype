@@ -8,6 +8,7 @@ import { inr } from '@/lib/billingFormat'
 import WaDashboardView, { MonthPicker } from '@/components/whatsapp/WaDashboardView'
 import { BalanceState, CategoryBreakdown, DailyBars, WaVizStyle } from '@/components/whatsapp/charts'
 import type { WaAlertState, WaCategory, WaDashboard, WaPlatformResponse, WaRechargeRow, WaSchoolRow } from '@/lib/whatsappTypes'
+import TemplatesPanel from './TemplatesPanel'
 
 // Platform Admin → WhatsApp: every school's prepaid credit, what each category cost us against what we
 // billed, and the tools to credit a recharge. Schools recharge online; a recharge (or a correction) lands
@@ -41,6 +42,7 @@ export default function PlatformWhatsAppPage() {
   const [limit, setLimit] = useState(PAGE)
   const [open, setOpen] = useState<WaSchoolRow | null>(null)
   const [showRates, setShowRates] = useState(false)
+  const [showTemplates, setShowTemplates] = useState(false)
 
   const load = useCallback(async () => {
     setError('')
@@ -81,6 +83,8 @@ export default function PlatformWhatsAppPage() {
           <MonthPicker month={month} onChange={m => { setMonth(m); setLimit(PAGE) }} testId="pwa-month" />
           <button type="button" onClick={() => setShowRates(s => !s)} data-testid="pwa-rates-toggle"
             className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">{showRates ? 'Hide prices' : 'Prices & plan credit'}</button>
+          <button type="button" onClick={() => setShowTemplates(s => !s)} data-testid="pwa-templates-toggle"
+            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">{showTemplates ? 'Hide templates' : 'Message templates'}</button>
         </div>
       </div>
 
@@ -95,6 +99,7 @@ export default function PlatformWhatsAppPage() {
       {data && (
         <>
           {showRates && <RatesPanel data={data} onSaved={load} />}
+          {showTemplates && <TemplatesPanel />}
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <Tile testId="pwa-tile-billed" label="Billed to schools" value={inr(data.totals.spent)} sub={`${data.totals.messages.toLocaleString('en-IN')} messages`} />
