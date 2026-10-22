@@ -88,6 +88,51 @@ School admin opens link (no login needed — can forward to accountant)
 - **Bills:** each bill shows its status (Unpaid / Part paid / Paid / Refunded), the pay link (copy or resend), online attempts and refunds.
 - **Dashboard flags:** schools locked for payment, renewals due in 15 days, failed refunds.
 
+### 2.5 Onboarding a school, step by step (decisions O1–O4 agreed 2026-10-22)
+
+Today, "Add school" sets the plan with no bill. That is a gap: the school gets the plan free. This section replaces it.
+
+**Platform Admin → Add school** is one wizard with a live summary on the right:
+
+| Step | What Platform Admin does | Safeguard |
+|---|---|---|
+| 1. School | Name, type, city, address | Existing duplicate check |
+| 2. Admin contact | Admin name, email, **WhatsApp mobile** | Valid Indian mobile; the pay link goes here, so it is shown again on step 5 |
+| 3. Plan | Plan and billing period (yearly / monthly), start date (today by default). The list price is shown. | A paid plan can't be set without this step (the plan dropdown in the schools list sends you here) |
+| 4. Price | **Discount**: none, % off or ₹ off. A reason is required. It applies to the first term only (default) or to renewals too. | Live: list price − discount = price, + 18% GST = **total to pay in full** |
+| 5. Review & send | Shows the WhatsApp and email messages exactly as the school will receive them | **Send payment link** creates the school, its plan term and the payment request, all in one step |
+| 6. Live status | The screen stays open: Sent ✓ → Delivered ✓ → Read ✓ (WhatsApp) → Payment started → **Paid, verified with Cashfree** → Plan active → Invoice sent | Updates every 5 seconds. Buttons: Resend link, Copy link, Record offline payment, Cancel |
+
+**Discount (real-world handling):**
+- The discount is a line on the bill: list price, discount (with reason), net. GST is charged on the net. This is allowed when the discount is on the invoice.
+- "First term only" means the renewal is billed at the list price of that time. The school is told this in the bill and in the renewal notice.
+- "Renewals too" means the renewal keeps the same price. This is how automatic renewal works today.
+- Every discount records who gave it and why, in the audit log.
+- 100% off = a complimentary plan: no payment, the plan is active at once, and the invoice says ₹0.
+
+**Partial payment (O2: full payment only):**
+- The pay link always asks for the full total, and the plan becomes active only when it is paid in full.
+- **Paying in parts offline:** if a school must split the payment (for example two cheques), Platform Admin records each part. The plan becomes active when the bill is fully paid, and the pay link then charges only what is left.
+- **No instalments online:** there are no online instalments and no open "pay any amount" links.
+
+**The "5-minute" wait — what actually happens:**
+- **Link expiry:** the pay link does **not** expire after 5 minutes. A school often needs its accountant or trustee to pay, sometimes hours later. The link works until the payment request is paid or cancelled.
+- **The checkout window:** the Cashfree checkout opened from the link is valid for 15 minutes. If it times out, the school taps the link again and nothing is lost.
+- **Verification speed:** it happens **within seconds** of payment. The webhook and the return page are both checked with Cashfree.
+- **Platform Admin's screen:** it shows "Waiting for payment…" with a running clock and turns green the moment payment is verified. If 5 minutes pass, it just keeps waiting; Platform Admin can close it, and the school's row stays "Awaiting payment" with the live status.
+
+**After payment (automatic, within seconds):**
+1. Cashfree confirms PAID for the exact amount, and the payment is recorded once.
+2. The plan is switched on and the term starts.
+3. The **tax invoice** (WLYL-P-…) is issued **now, as a PDF** (O1). Before payment the school only had a **payment request**, which has no GST invoice number. A school that never pays, or is cancelled, never gets a tax invoice, so no credit note is ever needed. The CA should confirm.
+4. A WhatsApp message goes to the admin: "Payment received, your plan is active", with the **invoice PDF attached** and the login link. An email with the same invoice is sent too.
+5. The admin's **login details** are sent with this message, not before (O4). Nobody can sign in to a locked account.
+
+**WhatsApp messages (WLYL's own messages to the school, paid by WLYL, not from the school's credit):**
+- `plan_payment_link` (utility): school name, plan, amount, due date, and a **Pay now** button with the link.
+- `plan_payment_received` (utility): the invoice PDF in the header, amount, plan, valid until, and a **Log in** button.
+- Meta must approve both before go-live. Until then the same messages go by email.
+
 ---
 
 ## 3. Flow B — WhatsApp recharge (built)
