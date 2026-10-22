@@ -281,11 +281,11 @@ This link expires in 1 hour. If you didn't request this, ignore this message.
 
 ## One-time codes (authentication)
 
-Parent password reset. Charged to the school’s credit at the authentication rate.
+Password reset for parents, students, teachers and school staff. Charged to the school’s credit at the authentication rate; not sent when the school’s WhatsApp is off.
 
 ### `wlyl_parent_otp`
 
-- **Used for:** Parent password reset by WhatsApp code (Meta fixes this body text; choose the "Copy code" button)
+- **Used for:** Password reset by WhatsApp code for parents, students, teachers and school staff (Meta fixes this body text; choose the "Copy code" button)
 - **Category:** Authentication
 - **Language:** `en`
 - **Header:** None

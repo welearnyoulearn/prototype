@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import { requireSchoolAdmin, generateTempPassword, hashPortalPassword, revokePortalSessions, schoolHasFeature } from '@/lib/auth'
 import { sendTeacherWelcomeEmail } from '@/lib/email'
+import { sendWhatsappMessage } from '@/lib/whatsapp'
 
 // POST /api/teachers/[id]/reset-credentials
 //
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (isNaN(teacherId)) return NextResponse.json({ error: 'Invalid teacher ID' }, { status: 400 })
 
   const teacherRes = await pool.query(
-    `SELECT t.id, t.name, t.email, t.school_id, t.status, s.name as school_name
+    `SELECT t.id, t.name, t.email, t.phone, t.school_id, t.status, s.name as school_name
      FROM teachers t JOIN schools s ON s.id = t.school_id
      WHERE t.id = $1`,
     [teacherId]
@@ -70,6 +71,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     schoolId: teacher.school_id, to: teacher.email, name: teacher.name, schoolName: teacher.school_name,
     tempPassword, loginUrl: `${appUrl}/teacher/login`,
   }).catch(console.error)
+  // And on WhatsApp, the same as when the teacher was added (app/api/teachers/bulk).
+  if (teacher.phone) {
+    sendWhatsappMessage({
+      schoolId: teacher.school_id, to: teacher.phone, templateName: 'staff_credentials', recipientName: teacher.name,
+      templateParams: { staff_name: teacher.name, school_name: teacher.school_name, login: teacher.email, temp_password: tempPassword, login_url: `${appUrl}/teacher/login` },
+    }).catch(console.error)
+  }
 
   return NextResponse.json({ temp_password: tempPassword })
 }

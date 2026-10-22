@@ -38,6 +38,8 @@
 | A login phone or email is changed by the school | That person | "Your login was changed" |
 | Teacher or student uses **Forgot password** | That person | Password reset link (also sent by email) |
 | Parent uses **Forgot password** | Parent | **6-digit code** (OTP) — enter it, then set a new password (#152) |
+| Student, teacher or school admin chooses **Forgot password → WhatsApp code** | That person (a student without a number: a parent) | **6-digit code**, then their normal set-password page |
+| The school resets a student's or teacher's login | Student + parents / teacher | The new login details (same as when they were added) |
 
 These **always go out, even when the school has no credit** — a school must never be locked out of its own accounts. The balance simply goes negative and the next recharge clears it.
 
@@ -129,7 +131,7 @@ Meta has three kinds of message; we charge per message by kind (Platform Admin �
 
 | Kind | Used for | Example price to school* |
 |---|---|---|
-| **Authentication** | Parent password-reset code (OTP) | ₹0.20 |
+| **Authentication** | Password-reset code (OTP) for parents, students, teachers and school staff | ₹0.20 |
 | **Utility** | Login details, password reset links, account changes, and 8 of the 9 composer templates | ₹0.20 |
 | **Marketing** | "Event / celebration" invitations | ₹1.20 |
 

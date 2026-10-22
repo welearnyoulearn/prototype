@@ -8,7 +8,11 @@ import type { Checklist } from '@/lib/setupChecklist'
 export default function SetupChecklist({ onNavigate }: { onNavigate?: (key: string) => void }) {
   const [list, setList] = useState<Checklist | null>(null)
   useEffect(() => {
-    fetch('/api/school/setup-checklist', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(setList).catch(() => setList(null))
+    // Anything unexpected (an error body, a missing feature) simply hides the card — it must never break the page.
+    fetch('/api/school/setup-checklist', { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then((d: Checklist | null) => setList(d && Array.isArray(d.items) && d.total > 0 ? d : null))
+      .catch(() => setList(null))
   }, [])
   if (!list || list.complete) return null
   const pct = Math.round((list.done / list.total) * 100)

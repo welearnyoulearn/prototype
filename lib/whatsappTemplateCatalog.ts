@@ -65,7 +65,7 @@ export function whatsappTemplateCatalog(): CatalogEntry[] {
     name: process.env.WHATSAPP_OTP_TEMPLATE || 'wlyl_parent_otp', group: 'otp', category: 'authentication', language: process.env.WHATSAPP_OTP_LANG || 'en',
     header: 'none', body: '{{1}} is your verification code.', samples: ['482913'],
     buttons: [{ type: 'copy_code', text: 'Copy code', sample: '482913' }], paidBy: 'school',
-    purpose: 'Parent password reset by WhatsApp code (Meta fixes this body text; choose the "Copy code" button)',
+    purpose: 'Password reset by WhatsApp code for parents, students, teachers and school staff (Meta fixes this body text; choose the "Copy code" button)',
   }
   const wlyl: CatalogEntry[] = (Object.keys(PLATFORM_TEMPLATES) as PlatformTemplate[]).map(name => {
     const t = PLATFORM_TEMPLATES[name], m = WLYL_META[name]

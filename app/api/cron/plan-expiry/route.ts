@@ -52,7 +52,10 @@ async function run() {
   const { rows } = await pool.query<Row>(
     `SELECT sc.id AS school_id, sc.name, sc.email, ss.tier, sc.plan_end_date::text AS "end"
      FROM schools sc JOIN school_subscriptions ss ON ss.school_id = sc.id
-     WHERE ss.tier <> 'none' AND sc.plan_end_date IS NOT NULL`
+     WHERE ss.tier <> 'none' AND sc.plan_end_date IS NOT NULL
+       -- Once the next term is billed (automatic renewal), the renewal bill and its reminders tell the school
+       -- what to do (lib/planRenewal.ts). These "plan ending — request a renewal" mails would contradict them.
+       AND NOT EXISTS (SELECT 1 FROM school_plan_terms t WHERE t.school_id = sc.id AND t.start_date = sc.plan_end_date + 1)`
   )
   const summary = { checked: rows.length, sent: 0, skipped: 0, failed: 0 }
   for (const r of rows) {

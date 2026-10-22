@@ -17,7 +17,7 @@ Each portal has its own login and its own cookie. Schools are never selected by 
 | Student | `wlyl-student` | system student id (`wlyl-stu-…`) + password | JWT 7 days |
 | Parent | `wlyl-parent` | email **or** phone + password | JWT 7 days |
 
-All five have login, logout, change-password, forgot/reset-password (email link) and a date-of-birth step for teacher, student and parent. **WhatsApp OTP is not live** (draft PR #155).
+All five have login, logout, change-password, forgot/reset-password (email link) and a date-of-birth step for teacher, student and parent. Parents, students, teachers and school staff can also reset with a **6-digit WhatsApp code** (below). It needs WhatsApp to be connected (Meta setup); until then the code is printed in the server log in development only.
 
 ## Flow
 
@@ -49,6 +49,27 @@ each API route re-checks the session in Node (lib/auth.ts)
 ## Related
 
 - [settings.md](settings.md), [staff.md](staff.md)
+
+## Student, teacher and school-staff password reset by WhatsApp code
+
+On the student, teacher and school-admin **Forgot password** pages:
+1. Choose **Email link** (as before) or **WhatsApp code**.
+2. Enter your login: a student's roll number or email; a teacher's email; a staff member's login email.
+3. A 6-digit code goes to the WhatsApp number on the account:
+   - a **student** without a number of their own gets it on a parent's number;
+   - **school staff** get it on the mobile on their profile.
+4. Enter the code, and you go straight to your portal's normal **set a new password** page. The same password rules apply, and every session is signed out.
+
+Rules:
+- **Privacy:** the answer is the same whether or not the login exists or has a number.
+- **Code limits:**
+  - valid 5 minutes, single use, 5 wrong tries;
+  - 30 s between codes, 3 an hour per account;
+  - per-IP and per-login limits, and a daily cap shared with the parent flow.
+- **No WhatsApp:** a school whose WhatsApp is off or closed sends nothing; the person uses the email link.
+- **Platform admins:** not included; email only.
+
+Code: `lib/accountOtp.ts`, `/api/auth/otp/send`, `/api/auth/otp/verify`, `components/auth/WhatsAppCodeReset.tsx`.
 
 ## Parent password reset by WhatsApp code (#152)
 

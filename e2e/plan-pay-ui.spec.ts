@@ -208,3 +208,29 @@ test.describe('Platform Admin — plan bills', () => {
     expect(posts).toEqual([{ action: 'cancel', reason: 'School is not renewing' }])
   })
 })
+
+test.describe('Setup checklist on the school Overview', () => {
+  test('shows progress and opens the right screen; a bad response hides it without breaking the page', async ({ page }) => {
+    await schoolSession(page, 'school_admin', { locked: false, lock_reason: null, payment_due: null })
+    await page.route('**/api/schools/1/subscription', r => r.fulfill({ json: { tier: 'standard' } }))
+    await page.route('**/api/school/enabled-features**', r => r.fulfill({ json: { enabled: ['staff', 'students'] } }))
+    await page.route('**/api/school/setup-checklist', r => r.fulfill({ json: {
+      done: 2, total: 5, complete: false, items: [
+        { key: 'branding', label: 'School logo and receipt header', done: true, hint: '', tab: 'settings' },
+        { key: 'classes', label: 'Classes and sections', done: true, hint: '', tab: 'class-management' },
+        { key: 'staff', label: 'Staff accounts', done: false, hint: 'Add teachers and office staff so they can sign in.', tab: 'staff' },
+        { key: 'students', label: 'Students and parents', done: false, hint: 'Import from Excel.', tab: 'students' },
+        { key: 'fees', label: 'Fee structure', done: false, hint: 'Fee heads and amounts.', tab: 'fee-management' },
+      ] } }))
+    await page.goto('/school-admin')
+    await expect(page.getByTestId('setup-checklist-progress')).toHaveText('2 of 5 done')
+    await expect(page.getByTestId('setup-item-staff')).toHaveAttribute('data-done', 'false')
+    await expect(page.getByTestId('setup-open-branding')).toHaveCount(0)
+
+    await page.unroute('**/api/school/setup-checklist')
+    await page.route('**/api/school/setup-checklist', r => r.fulfill({ json: {} }))
+    await page.reload()
+    await expect(page.getByTestId('setup-checklist')).toHaveCount(0)
+    await expect(page.getByRole('navigation', { name: 'School sections' })).toBeVisible()
+  })
+})

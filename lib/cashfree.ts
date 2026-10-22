@@ -10,6 +10,8 @@ import { createHmac, timingSafeEqual } from 'crypto'
 // order to look at; whether it is paid always comes from getOrder() against Cashfree.
 
 export type CashfreeMode = 'sandbox' | 'production'
+// How long a checkout (order) stays payable. Matches the 'someone is paying' guard on cancelling a bill.
+export const ORDER_TTL_MINUTES = 30
 export type CashfreeOrderStatus = 'ACTIVE' | 'PAID' | 'EXPIRED' | 'TERMINATED' | 'TERMINATION_REQUESTED'
 
 export function cashfreeMode(): CashfreeMode {
@@ -73,6 +75,9 @@ export async function createOrder(input: CreateOrderInput): Promise<{ paymentSes
         return_url: input.returnUrl,
         ...(input.notifyUrl ? { notify_url: input.notifyUrl } : {}),
       },
+      // Every checkout is short-lived (a new order is made for each Pay click), so an old checkout left
+      // open can't be paid days later — e.g. after the bill was cancelled. Cashfree's minimum is 15 minutes.
+      order_expiry_time: new Date(Date.now() + ORDER_TTL_MINUTES * 60_000).toISOString(),
       ...(input.note ? { order_note: input.note.slice(0, 200) } : {}),
       ...(input.tags ? { order_tags: input.tags } : {}),
     }),

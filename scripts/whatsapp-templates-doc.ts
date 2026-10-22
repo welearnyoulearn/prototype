@@ -8,7 +8,7 @@ import { whatsappTemplateCatalog, type CatalogEntry } from '../lib/whatsappTempl
 const GROUPS: { key: CatalogEntry['group']; title: string; note: string }[] = [
   { key: 'wlyl', title: 'WLYL ↔ school (onboarding, payment, invoice)', note: 'Sent by WLYL to the school’s admin / accountant. Paid by WLYL — never from the school’s credit.' },
   { key: 'system', title: 'Accounts and passwords (system)', note: 'Sent when the school adds or changes accounts. Always sent (even with no credit); charged to the school’s credit.' },
-  { key: 'otp', title: 'One-time codes (authentication)', note: 'Parent password reset. Charged to the school’s credit at the authentication rate.' },
+  { key: 'otp', title: 'One-time codes (authentication)', note: 'Password reset for parents, students, teachers and school staff. Charged to the school’s credit at the authentication rate; not sent when the school’s WhatsApp is off.' },
   { key: 'composer', title: 'Notices schools send (composer)', note: 'Picked by the school in WhatsApp → Send. Charged to the school’s credit. Can also be submitted from Platform Admin → WhatsApp → Message templates.' },
 ]
 

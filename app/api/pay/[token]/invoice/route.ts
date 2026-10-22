@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
   try {
     const { rows: [r] } = await pool.query<{ id: number }>(
       `SELECT i.id FROM saas_invoices i JOIN schools s ON s.id = i.school_id
-        WHERE i.pay_token = $1 AND i.kind = 'plan' AND i.cancelled_at IS NULL AND i.total_amount > 0`, [token])
+        WHERE i.pay_token = $1 AND i.kind IN ('plan', 'usage') AND i.cancelled_at IS NULL AND i.total_amount > 0`, [token])
     if (!r) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const bill = await getBill(r.id)
     const pdf = invoicePdf(bill)

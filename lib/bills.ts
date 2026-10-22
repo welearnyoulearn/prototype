@@ -345,6 +345,8 @@ async function createUsageBill(schoolId: number, month: string): Promise<number 
       billDate: `${nextMonth(month)}-01`, lines, createdBy: 'automatic',
     })
     if (!created) return null
+    // Usage bills (monthly plans) can be paid online through their own pay link too.
+    if (sum > 0) await c.query(`UPDATE saas_invoices SET pay_token = $2 WHERE id = $1`, [id, newPayToken()])
     if (adj.rows.length) await c.query(`UPDATE billing_adjustments SET applied_invoice_id = $1 WHERE id = ANY($2)`, [id, adj.rows.map(a => a.id)])
     if (sum < 0) {
       await c.query(

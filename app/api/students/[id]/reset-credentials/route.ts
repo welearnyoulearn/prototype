@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import { requireSchoolAdmin, generateTempPassword, hashPassword, revokePortalSessions } from '@/lib/auth'
 import { sendStudentWelcomeEmail, sendChildCredentialsToParentEmail } from '@/lib/email'
+import { sendWhatsappMessage } from '@/lib/whatsapp'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await ensureDB()
@@ -13,7 +14,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (isNaN(studentId)) return NextResponse.json({ error: 'Invalid student ID' }, { status: 400 })
 
   const studentRes = await pool.query(
-    `SELECT s.id, s.name, s.email, s.school_id, s.roll_number, s.status, sc.name as school_name
+    `SELECT s.id, s.name, s.email, s.phone, s.school_id, s.roll_number, s.status, sc.name as school_name
      FROM students s JOIN schools sc ON sc.id = s.school_id
      WHERE s.id = $1`,
     [studentId]
@@ -64,6 +65,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       studentName: student.name, schoolName: student.school_name,
       rollNumber: student.roll_number, tempPassword,
       loginUrl: `${appUrl}/student/login`,
+    }).catch(console.error)
+  }
+
+  // And on WhatsApp, the same as when the student was added (lib/studentOnboarding.ts): to the student's own
+  // number and every linked parent's number.
+  const loginUrl = `${appUrl}/student/login`
+  if (student.phone) {
+    sendWhatsappMessage({
+      schoolId: student.school_id, to: student.phone, templateName: 'student_credentials', recipientName: student.name,
+      templateParams: { student_name: student.name, school_name: student.school_name, login: student.roll_number, temp_password: tempPassword, login_url: loginUrl },
+    }).catch(console.error)
+  }
+  const { rows: parentPhones } = await pool.query<{ phone: string; name: string | null }>(
+    `SELECT DISTINCT p.phone, p.name FROM student_parents sp JOIN parents p ON p.id = sp.parent_id
+     WHERE sp.student_id = $1 AND p.phone IS NOT NULL AND p.phone <> ''`, [studentId])
+  for (const p of parentPhones) {
+    sendWhatsappMessage({
+      schoolId: student.school_id, to: p.phone, templateName: 'parent_credentials', recipientName: p.name ?? undefined,
+      templateParams: { parent_name: p.name || 'Parent', student_name: student.name, school_name: student.school_name, login: student.roll_number, temp_password: tempPassword, login_url: loginUrl },
     }).catch(console.error)
   }
 

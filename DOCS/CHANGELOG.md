@@ -20,6 +20,18 @@ All notable changes to the WLYL School prototype are documented here.
   - **Platform Admin → Billing:** alerts for schools locked until paid, renewals waiting and refunds needing a person. Each bill shows its pay link (copy), online attempts, and Cancel (unpaid bills only; a cancelled renewal stops automatic renewal).
   - **School Settings → Bills:** a "Pay now" button on each unpaid bill.
   - **Terms and Refund Policy:** updated for auto-renewal, pay-first, the 7-day pause and duplicate payments.
+- **WhatsApp code password reset for students, teachers and school staff.** The forgot-password pages offer **Email link** or **WhatsApp code**; a student without a number gets the code on a parent's number. Same limits and privacy as the parent flow.
+- **Audit of every WhatsApp and Cashfree integration** (DOCS/WHATSAPP-CASHFREE-AUDIT.md). Fixed:
+  - **Credential resets:** when the school resets a student's or teacher's login, it now also goes on WhatsApp.
+  - **Code labels:** one-time codes are labelled by purpose.
+  - **No codes when WhatsApp is off:** codes are not sent when a school's WhatsApp is off or the school is closed.
+  - **Hashed parent ticket:** the parent reset ticket is now stored hashed.
+  - **Shared daily cap:** the parent flow and the new flow share one daily cap on code sends.
+  - **Checkouts expire:** Cashfree checkouts expire after 30 minutes.
+  - **Usage bills payable online:** monthly usage bills get a pay link and a PDF.
+  - **Renewal links on WhatsApp:** renewal bills and their last reminders send the pay link on WhatsApp.
+  - **No contradictory emails:** the "plan ending" emails stop once the renewal is billed.
+  - **Checklist card no longer breaks the page:** the setup checklist card can no longer break the school dashboard on an unexpected response.
 - **What we keep about each school** (DOCS/SCHOOL-ONBOARDING.md):
   - **8 steps:** Add School has 8 steps: School, Tax, Profile, Contacts, Size & needs, Plan, Price and Review. It covers the legal entity, State and PIN, GSTIN and PAN, board, medium, classes run, academic year start (default **June → 1 June – 31 May**), UDISE+ code and affiliation number, the principal, correspondent and accountant, size, sales owner, go-live date and needs.
   - **Ready on first login:** the classes are created, and the academic year follows the start month.

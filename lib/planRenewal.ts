@@ -9,6 +9,11 @@
 import pool from './db'
 import { RENEWAL_GRACE_DAYS, createPlanBill, emailPayReminder, todayIST } from './bills'
 import { addDays, addYears, daysBetween } from './planExpiry'
+import { sendPayLink } from './planOnboarding'
+
+// Stages that also send the pay link on WhatsApp (WLYL-paid) — the bill itself, the end day, the day before
+// the pause. The other reminders are email only.
+const WHATSAPP_STAGES = new Set(['ended', 'pause-tomorrow'])
 
 export const RENEWAL_NOTICE_DAYS = 15
 const yearsLabel = (start: string, end: string) => start.slice(0, 4) === end.slice(0, 4) ? start.slice(0, 4) : `${start.slice(0, 4)}–${end.slice(2, 4)}`
@@ -66,6 +71,8 @@ export async function createRenewalBills(today = todayIST()): Promise<{ created:
         title: `Plan renewal · ${pp?.name ?? next.tier} ${yearsLabel(start, next.end)}`,
         requiresPayment: { serviceFrom: start, lockFrom: addDays(start, RENEWAL_GRACE_DAYS) },
       })
+      // The renewal bill also goes on WhatsApp to the admin and the accountant (createPlanBill emailed it).
+      await sendPayLink(billId, { email: false }).catch(err => console.error('[renewal] WhatsApp link failed', billId, err))
       await pool.query(
         `INSERT INTO platform_audit_log (actor_id, actor_email, action, entity_type, entity_id, entity_name, details)
          VALUES (NULL, NULL, 'renewal_billed', 'school', $1, (SELECT name FROM schools WHERE id = $1), $2)`,
@@ -129,6 +136,7 @@ export async function sendPayReminders(today = todayIST()): Promise<number> {
     if (!rowCount) continue
     try {
       if (await emailPayReminder(b.id, latest.subject(b.number), latest.intro)) sent++
+      if (WHATSAPP_STAGES.has(latest.key)) await sendPayLink(b.id, { email: false }).catch(err => console.error('[renewal] WhatsApp reminder failed', b.id, err))
     } catch (err) {
       console.error('[renewal] reminder failed', b.id, latest.key, err)
     }
