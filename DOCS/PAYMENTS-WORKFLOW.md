@@ -42,6 +42,45 @@ These rules are not negotiable, for any flow, at any time.
 
 ---
 
+## 1A. Every checkout on the platform, side by side
+
+All checkouts use one engine:
+- **one** Cashfree account (WLYL's);
+- **one** way to create an order;
+- **one** verification rule (rule 1: only Cashfree's PAID for the exact amount counts);
+- **three** ways to learn the result: the return page, the signed webhook and the daily job;
+- **one-time recording** by order ID;
+- **automatic full refund** when money arrives that can't be used.
+
+The checkouts differ only in what is being paid for and what happens after.
+
+| | **Plan bill** (school → WLYL) | **WhatsApp recharge** (school → WLYL) | **School fee** (parent → school) |
+|---|---|---|---|
+| Status | Built (Phase 1 + onboarding) | Built | Designed (`DOCS/FEE-SETTLEMENT.md`), waiting for Cashfree Easy Split |
+| Where it starts | Pay link `/pay/<token>` (WhatsApp / email / lock screen / Bills → Pay now). No login needed. | School admin → WhatsApp → Recharge | Parent portal → Fees, or a fee-reminder link |
+| Who sets the amount | Server: what is left on the bill | Server: the chosen credit, + 18% GST | Server: the selected dues from the ledger (+ late fee, + card charge if not UPI) |
+| Before paying | Bill, GST split, billing details to confirm, **Terms tick**, mobile | Fee split (5%), credit, GST, mobile, refund policy | Dues, charges by payment method, mobile |
+| Order ID prefix | `pl_<bill>_…` | `wa_<school>_…` | `fe_<school>_…` (planned) |
+| Money goes to | WLYL | WLYL | **The school's bank** (Cashfree split; WLYL never holds it) |
+| Once verified | Payment recorded on the bill. A payment request becomes a **tax invoice** (PDF). The school unlocks or the upgrade switches on. Invoice → welcome → login (new school). | Credit added (any debt cleared first). **Tax invoice** (PDF). Paused messages resume. | **Receipt** in the school's fee ledger (school's own series). Dues marked paid. The parent gets the receipt on WhatsApp/email. Settlement tracking starts. |
+| Paid twice / no longer due | Second payment refunded in full automatically | Each payment is its own credit (no duplicate) | Second payment refunded in full automatically |
+| Abandoned / failed | "Not completed", the link still works | "Not completed", no credit | "Not completed", the dues stay open |
+| Webhook lost | Return page or daily job records it | Return page or daily job credits it | Return page or daily job records it |
+| Refund later | Refund policy: none for a started term; duplicates automatic | Only on account closure, to the original payments | School starts it (OTP + reason); taken from the next settlement |
+| Proof | Tax invoice (WLYL-P-…) | Tax invoice (WLYL-R-…) | Fee receipt (school's) + settlement statement with UTR |
+| Who sees it | School: Bills. Platform Admin: Billing (alerts, attempts, refunds). | School: WhatsApp → Credit. Platform Admin: WhatsApp → Recharges. | Parent: receipts. School: collections, settlements, refunds. Platform Admin: all schools, alerts. |
+| Daily safety net | `/api/cron/billing` re-checks open orders and refunds | `/api/cron/whatsapp-campaigns` re-checks open recharges and issues missing invoices; opening the Credit screen also re-checks | Reconciliation: receipts ↔ settlements ↔ bank UTR |
+
+**Checks every checkout passes, in this order:**
+1. The link or session is valid, and the thing being paid is still payable (not cancelled, not already paid).
+2. The server works out the amount; nothing from the browser is trusted.
+3. The rate limit is not exceeded (10 attempts an hour per bill).
+4. Consent is given where needed (Terms on plan bills).
+5. The order is created at Cashfree with our order ID and a return URL.
+6. The parent or school pays on **Cashfree's own page** (WLYL never sees card or bank details).
+7. Return page, webhook (signature checked) or daily job: ask Cashfree for the order → PAID and exact amount → flip the order row created→paid once → record → after-payment actions.
+8. Money that can't be applied is refunded in full to the source, and tracked until the refund succeeds. A failure becomes a "refund manually" alert.
+
 ## 2. Flow A — Plan subscription
 
 ### 2.1 Happy path

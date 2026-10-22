@@ -22,6 +22,12 @@ We do not want to hold school fee money ourselves. We understand the right way t
 7. **Reports and webhooks:** vendor settlement reports, settlement webhooks, and how to reconcile each payment to a vendor payout.
 8. **Partner programme:** Alternatively, if WeLearnYouLearn can join your **partner / platform programme** to onboard each school as its own merchant, please share the details and any revenue-share terms.
 9. **Documents** you need from us to enable Easy Split.
+10. **Who pays the gateway fee on split orders.** For school fees we want:
+    - the school to always receive the **full fee**;
+    - UPI and RuPay debit to be free for the parent;
+    - a convenience fee on credit cards, other debit cards and net banking, paid by the parent and shown before payment.
+
+    Can Cashfree add and collect that charge (surcharge) itself? Or must the merchant (WLYL) collect it in the order and invoice it? Is the MDR then deducted from WLYL's share, and never from the school's vendor split?
 
 Expected volume: about [number] schools in the first year, average annual fee collection per school around ₹[amount], mostly by UPI.
 

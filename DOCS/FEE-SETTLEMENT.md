@@ -1,6 +1,6 @@
 # Online school fees — collection and settlement, end to end
 
-**Status:** design for review — not built. It needs Cashfree to enable Easy Split (`DOCS/CASHFREE-MARKETPLACE-REQUEST.md`) and the decisions in §10.
+**Status:** design agreed 2026-10-22 (all of §10 as recommended). Not built yet: it waits for Cashfree to enable Easy Split and to answer how the card convenience fee is charged (`DOCS/CASHFREE-MARKETPLACE-REQUEST.md`, questions 5 and 10).
 **Scope:** **online** fee payments only. Cash, cheque and UPI-QR fees are paid straight to the school; they never pass through WLYL or Cashfree, so there is nothing to settle (see §8).
 
 ---
@@ -191,9 +191,9 @@ Nothing is ever "fixed" silently. Every difference becomes an alert, with the pa
 
 ---
 
-## 10. Decisions needed
+## 10. Decisions (agreed 2026-10-22)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | F1 | Card and net-banking charges | The parent pays a convenience fee shown before paying. UPI and RuPay debit stay free. The school always gets the full fee. (Ask Cashfree whether it can charge this directly — otherwise WLYL must invoice the parent for it with GST.) |
 | F2 | Can a parent pay part of one fee head? | Only if the school allows it in setup; off by default |
