@@ -14,7 +14,8 @@ export const OTP_MAX_ATTEMPTS = 5
 export const OTP_RESEND_COOLDOWN_SECONDS = 30
 export const OTP_MAX_SENDS_PER_PHONE_PER_HOUR = 3
 export const OTP_MAX_SENDS_PER_IP_PER_HOUR = 10
-// Absolute ceiling on real WhatsApp sends per rolling 24 h — every send costs money.
+// Absolute ceiling on real WhatsApp sends per rolling 24 h — every send costs money. Shared by the parent
+// flow and the student / teacher / staff flow (lib/accountOtp.ts).
 export const OTP_DAILY_SEND_CAP = Number(process.env.OTP_DAILY_CAP) > 0 ? Number(process.env.OTP_DAILY_CAP) : 2000
 // How long the reset ticket handed out after a correct code stays valid.
 export const OTP_RESET_TOKEN_MINUTES = 10
@@ -67,7 +68,7 @@ export async function checkSendLimits(phone: string, ip: string): Promise<SendLi
 
   const { rows: [daily] } = await pool.query<{ c: number }>(
     `SELECT COUNT(*)::int AS c FROM otp_challenges
-     WHERE cardinality(parent_ids) > 0 AND created_at > NOW() - INTERVAL '24 hours'`
+     WHERE (cardinality(parent_ids) > 0 OR account_id IS NOT NULL) AND created_at > NOW() - INTERVAL '24 hours'`
   )
   if (daily.c >= OTP_DAILY_SEND_CAP) {
     return { ok: false, retryAfter: 3600, message: 'Codes are temporarily unavailable. Please try again later or contact your school.' }

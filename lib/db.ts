@@ -87,7 +87,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 69
+const SCHEMA_VERSION = 70
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4422,6 +4422,14 @@ async function runIncrementalMigrations() {
     ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS bill_to_address TEXT;
     ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS bill_to_state_code VARCHAR(2);
     ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS bill_to_gstin VARCHAR(15);
+  `)
+
+  // WhatsApp code password reset for students, teachers and school staff (lib/accountOtp.ts): the account
+  // a challenge is for. Parents keep parent_ids (one number can own several parent accounts).
+  await pool.query(`
+    ALTER TABLE otp_challenges ADD COLUMN IF NOT EXISTS account_role VARCHAR(10);
+    ALTER TABLE otp_challenges ADD COLUMN IF NOT EXISTS account_id INTEGER;
+    CREATE INDEX IF NOT EXISTS idx_otp_challenges_account ON otp_challenges(account_role, account_id, created_at DESC);
   `)
 
   // Plan entitlement for the WhatsApp screen: same tiers that include WhatsApp in usage_prices.

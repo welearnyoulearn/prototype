@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import AuthShell, { THEMES, AuthError, AuthInput } from '@/app/components/AuthShell'
 import { ButtonLoader } from '@/components/loaders'
+import WhatsAppCodeReset from '@/components/auth/WhatsAppCodeReset'
 
 export default function StudentForgotPasswordPage() {
   const theme = THEMES.student
@@ -12,6 +13,8 @@ export default function StudentForgotPasswordPage() {
   const [loading, setLoading]       = useState(false)
   const [error, setError]           = useState('')
   const [sent, setSent]             = useState(false)
+  // Email link (as before) or a 6-digit code on WhatsApp (components/auth/WhatsAppCodeReset).
+  const [method, setMethod] = useState<'email' | 'whatsapp'>('email')
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -31,7 +34,7 @@ export default function StudentForgotPasswordPage() {
   }
 
   return (
-    <AuthShell theme={theme} title="Forgot Password?" subtitle="We'll send a reset link to your registered email">
+    <AuthShell theme={theme} title="Forgot Password?" subtitle="Get a reset link by email, or a code on WhatsApp">
       {sent ? (
         <div className="text-center py-4">
           <div className="text-4xl mb-3">📬</div>
@@ -43,6 +46,15 @@ export default function StudentForgotPasswordPage() {
       ) : (
         <>
           <AuthError message={error} />
+          <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm" role="tablist" aria-label="How to reset">
+            {(['email', 'whatsapp'] as const).map(m => (
+              <button key={m} type="button" role="tab" aria-selected={method === m} data-testid={`forgot-method-${m}`} onClick={() => setMethod(m)}
+                className={`rounded-md py-1.5 font-medium ${method === m ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
+                {m === 'email' ? 'Email link' : 'WhatsApp code'}
+              </button>
+            ))}
+          </div>
+          {method === 'whatsapp' ? <WhatsAppCodeReset role="student" theme="student" /> : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <AuthInput label="WLYL Student ID" type="text" value={rollNumber} onChange={setRollNumber}
           required={false} placeholder="e.g. WLYL-K7M2P9XQ" ring={theme.ring} />
@@ -60,6 +72,7 @@ export default function StudentForgotPasswordPage() {
                 : 'Send Reset Link'}
             </button>
           </form>
+          )}
           <div className="mt-5 pt-5 border-t border-border text-center">
             <Link href="/student/login" className="text-sm text-muted-foreground hover:text-primary transition">← Back to login</Link>
           </div>

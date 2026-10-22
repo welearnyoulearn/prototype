@@ -16,7 +16,7 @@ const lastDayOfMonth = (m: string) => { const [y, mo] = m.split('-').map(Number)
 // Which screen bucket a stored message_type belongs to.
 const PURPOSE_SQL = `CASE
   WHEN message_type IN ('student_credentials','parent_credentials','staff_credentials','staff_reactivated') THEN 'login_details'
-  WHEN message_type IN ('password_reset','parent_otp') THEN 'password_reset'
+  WHEN message_type IN ('password_reset','parent_otp','student_otp','teacher_otp','staff_otp') THEN 'password_reset'
   WHEN message_type IN ('student_removed','staff_removed','contact_info_changed') THEN 'account_changes'
   WHEN message_type LIKE 'campaign%' THEN 'announcements'
   ELSE 'other' END`

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool, { ensureDB } from '@/lib/db'
-import { generateResetToken } from '@/lib/auth'
+import { generateResetToken, hashResetToken } from '@/lib/auth'
 import { normalizePhone, INDIAN_MOBILE_ERROR } from '@/lib/phone'
 import { OTP_LENGTH, verifyOtp } from '@/lib/otpCrypto'
 import {
@@ -72,10 +72,11 @@ export async function POST(req: NextRequest) {
     }
 
     const resetToken = generateResetToken()
+    // Stored hashed, like every other reset token: a database leak gives no usable ticket.
     await pool.query(
       `INSERT INTO password_reset_tokens (token, expires_at, role, reference_id)
        VALUES ($1, NOW() + make_interval(mins => $2), $3, $4)`,
-      [resetToken, OTP_RESET_TOKEN_MINUTES, OTP_RESET_TOKEN_ROLE, challenge.parent_ids[0]]
+      [hashResetToken(resetToken), OTP_RESET_TOKEN_MINUTES, OTP_RESET_TOKEN_ROLE, challenge.parent_ids[0]]
     )
 
     return NextResponse.json({ ok: true, resetToken })

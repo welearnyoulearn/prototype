@@ -350,7 +350,7 @@ export function isWhatsappOtpConfigured(): boolean {
 
 // The audit row must NEVER hold the code itself — it is a live credential for 5 minutes.
 async function logOtpMessage(params: {
-  schoolId: number | null; to: string; recipientName?: string | null; template: string
+  schoolId: number | null; to: string; recipientName?: string | null; template: string; purpose: string
   status: 'queued' | 'sent' | 'failed'; providerMessageId: string | null; failureReason?: string
 }): Promise<void> {
   if (params.schoolId == null) return // whatsapp_messages.school_id is NOT NULL
@@ -359,19 +359,19 @@ async function logOtpMessage(params: {
       `INSERT INTO whatsapp_messages
          (school_id, recipient_phone, recipient_name, message_type, template_name,
           template_params, provider, provider_message_id, status, failure_reason, sent_at)
-       VALUES ($1,$2,$3,'parent_otp',$4,$5,'meta',$6,$7,$8,$9)
+       VALUES ($1,$2,$3,$10,$4,$5,'meta',$6,$7,$8,$9)
        RETURNING id`,
       [params.schoolId, params.to, params.recipientName || null, params.template,
        JSON.stringify({ code: '[redacted]' }), params.providerMessageId, params.status,
        params.failureReason ? params.failureReason.slice(0, 300) : null,
-       params.status === 'sent' ? new Date() : null]
+       params.status === 'sent' ? new Date() : null, params.purpose]
     )
     if (params.status === 'sent' && params.providerMessageId) {
       await recordUsage({
         schoolId: params.schoolId,
         meterKey: 'whatsapp.message',
         quantity: 1,
-        source: 'whatsapp.parent_otp',
+        source: `whatsapp.${params.purpose}`,
         ref: { type: 'whatsapp_message', id: rows[0].id },
         idempotencyKey: `wa:${params.providerMessageId}`,
       })
@@ -387,16 +387,21 @@ export async function sendWhatsappOtp(params: {
   code: string
   schoolId: number | null
   recipientName?: string | null
+  purpose?: string      // what the code is for, in the audit row and usage: parent_otp (default), student_otp, …
 }): Promise<WhatsappOtpResult> {
   const { to, code, schoolId, recipientName } = params
+  const purpose = params.purpose ?? 'parent_otp'
   const template = process.env.WHATSAPP_OTP_TEMPLATE || 'wlyl_parent_otp'
+  // Same rule as every system message: a school whose WhatsApp is off (or that is closed) sends nothing —
+  // the person uses the email link instead.
+  if (schoolId != null && !(await isWhatsappInPlan(schoolId))) return { ok: false, reason: 'not_in_plan' }
 
   if (!isWhatsappOtpConfigured()) {
     // Never print codes in production. In development this is the "no WhatsApp yet"
     // path: read the code from the server console.
     if (process.env.NODE_ENV === 'production') return { ok: false, reason: 'whatsapp_not_configured' }
     console.log(`[whatsapp:dev] OTP for +${to} is ${code} (WhatsApp not configured — not actually sent)`)
-    await logOtpMessage({ schoolId, to, recipientName, template, status: 'queued', providerMessageId: null })
+    await logOtpMessage({ schoolId, to, recipientName, template, purpose, status: 'queued', providerMessageId: null })
     return { ok: true, mode: 'dev-console', providerMessageId: null }
   }
 
@@ -428,15 +433,15 @@ export async function sendWhatsappOtp(params: {
     }
     if (!res.ok) {
       const reason = data.error?.message || `HTTP ${res.status}`
-      await logOtpMessage({ schoolId, to, recipientName, template, status: 'failed', providerMessageId: null, failureReason: reason })
+      await logOtpMessage({ schoolId, to, recipientName, template, purpose, status: 'failed', providerMessageId: null, failureReason: reason })
       return { ok: false, reason }
     }
     const providerMessageId = data.messages?.[0]?.id ?? null
-    await logOtpMessage({ schoolId, to, recipientName, template, status: 'sent', providerMessageId })
+    await logOtpMessage({ schoolId, to, recipientName, template, purpose, status: 'sent', providerMessageId })
     return { ok: true, mode: 'meta', providerMessageId }
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'send_failed'
-    await logOtpMessage({ schoolId, to, recipientName, template, status: 'failed', providerMessageId: null, failureReason: reason })
+    await logOtpMessage({ schoolId, to, recipientName, template, purpose, status: 'failed', providerMessageId: null, failureReason: reason })
     return { ok: false, reason }
   }
 }

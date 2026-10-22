@@ -4,6 +4,7 @@ import pool, { ensureDB } from '@/lib/db'
 import { hashPassword } from '@/lib/auth'
 import { phoneLast10, PARENT_PHONE_LAST10_SQL } from '@/lib/phone'
 import { OTP_RESET_TOKEN_ROLE } from '@/lib/otp'
+import { resetTokenValues } from '@/lib/passwordReset'
 
 // bcrypt only looks at the first 72 bytes, so a longer limit would be misleading.
 const bodySchema = z.object({
@@ -29,9 +30,10 @@ export async function POST(req: NextRequest) {
     // Claim the token first (atomic) so two simultaneous submits can't both win.
     const { rows: [claimed] } = await pool.query<{ reference_id: number }>(
       `UPDATE password_reset_tokens SET used = TRUE
-       WHERE token = $1 AND role = $2 AND used = FALSE AND expires_at > NOW()
+       WHERE token = ANY($1) AND role = $2 AND used = FALSE AND expires_at > NOW()
        RETURNING reference_id`,
-      [token, OTP_RESET_TOKEN_ROLE]
+      // Hashed since the fix; a ticket issued just before it (plain) still works for its 10 minutes.
+      [resetTokenValues(token), OTP_RESET_TOKEN_ROLE]
     )
     if (!claimed) {
       return NextResponse.json({ error: 'This reset session has expired. Please start again.', reason: 'expired' }, { status: 400 })

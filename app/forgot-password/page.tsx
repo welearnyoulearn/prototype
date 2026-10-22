@@ -4,12 +4,15 @@ import { useState } from 'react'
 import Link from 'next/link'
 import AuthShell, { THEMES, AuthError, AuthInput } from '@/app/components/AuthShell'
 import { ButtonLoader } from '@/components/loaders'
+import WhatsAppCodeReset from '@/components/auth/WhatsAppCodeReset'
 
 export default function ForgotPasswordPage() {
   const theme = THEMES.admin
   const [identifier, setIdentifier] = useState('')
   const [loading, setLoading]       = useState(false)
   const [sent, setSent]             = useState(false)
+  // Email link (as before) or a 6-digit code on WhatsApp (components/auth/WhatsAppCodeReset).
+  const [method, setMethod] = useState<'email' | 'whatsapp'>('email')
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -24,7 +27,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <AuthShell theme={theme} title="Forgot Password?" subtitle="We'll send a reset link to your registered email">
+    <AuthShell theme={theme} title="Forgot Password?" subtitle="Get a reset link by email, or a code on WhatsApp">
       {sent ? (
         <div className="text-center py-4">
           <div className="w-14 h-14 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -38,6 +41,15 @@ export default function ForgotPasswordPage() {
         </div>
       ) : (
         <>
+          <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm" role="tablist" aria-label="How to reset">
+            {(['email', 'whatsapp'] as const).map(m => (
+              <button key={m} type="button" role="tab" aria-selected={method === m} data-testid={`forgot-method-${m}`} onClick={() => setMethod(m)}
+                className={`rounded-md py-1.5 font-medium ${method === m ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
+                {m === 'email' ? 'Email link' : 'WhatsApp code'}
+              </button>
+            ))}
+          </div>
+          {method === 'whatsapp' ? <WhatsAppCodeReset role="staff" theme="admin" /> : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <AuthInput label="School ID or Email" type="text" value={identifier} onChange={setIdentifier}
           required={true} placeholder="wlyl-schl-... or admin@email.com" ring={theme.ring} />
@@ -48,6 +60,7 @@ export default function ForgotPasswordPage() {
                 : 'Send Reset Link'}
             </button>
           </form>
+          )}
           <div className="mt-5 pt-5 border-t border-border text-center">
             <Link href="/login" className="text-sm text-muted-foreground hover:text-primary transition">← Back to login</Link>
           </div>
