@@ -86,7 +86,7 @@ export default function PayBill({ token }: { token: string }) {
           <section className="rounded-2xl border border-[#dce2db] bg-white p-6 shadow-sm" data-testid="pay-bill">
             <p className="text-sm text-[#626e66]">{b.schoolName}</p>
             <h1 className="mt-1 text-xl font-semibold">{b.title}</h1>
-            <p className="mt-1 text-xs text-[#626e66]">Bill {b.number} · dated {day(b.billDate)}</p>
+            <p className="mt-1 text-xs text-[#626e66]">{b.isRequest ? 'Payment request' : 'Bill'} {b.number} · dated {day(b.billDate)}{b.isRequest ? ' · the tax invoice is issued when it is paid' : ''}</p>
             <div className="mt-5 space-y-2 text-sm tabular-nums">
               {b.lines.map((l, i) => <div key={i} className="flex justify-between gap-3"><span>{l.description}</span><span>{inr(l.amount)}</span></div>)}
               <div className="flex justify-between border-t border-[#e1e0d9] pt-2 text-[#626e66]"><span>GST 18%</span><span>{inr(b.gst)}</span></div>
@@ -94,7 +94,7 @@ export default function PayBill({ token }: { token: string }) {
               {b.paid > 0 && <div className="flex justify-between text-green-700"><span>Received</span><span>{inr(b.paid)}</span></div>}
             </div>
 
-            {b.state === 'paid' && <p className="mt-5 rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-800" data-testid="pay-state-paid">This bill is fully paid. Thank you!</p>}
+            {b.state === 'paid' && <p className="mt-5 rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-800" data-testid="pay-state-paid">This bill is fully paid. Thank you!{b.invoiceUrl && <> <a href={b.invoiceUrl} target="_blank" rel="noreferrer" className="underline" data-testid="pay-invoice">Download the tax invoice (PDF)</a></>}</p>}
             {b.state === 'cancelled' && <p className="mt-5 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700" data-testid="pay-state-cancelled">This bill was cancelled, so there is nothing to pay. Questions? Write to <a className="underline" href={`mailto:${b.supportEmail}`}>{b.supportEmail}</a>.</p>}
             {b.state === 'expired_offer' && <p className="mt-5 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800" data-testid="pay-state-expired">The plan period this bill was for has ended, so it can no longer be paid online. Please write to <a className="underline" href={`mailto:${b.supportEmail}`}>{b.supportEmail}</a>.</p>}
 

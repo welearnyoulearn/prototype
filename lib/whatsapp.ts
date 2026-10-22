@@ -90,7 +90,8 @@ type SendResult = { status: 'blocked' | 'queued' | 'sent' | 'failed'; providerMe
 
 type MetaComponent =
   | { type: 'body'; parameters: { type: 'text'; text: string }[] }
-  | { type: 'header'; parameters: ({ type: 'image'; image: { id: string } } | { type: 'document'; document: { id: string; filename?: string } })[] }
+  | { type: 'header'; parameters: ({ type: 'image'; image: { id: string } } | { type: 'document'; document: { id?: string; link?: string; filename?: string } })[] }
+  | { type: 'button'; sub_type: 'url'; index: string; parameters: { type: 'text'; text: string }[] }
 
 export function isWhatsappConfigured(): boolean {
   return !!(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID)
@@ -177,6 +178,55 @@ export async function sendWhatsappMessage(params: WhatsappSendParams): Promise<v
     }
   } catch (err) {
     console.error('[whatsapp] send failed:', err instanceof Error ? err.message : err)
+  }
+}
+
+// ─── WLYL's own messages to a school (plan payment link, payment received) ───────────────────────────
+//
+// Sent from WLYL's number and paid by WLYL: never charged to the school's credit, never blocked by its
+// plan or balance (DOCS/PAYMENTS-WORKFLOW.md §2.5). Meta templates (utility):
+//   plan_payment_link     body: school, plan, amount, due · URL button: <APP_URL>/{{1}} → pay/<token>
+//   plan_payment_received header: invoice PDF · body: school, amount, plan, valid until, invoice no.
+//                         · URL button: <APP_URL>/{{1}} → set-password or login path
+// Returns the whatsapp_messages id (its delivered / read status comes from the webhook) or null.
+export type PlatformTemplate = 'plan_payment_link' | 'plan_payment_received'
+export const PLATFORM_TEMPLATES: Record<PlatformTemplate, { params: string[]; sampleBody: string }> = {
+  plan_payment_link: {
+    params: ['school_name', 'plan', 'amount', 'due'],
+    sampleBody: 'Hello {{school_name}}, your WeLearnYouLearn bill for {{plan}} is ready. Please pay {{amount}} {{due}}. Tap Pay now — UPI, cards or net banking.',
+  },
+  plan_payment_received: {
+    params: ['school_name', 'amount', 'plan', 'valid_until', 'invoice_number'],
+    sampleBody: 'Thank you, {{school_name}}. We received {{amount}}. Your {{plan}} plan is active until {{valid_until}}. Tax invoice {{invoice_number}} is attached. Tap the button to sign in.',
+  },
+}
+
+export async function sendPlatformTemplate(input: {
+  schoolId: number; to: string; recipientName?: string | null; template: PlatformTemplate
+  params: Record<string, string>; buttonPath: string; document?: { link: string; filename: string }
+}): Promise<{ messageId: number | null; status: SendResult['status'] }> {
+  try {
+    const phone = normalisePhone(input.to)
+    const components: MetaComponent[] = []
+    if (input.document) components.push({ type: 'header', parameters: [{ type: 'document', document: { link: input.document.link, filename: input.document.filename } }] })
+    components.push({ type: 'body', parameters: PLATFORM_TEMPLATES[input.template].params.map(p => ({ type: 'text' as const, text: (input.params[p] ?? '').slice(0, 200) })) })
+    components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: input.buttonPath.replace(/^\//, '') }] })
+    const result: SendResult = phone
+      ? await callMeta(phone, input.template, process.env.WHATSAPP_TEMPLATE_LANG || 'en', components)
+      : { status: 'failed', providerMessageId: null, failureReason: 'invalid_phone' }
+    // The button path can carry a set-password token: never stored.
+    const { rows: [m] } = await pool.query<{ id: number }>(
+      `INSERT INTO whatsapp_messages
+         (school_id, recipient_phone, recipient_name, message_type, template_name, template_params, provider,
+          provider_message_id, status, failure_reason, sent_at, category, charge)
+       VALUES ($1,$2,$3,$4,$5,$6,'meta',$7,$8,$9,$10,'utility',0) RETURNING id`,
+      [input.schoolId, (phone ?? input.to).slice(0, 20), input.recipientName ?? null, `platform.${input.template}`, input.template,
+       JSON.stringify(input.params), result.providerMessageId, result.status, result.failureReason, result.status === 'sent' ? new Date() : null])
+    if (result.status === 'failed') console.error(`[whatsapp] platform ${input.template} failed school=${input.schoolId} reason=${result.failureReason}`)
+    return { messageId: m.id, status: result.status }
+  } catch (err) {
+    console.error('[whatsapp] platform send failed:', err instanceof Error ? err.message : err)
+    return { messageId: null, status: 'failed' }
   }
 }
 

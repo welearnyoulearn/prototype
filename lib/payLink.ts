@@ -5,3 +5,6 @@ import { randomBytes } from 'crypto'
 export const newPayToken = () => randomBytes(24).toString('base64url')
 export const isPayToken = (t: string) => /^[A-Za-z0-9_-]{32}$/.test(t)
 export const payUrl = (token: string) => `${(process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '')}/pay/${token}`
+// The bill's PDF (tax invoice once issued, else the payment request). Public with the same secret, so
+// WhatsApp can fetch it as the message's document.
+export const invoiceUrl = (token: string) => `${(process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '')}/api/pay/${token}/invoice`

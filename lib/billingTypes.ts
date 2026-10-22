@@ -88,7 +88,7 @@ export type MyUsageResponse = {
 export type BillStatus = 'due' | 'overdue' | 'part_paid' | 'paid' | 'no_charge' | 'cancelled'
 export type BillLine = {
   id: number
-  type: 'usage' | 'plan_fee' | 'adjustment' | 'recharge'
+  type: 'usage' | 'plan_fee' | 'adjustment' | 'recharge' | 'discount'
   meterKey: string | null
   description: string      // 'WhatsApp messages: 1,240 used, 1,000 included'
   quantity: number
@@ -124,6 +124,8 @@ export type Bill = {
   pendingChange: string | null // 'Premium' — a plan change switched on only when this bill is paid
   pendingChangeApplied: boolean
   cancelledReason: string | null
+  isRequest: boolean          // a payment request (PR-…): the tax invoice is issued only once it is paid
+  invoiceUrl: string | null   // the PDF (tax invoice once issued, else the payment request)
   onlinePayments: BillOnlinePayment[]  // Cashfree attempts on the pay link (Platform Admin view)
 }
 // GET /api/platform/billing?month=YYYY-MM  (bills dated in that month, plus every unpaid older bill)
@@ -146,7 +148,8 @@ export type BillAction =
   | { action: 'record_payment'; amount: number; paidOn: string; method: 'bank_transfer' | 'upi' | 'cheque' | 'cash'; reference?: string }
   | { action: 'add_adjustment'; amount: number; description: string }   // goes on the school's next usage bill
   | { action: 'resend' }
-  | { action: 'cancel'; reason: string }   // unpaid bill only; it is never payable again and never locks
+  | { action: 'cancel'; reason: string }
+  | { action: 'send_link' }               // pay link again on WhatsApp + email   // unpaid bill only; it is never payable again and never locks
 
 // ── Plans (plan_pricing) and a school's plan terms ──────────────────────────
 export type PlanRow = {

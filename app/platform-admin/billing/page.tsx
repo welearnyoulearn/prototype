@@ -352,7 +352,7 @@ function BillDrawer({ bill, gstPending, onChanged }: { bill: Bill; gstPending: b
   const canCancel = bill.kind === 'plan' && bill.paid === 0 && bill.status !== 'cancelled' && bill.total > 0
 
   return <>
-    <SheetHeader><SheetTitle>{bill.title}</SheetTitle><SheetDescription>{bill.schoolName}{bill.number ? ` · ${bill.number}` : ''}</SheetDescription></SheetHeader>
+    <SheetHeader><SheetTitle>{bill.title}</SheetTitle><SheetDescription>{bill.schoolName}{bill.number ? ` · ${bill.isRequest ? 'payment request ' : ''}${bill.number}` : ''}</SheetDescription></SheetHeader>
     <div className="px-4 pb-6 space-y-4 text-sm">
       <BillStatusChip status={bill.status} />
       {bill.cancelledReason && <p className="text-gray-600" data-testid="bill-drawer-cancelled">Cancelled: {bill.cancelledReason}</p>}
@@ -434,6 +434,8 @@ function BillDrawer({ bill, gstPending, onChanged }: { bill: Bill; gstPending: b
         </div>
         <div className="flex flex-wrap gap-2">
           <button data-testid="bill-drawer-adjust" disabled={busy} onClick={addAdjustment} className="px-3 py-1.5 rounded-lg text-xs bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">Add to next bill</button>
+          {bill.payUrl && <button data-testid="bill-drawer-send-link" disabled={busy} onClick={() => post({ action: 'send_link' }, 'Pay link sent again on WhatsApp and email.')} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-60">Send pay link (WhatsApp + email)</button>}
+          {bill.invoiceUrl && <a data-testid="bill-drawer-pdf" href={bill.invoiceUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">{bill.isRequest ? 'Payment request PDF' : 'Invoice PDF'}</a>}
           {bill.total > 0 && <button data-testid="bill-drawer-resend" disabled={busy} onClick={() => post({ action: 'resend' }, 'Bill emailed again.')} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-60">Resend email</button>}
         </div>
         {msg && <p className={`text-xs ${msg.error ? 'text-red-700' : 'text-green-700'}`} role={msg.error ? 'alert' : 'status'} data-testid="bill-drawer-message">{msg.text}</p>}

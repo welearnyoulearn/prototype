@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool from '@/lib/db'
 import { createPlanBill, payFirstWindow, type PlanChange } from '@/lib/bills'
+import { sendPayLink } from '@/lib/planOnboarding'
 import type { PlanTerm } from '@/lib/billingTypes'
 import { sendPlanActivationEmail } from '@/lib/email'
 import { requirePlatformAdmin, getSession } from '@/lib/auth'
@@ -286,7 +287,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
             billId = await createPlanBill({
               schoolId, termId: row.id, title, amount, billDate: today, createdBy: session.displayName ?? `user #${session.userId}`,
               requiresPayment: { serviceFrom, lockFrom },
+              // A plan starting now (new or restarted) is a payment request until paid (O1), and its link also goes on WhatsApp.
+              asRequest: term.started,
             })
+            if (term.started) await sendPayLink(billId, { email: false }).catch(err => console.error('[subscription/pay-link]', err))
             message = lockFrom <= today
               ? `Plan bill for ${inr(total)} created and emailed with a payment link. The school can use the plan as soon as it is paid.`
               : `Plan bill for ${inr(total)} created and emailed with a payment link. If it is unpaid on ${longDate(lockFrom)}, the school's access is paused until it is paid.`

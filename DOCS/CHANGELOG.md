@@ -20,6 +20,12 @@ All notable changes to the WLYL School prototype are documented here.
   - **Platform Admin → Billing:** alerts for schools locked until paid, renewals waiting and refunds needing a person. Each bill shows its pay link (copy), online attempts, and Cancel (unpaid bills only; a cancelled renewal stops automatic renewal).
   - **School Settings → Bills:** a "Pay now" button on each unpaid bill.
   - **Terms and Refund Policy:** updated for auto-renewal, pay-first, the 7-day pause and duplicate payments.
+- **Add School with payment** (DOCS/PAYMENTS-WORKFLOW.md §2.5):
+  - **Wizard steps:** a step-by-step wizard (School → Admin → Plan → Price → Review & send) with a live price summary. The discount is % or ₹, with a reason, for the first term only or for renewals too.
+  - **Sending:** creates the school and a **payment request** (PR-…). The **pay link goes to the admin on WhatsApp and email**, and the school is locked until it pays.
+  - **Live status:** Sent → Delivered → Read → Paid and verified → Plan active → Invoice sent, with Send again, Copy link and Record offline.
+  - **On payment:** the **tax invoice** (WLYL-P-…) is issued as a **PDF**. The plan year starts on the payment day, and the admin gets the invoice PDF and their login details on WhatsApp and email. The WhatsApp messages are WLYL's own: ₹0 to the school, and not counted in its usage.
+  - **Paid plans need a bill:** a paid plan can no longer be set without its price and bill. The list's plan dropdown opens the school's page instead.
 
 ### Changed
 - WhatsApp is no longer billed as postpaid overage (Service prices); it uses prepaid credit.

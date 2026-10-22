@@ -12,7 +12,7 @@ import pool from './db'
 import { sendMail, escapeHtml } from './email'
 import { cashfreeMode, createOrder, createRefund, getOrder, getRefund, getSuccessfulPayment, isCashfreeConfigured, lastPaymentAttempt, type CashfreeMode } from './cashfree'
 import { BillError, payNote, recordPayment, todayIST } from './bills'
-import { isPayToken, payUrl } from './payLink'
+import { invoiceUrl, isPayToken, payUrl } from './payLink'
 import { legalInfo } from './legalInfo'
 
 const paise = (n: number) => Math.round(n * 100)
@@ -50,12 +50,15 @@ export type PublicBill = {
   onlineReady: boolean    // Cashfree configured
   bank: ReturnType<typeof bankDetails>
   supportEmail: string
+  isRequest: boolean      // payment request: the tax invoice is issued once paid
+  invoiceUrl: string | null
 }
 
 type TokenBill = {
   id: number; school_id: number; school_name: string; invoice_number: string; notes: string | null
   invoice_date: string; due_date: string; subtotal: number; gst: number; total: number; paid: number
   cancelled: boolean; requires_payment: boolean; lock_from: string | null; on_paid: { planName: string; endDate: string } | null; on_paid_applied: boolean
+  is_request: boolean; pay_token: string
 }
 
 async function billByToken(token: string): Promise<TokenBill | null> {
@@ -65,7 +68,7 @@ async function billByToken(token: string): Promise<TokenBill | null> {
             to_char(i.invoice_date, 'YYYY-MM-DD') AS invoice_date, to_char(i.due_date, 'YYYY-MM-DD') AS due_date,
             i.subtotal::float8 AS subtotal, i.gst_amount::float8 AS gst, i.total_amount::float8 AS total, i.paid_amount::float8 AS paid,
             i.cancelled_at IS NOT NULL AS cancelled, i.requires_payment, to_char(i.lock_from, 'YYYY-MM-DD') AS lock_from,
-            i.on_paid, i.on_paid_applied_at IS NOT NULL AS on_paid_applied
+            i.on_paid, i.on_paid_applied_at IS NOT NULL AS on_paid_applied, i.is_request, i.pay_token
        FROM saas_invoices i JOIN schools s ON s.id = i.school_id
       WHERE i.pay_token = $1 AND i.kind IN ('plan', 'usage')`, [token])
   return b ?? null
@@ -97,6 +100,7 @@ export async function publicBill(token: string): Promise<PublicBill | null> {
       pendingChange: b.on_paid?.planName ?? null, pendingChangeApplied: b.on_paid_applied,
     }) : '',
     onlineReady: isCashfreeConfigured(), bank: bankDetails(), supportEmail: legalInfo().email,
+    isRequest: b.is_request, invoiceUrl: state === 'cancelled' || paise(b.total) <= 0 ? null : invoiceUrl(b.pay_token),
   }
 }
 
@@ -242,10 +246,12 @@ export async function settlePendingBillOrders(): Promise<{ paid: number; refunds
 }
 
 async function emailPaymentReceived(invoiceId: number, amount: number, ref: string): Promise<void> {
-  const { rows: [b] } = await pool.query<{ school_id: number; school_name: string; invoice_number: string; notes: string | null; kind: string; paid_in_full: boolean }>(
-    `SELECT i.school_id, s.name AS school_name, i.invoice_number, i.notes, i.kind, i.paid_amount >= i.total_amount AS paid_in_full
+  const { rows: [b] } = await pool.query<{ school_id: number; school_name: string; invoice_number: string; notes: string | null; kind: string; paid_in_full: boolean; issued: boolean }>(
+    `SELECT i.school_id, s.name AS school_name, i.invoice_number, i.notes, i.kind, i.paid_amount >= i.total_amount AS paid_in_full,
+            i.invoice_issued_at IS NOT NULL AS issued
        FROM saas_invoices i JOIN schools s ON s.id = i.school_id WHERE i.id = $1`, [invoiceId])
-  if (!b) return
+  // A paid payment request already sent its own "plan active" message with the invoice (lib/planOnboarding.ts).
+  if (!b || b.issued) return
   const { rows: to } = await pool.query<{ email: string }>(
     `SELECT DISTINCT email FROM users WHERE school_id = $1 AND role IN ('school_admin', 'principal')
        AND COALESCE(status, 'active') = 'active' AND email IS NOT NULL AND email <> ''`, [b.school_id])

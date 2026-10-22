@@ -88,7 +88,7 @@ School admin opens link (no login needed — can forward to accountant)
 - **Bills:** each bill shows its status (Unpaid / Part paid / Paid / Refunded), the pay link (copy or resend), online attempts and refunds.
 - **Dashboard flags:** schools locked for payment, renewals due in 15 days, failed refunds.
 
-### 2.5 Onboarding a school, step by step (decisions O1–O4 agreed 2026-10-22)
+### 2.5 Onboarding a school, step by step (decisions O1–O4 agreed 2026-10-22 — built, see §7)
 
 Today, "Add school" sets the plan with no bill. That is a gap: the school gets the plan free. This section replaces it.
 
@@ -246,7 +246,12 @@ Each phase ships with:
 | One open plan bill at a time: a plan can't be changed while a bill is waiting | `app/api/schools/[id]/subscription` (409 `PLAN_BILL_OPEN`) |
 | Cancel an unpaid bill (not while someone is paying). A cancelled renewal removes the next term and turns off automatic renewal | `cancelBill()`; Platform Admin → Billing → bill → Cancel |
 | Screens | lock screen and pay bar: `components/PlanNotice.tsx`; Pay now: `SchoolSettings.tsx` (Bills); alerts, pay link, attempts, cancel: `app/platform-admin/billing/page.tsx` |
-| Schema | `SCHEMA_VERSION` 67. `saas_invoices` gets `pay_token`, `requires_payment`, `lock_from`, `service_from`, `on_paid`, `cancelled_at`, `pay_reminders`; `schools` gets `plan_auto_renew`; new table `bill_payment_orders` |
+| Onboarding wizard: plan, discount, review & send, live status | `app/platform-admin/components/AddSchoolWizard.tsx`; `POST /api/schools` (with `plan`); `GET /api/platform/schools/[id]/onboarding` |
+| Payment request → tax invoice once paid; the term starts on the payment day; WhatsApp and email with the invoice PDF and the set-password link (valid 3 days) | `lib/planOnboarding.ts` (`startNewSchoolPlan`, `sendPayLink`, `onRequestPaid`), `issueTaxInvoice()` in `lib/bills.ts` |
+| Invoice PDF (public with the bill's secret, so WhatsApp can attach it) | `lib/invoicePdf.ts`, `GET /api/pay/[token]/invoice` |
+| WLYL's own WhatsApp messages (`platform.*`, ₹0 to the school, not counted in its usage) | `sendPlatformTemplate()` in `lib/whatsapp.ts` |
+| Discount for the first term only → renewal at the list price of that time | `renew_at_list` on the term; `lib/planRenewal.ts` |
+| Schema | `SCHEMA_VERSION` 68: `is_request`, `invoice_issued_at`, `link_sent_at`, `link_wa_message_id` and `receipt_wa_message_id` on the bill; `welcome_pending` on the school; `renew_at_list` on the term. Before that, v67: `saas_invoices` gets `pay_token`, `requires_payment`, `lock_from`, `service_from`, `on_paid`, `cancelled_at`, `pay_reminders`; `schools` gets `plan_auto_renew`; new table `bill_payment_orders` |
 
 **Environment:**
 - Cashfree uses the same keys as WhatsApp recharge: `CASHFREE_APP_ID` and `CASHFREE_SECRET_KEY`.
@@ -255,8 +260,8 @@ Each phase ships with:
 - `PLAN_AUTO_RENEWAL=false` stops the daily job from creating renewal bills (it is on by default). Bills already made keep their reminders and lock days. Use it until existing schools have been told about automatic renewal.
 
 **Tests:**
-- 21 scenario checks against the real code and a real Postgres engine (PGlite), with Cashfree mocked.
-- `e2e/plan-pay-ui.spec.ts` covers the screens.
+- 21 scenario checks against the real code and a real Postgres engine (PGlite), with Cashfree mocked, plus 12 onboarding checks with Cashfree and Meta mocked.
+- `e2e/plan-pay-ui.spec.ts` and `e2e/add-school-wizard-ui.spec.ts` cover the screens.
 
 **Not covered yet:**
 - **Monthly-billed plans** are not pay-first. They are still billed monthly in arrears.

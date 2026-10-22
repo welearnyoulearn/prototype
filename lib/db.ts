@@ -87,7 +87,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 67
+const SCHEMA_VERSION = 68
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4355,6 +4355,21 @@ async function runIncrementalMigrations() {
     CREATE INDEX IF NOT EXISTS idx_bill_orders_pending ON bill_payment_orders(created_at) WHERE status = 'created';
     ALTER TABLE bill_payment_orders ADD COLUMN IF NOT EXISTS refund_id VARCHAR(40);
     ALTER TABLE bill_payment_orders ADD COLUMN IF NOT EXISTS refund_status VARCHAR(12);
+  `)
+
+  // Onboarding with payment (DOCS/PAYMENTS-WORKFLOW.md §2.5). A new school's first plan bill is a payment
+  // request (is_request, number PR-…) until paid; then the tax invoice number and date are issued
+  // (invoice_issued_at). link/receipt_wa_message_id = the WhatsApp messages sent for it (live status).
+  // welcome_pending = the admin's login details go out only once the plan is paid. renew_at_list = an
+  // onboarding discount for the first term only: the renewal is billed at the list price of that time.
+  await pool.query(`
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS is_request BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS invoice_issued_at TIMESTAMPTZ;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS link_sent_at TIMESTAMPTZ;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS link_wa_message_id INTEGER;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS receipt_wa_message_id INTEGER;
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS welcome_pending BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE school_plan_terms ADD COLUMN IF NOT EXISTS renew_at_list BOOLEAN NOT NULL DEFAULT FALSE;
   `)
 
   // Plan entitlement for the WhatsApp screen: same tiers that include WhatsApp in usage_prices.

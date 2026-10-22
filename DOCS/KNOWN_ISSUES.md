@@ -10,6 +10,9 @@ Current bugs and workarounds for the WLYL School prototype.
   - Cancelling a bill does not issue a GST credit note.
   - Monthly-billed plans are not pay-first.
   - A school with an unpaid pay-first bill can't have its plan changed until the bill is paid or cancelled. This is by design.
+  - Meta must approve the WhatsApp templates `plan_payment_link` and `plan_payment_received`; until then the pay link and the invoice go by email only.
+  - The invoice PDF shows one "GST 18%" line. It does not split CGST/SGST from IGST, and it has no buyer GSTIN.
+  - The "plan activation" email still sent when a plan is saved on the school page quotes old hard-coded prices (`sendPlanActivationEmail` in `lib/email.ts`). It is not used by the new wizard.
 - **Status:** Rules and scenarios are in DOCS/PAYMENTS-WORKFLOW.md §2 and §7.
 
 ### WhatsApp credits — not yet live / not yet built

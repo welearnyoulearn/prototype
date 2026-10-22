@@ -1479,9 +1479,10 @@ function MyBills() {
         <div className="mt-2 divide-y divide-gray-100">
           {bills.map(b => (
             <div key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm" data-testid={`plan-billing-bill-${b.id}`}>
-              <span className="text-gray-700">{b.title}<span className="block text-xs text-muted-foreground">{b.number ?? 'Nothing to charge'}</span></span>
+              <span className="text-gray-700">{b.title}<span className="block text-xs text-muted-foreground">{b.isRequest ? 'Payment request ' : ''}{b.number ?? 'Nothing to charge'}</span></span>
               <span className="flex items-center gap-3">
                 <span className="tabular-nums">{inr(b.total)}</span><BillStatusChip status={b.status} suffix={suffix(b)} />
+                {b.invoiceUrl && !b.payUrl && <a href={new URL(b.invoiceUrl, window.location.origin).pathname} target="_blank" rel="noreferrer" data-testid={`plan-billing-bill-pdf-${b.id}`} className="px-2.5 py-1 rounded-md text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">Invoice PDF</a>}
                 {b.payUrl && <a href={new URL(b.payUrl, window.location.origin).pathname} data-testid={`plan-billing-bill-pay-${b.id}`} className="px-2.5 py-1 rounded-md text-xs font-semibold bg-[#245b46] text-white hover:bg-[#1d4a39]">Pay now</a>}
                 <button data-testid={`plan-billing-bill-view-${b.id}`} onClick={() => setOpenId(b.id)} className="px-2.5 py-1 rounded-md text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">View</button>
               </span>

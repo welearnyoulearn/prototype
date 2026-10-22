@@ -6,7 +6,7 @@ import pool from './db'
 import { sendMail, escapeHtml } from './email'
 import { computeCharge, getEffectivePrice, getMonthUsage, monthBoundsIST, nextMonth } from './usage'
 import type { Bill, BillAction, BillLine, BillOnlinePayment, BillPayment, BillStatus } from './billingTypes'
-import { newPayToken, payUrl } from './payLink'
+import { newPayToken, payUrl, invoiceUrl } from './payLink'
 
 const DUE_DAYS = 15
 const REMINDER_DAYS = 7
@@ -64,7 +64,7 @@ type InvoiceRow = {
   id: number; invoice_number: string; school_id: number; school_name: string; kind: 'usage' | 'plan' | 'recharge'; notes: string | null
   bill_month: string | null; invoice_date: string; due_date: string; subtotal: number; gst: number; total: number; paid: number
   pay_token: string | null; requires_payment: boolean; lock_from: string | null; on_paid: PlanChange | null
-  on_paid_applied: boolean; cancelled: boolean; cancel_reason: string | null
+  on_paid_applied: boolean; cancelled: boolean; cancel_reason: string | null; is_request: boolean
 }
 
 // A plan change billed before it is switched on (a mid-term upgrade): applied by applyPaidPlanChange once
@@ -81,7 +81,7 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
             to_char(i.due_date, 'YYYY-MM-DD') AS due_date, i.subtotal::float8 AS subtotal, i.gst_amount::float8 AS gst,
             i.total_amount::float8 AS total, i.paid_amount::float8 AS paid, i.pay_token, i.requires_payment,
             to_char(i.lock_from, 'YYYY-MM-DD') AS lock_from, i.on_paid, i.on_paid_applied_at IS NOT NULL AS on_paid_applied,
-            i.cancelled_at IS NOT NULL AS cancelled, i.cancel_reason
+            i.cancelled_at IS NOT NULL AS cancelled, i.cancel_reason, i.is_request
      FROM saas_invoices i JOIN schools s ON s.id = i.school_id
      WHERE i.kind IN ('usage', 'plan', 'recharge') AND (${where})
      ORDER BY i.invoice_date DESC, s.name, i.id`,
@@ -126,6 +126,8 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
     pendingChange: r.on_paid ? r.on_paid.planName : null,
     pendingChangeApplied: r.on_paid_applied,
     cancelledReason: r.cancelled ? r.cancel_reason : null,
+    isRequest: r.is_request,
+    invoiceUrl: r.pay_token && !r.cancelled && paise(r.total) > 0 ? invoiceUrl(r.pay_token) : null,
     onlinePayments: online.rows.filter(o => o.invoiceId === r.id).map(o => ({
       orderId: o.orderId, amount: o.amount, status: o.status, method: o.method,
       createdAt: new Date(o.createdAt).toISOString(), paidAt: o.paidAt ? new Date(o.paidAt).toISOString() : null, note: o.note, refund: o.refund,
@@ -133,7 +135,7 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
   }))
 }
 
-async function getBill(billId: number, db: PoolClient | typeof pool = pool): Promise<Bill> {
+export async function getBill(billId: number, db: PoolClient | typeof pool = pool): Promise<Bill> {
   const [bill] = await loadBills('i.id = $1', [billId], db)
   if (!bill) throw new BillError('Bill not found', 404)
   return bill
@@ -177,9 +179,12 @@ async function emailBill(bill: Bill, mode: 'bill' | 'reminder' | { subject: stri
   const receipt = bill.kind === 'recharge'
   const subject = custom ? custom.subject : reminder
     ? `Reminder: ${bill.title} bill ${bill.number} is overdue`
-    : receipt ? `${bill.schoolName}: payment received — invoice ${bill.number}` : `${bill.schoolName}: ${bill.title} bill ${bill.number}`
-  const html = `<p>${custom ? escapeHtml(custom.intro) : reminder ? `This bill was due on ${dateLabel(bill.dueDate)} and ${inr(left)} is still unpaid.` : receipt ? `Thank you — we received your payment. This is the tax invoice for <strong>${escapeHtml(bill.title)}</strong>.` : `Your bill for <strong>${escapeHtml(bill.title)}</strong> is ready.`}</p>
-<p>Bill ${escapeHtml(bill.number ?? '')} · dated ${dateLabel(bill.billDate)} · due ${dateLabel(bill.dueDate)}</p>
+    : receipt ? `${bill.schoolName}: payment received — invoice ${bill.number}`
+    : bill.isRequest ? `${bill.schoolName}: please pay ${inr(left)} to activate your WLYL plan (${bill.number})`
+    : `${bill.schoolName}: ${bill.title} bill ${bill.number}`
+  const html = `<p>${custom ? escapeHtml(custom.intro) : reminder ? `This bill was due on ${dateLabel(bill.dueDate)} and ${inr(left)} is still unpaid.` : receipt ? `Thank you — we received your payment. This is the tax invoice for <strong>${escapeHtml(bill.title)}</strong>.` : bill.isRequest ? `Welcome to WeLearnYouLearn! Your <strong>${escapeHtml(bill.title)}</strong> is ready. Please pay it to activate your account — your login details follow as soon as it is paid.`
+  : `Your bill for <strong>${escapeHtml(bill.title)}</strong> is ready.`}</p>
+<p>${bill.isRequest ? 'Payment request' : 'Bill'} ${escapeHtml(bill.number ?? '')} · dated ${dateLabel(bill.billDate)} · due ${dateLabel(bill.dueDate)}${bill.isRequest ? ' · the tax invoice is issued once it is paid' : ''}</p>
 <table style="border-collapse:collapse;font-size:14px">
 ${bill.lines.map(l => row(escapeHtml(l.description), inr(l.amount))).join('\n')}
 ${row('Subtotal', inr(bill.subtotal))}
@@ -363,18 +368,30 @@ export async function runMonthlyBills(month: string): Promise<{ created: number;
 
 // requiresPayment: the school must pay to use the plan — locked from lockFrom (DOCS/PAYMENTS-WORKFLOW.md §2).
 // onPaid: a plan change switched on only when the bill is paid in full (termId is then null until it is).
+// discount: shown as its own line (list price, then the discount and its reason); input.amount is the net.
+// asRequest: a payment request (PR-…) — the tax invoice number and date are issued only when it is paid
+// (issueTaxInvoice), so a school that never pays never gets a tax invoice (PAYMENTS-WORKFLOW.md O1).
 export async function createPlanBill(input: {
   schoolId: number; termId: number | null; title: string; amount: number; billDate: string; createdBy: string
   requiresPayment?: { serviceFrom: string; lockFrom: string }; onPaid?: PlanChange
+  discount?: { amount: number; reason: string }; asRequest?: boolean
 }): Promise<number> {
   const id = await inTransaction(async c => {
     const id = await nextInvoiceId(c)
-    const number = paise(input.amount) > 0 ? `WLYL-P-${input.billDate.slice(0, 4)}-${id}` : `NC-P-${input.billDate.slice(0, 4)}-${id}`
+    const asRequest = input.asRequest === true && paise(input.amount) > 0
+    const number = asRequest ? `PR-${input.billDate.slice(0, 4)}-${id}`
+      : paise(input.amount) > 0 ? `WLYL-P-${input.billDate.slice(0, 4)}-${id}` : `NC-P-${input.billDate.slice(0, 4)}-${id}`
+    const disc = input.discount && paise(input.discount.amount) > 0 ? input.discount : null
+    const gross = disc ? (paise(input.amount) + paise(disc.amount)) / 100 : input.amount
     await insertInvoice(c, {
       id, schoolId: input.schoolId, kind: 'plan', number, billMonth: null, planTermId: input.termId, notes: input.title,
       billDate: input.billDate, createdBy: input.createdBy,
-      lines: [{ type: 'plan_fee', meterKey: null, description: input.title, quantity: 1, unitRate: input.amount, amount: input.amount }],
+      lines: [
+        { type: 'plan_fee', meterKey: null, description: input.title, quantity: 1, unitRate: gross, amount: gross },
+        ...(disc ? [{ type: 'discount' as const, meterKey: null, description: `Discount: ${disc.reason}`, quantity: 1, unitRate: -disc.amount, amount: -disc.amount }] : []),
+      ],
     })
+    if (asRequest) await c.query(`UPDATE saas_invoices SET is_request = TRUE WHERE id = $1`, [id])
     // Every plan bill can be paid online through its secret link; a pay-first bill also locks the school until paid.
     const payFirst = input.requiresPayment && paise(input.amount) > 0 ? input.requiresPayment : null
     await c.query(
@@ -478,6 +495,13 @@ export async function recordPayment(billId: number, input: PaymentInput, actor: 
 // new end date. Safe to repeat (on_paid_applied_at; dates only move forward).
 async function afterPaidInFull(billId: number): Promise<void> {
   await applyPaidPlanChange(billId)
+  if (await issueTaxInvoice(billId)) {
+    // A new school's first bill: its plan starts the day it is paid (it was locked until now), and its admin
+    // gets the invoice and login details (lib/planOnboarding.ts — loaded here to avoid an import cycle).
+    const { onRequestPaid } = await import('./planOnboarding')
+    await onRequestPaid(billId).catch(err => console.error('[bills] activation messages failed', billId, err))
+    return
+  }
   const { rows: [t] } = await pool.query<{ school_id: number; tier: string; start: string; end: string; cur_end: string | null; cur_tier: string | null }>(
     `SELECT i.school_id, t.tier, t.start_date::text AS start, t.end_date::text AS end, s.plan_end_date::text AS cur_end, ss.tier AS cur_tier
        FROM saas_invoices i JOIN school_plan_terms t ON t.id = i.plan_term_id JOIN schools s ON s.id = i.school_id
@@ -488,6 +512,35 @@ async function afterPaidInFull(billId: number): Promise<void> {
   if (t && t.cur_end && t.tier === t.cur_tier && t.start === addDays(t.cur_end, 1)) {
     await pool.query(`UPDATE schools SET plan_end_date = $2::date WHERE id = $1 AND plan_end_date = $3::date`, [t.school_id, t.end, t.cur_end])
   }
+}
+
+// Payment request paid in full → it becomes the tax invoice: number WLYL-P-<year>-<id>, dated today. Once only.
+// A term that started on the request date and was never used (the school was locked) moves to start today.
+export async function issueTaxInvoice(billId: number, today = todayIST()): Promise<boolean> {
+  return inTransaction(async c => {
+    const { rows: [inv] } = await c.query<{ school_id: number; term_id: number | null; start: string | null; end: string | null; period: string | null; bill_date: string }>(
+      `SELECT i.school_id, i.plan_term_id AS term_id, t.start_date::text AS start, t.end_date::text AS end, t.billing_period AS period,
+              i.invoice_date::text AS bill_date
+         FROM saas_invoices i LEFT JOIN school_plan_terms t ON t.id = i.plan_term_id
+        WHERE i.id = $1 AND i.is_request AND i.invoice_issued_at IS NULL AND i.paid_amount >= i.total_amount FOR UPDATE OF i`, [billId])
+    if (!inv) return false
+    await c.query(
+      `UPDATE saas_invoices SET invoice_number = $2, invoice_date = $3::date, invoice_issued_at = NOW(), is_request = FALSE,
+              requires_payment = FALSE, updated_at = NOW() WHERE id = $1`,
+      [billId, `WLYL-P-${today.slice(0, 4)}-${billId}`, today])
+    if (inv.term_id && inv.start && inv.end && inv.start >= inv.bill_date && inv.start < today) {
+      const newEnd = addDays(addYearsTo(today, 1), -1)
+      await c.query(`UPDATE school_plan_terms SET start_date = $2::date, end_date = $3::date WHERE id = $1`, [inv.term_id, today, inv.period === 'yearly' ? newEnd : inv.end])
+      await c.query(`UPDATE schools SET plan_start_date = $2::date, plan_end_date = $3::date WHERE id = $1 AND plan_start_date = $4::date`,
+        [inv.school_id, today, inv.period === 'yearly' ? newEnd : inv.end, inv.start])
+    }
+    return true
+  })
+}
+const addYearsTo = (date: string, years: number) => {
+  const y = +date.slice(0, 4) + years, m = +date.slice(5, 7), d = +date.slice(8, 10)
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return `${y}-${date.slice(5, 7)}-${String(Math.min(d, last)).padStart(2, '0')}`
 }
 
 export async function applyPaidPlanChange(billId: number, today = todayIST()): Promise<'applied' | 'expired' | null> {

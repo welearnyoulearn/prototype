@@ -24,7 +24,8 @@ const PURPOSE_SQL = `CASE
 export async function getSchoolDashboard(schoolId: number, monthParam?: string): Promise<WaDashboard> {
   const { month, start, end } = monthBoundsIST(monthParam)
   const range = [schoolId, start, end]
-  const inRange = `school_id = $1 AND created_at >= $2::date AND created_at < $3::date`
+  // WLYL's own messages to the school (plan pay link, payment received) are not the school's usage.
+  const inRange = `school_id = $1 AND created_at >= $2::date AND created_at < $3::date AND message_type NOT LIKE 'platform.%'`
 
   const [wallet, grant, rates, inPlan, cat, purpose, status, daily, ledger, recent] = await Promise.all([
     pool.query<{ balance: string; low_balance_alert: string; alert_state: WaAlertState }>(
@@ -52,7 +53,7 @@ export async function getSchoolDashboard(schoolId: number, monthParam?: string):
       `SELECT id, ${PURPOSE_SQL} AS purpose, recipient_name AS "recipientName",
               '••••' || right(recipient_phone, 4) AS "recipientPhone", status, failure_reason AS "failureReason",
               category, charge::float8 AS charge, created_at AS "createdAt"
-         FROM whatsapp_messages WHERE school_id = $1 ORDER BY id DESC LIMIT 40`, [schoolId]),
+         FROM whatsapp_messages WHERE school_id = $1 AND message_type NOT LIKE 'platform.%' ORDER BY id DESC LIMIT 40`, [schoolId]),
   ])
 
   const w = wallet.rows[0]
@@ -91,7 +92,7 @@ export async function getSchoolDashboard(schoolId: number, monthParam?: string):
 export async function getPlatformOverview(monthParam?: string): Promise<WaPlatformResponse> {
   const { month, start, end } = monthBoundsIST(monthParam)
   const range = [start, end]
-  const inRange = `created_at >= $1::date AND created_at < $2::date`
+  const inRange = `created_at >= $1::date AND created_at < $2::date AND message_type NOT LIKE 'platform.%'`
 
   const [rates, schools, perCat, daily, grants, recharges, rechargeTotals, recentRecharges] = await Promise.all([
     getRates(),

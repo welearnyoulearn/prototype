@@ -3,6 +3,7 @@ import { z } from 'zod'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { BillError, addAdjustment, cancelBill, recordPayment, resendBill, todayIST } from '@/lib/bills'
+import { OnboardingError, sendPayLink } from '@/lib/planOnboarding'
 
 const paramsSchema = z.object({ billId: z.coerce.number().int().positive() })
 const twoDecimals = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6
@@ -22,6 +23,7 @@ const actionSchema = z.discriminatedUnion('action', [
     description: z.string().trim().min(3, 'Description must be 3–200 characters').max(200, 'Description must be 3–200 characters'),
   }).strict(),
   z.object({ action: z.literal('resend') }).strict(),
+  z.object({ action: z.literal('send_link') }).strict(),
   z.object({
     action: z.literal('cancel'),
     reason: z.string().trim().min(5, 'Give a reason (at least 5 characters)').max(200, 'Reason is too long (200 characters at most)'),
@@ -50,6 +52,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ bil
     } else if (b.action === 'add_adjustment') {
       await addAdjustment(billId, b.amount, b.description, actor)
       auditAction = 'add_adjustment'
+    } else if (b.action === 'send_link') {
+      result = await sendPayLink(billId)
+      auditAction = 'send_pay_link'
     } else if (b.action === 'cancel') {
       await cancelBill(billId, `${b.reason} — ${actor}`)
       auditAction = 'cancel_bill'
@@ -64,7 +69,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ bil
     ).catch(err => console.error(`[audit/${auditAction}]`, err))
     return NextResponse.json(result)
   } catch (err) {
-    if (err instanceof BillError) return NextResponse.json({ error: err.message }, { status: err.status })
+    if (err instanceof BillError || err instanceof OnboardingError) return NextResponse.json({ error: err.message }, { status: err.status })
     console.error('[platform/billing POST]', err)
     return NextResponse.json({ error: 'Something went wrong' }, { status: 500 })
   }

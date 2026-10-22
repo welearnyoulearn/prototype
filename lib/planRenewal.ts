@@ -36,10 +36,18 @@ export async function createRenewalBills(today = todayIST()): Promise<{ created:
            FROM school_plan_terms WHERE school_id = $1 AND start_date = $2::date ORDER BY id DESC LIMIT 1`, [s.school_id, start])
       if (!next) {
         // Same deal as the term that is ending. Only yearly paid terms renew this way (monthly ones are billed monthly).
-        const { rows: [cur] } = await pool.query<{ tier: string; period: string; list: number; agreed: number; reason: string | null }>(
-          `SELECT tier, billing_period AS period, list_price::float8 AS list, agreed_price::float8 AS agreed, discount_reason AS reason
-             FROM school_plan_terms WHERE school_id = $1 AND end_date = $2::date ORDER BY start_date DESC, id DESC LIMIT 1`, [s.school_id, s.end])
-        if (!cur || cur.period !== 'yearly' || cur.agreed <= 0 || cur.tier !== s.tier) continue
+        const { rows: [cur] } = await pool.query<{ tier: string; period: string; list: number; agreed: number; reason: string | null; at_list: boolean; list_now: number | null }>(
+          `SELECT t.tier, t.billing_period AS period, t.list_price::float8 AS list, t.agreed_price::float8 AS agreed, t.discount_reason AS reason,
+                  t.renew_at_list AS at_list, pp.yearly_price::float8 AS list_now
+             FROM school_plan_terms t LEFT JOIN plan_pricing pp ON pp.tier = t.tier
+            WHERE t.school_id = $1 AND t.end_date = $2::date ORDER BY t.start_date DESC, t.id DESC LIMIT 1`, [s.school_id, s.end])
+        if (!cur || cur.period !== 'yearly' || cur.tier !== s.tier) continue
+        // A discount given for the first term only: the renewal is at today's list price, without it.
+        if (cur.at_list) {
+          if (cur.list_now == null) { console.error('[renewal] no yearly list price for', cur.tier, 'school', s.school_id); continue }
+          cur.list = cur.list_now; cur.agreed = cur.list_now; cur.reason = null
+        }
+        if (cur.agreed <= 0) continue
         const end = addDays(addYears(start, 1), -1)
         const { rows: [ins] } = await pool.query<{ id: number }>(
           `INSERT INTO school_plan_terms (school_id, tier, start_date, end_date, billing_period, list_price, agreed_price, discount_reason, created_by)

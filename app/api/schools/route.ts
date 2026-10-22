@@ -2,6 +2,22 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import { hashPassword, generateTempPassword, generateSchoolCode, requirePlatformAdmin, generateResetToken, hashResetToken } from '@/lib/auth'
 import { sendPasswordResetEmail } from '@/lib/email'
+import { z } from 'zod'
+import { OnboardingError, quotePlan, startNewSchoolPlan, type PlanChoice } from '@/lib/planOnboarding'
+import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/phone'
+
+// The plan chosen in Add School (DOCS/PAYMENTS-WORKFLOW.md §2.5): a paid plan always comes with its price,
+// so a school never gets a paid plan without a bill.
+const planSchema = z.object({
+  tier: z.enum(['basic', 'standard', 'premium']),
+  billingPeriod: z.enum(['yearly', 'monthly']),
+  discount: z.object({
+    type: z.enum(['none', 'percent', 'amount']),
+    value: z.number().min(0).max(10_000_000),
+    reason: z.string().trim().max(200),
+    renews: z.boolean(),
+  }),
+}).strict()
 import { buildFeedbackCategorySeedQuery } from '@/lib/feedback-defaults'
 
 export async function GET(req: NextRequest) {
@@ -65,7 +81,26 @@ export async function POST(req: NextRequest) {
 
   const client = await pool.connect()
   try {
-    const { name, type, city, country, phone, email, address, tier } = await req.json()
+    const body = await req.json()
+    const { name, type, city, country, email, address, tier } = body
+    let phone: string | undefined = body.phone
+    const adminName = typeof body.admin_name === 'string' ? body.admin_name.trim().slice(0, 255) : ''
+    let plan: PlanChoice | null = null
+    if (body.plan != null) {
+      const parsed = planSchema.safeParse(body.plan)
+      if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Invalid plan' }, { status: 400 })
+      plan = parsed.data
+      // The payment link goes to this number on WhatsApp.
+      const mobile = normalizeIndianMobile(phone ?? '')
+      if (!mobile) return NextResponse.json({ error: `Admin WhatsApp mobile: ${INDIAN_MOBILE_ERROR}` }, { status: 400 })
+      phone = mobile
+      try { await quotePlan(plan) } catch (err) {
+        if (err instanceof OnboardingError) return NextResponse.json({ error: err.message }, { status: err.status })
+        throw err
+      }
+    } else if (tier && tier !== 'none') {
+      return NextResponse.json({ error: 'Choose the plan price (Add School → Plan) — a paid plan needs its bill' }, { status: 400 })
+    }
 
     if (!name) return NextResponse.json({ error: 'School name is required' }, { status: 400 })
     if (phone && !/^\d{7,15}$/.test(phone.replace(/[\s\-\+\(\)]/g, ''))) {
@@ -92,16 +127,16 @@ export async function POST(req: NextRequest) {
     const passwordHash = await hashPassword(generateTempPassword(32))
 
     const ownerRes = await client.query(
-      `INSERT INTO users (email, school_code, password_hash, role, school_id, first_login, is_primary_admin)
-       VALUES ($1, $2, $3, 'school_admin', $4, TRUE, TRUE)
+      `INSERT INTO users (email, school_code, password_hash, role, school_id, first_login, is_primary_admin, full_name)
+       VALUES ($1, $2, $3, 'school_admin', $4, TRUE, TRUE, $5)
        ON CONFLICT (school_code) DO NOTHING RETURNING id`,
-      [email.trim().toLowerCase(), schoolCode, passwordHash, school.id]
+      [email.trim().toLowerCase(), schoolCode, passwordHash, school.id, adminName || null]
     )
     if (!ownerRes.rows[0]?.id) throw new Error('School owner account could not be created')
 
     await client.query(
       `INSERT INTO school_subscriptions (school_id, tier) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-      [school.id, tier || 'none']
+      [school.id, 'none'] // a paid plan is set by startNewSchoolPlan, together with its bill
     )
 
     // Auto-create current academic year based on today's date
@@ -129,6 +164,22 @@ export async function POST(req: NextRequest) {
 
     await client.query('COMMIT')
 
+    // Plan, payment request and the WhatsApp pay link. With something to pay now, the login details go out
+    // only after payment (O4); a monthly or complimentary plan gets them at once, as before.
+    let onboarding: Awaited<ReturnType<typeof startNewSchoolPlan>> | null = null
+    let planError: string | null = null
+    if (plan) {
+      try {
+        onboarding = await startNewSchoolPlan(school.id, plan, { id: session.userId, name: session.displayName ?? `user #${session.userId}` })
+      } catch (err) {
+        console.error('[POST /api/schools] plan', err)
+        planError = err instanceof Error ? err.message : 'The plan could not be set'
+      }
+    }
+    if (onboarding?.billId) {
+      return NextResponse.json({ ...school, school_code: schoolCode, setup_email_sent: false, bill_id: onboarding.billId, quote: onboarding.quote }, { status: 201 })
+    }
+
     const resetUrl = `${process.env.APP_URL || 'https://welearnyoulearn.com'}/reset-password?token=${token}`
     let setupEmailSent = false
     try {
@@ -138,7 +189,7 @@ export async function POST(req: NextRequest) {
       console.error('[email/onboarding] Failed:', err instanceof Error ? err.message : err)
     }
 
-    return NextResponse.json({ ...school, school_code: schoolCode, setup_email_sent: setupEmailSent }, { status: 201 })
+    return NextResponse.json({ ...school, school_code: schoolCode, setup_email_sent: setupEmailSent, bill_id: null, quote: onboarding?.quote ?? null, plan_error: planError }, { status: 201 })
   } catch (error) {
     await client.query('ROLLBACK')
     console.error('[POST /api/schools]', error)
