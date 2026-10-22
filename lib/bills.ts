@@ -5,10 +5,29 @@ import type { PoolClient } from 'pg'
 import pool from './db'
 import { sendMail, escapeHtml } from './email'
 import { computeCharge, getEffectivePrice, getMonthUsage, monthBoundsIST, nextMonth } from './usage'
-import type { Bill, BillAction, BillLine, BillPayment, BillStatus } from './billingTypes'
+import type { Bill, BillAction, BillLine, BillOnlinePayment, BillPayment, BillStatus } from './billingTypes'
+import { newPayToken, payUrl } from './payLink'
 
 const DUE_DAYS = 15
 const REMINDER_DAYS = 7
+// A renewal not paid by the end of the old term: 7 days of warning banner, then locked (PAYMENTS-WORKFLOW.md D1).
+export const RENEWAL_GRACE_DAYS = 7
+
+// When a full-term plan bill must be paid (DOCS/PAYMENTS-WORKFLOW.md §2.2):
+//   new school, or a plan restarted after it ended → pay first: locked from today;
+//   renewal → works until the old end date, then 7 days of banner, then locked;
+//   a running school billed for the first time → 7 days after the due date.
+// serviceFrom = the first day the bill pays for.
+export function payFirstWindow(input: { started: boolean; renew: boolean; oldEnd: string | null; today: string }): { serviceFrom: string; lockFrom: string } {
+  const { started, renew, oldEnd, today } = input
+  if (started) return { serviceFrom: today, lockFrom: today }
+  if (renew) {
+    const serviceFrom = oldEnd && oldEnd >= today ? addDays(oldEnd, 1) : today
+    const lock = oldEnd ? addDays(oldEnd, 1 + RENEWAL_GRACE_DAYS) : addDays(today, RENEWAL_GRACE_DAYS)
+    return { serviceFrom, lockFrom: lock > today ? lock : today }
+  }
+  return { serviceFrom: today, lockFrom: addDays(today, DUE_DAYS + RENEWAL_GRACE_DAYS) }
+}
 
 // Thrown for a request the caller got wrong (bad amount, unknown bill); routes map it to its status.
 export class BillError extends Error {
@@ -26,7 +45,8 @@ const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDi
 const dateLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-export function billStatus(total: number, paid: number, dueDate: string, today = todayIST()): BillStatus {
+export function billStatus(total: number, paid: number, dueDate: string, today = todayIST(), cancelled = false): BillStatus {
+  if (cancelled) return 'cancelled'
   if (paise(total) === 0) return 'no_charge'
   if (paise(paid) >= paise(total)) return 'paid'
   if (today > dueDate) return 'overdue'
@@ -43,6 +63,15 @@ export function gstFor(subtotal: number): number {
 type InvoiceRow = {
   id: number; invoice_number: string; school_id: number; school_name: string; kind: 'usage' | 'plan' | 'recharge'; notes: string | null
   bill_month: string | null; invoice_date: string; due_date: string; subtotal: number; gst: number; total: number; paid: number
+  pay_token: string | null; requires_payment: boolean; lock_from: string | null; on_paid: PlanChange | null
+  on_paid_applied: boolean; cancelled: boolean; cancel_reason: string | null
+}
+
+// A plan change billed before it is switched on (a mid-term upgrade): applied by applyPaidPlanChange once
+// the bill is paid in full — whichever way it is paid. DOCS/PAYMENTS-WORKFLOW.md D2.
+export type PlanChange = {
+  tier: string; planName: string; startDate: string; endDate: string; billingPeriod: 'monthly' | 'yearly'
+  listPrice: number; agreedPrice: number; discountReason: string | null; createdBy: string
 }
 
 async function loadBills(where: string, params: unknown[], db: PoolClient | typeof pool = pool): Promise<Bill[]> {
@@ -50,7 +79,9 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
     `SELECT i.id, i.invoice_number, i.school_id, s.name AS school_name, i.kind, i.notes,
             to_char(i.bill_month, 'YYYY-MM') AS bill_month, to_char(i.invoice_date, 'YYYY-MM-DD') AS invoice_date,
             to_char(i.due_date, 'YYYY-MM-DD') AS due_date, i.subtotal::float8 AS subtotal, i.gst_amount::float8 AS gst,
-            i.total_amount::float8 AS total, i.paid_amount::float8 AS paid
+            i.total_amount::float8 AS total, i.paid_amount::float8 AS paid, i.pay_token, i.requires_payment,
+            to_char(i.lock_from, 'YYYY-MM-DD') AS lock_from, i.on_paid, i.on_paid_applied_at IS NOT NULL AS on_paid_applied,
+            i.cancelled_at IS NOT NULL AS cancelled, i.cancel_reason
      FROM saas_invoices i JOIN schools s ON s.id = i.school_id
      WHERE i.kind IN ('usage', 'plan', 'recharge') AND (${where})
      ORDER BY i.invoice_date DESC, s.name, i.id`,
@@ -58,7 +89,7 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
   )
   if (!rows.length) return []
   const ids = rows.map(r => r.id)
-  const [items, payments] = await Promise.all([
+  const [items, payments, online] = await Promise.all([
     db.query<BillLine & { invoiceId: number }>(
       `SELECT id, invoice_id AS "invoiceId", item_type AS type, meter_key AS "meterKey", description,
               quantity::float8 AS quantity, unit_rate::float8 AS "unitRate", amount::float8 AS amount
@@ -67,6 +98,10 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
       `SELECT id, invoice_id AS "invoiceId", amount::float8 AS amount, payment_mode AS method, transaction_ref AS reference,
               to_char(payment_date, 'YYYY-MM-DD') AS "paidOn", recorded_by AS "recordedBy"
        FROM saas_payments WHERE invoice_id = ANY($1) ORDER BY payment_date, id`, [ids]),
+    db.query<BillOnlinePayment & { invoiceId: number }>(
+      `SELECT invoice_id AS "invoiceId", order_id AS "orderId", amount::float8 AS amount, status, payment_method AS method,
+              created_at AS "createdAt", paid_at AS "paidAt", failure_reason AS note, refund_status AS refund
+       FROM bill_payment_orders WHERE invoice_id = ANY($1) ORDER BY id`, [ids]),
   ])
   return rows.map(r => ({
     id: r.id,
@@ -82,9 +117,19 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
     gst: r.gst,
     total: r.total,
     paid: r.paid,
-    status: billStatus(r.total, r.paid, r.due_date),
+    status: billStatus(r.total, r.paid, r.due_date, todayIST(), r.cancelled),
     lines: items.rows.filter(i => i.invoiceId === r.id).map(l => ({ id: l.id, type: l.type, meterKey: l.meterKey, description: l.description, quantity: l.quantity, unitRate: l.unitRate, amount: l.amount })),
     payments: payments.rows.filter(p => p.invoiceId === r.id).map(p => ({ id: p.id, amount: p.amount, method: p.method, reference: p.reference, paidOn: p.paidOn, recordedBy: p.recordedBy })),
+    payUrl: r.pay_token && !r.cancelled && paise(r.total) > paise(r.paid) ? payUrl(r.pay_token) : null,
+    requiresPayment: r.requires_payment && !r.cancelled,
+    lockFrom: r.requires_payment && !r.cancelled ? r.lock_from : null,
+    pendingChange: r.on_paid ? r.on_paid.planName : null,
+    pendingChangeApplied: r.on_paid_applied,
+    cancelledReason: r.cancelled ? r.cancel_reason : null,
+    onlinePayments: online.rows.filter(o => o.invoiceId === r.id).map(o => ({
+      orderId: o.orderId, amount: o.amount, status: o.status, method: o.method,
+      createdAt: new Date(o.createdAt).toISOString(), paidAt: o.paidAt ? new Date(o.paidAt).toISOString() : null, note: o.note, refund: o.refund,
+    })),
   }))
 }
 
@@ -110,7 +155,10 @@ export async function getBills(filter: { schoolId?: number; month?: string }): P
 
 // ── Email ───────────────────────────────────────────────────────────────────
 
-async function emailBill(bill: Bill, reminder = false): Promise<number> {
+// mode: 'bill' (new bill), 'reminder' (overdue), or a custom subject + opening line (pay-first reminders).
+async function emailBill(bill: Bill, mode: 'bill' | 'reminder' | { subject: string; intro: string; source: string } = 'bill'): Promise<number> {
+  const reminder = mode === 'reminder'
+  const custom = typeof mode === 'object' ? mode : null
   const { rows: recipients } = await pool.query<{ email: string }>(
     `SELECT DISTINCT email FROM users
      WHERE school_id = $1 AND role IN ('school_admin', 'principal')
@@ -127,10 +175,10 @@ async function emailBill(bill: Bill, reminder = false): Promise<number> {
         .filter(Boolean).map(s => escapeHtml(String(s))).join('<br>')
     : 'GST details pending'
   const receipt = bill.kind === 'recharge'
-  const subject = reminder
+  const subject = custom ? custom.subject : reminder
     ? `Reminder: ${bill.title} bill ${bill.number} is overdue`
     : receipt ? `${bill.schoolName}: payment received — invoice ${bill.number}` : `${bill.schoolName}: ${bill.title} bill ${bill.number}`
-  const html = `<p>${reminder ? `This bill was due on ${dateLabel(bill.dueDate)} and ${inr(left)} is still unpaid.` : receipt ? `Thank you — we received your payment. This is the tax invoice for <strong>${escapeHtml(bill.title)}</strong>.` : `Your bill for <strong>${escapeHtml(bill.title)}</strong> is ready.`}</p>
+  const html = `<p>${custom ? escapeHtml(custom.intro) : reminder ? `This bill was due on ${dateLabel(bill.dueDate)} and ${inr(left)} is still unpaid.` : receipt ? `Thank you — we received your payment. This is the tax invoice for <strong>${escapeHtml(bill.title)}</strong>.` : `Your bill for <strong>${escapeHtml(bill.title)}</strong> is ready.`}</p>
 <p>Bill ${escapeHtml(bill.number ?? '')} · dated ${dateLabel(bill.billDate)} · due ${dateLabel(bill.dueDate)}</p>
 <table style="border-collapse:collapse;font-size:14px">
 ${bill.lines.map(l => row(escapeHtml(l.description), inr(l.amount))).join('\n')}
@@ -139,15 +187,29 @@ ${row('GST 18%', inr(bill.gst))}
 ${row('Total', inr(bill.total), true)}
 ${bill.paid > 0 ? row('Received', inr(bill.paid)) + row('Left to pay', inr(left), true) : ''}
 </table>
+${bill.payUrl && !receipt ? `<p><a href="${escapeHtml(bill.payUrl)}" style="display:inline-block;padding:10px 18px;background:#245b46;color:#fff;border-radius:8px;text-decoration:none">Pay ${inr(left)} online</a></p>
+<p style="font-size:13px;color:#4b5563">${escapeHtml(payNote(bill))} UPI, cards and net banking are accepted. Anyone you forward this link to can pay it.</p>` : ''}
 <p>See Plan &amp; Billing in your school admin dashboard for details.</p>
 <p style="font-size:12px;color:#6b7280">${from}</p>`
   let sent = 0
   for (const { email } of recipients) {
-    await sendMail(email, subject, html, { schoolId: bill.schoolId, source: reminder ? 'billing.reminder' : 'billing.bill' })
+    await sendMail(email, subject, html, { schoolId: bill.schoolId, source: custom ? custom.source : reminder ? 'billing.reminder' : 'billing.bill' })
       .then(() => { sent++ })
       .catch(err => console.error('[bills] email failed', bill.id, err))
   }
   return sent
+}
+
+// What happens if the bill is not paid, in one sentence (bill email, pay page and reminders).
+export function payNote(bill: Pick<Bill, 'requiresPayment' | 'lockFrom' | 'billDate' | 'pendingChange' | 'pendingChangeApplied'>): string {
+  if (bill.pendingChange && !bill.pendingChangeApplied) return `${bill.pendingChange} switches on as soon as this bill is paid. Your current plan keeps working until then.`
+  if (!bill.requiresPayment || !bill.lockFrom) return ''
+  if (bill.lockFrom <= bill.billDate) return 'Your plan becomes active as soon as this bill is paid.'
+  return `Please pay before ${dateLabel(bill.lockFrom)} to keep using WLYL without interruption. If it is still unpaid then, access is paused until it is paid.`
+}
+
+export async function emailPayReminder(billId: number, subject: string, intro: string): Promise<number> {
+  return emailBill(await getBill(billId), { subject, intro, source: 'billing.pay_reminder' })
 }
 
 async function sendAndStamp(billId: number): Promise<void> {
@@ -299,7 +361,12 @@ export async function runMonthlyBills(month: string): Promise<{ created: number;
   return { created, skipped, failed }
 }
 
-export async function createPlanBill(input: { schoolId: number; termId: number; title: string; amount: number; billDate: string; createdBy: string }): Promise<number> {
+// requiresPayment: the school must pay to use the plan — locked from lockFrom (DOCS/PAYMENTS-WORKFLOW.md §2).
+// onPaid: a plan change switched on only when the bill is paid in full (termId is then null until it is).
+export async function createPlanBill(input: {
+  schoolId: number; termId: number | null; title: string; amount: number; billDate: string; createdBy: string
+  requiresPayment?: { serviceFrom: string; lockFrom: string }; onPaid?: PlanChange
+}): Promise<number> {
   const id = await inTransaction(async c => {
     const id = await nextInvoiceId(c)
     const number = paise(input.amount) > 0 ? `WLYL-P-${input.billDate.slice(0, 4)}-${id}` : `NC-P-${input.billDate.slice(0, 4)}-${id}`
@@ -308,6 +375,11 @@ export async function createPlanBill(input: { schoolId: number; termId: number; 
       billDate: input.billDate, createdBy: input.createdBy,
       lines: [{ type: 'plan_fee', meterKey: null, description: input.title, quantity: 1, unitRate: input.amount, amount: input.amount }],
     })
+    // Every plan bill can be paid online through its secret link; a pay-first bill also locks the school until paid.
+    const payFirst = input.requiresPayment && paise(input.amount) > 0 ? input.requiresPayment : null
+    await c.query(
+      `UPDATE saas_invoices SET pay_token = $2, requires_payment = $3, service_from = $4::date, lock_from = $5::date, on_paid = $6 WHERE id = $1`,
+      [id, newPayToken(), !!payFirst, payFirst?.serviceFrom ?? null, payFirst?.lockFrom ?? null, input.onPaid ? JSON.stringify(input.onPaid) : null])
     return id
   })
   await sendAndStamp(id).catch(err => console.error('[bills] send failed', id, err))
@@ -352,7 +424,8 @@ export async function createRechargeBill(input: {
 export async function sendOverdueReminders(): Promise<number> {
   const { rows } = await pool.query<{ id: number }>(
     `SELECT id FROM saas_invoices
-     WHERE kind IN ('usage', 'plan') AND paid_amount < total_amount AND due_date < $1::date
+     WHERE kind IN ('usage', 'plan') AND paid_amount < total_amount AND due_date < $1::date AND cancelled_at IS NULL
+       AND NOT (requires_payment AND lock_from > $1::date)
        AND (last_reminder_at IS NULL OR last_reminder_at < NOW() - make_interval(days => $2))`,
     [todayIST(), REMINDER_DAYS],
   )
@@ -360,7 +433,7 @@ export async function sendOverdueReminders(): Promise<number> {
   for (const { id } of rows) {
     try {
       const bill = await getBill(id)
-      if (await emailBill(bill, true)) count++
+      if (await emailBill(bill, 'reminder')) count++
       // Stamped even with no recipients, so a school without an admin email isn't retried every day.
       await pool.query(`UPDATE saas_invoices SET last_reminder_at = NOW(), status = 'overdue', updated_at = NOW() WHERE id = $1`, [id])
     } catch (err) {
@@ -370,13 +443,16 @@ export async function sendOverdueReminders(): Promise<number> {
   return count
 }
 
-export async function recordPayment(billId: number, input: Omit<Extract<BillAction, { action: 'record_payment' }>, 'action'>, actor: string): Promise<Bill> {
-  await inTransaction(async c => {
-    const { rows: [inv] } = await c.query<{ school_id: number; total: number; paid: number; invoice_date: string; due_date: string }>(
+type PaymentInput = Omit<Extract<BillAction, { action: 'record_payment' }>, 'action' | 'method'> & { method: Extract<BillAction, { action: 'record_payment' }>['method'] | 'cashfree' }
+
+export async function recordPayment(billId: number, input: PaymentInput, actor: string): Promise<Bill> {
+  const paidInFull = await inTransaction(async c => {
+    const { rows: [inv] } = await c.query<{ school_id: number; total: number; paid: number; invoice_date: string; due_date: string; cancelled: boolean }>(
       `SELECT school_id, total_amount::float8 AS total, paid_amount::float8 AS paid,
-              to_char(invoice_date, 'YYYY-MM-DD') AS invoice_date, to_char(due_date, 'YYYY-MM-DD') AS due_date
+              to_char(invoice_date, 'YYYY-MM-DD') AS invoice_date, to_char(due_date, 'YYYY-MM-DD') AS due_date, cancelled_at IS NOT NULL AS cancelled
        FROM saas_invoices WHERE id = $1 AND kind IN ('usage', 'plan') FOR UPDATE`, [billId])
     if (!inv) throw new BillError('Bill not found', 404)
+    if (inv.cancelled) throw new BillError('This bill was cancelled')
     const left = paise(inv.total) - paise(inv.paid)
     const amt = paise(input.amount)
     if (amt <= 0) throw new BillError('Amount must be more than ₹0')
@@ -392,8 +468,85 @@ export async function recordPayment(billId: number, input: Omit<Extract<BillActi
     await c.query(
       `UPDATE saas_invoices SET paid_amount = $2, status = $3, paid_at = CASE WHEN $4 THEN NOW() ELSE paid_at END, updated_at = NOW() WHERE id = $1`,
       [billId, paid, billStatus(inv.total, paid, inv.due_date), amt === left])
+    return amt === left
   })
+  if (paidInFull) await afterPaidInFull(billId).catch(err => console.error('[bills] after paid failed — check the plan', billId, err))
   return getBill(billId)
+}
+
+// A bill paid in full switches on what it paid for: a billed plan change (upgrade), or a renewal term's
+// new end date. Safe to repeat (on_paid_applied_at; dates only move forward).
+async function afterPaidInFull(billId: number): Promise<void> {
+  await applyPaidPlanChange(billId)
+  const { rows: [t] } = await pool.query<{ school_id: number; tier: string; start: string; end: string; cur_end: string | null; cur_tier: string | null }>(
+    `SELECT i.school_id, t.tier, t.start_date::text AS start, t.end_date::text AS end, s.plan_end_date::text AS cur_end, ss.tier AS cur_tier
+       FROM saas_invoices i JOIN school_plan_terms t ON t.id = i.plan_term_id JOIN schools s ON s.id = i.school_id
+       LEFT JOIN school_subscriptions ss ON ss.school_id = i.school_id
+      WHERE i.id = $1 AND i.kind = 'plan' AND i.requires_payment`, [billId])
+  // A paid renewal of the same plan that starts the day after the current end: the school's end date moves
+  // now (a different tier waits for its start day — applyStartingTerms).
+  if (t && t.cur_end && t.tier === t.cur_tier && t.start === addDays(t.cur_end, 1)) {
+    await pool.query(`UPDATE schools SET plan_end_date = $2::date WHERE id = $1 AND plan_end_date = $3::date`, [t.school_id, t.end, t.cur_end])
+  }
+}
+
+export async function applyPaidPlanChange(billId: number, today = todayIST()): Promise<'applied' | 'expired' | null> {
+  const out = await inTransaction(async c => {
+    const { rows: [inv] } = await c.query<{ school_id: number; on_paid: PlanChange }>(
+      `SELECT school_id, on_paid FROM saas_invoices
+        WHERE id = $1 AND on_paid IS NOT NULL AND on_paid_applied_at IS NULL AND paid_amount >= total_amount AND cancelled_at IS NULL FOR UPDATE`, [billId])
+    if (!inv) return null
+    const ch = inv.on_paid
+    const { rows: [from] } = await c.query<{ tier: string }>(`SELECT tier FROM school_subscriptions WHERE school_id = $1`, [inv.school_id])
+    if (ch.endDate < today) {
+      // Paid after the term it was for had ended: nothing to switch on. Platform Admin decides (refund or credit).
+      await c.query(`UPDATE saas_invoices SET on_paid_applied_at = NOW() WHERE id = $1`, [billId])
+      return { result: 'expired' as const, schoolId: inv.school_id, ch, from: from?.tier ?? 'none', termId: null }
+    }
+    const { rows: [term] } = await c.query<{ id: number }>(
+      `INSERT INTO school_plan_terms (school_id, tier, start_date, end_date, billing_period, list_price, agreed_price, discount_reason, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      [inv.school_id, ch.tier, ch.startDate, ch.endDate, ch.billingPeriod, ch.listPrice, ch.agreedPrice, ch.discountReason, ch.createdBy])
+    await c.query(
+      `INSERT INTO school_subscriptions (school_id, tier, updated_at) VALUES ($1, $2, NOW())
+       ON CONFLICT (school_id) DO UPDATE SET tier = $2, updated_at = NOW()`, [inv.school_id, ch.tier])
+    await c.query(`UPDATE saas_invoices SET on_paid_applied_at = NOW(), plan_term_id = $2 WHERE id = $1`, [billId, term.id])
+    return { result: 'applied' as const, schoolId: inv.school_id, ch, from: from?.tier ?? 'none', termId: term.id }
+  })
+  if (!out) return null
+  await pool.query(
+    `INSERT INTO platform_audit_log (actor_id, actor_email, action, entity_type, entity_id, entity_name, details)
+     VALUES (NULL, NULL, $1, 'school', $2, (SELECT name FROM schools WHERE id = $2), $3)`,
+    [out.result === 'applied' ? 'plan_change_paid' : 'plan_change_paid_too_late', out.schoolId,
+     JSON.stringify({ bill_id: billId, from: out.from, to: out.ch.tier, term_id: out.termId, end: out.ch.endDate })],
+  ).catch(err => console.error('[audit/plan_change_paid]', err))
+  if (out.result === 'expired') console.error(`[bills] plan change on bill ${billId} was paid after its term ended — review it in Billing`)
+  return out.result
+}
+
+// Platform Admin cancels a bill nobody has paid (wrong amount, the school does not want to renew). It is never
+// payable again and never locks. A cancelled renewal also removes its not-yet-started term and stops automatic
+// renewal for the school until a plan is saved again. GST: a cancelled tax invoice needs a credit note (CA).
+export async function cancelBill(billId: number, reason: string): Promise<void> {
+  await inTransaction(async c => {
+    const { rows: [inv] } = await c.query<{ school_id: number; paid: number; kind: string; term_id: number | null; start: string | null; cancelled: boolean }>(
+      `SELECT i.school_id, i.paid_amount::float8 AS paid, i.kind, i.plan_term_id AS term_id, t.start_date::text AS start, i.cancelled_at IS NOT NULL AS cancelled
+         FROM saas_invoices i LEFT JOIN school_plan_terms t ON t.id = i.plan_term_id WHERE i.id = $1 FOR UPDATE OF i`, [billId])
+    if (!inv) throw new BillError('Bill not found', 404)
+    if (inv.kind !== 'plan') throw new BillError('Only plan bills can be cancelled. Correct a usage bill with an adjustment.')
+    if (inv.cancelled) throw new BillError('This bill is already cancelled')
+    if (paise(inv.paid) > 0) throw new BillError('Money was received on this bill, so it can’t be cancelled')
+    const { rows: [busy] } = await c.query(`SELECT 1 FROM bill_payment_orders WHERE invoice_id = $1 AND status = 'created' AND created_at > NOW() - INTERVAL '30 minutes'`, [billId])
+    if (busy) throw new BillError('Someone started paying this bill in the last 30 minutes. Try again later, or wait for the payment.')
+    await c.query(
+      `UPDATE saas_invoices SET cancelled_at = NOW(), cancel_reason = $2, status = 'cancelled', requires_payment = FALSE, updated_at = NOW() WHERE id = $1`,
+      [billId, reason])
+    if (inv.term_id && inv.start && inv.start > todayIST()) {
+      await c.query(`UPDATE saas_invoices SET plan_term_id = NULL WHERE id = $1`, [billId])
+      await c.query(`DELETE FROM school_plan_terms WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM saas_invoices WHERE plan_term_id = $1)`, [inv.term_id])
+      await c.query(`UPDATE schools SET plan_auto_renew = FALSE WHERE id = $1`, [inv.school_id])
+    }
+  })
 }
 
 export async function addAdjustment(billId: number, amount: number, description: string, actor: string): Promise<void> {
@@ -432,11 +585,18 @@ export async function applyStartingTerms(today = todayIST()): Promise<number> {
     try {
       const { rowCount } = await pool.query(
         `UPDATE school_subscriptions SET tier = $2, updated_at = NOW() WHERE school_id = $1 AND tier IS DISTINCT FROM $2`, [t.school_id, t.tier])
-      if (!rowCount) continue
-      await pool.query(`UPDATE schools SET plan_start_date = $2::date, plan_end_date = $3::date WHERE id = $1`, [t.school_id, t.start, t.end])
+      // Same plan (an automatic renewal): only the dates move, and only forward.
+      const { rowCount: moved } = await pool.query(
+        `UPDATE schools SET plan_start_date = $2::date, plan_end_date = $3::date WHERE id = $1 AND ($4 OR plan_end_date IS NULL OR plan_end_date < $2::date)`,
+        [t.school_id, t.start, t.end, !!rowCount])
+      if (!rowCount && !moved) continue
       const billed = await pool.query(`SELECT 1 FROM saas_invoices WHERE plan_term_id = $1`, [t.id])
       if (t.period === 'yearly' && t.agreed > 0 && !billed.rowCount) {
-        await createPlanBill({ schoolId: t.school_id, termId: t.id, title: `Plan · ${t.name ?? t.tier} ${t.start.slice(0, 4)}–${t.end.slice(2, 4)}`, amount: t.agreed, billDate: today, createdBy: 'system' })
+        // Normally billed 15 days earlier by createRenewalBills; this is the catch-up. Renewal rules: 7 days to pay.
+        await createPlanBill({
+          schoolId: t.school_id, termId: t.id, title: `Plan · ${t.name ?? t.tier} ${t.start.slice(0, 4)}–${t.end.slice(2, 4)}`, amount: t.agreed, billDate: today, createdBy: 'system',
+          requiresPayment: { serviceFrom: t.start, lockFrom: addDays(t.start, RENEWAL_GRACE_DAYS) },
+        })
       }
       await pool.query(
         `INSERT INTO platform_audit_log (actor_id, actor_email, action, entity_type, entity_id, entity_name, details)

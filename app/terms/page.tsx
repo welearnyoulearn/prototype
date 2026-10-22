@@ -26,6 +26,10 @@ export default function TermsPage() {
       <ul>
         <li>Each School is on a plan (see <Link href="/pricing">Pricing</Link>) at the price agreed with it. Prices are in Indian rupees and GST is added as applicable.</li>
         <li>Invoices are issued for every payment and are available to the School&apos;s administrators in the platform.</li>
+        <li>A new School&apos;s plan becomes active when its first plan bill is paid. Until then its teachers, students and parents cannot use the Service.</li>
+        <li>Yearly plans renew automatically on the same plan and price. We email the renewal bill, with a link to pay it online, 15 days before the plan ends, and remind the School before and after the end date. If the School does not want to renew, it should tell us before the end date, and we cancel the renewal bill.</li>
+        <li>If a renewal bill is still unpaid 7 days after the plan ended, access is paused until it is paid. Nothing is deleted while access is paused, the School&apos;s administrators can still export the School&apos;s data, and access returns as soon as the bill is paid.</li>
+        <li>An upgrade during a plan period is billed for the days left, and the higher plan switches on when that bill is paid. The current plan keeps working until then.</li>
         <li>Online payments are processed by Cashfree Payments. We do not see or store card, UPI or bank login details.</li>
       </ul>
 

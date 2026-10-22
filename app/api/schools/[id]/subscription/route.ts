@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool from '@/lib/db'
-import { createPlanBill } from '@/lib/bills'
+import { createPlanBill, payFirstWindow, type PlanChange } from '@/lib/bills'
 import type { PlanTerm } from '@/lib/billingTypes'
 import { sendPlanActivationEmail } from '@/lib/email'
 import { requirePlatformAdmin, getSession } from '@/lib/auth'
@@ -138,6 +138,17 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       // enough accounts or upgrades again.
       const { rows: [cur] } = await pool.query(`SELECT tier FROM school_subscriptions WHERE school_id = $1`, [schoolId])
       const fromTier: string = cur?.tier ?? 'none'
+      // One open plan bill at a time: a renewal or upgrade waiting for payment must be paid or cancelled
+      // (Billing → the bill → Cancel) before the plan is changed again — never two bills for one term.
+      if (billingPeriod) {
+        const { rows: [open] } = await pool.query<{ invoice_number: string }>(
+          `SELECT invoice_number FROM saas_invoices
+            WHERE school_id = $1 AND kind = 'plan' AND cancelled_at IS NULL AND paid_amount < total_amount
+              AND (requires_payment OR (on_paid IS NOT NULL AND on_paid_applied_at IS NULL)) LIMIT 1`, [schoolId])
+        if (open) {
+          return NextResponse.json({ error: `Plan bill ${open.invoice_number} is waiting for payment. Record its payment or cancel it in Billing before changing the plan.`, code: 'PLAN_BILL_OPEN' }, { status: 409 })
+        }
+      }
       const { rows: [dates] } = await pool.query(
         `SELECT plan_start_date::text AS s, plan_end_date::text AS e FROM schools WHERE id = $1`, [schoolId])
       const today = todayIST()
@@ -189,6 +200,41 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         }
       }
 
+      if (priced?.cur && billingPeriod === 'yearly' && renew !== true && term && !term.started && term.end) {
+        const { listPrice, agreed, planName, cur } = priced
+        const remaining = daysBetween(today, cur.endDate) + 1
+        const amount = Math.round((agreed - cur.agreedPrice) * remaining / (daysBetween(cur.startDate, cur.endDate) + 1) * 100) / 100
+        if (amount > 0) {
+          const actor = session.displayName ?? `user #${session.userId}`
+          const change: PlanChange = {
+            tier, planName, startDate: term.start, endDate: term.end, billingPeriod, listPrice, agreedPrice: agreed,
+            discountReason: discountReason ?? null, createdBy: actor,
+          }
+          const total = amount + Math.round(amount * 18) / 100
+          let billId: number
+          try {
+            billId = await createPlanBill({
+              schoolId, termId: null, amount, billDate: today, createdBy: actor, onPaid: change,
+              title: tier === fromTier ? `Plan price change · ${planName} (remaining ${remaining} days)` : `Plan upgrade · ${planName} (remaining ${remaining} days)`,
+            })
+          } catch (err) {
+            console.error('[subscription/upgrade-bill]', err)
+            return NextResponse.json({ error: `The upgrade bill for ${inr(total)} could not be created, so nothing was changed. Check the server log and try again.` }, { status: 500 })
+          }
+          await pool.query(
+            `INSERT INTO platform_audit_log (actor_id, actor_email, action, entity_type, entity_id, entity_name, details)
+             VALUES ($1, (SELECT email FROM users WHERE id = $1), 'plan_change_billed', 'subscription', $2, (SELECT name FROM schools WHERE id = $2), $3)`,
+            [session.userId, schoolId, JSON.stringify({ from: fromTier, to: tier, bill_id: billId, amount, change })]
+          ).catch(err => console.error('[audit/subscription]', err))
+          const { rows: [sub] } = await pool.query(`SELECT * FROM school_subscriptions WHERE school_id = $1`, [schoolId])
+          return NextResponse.json({
+            ...sub, tier: fromTier, plan_start_date: dates?.s ?? null, plan_end_date: dates?.e ?? null,
+            plan_status: planStatus(fromTier, dates?.e ?? null, today).status, no_expiry: !dates?.e, term: cur, billId,
+            message: `Upgrade bill for ${inr(total)} created and emailed with a payment link. ${planName} switches on as soon as it is paid; ${tierLabel(fromTier)} keeps working until then.`,
+          })
+        }
+      }
+
       const newLimit = await getPlanLimit(tier)
       const active = await countActiveStaffForSchool(schoolId)
       const over = seatsOver(active, newLimit)
@@ -225,11 +271,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         let title = ''
         if (billingPeriod === 'monthly') message = 'No bill: billed monthly'
         else if (cur && renew !== true && !term.started) {
-          // Mid-term change: only a dearer price is billed, pro rata for the days left (today included).
-          const remaining = daysBetween(today, cur.endDate) + 1
-          amount = Math.round((agreed - cur.agreedPrice) * remaining / (daysBetween(cur.startDate, cur.endDate) + 1) * 100) / 100
-          title = `Plan upgrade · ${planName} (remaining ${remaining} days)`
-          if (amount <= 0) message = 'No bill: this term is already billed'
+          // Mid-term change to a cheaper or equal price (dearer ones were billed above and wait for payment).
+          message = 'No bill: this term is already billed'
         } else {
           amount = agreed
           title = `Plan · ${planName} ${yearsLabel(term.start, term.end)}`
@@ -238,8 +281,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         if (!message) {
           const total = amount + Math.round(amount * 18) / 100
           try {
-            billId = await createPlanBill({ schoolId, termId: row.id, title, amount, billDate: today, createdBy: session.displayName ?? `user #${session.userId}` })
-            message = `Plan bill for ${inr(total)} created and emailed`
+            // Pay first (DOCS/PAYMENTS-WORKFLOW.md §2): when this bill locks the school if unpaid.
+            const { serviceFrom, lockFrom } = payFirstWindow({ started: term.started, renew: renew === true, oldEnd: dates?.e ?? null, today })
+            billId = await createPlanBill({
+              schoolId, termId: row.id, title, amount, billDate: today, createdBy: session.displayName ?? `user #${session.userId}`,
+              requiresPayment: { serviceFrom, lockFrom },
+            })
+            message = lockFrom <= today
+              ? `Plan bill for ${inr(total)} created and emailed with a payment link. The school can use the plan as soon as it is paid.`
+              : `Plan bill for ${inr(total)} created and emailed with a payment link. If it is unpaid on ${longDate(lockFrom)}, the school's access is paused until it is paid.`
           } catch (err) {
             console.error('[subscription/plan-bill]', err)
             message = `Plan saved, but the plan bill for ${inr(total)} could not be created. Check the server log and try again.`
@@ -265,7 +315,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
       if (term) {
         await pool.query(
-          `UPDATE schools SET plan_start_date = $1, plan_end_date = $2 WHERE id = $3`,
+          `UPDATE schools SET plan_start_date = $1, plan_end_date = $2, plan_auto_renew = TRUE WHERE id = $3`,
           [term.start, term.end, schoolId]
         )
         // Mail the school only when something it should know about happened: a term began, it

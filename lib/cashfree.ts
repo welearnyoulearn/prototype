@@ -96,6 +96,16 @@ export async function getSuccessfulPayment(orderId: string): Promise<{ cfPayment
   return ok ? { cfPaymentId: String(ok.cf_payment_id), method: ok.payment_group ?? null } : null
 }
 
+// The latest payment attempt on an order that is not paid yet: 'none' (checkout closed before paying),
+// 'failed' (declined, cancelled or dropped by the payer) or 'pending' (the bank has not answered yet).
+export async function lastPaymentAttempt(orderId: string): Promise<'none' | 'failed' | 'pending'> {
+  const list = await call<{ payment_status: string; payment_time?: string }[]>(
+    `/orders/${encodeURIComponent(orderId)}/payments`, { method: 'GET', headers: headers() })
+  if (!Array.isArray(list) || list.length === 0) return 'none'
+  const last = [...list].sort((a, b) => (a.payment_time ?? '').localeCompare(b.payment_time ?? '')).at(-1)
+  return last && ['PENDING', 'NOT_ATTEMPTED'].includes(last.payment_status) ? 'pending' : 'failed'
+}
+
 // Webhook signature: base64(HMAC-SHA256(timestamp + rawBody, secret key)). The raw body must be the
 // exact bytes received — never a re-serialised object.
 export function verifyWebhookSignature(rawBody: string, timestamp: string | null, signature: string | null): boolean {

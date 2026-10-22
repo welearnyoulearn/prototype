@@ -19,7 +19,9 @@ export default function RefundPolicyPage() {
       <ul>
         <li>Plan fees are charged for the plan period agreed with the school (monthly or yearly), as shown on the school&apos;s invoice.</li>
         <li>A plan can be cancelled at any time; it stays active until the end of the period already paid for.</li>
-        <li>Plan fees for a period that has started are not refunded, unless the written agreement with the school says otherwise.</li>
+        <li>Plan fees for a period that has started are not refunded, including when a school closes its account during the period, unless the written agreement with the school says otherwise.</li>
+        <li>A school that does not want its plan renewed should tell us before the plan ends; we then cancel the renewal bill, and nothing is charged for the next period.</li>
+        <li>If a bill is paid online after it was already paid (for example twice, or online after a bank transfer), the extra payment is refunded in full to the original payment method automatically.</li>
       </ul>
 
       <h2>2. WhatsApp credit</h2>
@@ -53,7 +55,7 @@ export default function RefundPolicyPage() {
       <h2>4. Failed, cancelled and duplicate payments</h2>
       <ul>
         <li>If a payment fails or is cancelled before it completes, no credit is added. Any amount deducted by the bank is reversed by the bank, usually within 5–7 working days.</li>
-        <li>If a school is charged twice for the same recharge, we refund the duplicate payment in full to the original payment method.</li>
+        <li>If a school is charged twice for the same recharge or bill, we refund the duplicate payment in full to the original payment method.</li>
       </ul>
 
       <h2>5. How to ask for a refund or closure</h2>

@@ -2,6 +2,16 @@
 
 Current bugs and workarounds for the WLYL School prototype.
 
+### Plan bills online — before go-live
+- **Severity:** Medium before launch
+- **Detail:**
+  - Needs live Cashfree keys and the webhook URL (`/api/payments/cashfree/webhook`), the same as WhatsApp recharge.
+  - Bank details for NEFT come from `BILLING_BANK_ACCOUNT`, `BILLING_BANK_IFSC` and `BILLING_BANK_NAME`. Without them, the pay page only shows the support email.
+  - Cancelling a bill does not issue a GST credit note.
+  - Monthly-billed plans are not pay-first.
+  - A school with an unpaid pay-first bill can't have its plan changed until the bill is paid or cancelled. This is by design.
+- **Status:** Rules and scenarios are in DOCS/PAYMENTS-WORKFLOW.md §2 and §7.
+
 ### WhatsApp credits — not yet live / not yet built
 - **Severity:** High before launch
 - **Detail:** Real WhatsApp sending needs Meta setup (business verification, number, token, WABA id, webhook, 9 system + 9 composer templates approved). Live payments need Cashfree KYC, live keys, domain whitelisting and the webhook. Until then messages show "Not sent (WhatsApp not connected)" and are not charged.

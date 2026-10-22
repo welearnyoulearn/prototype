@@ -11,6 +11,15 @@ All notable changes to the WLYL School prototype are documented here.
 - **Platform Admin → WhatsApp**: Overview (billed, Meta cost, WLYL earnings, credit held, owed), Schools (balance, open, add credit manually, WhatsApp on/off), Recharges (fees, invoices, check now), Settings (prices per message type, plan credit, fee %), Templates (Meta status and type; submit / sync).
 - Monthly plan credit is spent first and expires at month end; paid credit never expires and is refundable only on account closure — back to the original payments through Cashfree (offline credit by bank transfer). Deactivated or deleted schools never send; deactivate/delete warn about unused credit.
 - Parent forgot/reset password by WhatsApp one-time code (#152).
+- **Plan bills paid online** (DOCS/PAYMENTS-WORKFLOW.md, Phase 1):
+  - **Pay link:** every plan bill has a secret pay link (`/pay/<token>`, no login, shows only that bill). Schools pay by UPI, card or net banking through Cashfree; bank details for NEFT are shown alongside.
+  - **New schools pay first:** teachers, students and parents can use the plan once the first bill is paid. The admin sees "Activate your school's plan — Pay ₹X".
+  - **Renewals:** yearly plans are billed automatically 15 days before the end (same deal, or the downgrade already saved). Reminders go out at 7, 3 and 1 days before, on the end day, the day before the pause and on the pause. After the end there are 7 days of red banner, then access is paused until paid. Paying unlocks within seconds.
+  - **Upgrades:** mid-term upgrades are billed for the days left and switch on only when paid; they never lock the school.
+  - **Safety:** a payment is recorded exactly once, whether it is seen by the return page, the webhook or the daily job. Double payments are refunded automatically, including when a bill was paid offline meanwhile, and refunds are tracked; a refund that fails is flagged "refund manually".
+  - **Platform Admin → Billing:** alerts for schools locked until paid, renewals waiting and refunds needing a person. Each bill shows its pay link (copy), online attempts, and Cancel (unpaid bills only; a cancelled renewal stops automatic renewal).
+  - **School Settings → Bills:** a "Pay now" button on each unpaid bill.
+  - **Terms and Refund Policy:** updated for auto-renewal, pay-first, the 7-day pause and duplicate payments.
 
 ### Changed
 - WhatsApp is no longer billed as postpaid overage (Service prices); it uses prepaid credit.

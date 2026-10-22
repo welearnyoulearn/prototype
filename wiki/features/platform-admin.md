@@ -27,6 +27,12 @@ The WLYL team's console: create schools, set plans, switch features per plan and
 - Feature flags are two-layer: tier (`plan_features`) then per-school override (`school_feature_overrides`); Watchline is per school only.
 - The school page's Student/Parent Portal Access toggles (and the AI Access precondition on the same page) show the real gate: an explicit override, or else what the plan tier actually grants — mirroring `schoolHasFeature()`'s tier-inheritance. They used to default to "on" whenever no override existed, even on a plan that didn't include the portal, disagreeing with the school list (which was always correct) and with the login itself. (#251)
 - "Reset password" for a school resets only the owner account.
+- **Billing → Bills: plan bills paid online** (`DOCS/PAYMENTS-WORKFLOW.md`).
+  - **Alerts:** schools locked until paid, renewals waiting for payment, and online payments that need a person (a refund failed or the amount didn't match).
+  - **Bill row:** shows "School locked until paid" or "Locks on <date>", and "<plan> switches on when paid" for upgrades.
+  - **Drawer:** the pay link (copy), every online attempt with its status and any refund, and **Cancel bill**. Cancel works only while nothing is paid and nobody is mid-payment. A cancelled renewal removes the next term and stops automatic renewal until a plan is saved again.
+  - **Recording a payment:** recording an offline payment unlocks the school at once, and applies a paid upgrade.
+  - **Changing a plan:** refused while a plan bill is waiting (`PLAN_BILL_OPEN`).
 - Billing (Usage, Bills) and Traffic (By school, School Health, a school's users) show 50 rows per page with the shared `app/components/Pagination.tsx` pager. Paging is in the browser over the rows already loaded; changing a search, filter, month or period goes back to page 1. (#400)
 - **Known security gap:** several `/api/platform/*` routes and `/api/schools/{id}/subscription` have no auth guard (see `docs/KNOWN_ISSUES.md`).
 

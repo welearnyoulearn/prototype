@@ -15,7 +15,7 @@ import type { AtCap, Bill, BillAction, BillStatus, BillsResponse, Meter, SchoolO
 type Tab = 'usage' | 'bills'
 const STATUS_FILTERS: { key: 'all' | BillStatus; label: string }[] = [
   { key: 'all', label: 'All' }, { key: 'overdue', label: 'Overdue' }, { key: 'due', label: 'Due' },
-  { key: 'part_paid', label: 'Part paid' }, { key: 'paid', label: 'Paid' }, { key: 'no_charge', label: 'No charge' },
+  { key: 'part_paid', label: 'Part paid' }, { key: 'paid', label: 'Paid' }, { key: 'no_charge', label: 'No charge' }, { key: 'cancelled', label: 'Cancelled' },
 ]
 const field = 'block mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white'
 const dateIN = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
@@ -31,6 +31,8 @@ const sumRupees = (ns: number[]) => ns.reduce((s, n) => s + Math.round(n * 100),
 const METHODS: { key: Extract<BillAction, { action: 'record_payment' }>['method']; label: string }[] = [
   { key: 'bank_transfer', label: 'Bank transfer' }, { key: 'upi', label: 'UPI' }, { key: 'cheque', label: 'Cheque' }, { key: 'cash', label: 'Cash' },
 ]
+const methodLabel = (m: string) => m === 'cashfree' ? 'Online (Cashfree)' : METHODS.find(x => x.key === m)?.label ?? m
+const ONLINE_STATUS: Record<string, string> = { created: 'Started, not paid', paid: 'Paid', failed: 'Needs checking', expired: 'Expired' }
 
 export default function BillingPage() {
   const [tab, setTab] = useState<Tab>('usage')
@@ -207,6 +209,7 @@ function BillsTab({ data, loading, error, month, onReload }: { data: BillsRespon
         )}
       </div>
     )}
+    {data && <BillingAlertsPanel alerts={data.alerts} onOpen={setOpenId} />}
     {overdue > 0 && <p className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2" data-testid="bills-overdue-note">{overdue} bill{overdue === 1 ? ' is' : 's are'} overdue (unpaid 15 days after the bill date). A reminder email goes out automatically every 7 days.</p>}
 
     <div className="flex flex-wrap gap-2 mt-4">
@@ -237,12 +240,14 @@ function BillsTab({ data, loading, error, month, onReload }: { data: BillsRespon
             return [
               <tr key={b.id} data-testid={`bills-row-${b.id}`}>
                 <td className="px-4 py-3"><Link href={`/platform-admin/schools/${b.schoolId}`} data-testid={`bills-school-${b.id}`} className="font-semibold text-gray-900 hover:text-purple-700">{b.schoolName}</Link></td>
-                <td className="px-4 py-3">{b.title}<p className="text-xs text-gray-500">{b.number ?? 'No bill number (nothing to charge)'}</p></td>
+                <td className="px-4 py-3">{b.title}<p className="text-xs text-gray-500">{b.number ?? 'No bill number (nothing to charge)'}</p>
+                  {b.requiresPayment && b.lockFrom && b.paid < b.total && <p className="text-xs text-red-700" data-testid={`bills-payfirst-${b.id}`}>{b.lockFrom <= todayIN() ? 'School locked until paid' : `Locks the school on ${dateIN(b.lockFrom)} if unpaid`}</p>}
+                  {b.pendingChange && !b.pendingChangeApplied && b.status !== 'cancelled' && <p className="text-xs text-purple-700">{b.pendingChange} switches on when paid</p>}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{inr(b.total)}<p className="text-xs text-gray-500">{b.total > 0 ? 'incl. GST' : ''}</p></td>
                 <td className="px-4 py-3"><BillStatusChip status={b.status} suffix={b.status === 'part_paid' ? `${inr(left)} left` : b.status === 'overdue' ? `since ${dateIN(b.dueDate)}` : b.status === 'due' ? `by ${dateIN(b.dueDate)}` : undefined} /></td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
                   <button data-testid={`bills-view-${b.id}`} onClick={() => setOpenId(b.id)} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">View</button>
-                  {left > 0 && paying !== b.id && <button data-testid={`bills-record-payment-${b.id}`} onClick={() => setPaying(b.id)} className="ml-2 px-3 py-1.5 rounded-lg text-xs bg-purple-600 text-white hover:bg-purple-700">Record payment</button>}
+                  {left > 0 && b.status !== 'cancelled' && paying !== b.id && <button data-testid={`bills-record-payment-${b.id}`} onClick={() => setPaying(b.id)} className="ml-2 px-3 py-1.5 rounded-lg text-xs bg-purple-600 text-white hover:bg-purple-700">Record payment</button>}
                 </td>
               </tr>,
               paying === b.id && (
@@ -307,6 +312,9 @@ function PaymentForm({ bill, left, onCancel, onSaved }: { bill: Bill; left: numb
 
 // One bill: lines, GST, payments; corrections go on the school's next bill.
 function BillDrawer({ bill, gstPending, onChanged }: { bill: Bill; gstPending: boolean; onChanged: () => void }) {
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelling, setCancelling] = useState(false)
+  const [copied, setCopied] = useState(false)
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null)
@@ -331,10 +339,43 @@ function BillDrawer({ bill, gstPending, onChanged }: { bill: Bill; gstPending: b
     }
   }
 
+  async function cancel() {
+    const reason = cancelReason.trim()
+    if (reason.length < 5) return setMsg({ text: 'Give a reason (at least 5 characters).', error: true })
+    if (await post({ action: 'cancel', reason }, 'Bill cancelled. It can no longer be paid and never locks the school.')) { setCancelling(false); onChanged() }
+  }
+  async function copyLink() {
+    if (!bill.payUrl) return
+    try { await navigator.clipboard.writeText(bill.payUrl); setCopied(true); setTimeout(() => setCopied(false), 2000) }
+    catch { setMsg({ text: 'Could not copy — select the link and copy it.', error: true }) }
+  }
+  const canCancel = bill.kind === 'plan' && bill.paid === 0 && bill.status !== 'cancelled' && bill.total > 0
+
   return <>
     <SheetHeader><SheetTitle>{bill.title}</SheetTitle><SheetDescription>{bill.schoolName}{bill.number ? ` · ${bill.number}` : ''}</SheetDescription></SheetHeader>
     <div className="px-4 pb-6 space-y-4 text-sm">
       <BillStatusChip status={bill.status} />
+      {bill.cancelledReason && <p className="text-gray-600" data-testid="bill-drawer-cancelled">Cancelled: {bill.cancelledReason}</p>}
+      {bill.requiresPayment && bill.lockFrom && bill.paid < bill.total && (
+        <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2" data-testid="bill-drawer-payfirst">
+          {bill.lockFrom <= todayIN() ? 'The school is locked until this bill is paid.' : `If this bill is unpaid on ${dateIN(bill.lockFrom)}, the school is locked until it is paid.`} Recording a payment here unlocks it at once.
+        </p>
+      )}
+      {bill.pendingChange && (
+        <p className="text-sm text-purple-800 bg-purple-50 border border-purple-200 rounded-lg px-3 py-2" data-testid="bill-drawer-pending-change">
+          {bill.pendingChangeApplied ? `${bill.pendingChange} was switched on when this bill was paid.` : `${bill.pendingChange} switches on as soon as this bill is paid in full. Until then the school keeps its current plan.`}
+        </p>
+      )}
+      {bill.payUrl && (
+        <div className="space-y-1" data-testid="bill-drawer-paylink">
+          <p className="font-semibold text-gray-800">Pay link</p>
+          <p className="text-xs text-gray-500">Emailed with the bill. Anyone with it can pay this bill only — it shows nothing else.</p>
+          <div className="flex gap-2">
+            <input readOnly value={bill.payUrl} onFocus={e => e.target.select()} className={`${field} mt-0 w-full text-xs`} data-testid="bill-drawer-paylink-url" />
+            <button onClick={copyLink} data-testid="bill-drawer-paylink-copy" className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 whitespace-nowrap">{copied ? 'Copied' : 'Copy'}</button>
+          </div>
+        </div>
+      )}
       {bill.lines.length === 0 ? <p className="text-gray-500">Nothing was used beyond the plan, so there is nothing to charge. No email was sent.</p> : (
         <div className="space-y-2" data-testid="bill-drawer-lines">
           {bill.lines.map(l => (
@@ -362,8 +403,24 @@ function BillDrawer({ bill, gstPending, onChanged }: { bill: Bill; gstPending: b
           <p className="font-semibold text-gray-800">Payments</p>
           {bill.payments.map(p => (
             <div key={p.id} className="flex justify-between gap-3 mt-1">
-              <span className="text-gray-700">{dateIN(p.paidOn)} · {METHODS.find(m => m.key === p.method)?.label ?? p.method}{p.reference ? ` · ${p.reference}` : ''}<span className="block text-xs text-gray-500">by {p.recordedBy}</span></span>
+              <span className="text-gray-700">{dateIN(p.paidOn)} · {methodLabel(p.method)}{p.reference ? ` · ${p.reference}` : ''}<span className="block text-xs text-gray-500">by {p.recordedBy}</span></span>
               <span className="tabular-nums">{inr(p.amount)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {bill.onlinePayments.length > 0 && (
+        <div className="border-t border-gray-200 pt-3" data-testid="bill-drawer-online">
+          <p className="font-semibold text-gray-800">Online payment attempts</p>
+          {bill.onlinePayments.map(o => (
+            <div key={o.orderId} className="mt-1.5" data-testid={`bill-drawer-online-${o.orderId}`}>
+              <div className="flex justify-between gap-3">
+                <span className="text-gray-700">{dateTimeIN(o.createdAt)} · {ONLINE_STATUS[o.status] ?? o.status}{o.method ? ` · ${o.method}` : ''}</span>
+                <span className="tabular-nums">{inr(o.amount)}</span>
+              </div>
+              <p className="text-xs text-gray-500 break-all">{o.orderId}</p>
+              {o.refund && <p className={`text-xs ${o.refund === 'failed' ? 'text-red-700 font-semibold' : 'text-amber-700'}`}>{o.refund === 'success' ? 'Refunded in full (bill was already paid)' : o.refund === 'pending' ? 'Automatic refund in progress' : 'REFUND MANUALLY in Cashfree'}</p>}
+              {o.note && !o.refund && o.status === 'failed' && <p className="text-xs text-red-700">{o.note}</p>}
             </div>
           ))}
         </div>
@@ -381,8 +438,52 @@ function BillDrawer({ bill, gstPending, onChanged }: { bill: Bill; gstPending: b
         </div>
         {msg && <p className={`text-xs ${msg.error ? 'text-red-700' : 'text-green-700'}`} role={msg.error ? 'alert' : 'status'} data-testid="bill-drawer-message">{msg.text}</p>}
       </div>
+      {canCancel && (
+        <div className="border-t border-gray-200 pt-3 space-y-2" data-testid="bill-drawer-cancel-box">
+          <p className="font-semibold text-gray-800">Cancel this bill</p>
+          <p className="text-xs text-gray-500">Only while nothing is paid. It can then never be paid and never locks the school. A cancelled renewal also removes the next term and stops automatic renewal until a plan is saved again. Ask your CA whether a GST credit note is needed.</p>
+          {cancelling ? <>
+            <label className="text-xs text-gray-600 block">Reason<input data-testid="bill-drawer-cancel-reason" value={cancelReason} onChange={e => setCancelReason(e.target.value)} maxLength={200} placeholder="e.g. School is not renewing / wrong price" className={`${field} w-full`} /></label>
+            <div className="flex gap-2">
+              <button data-testid="bill-drawer-cancel-confirm" disabled={busy} onClick={cancel} className="px-3 py-1.5 rounded-lg text-xs bg-red-600 text-white hover:bg-red-700 disabled:opacity-60">Cancel bill</button>
+              <button data-testid="bill-drawer-cancel-back" onClick={() => setCancelling(false)} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">Keep it</button>
+            </div>
+          </> : <button data-testid="bill-drawer-cancel" onClick={() => setCancelling(true)} className="px-3 py-1.5 rounded-lg text-xs border border-red-300 text-red-700 hover:bg-red-50">Cancel bill…</button>}
+        </div>
+      )}
     </div>
   </>
+}
+
+// Schools locked for an unpaid plan bill, renewals waiting for payment, and refunds that need a person.
+function BillingAlertsPanel({ alerts, onOpen }: { alerts: BillsResponse['alerts']; onOpen: (billId: number) => void }) {
+  const { lockedForPayment: locked, renewalsDue: renewals, refundProblems: refunds } = alerts
+  if (!locked.length && !renewals.length && !refunds.length) return null
+  const item = (key: string, billId: number, text: React.ReactNode) => (
+    <li key={key}><button onClick={() => onOpen(billId)} className="text-left underline-offset-2 hover:underline">{text}</button></li>
+  )
+  return (
+    <div className="mt-3 grid gap-3 md:grid-cols-3" data-testid="billing-alerts">
+      {locked.length > 0 && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" data-testid="billing-alerts-locked">
+          <p className="font-semibold">{locked.length} school{locked.length === 1 ? '' : 's'} locked until paid</p>
+          <ul className="mt-1 space-y-0.5">{locked.map(a => item(`l${a.billId}`, a.billId, <>{a.schoolName} · {inr(a.left)} · since {dateIN(a.since)}</>))}</ul>
+        </div>
+      )}
+      {renewals.length > 0 && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" data-testid="billing-alerts-renewals">
+          <p className="font-semibold">{renewals.length} renewal{renewals.length === 1 ? '' : 's'} waiting for payment</p>
+          <ul className="mt-1 space-y-0.5">{renewals.map(a => item(`r${a.billId}`, a.billId, <>{a.schoolName} · {inr(a.left)} · locks {dateIN(a.lockFrom)}</>))}</ul>
+        </div>
+      )}
+      {refunds.length > 0 && (
+        <div className="rounded-lg border border-red-300 bg-white px-3 py-2 text-sm text-red-800" data-testid="billing-alerts-refunds">
+          <p className="font-semibold">{refunds.length} online payment{refunds.length === 1 ? '' : 's'} need a person</p>
+          <ul className="mt-1 space-y-0.5">{refunds.map(a => item(`f${a.orderId}`, a.billId, <>{a.schoolName} · {inr(a.amount)} · {a.problem}</>))}</ul>
+        </div>
+      )}
+    </div>
+  )
 }
 
 type OverrideForm = { meterKey: string; included: string; unitPrice: string; cap: string; atCap: '' | AtCap; note: string }

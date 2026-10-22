@@ -102,7 +102,7 @@ async function refreshFlags(origin: string) {
 const LOCKED_TTL = 15_000
 const LOCKED_EXEMPT_PREFIXES = [
   '/api/auth/', '/api/teacher/auth/', '/api/student/auth/', '/api/parent/auth/', '/api/teacher-auth/',
-  '/api/usage/', '/api/internal/', '/api/cron/', '/api/platform/', '/api/plan/',
+  '/api/usage/', '/api/internal/', '/api/cron/', '/api/platform/', '/api/plan/', '/api/pay/', '/api/payments/',
 ]
 let lockedSchools = new Set<number>()
 let lockedFetchedAt = 0

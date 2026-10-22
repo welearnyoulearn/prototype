@@ -11,7 +11,9 @@ export async function GET() {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
   try {
-    return NextResponse.json(await getBills({ schoolId: session.schoolId })) // school from the session only
+    const bills = await getBills({ schoolId: session.schoolId }) // school from the session only
+    // Online attempts: the school sees amounts and refunds, not WLYL's internal notes on them.
+    return NextResponse.json(bills.map(b => ({ ...b, onlinePayments: b.onlinePayments.map(o => ({ ...o, note: null })) })))
   } catch (err) {
     console.error('[billing/invoices GET]', err)
     return NextResponse.json({ error: 'Something went wrong' }, { status: 500 })

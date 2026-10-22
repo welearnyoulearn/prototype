@@ -1482,6 +1482,7 @@ function MyBills() {
               <span className="text-gray-700">{b.title}<span className="block text-xs text-muted-foreground">{b.number ?? 'Nothing to charge'}</span></span>
               <span className="flex items-center gap-3">
                 <span className="tabular-nums">{inr(b.total)}</span><BillStatusChip status={b.status} suffix={suffix(b)} />
+                {b.payUrl && <a href={new URL(b.payUrl, window.location.origin).pathname} data-testid={`plan-billing-bill-pay-${b.id}`} className="px-2.5 py-1 rounded-md text-xs font-semibold bg-[#245b46] text-white hover:bg-[#1d4a39]">Pay now</a>}
                 <button data-testid={`plan-billing-bill-view-${b.id}`} onClick={() => setOpenId(b.id)} className="px-2.5 py-1 rounded-md text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">View</button>
               </span>
             </div>
@@ -1494,6 +1495,15 @@ function MyBills() {
             <SheetHeader><SheetTitle>{open.title}</SheetTitle><SheetDescription>{open.number ?? 'No bill number (nothing to charge)'} · dated {fmtDay(open.billDate)} · due {fmtDay(open.dueDate)}</SheetDescription></SheetHeader>
             <div className="px-4 pb-6 space-y-4 text-sm">
               <BillStatusChip status={open.status} suffix={suffix(open)} />
+              {open.cancelledReason && <p className="text-muted-foreground" data-testid="plan-billing-bill-cancelled">This bill was cancelled. There is nothing to pay.</p>}
+              {open.payUrl && (
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 space-y-2" data-testid="plan-billing-bill-pay-box">
+                  {open.pendingChange && !open.pendingChangeApplied && <p className="text-gray-700">{open.pendingChange} switches on as soon as this bill is paid. Your current plan keeps working until then.</p>}
+                  {open.requiresPayment && open.lockFrom && <p className="text-gray-700">{open.lockFrom <= open.billDate ? 'Your plan becomes active as soon as this bill is paid.' : `Please pay before ${fmtDay(open.lockFrom)} to avoid any interruption.`}</p>}
+                  <a href={new URL(open.payUrl, window.location.origin).pathname} data-testid="plan-billing-bill-drawer-pay" className="inline-block px-3 py-1.5 rounded-md text-sm font-semibold bg-[#245b46] text-white hover:bg-[#1d4a39]">Pay {inr(Math.round((open.total - open.paid) * 100) / 100)} online</a>
+                  <p className="text-xs text-muted-foreground">UPI, cards or net banking. The same link is in the bill email — you can forward it to your accountant.</p>
+                </div>
+              )}
               {open.lines.length === 0 ? <p className="text-muted-foreground">Nothing was used beyond your plan, so there is nothing to pay.</p> : (
                 <div className="space-y-2">
                   {open.lines.map(l => (
@@ -1511,6 +1521,15 @@ function MyBills() {
                   <p className="font-semibold text-gray-800">Payments received</p>
                   {open.payments.map(p => (
                     <div key={p.id} className="flex justify-between gap-3 mt-1"><span className="text-gray-700">{fmtDay(p.paidOn)}{p.reference ? ` · ${p.reference}` : ''}</span><span className="tabular-nums">{inr(p.amount)}</span></div>
+                  ))}
+                </div>
+              )}
+              {open.onlinePayments.some(o => o.refund) && (
+                <div className="border-t border-gray-200 pt-3" data-testid="plan-billing-bill-refunds">
+                  <p className="font-semibold text-gray-800">Refunded</p>
+                  <p className="text-xs text-muted-foreground">Paid online after the bill was already settled, so returned in full to the same account.</p>
+                  {open.onlinePayments.filter(o => o.refund).map(o => (
+                    <div key={o.orderId} className="flex justify-between gap-3 mt-1"><span className="text-gray-700">{fmtDay(o.createdAt.slice(0, 10))} · {o.refund === 'success' ? 'refunded' : o.refund === 'pending' ? 'refund in progress' : 'refund being handled by WLYL'}</span><span className="tabular-nums">{inr(o.amount)}</span></div>
                   ))}
                 </div>
               )}

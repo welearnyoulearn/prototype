@@ -4,7 +4,35 @@ import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { getBills } from '@/lib/bills'
 import { monthBoundsIST, nextMonth } from '@/lib/usage'
-import type { BillsResponse } from '@/lib/billingTypes'
+import type { BillingAlerts, BillsResponse } from '@/lib/billingTypes'
+import { todayIST } from '@/lib/istDate'
+
+// What Platform Admin must act on: schools locked for an unpaid plan bill, renewals waiting for payment,
+// and online payments whose automatic refund failed (DOCS/PAYMENTS-WORKFLOW.md §2.4).
+async function billingAlerts(): Promise<BillingAlerts> {
+  const today = todayIST()
+  const [due, refunds] = await Promise.all([
+    pool.query<{ school_id: number; school_name: string; id: number; number: string; left: number; lock_from: string }>(
+      `SELECT i.school_id, s.name AS school_name, i.id, i.invoice_number AS number, (i.total_amount - i.paid_amount)::float8 AS left,
+              i.lock_from::text AS lock_from
+         FROM saas_invoices i JOIN schools s ON s.id = i.school_id
+        WHERE i.kind = 'plan' AND i.requires_payment AND i.cancelled_at IS NULL AND i.paid_amount < i.total_amount
+          AND i.lock_from IS NOT NULL AND s.deleted_at IS NULL
+        ORDER BY i.lock_from, s.name`),
+    pool.query<{ school_id: number; school_name: string; invoice_id: number; order_id: string; amount: number; problem: string }>(
+      `SELECT o.school_id, s.name AS school_name, o.invoice_id, o.order_id, o.amount::float8 AS amount, COALESCE(o.failure_reason, 'Check in Cashfree') AS problem
+         FROM bill_payment_orders o JOIN schools s ON s.id = o.school_id
+        WHERE o.refund_status = 'failed' OR (o.status = 'failed' AND o.failure_reason LIKE 'Amount mismatch%')
+        ORDER BY o.id DESC LIMIT 50`),
+  ])
+  return {
+    lockedForPayment: due.rows.filter(r => r.lock_from <= today)
+      .map(r => ({ schoolId: r.school_id, schoolName: r.school_name, billId: r.id, number: r.number, left: r.left, since: r.lock_from })),
+    renewalsDue: due.rows.filter(r => r.lock_from > today)
+      .map(r => ({ schoolId: r.school_id, schoolName: r.school_name, billId: r.id, number: r.number, left: r.left, lockFrom: r.lock_from })),
+    refundProblems: refunds.rows.map(r => ({ schoolId: r.school_id, schoolName: r.school_name, billId: r.invoice_id, orderId: r.order_id, amount: r.amount, problem: r.problem })),
+  }
+}
 
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()
 
@@ -17,10 +45,11 @@ export async function GET(req: NextRequest) {
 
   try {
     const { month } = monthBoundsIST(m.data)
-    const [bills, run] = await Promise.all([
+    const [bills, run, alerts] = await Promise.all([
       getBills({ month }),
       pool.query<{ at: string; month: string; created: number; failed: NonNullable<BillsResponse['lastRun']>['failed'] }>(
         `SELECT ran_at AS at, to_char(bill_month, 'YYYY-MM') AS month, created, failed FROM billing_runs ORDER BY ran_at DESC, id DESC LIMIT 1`),
+      billingAlerts(),
     ])
     // Next run: the 1st at 06:00 IST of this IST month if still ahead, else of next month.
     const current = monthBoundsIST().month
@@ -33,6 +62,7 @@ export async function GET(req: NextRequest) {
       nextRun,
       gstDetailsPending: !process.env.BILLING_GSTIN,
       bills,
+      alerts,
     }
     return NextResponse.json(body)
   } catch (err) {

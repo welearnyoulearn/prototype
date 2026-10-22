@@ -85,7 +85,7 @@ export type MyUsageResponse = {
 }
 
 // ── Bills (saas_invoices + saas_invoice_items + saas_payments) ──────────────
-export type BillStatus = 'due' | 'overdue' | 'part_paid' | 'paid' | 'no_charge'
+export type BillStatus = 'due' | 'overdue' | 'part_paid' | 'paid' | 'no_charge' | 'cancelled'
 export type BillLine = {
   id: number
   type: 'usage' | 'plan_fee' | 'adjustment' | 'recharge'
@@ -94,6 +94,11 @@ export type BillLine = {
   quantity: number
   unitRate: number
   amount: number           // ₹, negative for a credit adjustment
+}
+export type BillOnlinePayment = {
+  orderId: string; amount: number; status: 'created' | 'paid' | 'failed' | 'expired'; method: string | null
+  createdAt: string; paidAt: string | null; note: string | null
+  refund: 'pending' | 'success' | 'failed' | null   // set when it was refunded because the bill was already paid
 }
 export type BillPayment = { id: number; amount: number; method: string; reference: string | null; paidOn: string; recordedBy: string }
 export type Bill = {
@@ -113,6 +118,13 @@ export type Bill = {
   status: BillStatus
   lines: BillLine[]
   payments: BillPayment[]
+  payUrl: string | null       // secret pay link while something is left to pay (never on a cancelled bill)
+  requiresPayment: boolean    // plan bill the school must pay to keep using its plan (DOCS/PAYMENTS-WORKFLOW.md)
+  lockFrom: string | null     // unpaid by this day → school locked (requiresPayment only)
+  pendingChange: string | null // 'Premium' — a plan change switched on only when this bill is paid
+  pendingChangeApplied: boolean
+  cancelledReason: string | null
+  onlinePayments: BillOnlinePayment[]  // Cashfree attempts on the pay link (Platform Admin view)
 }
 // GET /api/platform/billing?month=YYYY-MM  (bills dated in that month, plus every unpaid older bill)
 export type BillsResponse = {
@@ -121,12 +133,20 @@ export type BillsResponse = {
   nextRun: string          // ISO datetime of the next automatic run
   gstDetailsPending: boolean
   bills: Bill[]
+  alerts: BillingAlerts
+}
+// Things Platform Admin must act on (Bills tab, top).
+export type BillingAlerts = {
+  lockedForPayment: { schoolId: number; schoolName: string; billId: number; number: string; left: number; since: string }[]
+  renewalsDue: { schoolId: number; schoolName: string; billId: number; number: string; left: number; lockFrom: string }[]
+  refundProblems: { schoolId: number; schoolName: string; billId: number; orderId: string; amount: number; problem: string }[]
 }
 // POST /api/platform/billing/[billId] body
 export type BillAction =
   | { action: 'record_payment'; amount: number; paidOn: string; method: 'bank_transfer' | 'upi' | 'cheque' | 'cash'; reference?: string }
   | { action: 'add_adjustment'; amount: number; description: string }   // goes on the school's next usage bill
   | { action: 'resend' }
+  | { action: 'cancel'; reason: string }   // unpaid bill only; it is never payable again and never locks
 
 // ── Plans (plan_pricing) and a school's plan terms ──────────────────────────
 export type PlanRow = {

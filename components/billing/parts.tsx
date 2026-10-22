@@ -27,6 +27,7 @@ const BILL_STATUS: Record<BillStatus, { text: string; cls: string }> = {
   part_paid: { text: 'Part paid', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   paid: { text: 'Paid', cls: 'bg-green-50 text-green-700 border-green-200' },
   no_charge: { text: 'No charge', cls: 'bg-gray-100 text-gray-600 border-gray-200' },
+  cancelled: { text: 'Cancelled', cls: 'bg-gray-100 text-gray-500 border-gray-200 line-through' },
 }
 
 export function BillStatusChip({ status, suffix }: { status: BillStatus; suffix?: string }) {

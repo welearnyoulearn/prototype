@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { verifyWebhookSignature } from '@/lib/cashfree'
 import { settleRecharge } from '@/lib/whatsappRecharge'
 import { settleRefund } from '@/lib/whatsappClosure'
+import { settleBillOrder, settleBillRefund } from '@/lib/billPayments'
 
 // Cashfree payment webhook (notify_url). Public route; auth = HMAC signature over timestamp + raw body.
 // The payload is only used to learn WHICH order changed — settleRecharge() asks Cashfree for the real
@@ -25,8 +26,12 @@ export async function POST(req: NextRequest) {
   const refund = refundSchema.safeParse(json)
   if (refund.success) {
     const refundId = refund.data.data.refund.refund_id
-    if (!refundId.startsWith('wrf_')) return NextResponse.json({ ok: true })
-    try { await settleRefund(refundId); return NextResponse.json({ ok: true }) }
+    if (!refundId.startsWith('wrf_') && !refundId.startsWith('brf_')) return NextResponse.json({ ok: true })
+    try {
+      if (refundId.startsWith('brf_')) await settleBillRefund(refundId)
+      else await settleRefund(refundId)
+      return NextResponse.json({ ok: true })
+    }
     catch (err) { console.error('[cashfree-webhook] refund settle failed', refundId, err); return NextResponse.json({ error: 'Temporary failure' }, { status: 500 }) }
   }
   const parsed = payloadSchema.safeParse(json)
@@ -34,9 +39,10 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ ok: true })
 
   const orderId = parsed.data.data.order.order_id
-  if (!orderId.startsWith('wa_')) return NextResponse.json({ ok: true })
+  if (!orderId.startsWith('wa_') && !orderId.startsWith('pl_')) return NextResponse.json({ ok: true })
   try {
-    await settleRecharge(orderId)
+    if (orderId.startsWith('pl_')) await settleBillOrder(orderId)
+    else await settleRecharge(orderId)
     return NextResponse.json({ ok: true })
   } catch (err) {
     // A 5xx makes Cashfree retry later, which is what we want for a transient failure.

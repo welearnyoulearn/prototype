@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
-import { BillError, addAdjustment, recordPayment, resendBill, todayIST } from '@/lib/bills'
+import { BillError, addAdjustment, cancelBill, recordPayment, resendBill, todayIST } from '@/lib/bills'
 
 const paramsSchema = z.object({ billId: z.coerce.number().int().positive() })
 const twoDecimals = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6
@@ -22,9 +22,14 @@ const actionSchema = z.discriminatedUnion('action', [
     description: z.string().trim().min(3, 'Description must be 3–200 characters').max(200, 'Description must be 3–200 characters'),
   }).strict(),
   z.object({ action: z.literal('resend') }).strict(),
+  z.object({
+    action: z.literal('cancel'),
+    reason: z.string().trim().min(5, 'Give a reason (at least 5 characters)').max(200, 'Reason is too long (200 characters at most)'),
+  }).strict(),
 ])
 
-// POST /api/platform/billing/[billId] — body BillAction: record a payment, add an adjustment for the next bill, or resend the email.
+// POST /api/platform/billing/[billId] — body BillAction: record a payment, add an adjustment for the next bill, resend the
+// email, or cancel an unpaid plan bill.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ billId: string }> }) {
   const session = await requirePlatformAdmin()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -45,6 +50,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ bil
     } else if (b.action === 'add_adjustment') {
       await addAdjustment(billId, b.amount, b.description, actor)
       auditAction = 'add_adjustment'
+    } else if (b.action === 'cancel') {
+      await cancelBill(billId, `${b.reason} — ${actor}`)
+      auditAction = 'cancel_bill'
     } else {
       await resendBill(billId)
       auditAction = 'resend_bill'

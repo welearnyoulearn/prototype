@@ -12,6 +12,30 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 -->
 
 
+## 2026-10-22 — Plan bills: pay link, pay-first lock, renewal grace, upgrade on payment
+
+**Context:** Schools paid plan bills offline, and nothing stopped a school using a plan it had not paid for. Payments affect the customer relationship, so the product rules were agreed first, scenario by scenario, in DOCS/PAYMENTS-WORKFLOW.md (decisions D1–D5).
+
+**Decision:**
+- **Pay link:** every plan bill gets a secret pay link (a 24-byte random token, no login). Money goes to WLYL's own Cashfree account.
+- **Recording a payment:** it counts only after the server asks Cashfree, and is recorded exactly once: the order row flips created → paid in a single UPDATE, and only that caller records it. If the bill can no longer take the money, it is refunded in full automatically.
+- **Pay-first:** a bill locks the school from its `lock_from` day until it is paid. For a new school that day is the bill date; for a renewal it is the old end date + 7 days. The lock is enforced always, independent of PLAN_EXPIRY_ENFORCED. Only bills created by this flow have a lock day, so no existing school locks on deploy.
+- **Upgrades:** stored on the bill (`on_paid`) and applied only once it is paid in full, by any method.
+- **Renewals:** yearly renewals are billed automatically 15 days before the end.
+- **One open plan bill per school:** the plan can't be changed while one is waiting.
+
+**Alternatives considered:**
+- Locking from the plan term's dates: a manual renewal keeps the old start date, so the school would lock at once.
+- Reusing PLAN_EXPIRY_ENFORCED: it is off today, and pay-first must not depend on it.
+- Applying an upgrade at once with a due date: this was today's behaviour, and the user chose D2 instead.
+- Asking the browser whether a payment succeeded: never trusted.
+
+**Consequences:**
+- Pay-first is enforced on every deploy, but only for bills made from now on.
+- Cancelling an issued tax invoice needs a GST credit note (CA to confirm).
+- Monthly-billed plans are not pay-first.
+- The proxy's 15-second cache means unlocking takes up to 15 seconds.
+
 ## 2026-10-18 — Push notifications go through an outbox and FCM HTTP v1, not firebase-admin
 
 **Context:** Notifications are rows in `notifications`, written by raw `INSERT`s in about 19 route files, and the web bell polls every 30 seconds. We want pushes to the web app and the separate parent app through Firebase Cloud Messaging.

@@ -3,6 +3,7 @@ import pool from '@/lib/db'
 import { getSession, getTeacherSession, getStudentSession, getParentSession } from '@/lib/auth'
 import { planStatus, isLockedStatus, GRACE_DAYS } from '@/lib/planExpiry'
 import { STAFF_ROLES } from '@/lib/staffAccounts'
+import { paymentDue } from '@/lib/planAccess'
 
 // GET /api/plan/status — the signed-in user's school plan state, for the banner and the
 // login reminder shown in every portal. Works for staff, teachers, students and parents.
@@ -28,11 +29,21 @@ export async function GET() {
     const { rows: [req] } = await pool.query<{ created_at: string }>(
       `SELECT created_at FROM plan_renewal_requests WHERE school_id = $1 AND status IN ('open', 'contacted') LIMIT 1`, [schoolId])
     const state = planStatus(r?.tier ?? 'none', r?.plan_end_date ?? null)
+    const due = await paymentDue(schoolId)
+    const canManage = role === 'school_admin' || role === 'principal'
+    const expiredLock = isLockedStatus(state.status)
     return NextResponse.json({
       role, school_id: schoolId, tier: r?.tier ?? 'none',
       plan_status: state.status, days_left: state.days_left, plan_end_date: r?.plan_end_date ?? null,
       grace_ends: state.grace_ends, grace_days: GRACE_DAYS,
-      locked: isLockedStatus(state.status),
+      locked: expiredLock || !!due?.locked,
+      lock_reason: due?.locked ? 'payment_due' : expiredLock ? 'expired' : null,
+      // Only the people who can pay see the bill and its link: the one locking the school, or the renewal
+      // that will (for the banner). 'new' = a school that has not paid its first bill yet.
+      payment_due: due && canManage ? {
+        number: due.number, title: due.title, left: due.left, pay_url: due.payUrl, lock_from: due.lockFrom,
+        service_from: due.serviceFrom, locked: due.locked, kind: due.lockFrom <= due.serviceFrom ? 'new' : 'renewal',
+      } : null,
       renewal_requested_at: req?.created_at ?? null,
       can_manage: role === 'school_admin' || role === 'principal',
     })

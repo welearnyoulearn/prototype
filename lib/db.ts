@@ -87,7 +87,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 65
+const SCHEMA_VERSION = 67
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4309,6 +4309,52 @@ async function runIncrementalMigrations() {
     );
     CREATE INDEX IF NOT EXISTS idx_wa_refunds_school ON whatsapp_refunds(school_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_wa_refunds_pending ON whatsapp_refunds(created_at) WHERE status = 'pending';
+  `)
+
+  // Paying WLYL bills online (plan bills): a secret pay link per bill, and one row per Cashfree order.
+  // See DOCS/PAYMENTS-WORKFLOW.md. requires_payment = a plan bill the school must pay to keep using the
+  // plan: locked from lock_from (new school: the bill date; renewal: 7 days after the old term ends)
+  // until paid. service_from = first day the bill pays for. on_paid = a plan change (upgrade) that is
+  // applied only once the bill is paid in full. A cancelled bill is never payable and never locks.
+  await pool.query(`
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS pay_token TEXT;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS requires_payment BOOLEAN NOT NULL DEFAULT FALSE;
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_saas_invoices_pay_token ON saas_invoices(pay_token) WHERE pay_token IS NOT NULL;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS lock_from DATE;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS service_from DATE;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS on_paid JSONB;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS on_paid_applied_at TIMESTAMPTZ;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS pay_reminders TEXT[] NOT NULL DEFAULT '{}';
+    CREATE INDEX IF NOT EXISTS idx_saas_invoices_pay_first ON saas_invoices(school_id) WHERE requires_payment AND cancelled_at IS NULL;
+    -- FALSE once a school said it does not want its plan renewed (its renewal bill was cancelled).
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS plan_auto_renew BOOLEAN NOT NULL DEFAULT TRUE;
+    CREATE TABLE IF NOT EXISTS bill_payment_orders (
+      id SERIAL PRIMARY KEY,
+      order_id VARCHAR(45) NOT NULL UNIQUE,
+      invoice_id INTEGER NOT NULL REFERENCES saas_invoices(id) ON DELETE CASCADE,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      amount NUMERIC(12,2) NOT NULL CHECK (amount > 0),
+      status VARCHAR(12) NOT NULL DEFAULT 'created' CHECK (status IN ('created', 'paid', 'failed', 'expired')),
+      payer_phone VARCHAR(10),
+      cf_order_id TEXT,
+      cf_payment_id TEXT,
+      payment_method VARCHAR(40),
+      failure_reason TEXT,
+      paid_at TIMESTAMPTZ,
+      refunded_at TIMESTAMPTZ,
+      -- Automatic refund when the bill was already paid: brf_<order>; status from Cashfree.
+      refund_id VARCHAR(40),
+      refund_status VARCHAR(12) CHECK (refund_status IN ('pending', 'success', 'failed')),
+      last_checked_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_bill_orders_invoice ON bill_payment_orders(invoice_id);
+    CREATE INDEX IF NOT EXISTS idx_bill_orders_pending ON bill_payment_orders(created_at) WHERE status = 'created';
+    ALTER TABLE bill_payment_orders ADD COLUMN IF NOT EXISTS refund_id VARCHAR(40);
+    ALTER TABLE bill_payment_orders ADD COLUMN IF NOT EXISTS refund_status VARCHAR(12);
   `)
 
   // Plan entitlement for the WhatsApp screen: same tiers that include WhatsApp in usage_prices.
