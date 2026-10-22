@@ -93,78 +93,134 @@ export async function startNewSchoolPlan(schoolId: number, choice: PlanChoice, a
   return { billId, quote }
 }
 
-async function contact(schoolId: number): Promise<{ name: string; phone: string | null; adminName: string | null; adminEmail: string | null; adminId: number | null; address: string | null; city: string | null }> {
-  const { rows: [s] } = await pool.query<{ name: string; phone: string | null; address: string | null; city: string | null; admin_name: string | null; admin_email: string | null; admin_id: number | null }>(
-    `SELECT s.name, s.phone, s.address, s.city, u.full_name AS admin_name, u.email AS admin_email, u.id AS admin_id
-       FROM schools s LEFT JOIN users u ON u.school_id = s.id AND u.is_primary_admin
-      WHERE s.id = $1`, [schoolId])
-  if (!s) throw new OnboardingError('School not found', 404)
-  return { name: s.name, phone: s.phone, adminName: s.admin_name, adminEmail: s.admin_email, adminId: s.admin_id, address: s.address, city: s.city }
+type Person = { name: string | null; mobile: string | null; email: string | null }
+type Contacts = {
+  name: string; adminId: number | null; admin: Person
+  principal: Person | null; correspondent: Person | null; accountant: Person | null; salesOwner: string | null
 }
 
-// The pay link on WhatsApp (and email when asked — createPlanBill already emails a new bill).
+// Who to tell what (DOCS/SCHOOL-ONBOARDING.md §1): the admin always; the accountant gets bills, pay links and
+// invoices; the principal and correspondent get the welcome.
+async function contacts(schoolId: number): Promise<Contacts> {
+  const { rows: [s] } = await pool.query<{ name: string; phone: string | null; admin_id: number | null; admin_name: string | null; admin_email: string | null; admin_mobile: string | null; owner: string | null }>(
+    `SELECT s.name, s.phone, u.id AS admin_id, COALESCE(p.full_name, u.full_name) AS admin_name, u.email AS admin_email, p.phone AS admin_mobile,
+            o.full_name AS owner
+       FROM schools s
+       LEFT JOIN users u ON u.school_id = s.id AND u.is_primary_admin
+       LEFT JOIN user_profiles p ON p.user_id = u.id
+       LEFT JOIN users o ON o.id = s.sales_owner_id
+      WHERE s.id = $1`, [schoolId])
+  if (!s) throw new OnboardingError('School not found', 404)
+  const { rows } = await pool.query<{ role: string; name: string; mobile: string | null; email: string | null }>(
+    `SELECT role, name, mobile, email FROM school_contacts WHERE school_id = $1`, [schoolId])
+  const pick = (role: string) => rows.find(r => r.role === role) ?? null
+  return {
+    name: s.name, adminId: s.admin_id, salesOwner: s.owner,
+    admin: { name: s.admin_name, mobile: s.admin_mobile ?? s.phone, email: s.admin_email },
+    principal: pick('principal'), correspondent: pick('correspondent'), accountant: pick('accountant'),
+  }
+}
+
+// Different people only: the same mobile never gets the same message twice.
+function uniqueBy<T>(list: (T | null)[], key: (t: T) => string | null): T[] {
+  const seen = new Set<string>()
+  return list.filter((t): t is T => !!t && !!key(t) && !seen.has(key(t)!) && !!seen.add(key(t)!))
+}
+
+// The pay link on WhatsApp to the admin and the accountant (and email when asked — createPlanBill already
+// emails a new bill, to the admin, principal and accountant).
 export async function sendPayLink(billId: number, opts: { email: boolean } = { email: true }): Promise<{ whatsapp: string; email: boolean }> {
   const bill = await getBill(billId)
   if (bill.status === 'cancelled') throw new OnboardingError('This bill was cancelled')
   const token = bill.payUrl ? bill.payUrl.split('/pay/')[1] : null
   if (!token) throw new OnboardingError('This bill is already paid')
-  const c = await contact(bill.schoolId)
+  const c = await contacts(bill.schoolId)
   const left = (paise(bill.total) - paise(bill.paid)) / 100
   let whatsapp = 'no_phone'
-  if (c.phone) {
+  for (const [i, p] of uniqueBy([c.admin, c.accountant], x => x.mobile).entries()) {
     const sent = await sendPlatformTemplate({
-      schoolId: bill.schoolId, to: c.phone, recipientName: c.adminName, template: 'plan_payment_link', buttonPath: `pay/${token}`,
+      schoolId: bill.schoolId, to: p.mobile!, recipientName: p.name, template: 'plan_payment_link', buttonPath: `pay/${token}`,
       params: { school_name: c.name, plan: bill.title, amount: inr(left), due: bill.isRequest ? 'to activate your account' : `by ${longDate(bill.dueDate)}` },
     })
-    whatsapp = sent.status
-    if (sent.messageId) await pool.query(`UPDATE saas_invoices SET link_wa_message_id = $2 WHERE id = $1`, [billId, sent.messageId])
+    // The admin's message is the one the live status follows.
+    if (i === 0) {
+      whatsapp = sent.status
+      if (sent.messageId) await pool.query(`UPDATE saas_invoices SET link_wa_message_id = $2 WHERE id = $1`, [billId, sent.messageId])
+    }
   }
   let email = false
-  if (opts.email) {
-    email = await resendBill(billId).then(() => true).catch(() => false)
-  }
+  if (opts.email) email = await resendBill(billId).then(() => true).catch(() => false)
   await pool.query(`UPDATE saas_invoices SET link_sent_at = NOW() WHERE id = $1`, [billId])
   return { whatsapp, email }
 }
 
-// A payment request has just become a tax invoice (lib/bills.ts issueTaxInvoice): the admin gets the
-// invoice PDF and — for a new school — the set-password link, on WhatsApp and by email. Once only.
+const CHECKLIST = ['School logo and receipt header', 'Classes and sections (already created from the classes you run)', 'Staff accounts',
+  'Students and parents (Excel import)', 'Fee structure']
+
+// A payment request has just become a tax invoice (lib/bills.ts issueTaxInvoice). In this order
+// (DOCS/SCHOOL-ONBOARDING.md §4): 1. the invoice PDF to the admin and accountant; 2. the welcome to the admin,
+// principal and correspondent, with the setup checklist; 3. the admin's login (set-password link, 3 days)
+// and the website link — in the welcome. Once only: the welcome is claimed with welcome_pending.
 export async function onRequestPaid(billId: number): Promise<void> {
   const bill = await getBill(billId)
-  const c = await contact(bill.schoolId)
+  const c = await contacts(bill.schoolId)
   const { rows: [s] } = await pool.query<{ plan_end_date: string | null }>(`SELECT plan_end_date::text FROM schools WHERE id = $1`, [bill.schoolId])
+  const pdf = bill.invoiceUrl
+  const validUntil = s?.plan_end_date ? longDate(s.plan_end_date) : '—'
+  const support = [process.env.LEGAL_CONTACT_PHONE, process.env.LEGAL_CONTACT_EMAIL].filter(Boolean).join(' · ') || 'reply to this message'
 
-  // Login details only now (O4): claim the pending welcome so it goes out once.
-  let setupPath: string | null = null
+  // 1. Invoice
+  for (const [i, p] of uniqueBy([c.admin, c.accountant], x => x.mobile).entries()) {
+    const sent = await sendPlatformTemplate({
+      schoolId: bill.schoolId, to: p.mobile!, recipientName: p.name, template: 'plan_payment_received',
+      document: pdf ? { link: pdf, filename: `${bill.number ?? 'invoice'}.pdf` } : undefined,
+      params: { school_name: c.name, amount: inr(bill.paid), plan: bill.title, valid_until: validUntil, invoice_number: bill.number ?? '' },
+    })
+    if (i === 0 && sent.messageId) await pool.query(`UPDATE saas_invoices SET receipt_wa_message_id = $2 WHERE id = $1`, [billId, sent.messageId])
+  }
+  const invoiceHtml = `<p>Thank you — we received <strong>${inr(bill.paid)}</strong> for <strong>${escapeHtml(bill.title)}</strong>, active until <strong>${escapeHtml(validUntil)}</strong>.</p>
+<p>Your tax invoice <strong>${escapeHtml(bill.number ?? '')}</strong>${pdf ? `: <a href="${escapeHtml(pdf)}">download the PDF</a>` : ''}. It is also in Settings → Plan &amp; billing → Bills.</p>`
+  for (const p of uniqueBy([c.admin, c.accountant], x => x.email?.toLowerCase() ?? null)) {
+    await sendMail(p.email!, `${c.name}: payment received — tax invoice ${bill.number}`, invoiceHtml, { schoolId: bill.schoolId, source: 'billing.invoice' })
+      .catch(err => console.error('[onboarding] invoice email failed', err))
+  }
+
+  // 2 + 3. Welcome, checklist and login — only for a new school, once.
   const { rowCount } = await pool.query(`UPDATE schools SET welcome_pending = FALSE WHERE id = $1 AND welcome_pending`, [bill.schoolId])
-  if (rowCount && c.adminId) {
+  if (!rowCount) return
+  let setupPath: string | null = null
+  if (c.adminId) {
     const token = generateResetToken()
     await pool.query(
       `INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES ($1, $2, NOW() + make_interval(hours => $3))`,
       [c.adminId, hashResetToken(token), WELCOME_LINK_HOURS])
     setupPath = `reset-password?token=${token}`
   }
-  const pdf = bill.invoiceUrl
-  const validUntil = s?.plan_end_date ? longDate(s.plan_end_date) : '—'
-
-  if (c.phone) {
-    const sent = await sendPlatformTemplate({
-      schoolId: bill.schoolId, to: c.phone, recipientName: c.adminName, template: 'plan_payment_received',
-      buttonPath: setupPath ?? 'login?role=school',
-      document: pdf ? { link: pdf, filename: `${bill.number ?? 'invoice'}.pdf` } : undefined,
-      params: { school_name: c.name, amount: inr(bill.paid), plan: bill.title, valid_until: validUntil, invoice_number: bill.number ?? '' },
+  const contactName = c.salesOwner ?? 'the WLYL team'
+  if (c.admin.mobile) {
+    await sendPlatformTemplate({
+      schoolId: bill.schoolId, to: c.admin.mobile, recipientName: c.admin.name, template: 'school_welcome', buttonPath: setupPath ?? 'login?role=school',
+      params: { school_name: c.name, login_id: c.admin.email ?? '', contact_name: contactName, support },
     })
-    if (sent.messageId) await pool.query(`UPDATE saas_invoices SET receipt_wa_message_id = $2 WHERE id = $1`, [billId, sent.messageId])
   }
-
-  if (c.adminEmail) {
-    const setupUrl = setupPath ? `${appUrl()}/${setupPath}` : null
-    const html = `<p>Thank you — we received <strong>${inr(bill.paid)}</strong>. Your <strong>${escapeHtml(bill.title)}</strong> is active until <strong>${escapeHtml(validUntil)}</strong>.</p>
-<p>Tax invoice <strong>${escapeHtml(bill.number ?? '')}</strong>${pdf ? `: <a href="${escapeHtml(pdf)}">download the PDF</a>` : ''}.</p>
-${setupUrl ? `<p><a href="${escapeHtml(setupUrl)}" style="display:inline-block;padding:10px 18px;background:#245b46;color:#fff;border-radius:8px;text-decoration:none">Set your password and sign in</a></p>
-<p style="font-size:13px;color:#4b5563">This link works for ${WELCOME_LINK_HOURS / 24} days. Your login is this email address.</p>` : `<p>Sign in at <a href="${appUrl()}/login?role=school">${appUrl()}/login</a>.</p>`}`
-    await sendMail(c.adminEmail, `${c.name}: payment received — your WLYL plan is active (${bill.number})`, html, { schoolId: bill.schoolId, source: 'billing.activated' })
-      .catch(err => console.error('[onboarding] email failed', err))
+  const site = appUrl()
+  const welcome = (forAdmin: boolean) => `<h2 style="margin:0 0 8px">Welcome to WeLearnYouLearn, ${escapeHtml(c.name)}!</h2>
+<p>Thank you for choosing us. We are glad to work with you — your WLYL contact is <strong>${escapeHtml(contactName)}</strong>, and help is always one message away: ${escapeHtml(support)}.</p>
+<p><strong>Your setup checklist</strong> (it is also on your dashboard and ticks itself as you go):</p>
+<ol>${CHECKLIST.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ol>
+${forAdmin
+  ? `<p><strong>Your login</strong><br>Website: <a href="${site}/login?role=school">${site}/login</a><br>Login: ${escapeHtml(c.admin.email ?? '')}</p>
+${setupPath ? `<p><a href="${escapeHtml(`${site}/${setupPath}`)}" style="display:inline-block;padding:10px 18px;background:#245b46;color:#fff;border-radius:8px;text-decoration:none">Set your password and sign in</a></p>
+<p style="font-size:13px;color:#4b5563">This link works for ${WELCOME_LINK_HOURS / 24} days. After that, use "Forgot password" on the login page.</p>` : ''}`
+  : `<p>Your school admin, ${escapeHtml(c.admin.name ?? '')} (${escapeHtml(c.admin.email ?? '')}), has received the login details and can add you as a user. Website: <a href="${site}">${site}</a></p>`}`
+  const people: { email: string; admin: boolean }[] = uniqueBy([
+    c.admin.email ? { email: c.admin.email.toLowerCase(), admin: true } : null,
+    c.principal?.email ? { email: c.principal.email.toLowerCase(), admin: false } : null,
+    c.correspondent?.email ? { email: c.correspondent.email.toLowerCase(), admin: false } : null,
+  ], x => x.email)
+  for (const p of people) {
+    await sendMail(p.email, `Welcome to WeLearnYouLearn — ${c.name} is ready`, welcome(p.admin), { schoolId: bill.schoolId, source: 'onboarding.welcome' })
+      .catch(err => console.error('[onboarding] welcome email failed', err))
   }
 }
 

@@ -5,6 +5,9 @@ import { sendPasswordResetEmail } from '@/lib/email'
 import { z } from 'zod'
 import { OnboardingError, quotePlan, startNewSchoolPlan, type PlanChoice } from '@/lib/planOnboarding'
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/phone'
+import { academicYearFor, saveSchoolDetails, seedClasses } from '@/lib/schoolProfile'
+import { schoolDetailsSchema, type SchoolDetails } from '@/lib/schoolDetails'
+import { todayIST } from '@/lib/istDate'
 
 // The plan chosen in Add School (DOCS/PAYMENTS-WORKFLOW.md §2.5): a paid plan always comes with its price,
 // so a school never gets a paid plan without a bill.
@@ -82,18 +85,21 @@ export async function POST(req: NextRequest) {
   const client = await pool.connect()
   try {
     const body = await req.json()
-    const { name, type, city, country, email, address, tier } = body
-    let phone: string | undefined = body.phone
+    const { name, type, email, tier } = body
     const adminName = typeof body.admin_name === 'string' ? body.admin_name.trim().slice(0, 255) : ''
+    // The admin's WhatsApp mobile: the pay link, the invoice and the login details go here.
+    const adminMobile = normalizeIndianMobile(typeof body.admin_mobile === 'string' ? body.admin_mobile : '')
+    if (!adminMobile) return NextResponse.json({ error: `Admin WhatsApp mobile: ${INDIAN_MOBILE_ERROR}` }, { status: 400 })
+    if (adminName.length < 2) return NextResponse.json({ error: 'Enter the admin’s name' }, { status: 400 })
+    // Everything else we keep about the school (DOCS/SCHOOL-ONBOARDING.md §1).
+    const det = schoolDetailsSchema.safeParse(body.details)
+    if (!det.success) return NextResponse.json({ error: det.error.issues[0]?.message ?? 'Check the school details' }, { status: 400 })
+    const details: SchoolDetails = det.data
     let plan: PlanChoice | null = null
     if (body.plan != null) {
       const parsed = planSchema.safeParse(body.plan)
       if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Invalid plan' }, { status: 400 })
       plan = parsed.data
-      // The payment link goes to this number on WhatsApp.
-      const mobile = normalizeIndianMobile(phone ?? '')
-      if (!mobile) return NextResponse.json({ error: `Admin WhatsApp mobile: ${INDIAN_MOBILE_ERROR}` }, { status: 400 })
-      phone = mobile
       try { await quotePlan(plan) } catch (err) {
         if (err instanceof OnboardingError) return NextResponse.json({ error: err.message }, { status: err.status })
         throw err
@@ -102,10 +108,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Choose the plan price (Add School → Plan) — a paid plan needs its bill' }, { status: 400 })
     }
 
-    if (!name) return NextResponse.json({ error: 'School name is required' }, { status: 400 })
-    if (phone && !/^\d{7,15}$/.test(phone.replace(/[\s\-\+\(\)]/g, ''))) {
-      return NextResponse.json({ error: 'Phone number must be 7–15 digits' }, { status: 400 })
-    }
+    if (!name || typeof name !== 'string' || !name.trim()) return NextResponse.json({ error: 'School name is required' }, { status: 400 })
     // Required: the school's first admin logs in with this email (the School ID is not a login).
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: 'A valid admin email address is required' }, { status: 400 })
@@ -115,10 +118,11 @@ export async function POST(req: NextRequest) {
 
     const schoolRes = await client.query(
       `INSERT INTO schools (name, type, city, country, phone, email, address)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [name, type || 'Public', city || null, country || null, phone || null, email || null, address || null]
+       VALUES ($1, $2, $3, 'India', $4, $5, $6) RETURNING *`,
+      [name.trim(), type || 'Private', details.city, details.phone ?? adminMobile, email, details.address]
     )
     const school = schoolRes.rows[0]
+    await saveSchoolDetails(school.id, { ...details, phone: details.phone ?? adminMobile }, client)
 
     const schoolCode = generateSchoolCode(school.name, school.id)
     await client.query('UPDATE schools SET school_code = $1 WHERE id = $2', [schoolCode, school.id])
@@ -133,22 +137,26 @@ export async function POST(req: NextRequest) {
       [email.trim().toLowerCase(), schoolCode, passwordHash, school.id, adminName || null]
     )
     if (!ownerRes.rows[0]?.id) throw new Error('School owner account could not be created')
+    await client.query(
+      `INSERT INTO user_profiles (user_id, full_name, phone, designation, updated_at) VALUES ($1, $2, $3, 'School admin', NOW())
+       ON CONFLICT (user_id) DO UPDATE SET full_name = $2, phone = $3, updated_at = NOW()`,
+      [ownerRes.rows[0].id, adminName, adminMobile])
 
     await client.query(
       `INSERT INTO school_subscriptions (school_id, tier) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
       [school.id, 'none'] // a paid plan is set by startNewSchoolPlan, together with its bill
     )
 
-    // Auto-create current academic year based on today's date
-    const now = new Date()
-    const yearStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1  // April = new year
-    const yearLabel = `${yearStart}-${String(yearStart + 1).slice(2)}`
+    // The current academic year from the school's start month (default June → 1 June – 31 May).
+    const ay = academicYearFor(details.academicStartMonth, todayIST())
     await client.query(
       `INSERT INTO academic_years (school_id, label, start_date, end_date, is_current)
        VALUES ($1, $2, $3, $4, TRUE)
        ON CONFLICT DO NOTHING`,
-      [school.id, yearLabel, `${yearStart}-04-01`, `${yearStart + 1}-03-31`]
+      [school.id, ay.label, ay.start, ay.end]
     )
+    // The classes it runs, section A each — ready on first login, editable.
+    await seedClasses(school.id, details.classesFrom, details.classesTo, client)
 
     // Seed default Feedback Management categories for this school — the
     // same list existing schools were backfilled with in lib/db.ts.

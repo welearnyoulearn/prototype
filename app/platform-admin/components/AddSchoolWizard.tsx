@@ -4,41 +4,50 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { inr } from '@/lib/billingFormat'
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile, sanitizeMobileTyping } from '@/lib/phone'
+import { stateName } from '@/lib/gst'
 import type { PlanRow } from '@/lib/billingTypes'
 import type { OnboardingStatus } from '@/lib/planOnboarding'
+import SchoolDetailsFields, { EMPTY_DETAILS, sectionProblem, toInput, type DetailsForm, type Section } from '@/components/school/SchoolDetailsFields'
 
-// Platform Admin → Add School, step by step (DOCS/PAYMENTS-WORKFLOW.md §2.5):
-//   School → Admin → Plan → Price → Review & send → Live status.
+// Platform Admin → Add School, step by step (DOCS/SCHOOL-ONBOARDING.md §1, DOCS/PAYMENTS-WORKFLOW.md §2.5):
+//   School → Tax → Profile → Contacts → Size & needs → Plan → Price → Review & send → Live status.
 // A paid yearly plan creates a payment request; the school is locked until it pays; the pay link goes to
-// the admin's WhatsApp and email; this screen then follows the payment live. Full payment only (O2).
+// the admin's (and accountant's) WhatsApp and email; this screen then follows the payment live.
 
 type Created = { id: number; name: string; email: string; emailSent: boolean }
 type Form = {
-  name: string; type: string; city: string; country: string; address: string
-  adminName: string; email: string; phone: string
+  name: string; type: string; adminName: string; email: string; mobile: string
   tier: '' | 'none' | 'basic' | 'standard' | 'premium'; period: 'yearly' | 'monthly'
   discountType: 'none' | 'percent' | 'amount'; discountValue: string; discountReason: string; discountRenews: boolean
 }
 const EMPTY: Form = {
-  name: '', type: 'Private', city: '', country: 'India', address: '', adminName: '', email: '', phone: '',
+  name: '', type: 'Private', adminName: '', email: '', mobile: '',
   tier: '', period: 'yearly', discountType: 'none', discountValue: '', discountReason: '', discountRenews: false,
 }
-const STEPS = ['School', 'Admin', 'Plan', 'Price', 'Review & send'] as const
+const STEPS = ['School', 'Tax', 'Profile', 'Contacts', 'Size & needs', 'Plan', 'Price', 'Review & send'] as const
+const STEP_SECTIONS: Record<number, Section[]> = { 0: ['school'], 1: ['tax'], 2: ['profile'], 3: ['contacts'], 4: ['size', 'needs'] }
 const field = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300'
 const label = 'block text-sm font-medium text-gray-700 mb-1'
 const paise = (n: number) => Math.round(n * 100)
+const PLAN_STEP = 5, PRICE_STEP = 6, REVIEW_STEP = 7
 
 export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (s: Created) => void }) {
   const [step, setStep] = useState(0)
   const [f, setF] = useState<Form>(EMPTY)
+  const [d, setD] = useState<DetailsForm>(EMPTY_DETAILS)
   const [plans, setPlans] = useState<PlanRow[] | null>(null)
+  const [owners, setOwners] = useState<{ id: number; name: string }[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState<{ schoolId: number; name: string; total: number } | null>(null)
   const set = <K extends keyof Form>(k: K, v: Form[K]) => { setF(p => ({ ...p, [k]: v })); setError('') }
+  const setDetails = (v: DetailsForm) => { setD(v); setError('') }
 
   useEffect(() => {
     fetch('/api/platform/plans', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).then((p: PlanRow[]) => setPlans(Array.isArray(p) ? p : [])).catch(() => setPlans([]))
+    fetch('/api/platform/admins', { cache: 'no-store' }).then(r => r.ok ? r.json() : [])
+      .then((a: { id: number; full_name: string | null; email: string; status?: string }[]) => setOwners(Array.isArray(a) ? a.filter(x => x.status !== 'inactive').map(x => ({ id: x.id, name: x.full_name || x.email })) : []))
+      .catch(() => setOwners([]))
   }, [])
 
   const plan = plans?.find(p => p.tier === f.tier) ?? null
@@ -55,23 +64,21 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
   }, [listPrice, f.discountType, f.discountValue])
   const paidPlan = f.tier !== '' && f.tier !== 'none'
   const payNow = paidPlan && f.period === 'yearly' && !!quote && quote.total > 0
+  const staffOver = plan?.staffLimit != null && Number(d.approxStaff) > plan.staffLimit
 
   function check(s: number): string {
-    if (s === 0) {
-      if (!f.name.trim()) return 'Enter the school name'
-      if (!f.city.trim()) return 'Enter the city'
-      if (!f.address.trim()) return 'Enter the full address'
-    }
-    if (s === 1) {
-      if (!f.adminName.trim()) return 'Enter the admin’s name'
+    if (s === 0 && !f.name.trim()) return 'Enter the school name'
+    if (STEP_SECTIONS[s]) { const p = sectionProblem(d, STEP_SECTIONS[s]); if (p) return p }
+    if (s === 3) {
+      if (f.adminName.trim().length < 2) return 'Enter the school admin’s name'
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return 'Enter a valid admin email (their login)'
-      if (!normalizeIndianMobile(f.phone)) return `Admin WhatsApp mobile: ${INDIAN_MOBILE_ERROR}`
+      if (!normalizeIndianMobile(f.mobile)) return `Admin WhatsApp mobile: ${INDIAN_MOBILE_ERROR}`
     }
-    if (s === 2) {
+    if (s === PLAN_STEP) {
       if (!f.tier) return 'Choose a plan'
       if (paidPlan && listPrice == null) return `Set a ${f.period} price for ${plan?.name ?? 'this plan'} on Plans & Pricing first`
     }
-    if (s === 3 && paidPlan && f.discountType !== 'none') {
+    if (s === PRICE_STEP && paidPlan && f.discountType !== 'none') {
       const v = Number(f.discountValue)
       if (f.discountType === 'percent' && !(v > 0 && v <= 100)) return 'Discount must be between 1% and 100%'
       if (f.discountType === 'amount' && !(v > 0 && listPrice != null && v <= listPrice)) return `Discount must be between ₹1 and ${inr(listPrice ?? 0)}`
@@ -86,26 +93,26 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
   }
 
   async function send() {
-    for (let s = 0; s < 4; s++) { const e = check(s); if (e) { setStep(s); return setError(e) } }
+    for (let s = 0; s < REVIEW_STEP; s++) { const e = check(s); if (e) { setStep(s); return setError(e) } }
     setBusy(true); setError('')
     try {
       const res = await fetch('/api/schools', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: f.name.trim(), type: f.type, city: f.city.trim(), country: f.country, address: f.address.trim(),
-          email: f.email.trim(), phone: normalizeIndianMobile(f.phone), admin_name: f.adminName.trim(),
+          name: f.name.trim(), type: f.type, email: f.email.trim(), admin_name: f.adminName.trim(), admin_mobile: normalizeIndianMobile(f.mobile),
+          details: toInput(d),
           plan: paidPlan ? {
             tier: f.tier, billingPeriod: f.period,
             discount: { type: f.discountType, value: f.discountType === 'none' ? 0 : Number(f.discountValue), reason: f.discountReason.trim(), renews: f.discountRenews },
           } : undefined,
         }),
       })
-      const d = await res.json().catch(() => ({})) as { id?: number; name?: string; email?: string; error?: string; bill_id?: number | null; setup_email_sent?: boolean; plan_error?: string | null; quote?: { total: number } | null }
-      if (!res.ok || !d.id) throw new Error(d.error ?? 'Could not create the school')
-      if (d.bill_id) setSent({ schoolId: d.id, name: d.name ?? f.name, total: d.quote?.total ?? quote?.total ?? 0 })
+      const r = await res.json().catch(() => ({})) as { id?: number; name?: string; email?: string; error?: string; bill_id?: number | null; setup_email_sent?: boolean; plan_error?: string | null; quote?: { total: number } | null }
+      if (!res.ok || !r.id) throw new Error(r.error ?? 'Could not create the school')
+      if (r.bill_id) setSent({ schoolId: r.id, name: r.name ?? f.name, total: r.quote?.total ?? quote?.total ?? 0 })
       else {
-        if (d.plan_error) setError(`School created, but the plan was not set: ${d.plan_error}. Set it on the school's page.`)
-        onCreated({ id: d.id, name: d.name ?? f.name, email: d.email ?? f.email, emailSent: d.setup_email_sent === true })
+        if (r.plan_error) setError(`School created, but the plan was not set: ${r.plan_error}. Set it on the school's page.`)
+        onCreated({ id: r.id, name: r.name ?? f.name, email: r.email ?? f.email, emailSent: r.setup_email_sent === true })
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not create the school') }
     finally { setBusy(false) }
@@ -113,7 +120,7 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" data-testid="add-school-wizard">
-      <div className="bg-white rounded-lg w-full max-w-3xl shadow-xl max-h-[92vh] overflow-y-auto">
+      <div className="bg-white rounded-lg w-full max-w-4xl shadow-xl max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 sticky top-0 bg-white z-10">
           <div>
             <h3 className="font-semibold text-gray-900">{sent ? `Payment link sent — ${sent.name}` : 'Add New School'}</h3>
@@ -136,30 +143,27 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
             <div className="px-6 py-5 space-y-4">
               {error && <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert" data-testid="wizard-error">{error}</p>}
 
-              {step === 0 && <>
+              {step === 0 && <div className="grid sm:grid-cols-[1fr_10rem] gap-3">
                 <div><label className={label} htmlFor="w-name">School name *</label>
                   <input id="w-name" data-testid="wizard-name" value={f.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Greenwood High School" className={field} /></div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div><label className={label} htmlFor="w-type">Type</label>
-                    <select id="w-type" value={f.type} onChange={e => set('type', e.target.value)} className={field}><option>Private</option><option>Public</option><option>Charter</option><option>International</option></select></div>
-                  <div><label className={label} htmlFor="w-city">City *</label>
-                    <input id="w-city" data-testid="wizard-city" value={f.city} onChange={e => set('city', e.target.value)} placeholder="Hyderabad" className={field} /></div>
+                <div><label className={label} htmlFor="w-type">Type</label>
+                  <select id="w-type" value={f.type} onChange={e => set('type', e.target.value)} className={field}><option>Private</option><option>Public</option><option>Charter</option><option>International</option></select></div>
+              </div>}
+
+              {step === 3 && <fieldset className="space-y-3"><legend className="text-sm font-semibold text-gray-800 mb-1">School admin (gets the login)</legend>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div><label className={label} htmlFor="w-admin">Name *</label>
+                    <input id="w-admin" data-testid="wizard-admin-name" value={f.adminName} onChange={e => set('adminName', e.target.value)} className={field} /></div>
+                  <div><label className={label} htmlFor="w-email">Email * (login)</label>
+                    <input id="w-email" data-testid="wizard-email" type="email" value={f.email} onChange={e => set('email', e.target.value)} placeholder="admin@school.in" className={field} /></div>
+                  <div><label className={label} htmlFor="w-phone">WhatsApp mobile *</label>
+                    <input id="w-phone" data-testid="wizard-phone" inputMode="numeric" value={f.mobile} onChange={e => set('mobile', sanitizeMobileTyping(e.target.value))} placeholder="98765 43210" className={field} /></div>
                 </div>
-                <div><label className={label} htmlFor="w-address">Full address * <span className="text-xs font-normal text-muted-foreground">(printed on the invoice)</span></label>
-                  <textarea id="w-address" data-testid="wizard-address" rows={2} value={f.address} onChange={e => set('address', e.target.value)} placeholder="Street, Area, City, State, PIN" className={`${field} resize-none`} /></div>
-              </>}
+              </fieldset>}
 
-              {step === 1 && <>
-                <div><label className={label} htmlFor="w-admin">Admin name *</label>
-                  <input id="w-admin" data-testid="wizard-admin-name" value={f.adminName} onChange={e => set('adminName', e.target.value)} placeholder="e.g. Principal / Correspondent" className={field} /></div>
-                <div><label className={label} htmlFor="w-email">Admin email * <span className="text-xs font-normal text-muted-foreground">(their login)</span></label>
-                  <input id="w-email" data-testid="wizard-email" type="email" value={f.email} onChange={e => set('email', e.target.value)} placeholder="admin@school.in" className={field} /></div>
-                <div><label className={label} htmlFor="w-phone">Admin WhatsApp mobile *</label>
-                  <input id="w-phone" data-testid="wizard-phone" inputMode="numeric" value={f.phone} onChange={e => set('phone', sanitizeMobileTyping(e.target.value))} placeholder="98765 43210" className={field} />
-                  <p className="text-xs text-muted-foreground mt-1">The payment link, the invoice and the login details go to this number and email.</p></div>
-              </>}
+              {STEP_SECTIONS[step] && <SchoolDetailsFields value={d} onChange={setDetails} sections={STEP_SECTIONS[step]} owners={owners} />}
 
-              {step === 2 && <>
+              {step === PLAN_STEP && <>
                 <div><span className={label}>Plan *</span>
                   {!plans ? <p className="text-sm text-muted-foreground">Loading plans…</p> : (
                     <div className="grid sm:grid-cols-2 gap-2" role="radiogroup">
@@ -167,7 +171,7 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
                         <button key={p.tier} type="button" role="radio" aria-checked={f.tier === p.tier} data-testid={`wizard-plan-${p.tier}`} onClick={() => set('tier', p.tier as Form['tier'])}
                           className={`text-left rounded-lg border p-3 ${f.tier === p.tier ? 'border-purple-600 ring-2 ring-purple-200' : 'border-gray-200 hover:border-gray-300'}`}>
                           <span className="font-semibold text-gray-900">{p.name}</span>
-                          <span className="block text-xs text-muted-foreground">{p.yearly != null ? `${inr(p.yearly)} / year` : 'No yearly price'}{p.monthly != null ? ` · ${inr(p.monthly)} / month` : ''}</span>
+                          <span className="block text-xs text-muted-foreground">{p.yearly != null ? `${inr(p.yearly)} / year` : 'No yearly price'}{p.monthly != null ? ` · ${inr(p.monthly)} / month` : ''}{p.staffLimit != null ? ` · ${p.staffLimit} staff logins` : ' · unlimited staff'}</span>
                         </button>
                       ))}
                       <button type="button" role="radio" aria-checked={f.tier === 'none'} data-testid="wizard-plan-none" onClick={() => set('tier', 'none')}
@@ -177,6 +181,8 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
                       </button>
                     </div>
                   )}</div>
+                {staffOver && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-testid="wizard-staff-warning">
+                  About {d.approxStaff} staff, but {plan?.name} allows {plan?.staffLimit} staff logins. Consider a bigger plan.</p>}
                 {paidPlan && (
                   <div><label className={label} htmlFor="w-period">Billing</label>
                     <select id="w-period" data-testid="wizard-period" value={f.period} onChange={e => set('period', e.target.value as Form['period'])} className={field}>
@@ -186,7 +192,7 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
                 )}
               </>}
 
-              {step === 3 && (!paidPlan ? <p className="text-sm text-gray-600">No plan: nothing to pay. You can set the plan later on the school’s page.</p> : <>
+              {step === PRICE_STEP && (!paidPlan ? <p className="text-sm text-gray-600">No plan: nothing to pay. You can set the plan later on the school’s page.</p> : <>
                 <div><span className={label}>Discount</span>
                   <div className="flex flex-wrap gap-2">
                     {([['none', 'No discount'], ['percent', '% off'], ['amount', '₹ off']] as const).map(([k, l]) => (
@@ -209,23 +215,29 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
                 <p className="text-xs text-muted-foreground">Full payment only. If the school pays in parts offline, record each part in Billing — the plan starts when it is fully paid.</p>
               </>)}
 
-              {step === 4 && (
+              {step === REVIEW_STEP && (
                 <div className="space-y-3" data-testid="wizard-review">
-                  <p className="text-sm text-gray-700"><strong>{f.name}</strong> · {f.city} · admin {f.adminName} · {f.email} · +91 {normalizeIndianMobile(f.phone)}</p>
+                  <dl className="grid grid-cols-[9rem_1fr] gap-y-1 text-sm">
+                    <dt className="text-gray-500">School</dt><dd>{f.name} · {d.board}, {d.medium} · classes {d.classesFrom}–{d.classesTo}</dd>
+                    <dt className="text-gray-500">Invoice to</dt><dd>{d.legalName}, {d.address}, {d.city} {d.pin} · {stateName(d.stateCode)}{d.gstin ? ` · GSTIN ${d.gstin}` : ''}</dd>
+                    <dt className="text-gray-500">Admin</dt><dd>{f.adminName} · {f.email} · +91 {normalizeIndianMobile(f.mobile)}</dd>
+                    {d.accountant.name && <><dt className="text-gray-500">Accountant</dt><dd>{d.accountant.name}{d.accountant.mobile ? ` · ${d.accountant.mobile}` : ''}</dd></>}
+                    <dt className="text-gray-500">Academic year</dt><dd>starts in {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(d.academicStartMonth) - 1]}</dd>
+                  </dl>
                   {payNow ? <>
-                    <p className="text-sm font-medium text-gray-800">The admin receives on WhatsApp:</p>
+                    <p className="text-sm font-medium text-gray-800">The admin{d.accountant.mobile ? ' and the accountant receive' : ' receives'} on WhatsApp:</p>
                     <div className="rounded-lg bg-[#e7fbe0] border border-[#cdeec2] p-3 text-sm text-gray-800 max-w-sm" data-testid="wizard-wa-preview">
                       Hello {f.name}, your WeLearnYouLearn bill for Plan · {plan?.name} is ready. Please pay <strong>{inr(quote?.total ?? 0)}</strong> to activate your account. Tap Pay now — UPI, cards or net banking.
                       <span className="mt-2 block text-center rounded-md bg-white/70 py-1 font-semibold text-[#027eb5]">Pay now</span>
                     </div>
-                    <p className="text-xs text-muted-foreground">…and the same by email. Teachers, students and parents can use the account once it is paid; the admin’s login details, the tax invoice (PDF) and “plan active” go out automatically at that moment.</p>
+                    <p className="text-xs text-muted-foreground">…and the same by email. The school accepts our Terms on the payment page. Once paid: the tax invoice (PDF), then the welcome with the setup checklist, then the admin’s login details and the website link — automatically.</p>
                   </> : <p className="text-sm text-gray-700">{paidPlan && f.period === 'monthly' ? 'Monthly plan: nothing to pay now — the plan fee is on each monthly bill.' : paidPlan ? 'Complimentary (100% off): nothing to pay — the plan is active at once.' : 'No plan yet.'} The admin’s login details are emailed now.</p>}
                 </div>
               )}
 
               <div className="flex gap-3 pt-2">
                 {step > 0 && <button type="button" data-testid="wizard-back" onClick={() => { setError(''); setStep(s => s - 1) }} className="px-4 border border-gray-200 text-gray-600 py-2.5 rounded-lg text-sm hover:bg-gray-50">Back</button>}
-                {step < STEPS.length - 1
+                {step < REVIEW_STEP
                   ? <button type="button" data-testid="wizard-next" onClick={next} className="ml-auto px-5 bg-primary hover:bg-primary/90 text-white py-2.5 rounded-lg text-sm font-medium">Next</button>
                   : <button type="button" data-testid="wizard-send" onClick={send} disabled={busy} className="ml-auto px-5 bg-[#245b46] hover:bg-[#1d4a39] text-white py-2.5 rounded-lg text-sm font-semibold disabled:opacity-60">
                       {busy ? 'Creating…' : payNow ? `Create school & send payment link (${inr(quote?.total ?? 0)})` : 'Create school'}
@@ -235,7 +247,7 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
 
             <aside className="border-t md:border-t-0 md:border-l border-gray-100 bg-gray-50 px-5 py-5 text-sm space-y-2" data-testid="wizard-summary">
               <p className="font-semibold text-gray-800">Summary</p>
-              <p className="text-gray-600">{f.name || 'New school'}</p>
+              <p className="text-gray-600">{f.name || 'New school'}{d.city ? ` · ${d.city}` : ''}</p>
               {paidPlan && plan && listPrice != null && quote ? <div className="space-y-1 tabular-nums">
                 <div className="flex justify-between"><span className="text-gray-500">{plan.name}, {f.period}</span><span>{inr(listPrice)}</span></div>
                 {quote.discount > 0 && <div className="flex justify-between text-green-700"><span>Discount</span><span>−{inr(quote.discount)}</span></div>}
@@ -293,7 +305,7 @@ function LiveStatus({ schoolId, total, onClose }: { schoolId: number; total: num
     { key: 'opened', label: 'School started paying', done: !!s?.lastAttempt || !!s?.active, detail: s?.lastAttempt ? `last attempt: ${s.lastAttempt.status === 'created' ? 'in progress / not completed' : s.lastAttempt.status}` : undefined },
     { key: 'paid', label: 'Paid — verified with Cashfree', done: !!s?.active },
     { key: 'active', label: 'Plan active · tax invoice issued', done: !!s?.active && !s.isRequest, detail: s?.active && !s.isRequest ? s.number ?? undefined : undefined },
-    { key: 'sent', label: 'Invoice + login details sent (WhatsApp and email)', done: !!s?.active && !!s.welcomeSent },
+    { key: 'sent', label: 'Invoice sent, then welcome + checklist + login details (WhatsApp and email)', done: !!s?.active && !!s.welcomeSent },
   ]
   return (
     <div className="px-6 py-6 space-y-4" data-testid="wizard-live">

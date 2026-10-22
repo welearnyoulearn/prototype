@@ -41,29 +41,55 @@ async function setup(page: Page) {
   return { posts, pay: () => { paid = true } }
 }
 
-test('Add School: school → admin → plan → discount → review → send → live status turns green when paid', async ({ page }) => {
-  const h = await setup(page)
-  await page.goto('/platform-admin')
-  await page.getByRole('button', { name: /Add School/ }).first().click()
-  const w = page.getByTestId('add-school-wizard')
-  await expect(w).toBeVisible()
-
+// Fills steps 1–5 (school, tax, profile, contacts, size & needs) with valid data.
+async function fillDetails(page: Page) {
   await page.getByTestId('wizard-next').click()
   await expect(page.getByTestId('wizard-error')).toContainText('school name')
   await page.getByTestId('wizard-name').fill('Greenwood High')
-  await page.getByTestId('wizard-city').fill('Hyderabad')
-  await page.getByTestId('wizard-address').fill('1 MG Road, Hyderabad 500001')
   await page.getByTestId('wizard-next').click()
-
+  await expect(page.getByTestId('wizard-error')).toContainText('legal name')
+  await page.getByTestId('sd-legalName').fill('Greenwood Educational Trust')
+  await page.getByTestId('sd-address').fill('1 MG Road')
+  await page.getByTestId('sd-city').fill('Hyderabad')
+  await page.getByTestId('sd-stateCode').selectOption('36')
+  await page.getByTestId('sd-pin').fill('500001')
+  await page.getByTestId('wizard-next').click()
+  // Tax: a GSTIN from another state is refused
+  await page.getByTestId('sd-gstin').fill('29ABCDE1234F1Z5')
+  await page.getByTestId('wizard-next').click()
+  await expect(page.getByTestId('wizard-error')).toContainText('registered in Karnataka')
+  await page.getByTestId('sd-gstin').fill('36ABCDE1234F1Z5')
+  await page.getByTestId('wizard-next').click()
+  // Profile: June is the default start month
+  await expect(page.getByTestId('sd-academicStartMonth')).toHaveValue('6')
+  await page.getByTestId('wizard-next').click()
+  // Contacts
   await page.getByTestId('wizard-admin-name').fill('Asha')
   await page.getByTestId('wizard-email').fill('asha@greenwood.in')
   await page.getByTestId('wizard-phone').fill('12345')
   await page.getByTestId('wizard-next').click()
   await expect(page.getByTestId('wizard-error')).toContainText('WhatsApp mobile')
   await page.getByTestId('wizard-phone').fill('98765 43210')
+  await page.getByTestId('sd-accountant-name').fill('Ravi')
+  await page.getByTestId('sd-accountant-mobile').fill('9123456780')
   await page.getByTestId('wizard-next').click()
+  // Size & needs
+  await page.getByTestId('wizard-next').click()
+  await expect(page.getByTestId('wizard-error')).toContainText('students')
+  await page.getByTestId('sd-approxStudents').fill('600')
+  await page.getByTestId('sd-approxStaff').fill('40')
+  await page.getByTestId('wizard-next').click()
+}
+
+test('Add School: 8 steps → send → live status turns green when paid', async ({ page }) => {
+  const h = await setup(page)
+  await page.goto('/platform-admin')
+  await page.getByRole('button', { name: /Add School/ }).first().click()
+  await expect(page.getByTestId('add-school-wizard')).toBeVisible()
+  await fillDetails(page)
 
   await page.getByTestId('wizard-plan-standard').click()
+  await expect(page.getByTestId('wizard-staff-warning')).toContainText('allows 5 staff logins')
   await expect(page.getByTestId('wizard-total')).toContainText('₹11,800.00')
   await page.getByTestId('wizard-next').click()
 
@@ -73,52 +99,29 @@ test('Add School: school → admin → plan → discount → review → send →
   await expect(page.getByTestId('wizard-error')).toContainText('reason')
   await page.getByTestId('wizard-discount-reason').fill('Launch offer')
   await expect(page.getByTestId('wizard-total')).toContainText('₹10,620.00')
-  await expect(page.getByTestId('wizard-summary')).toContainText('Renews at list price')
   await page.getByTestId('wizard-next').click()
 
+  await expect(page.getByTestId('wizard-review')).toContainText('Greenwood Educational Trust')
+  await expect(page.getByTestId('wizard-review')).toContainText('Telangana')
+  await expect(page.getByTestId('wizard-review')).toContainText('starts in June')
   await expect(page.getByTestId('wizard-wa-preview')).toContainText('₹10,620.00')
   await page.screenshot({ path: 'test-results/tour/o1-wizard-review.png', fullPage: true })
   await page.getByTestId('wizard-send').click()
 
   await expect(page.getByTestId('wizard-live')).toBeVisible()
   await expect(page.getByTestId('wizard-live-banner')).toContainText('Waiting for payment of ₹10,620.00')
-  await expect(page.getByTestId('wizard-live-link')).toContainText('WhatsApp: Delivered')
-  await page.screenshot({ path: 'test-results/tour/o2-live-waiting.png', fullPage: true })
-  expect(h.posts[0].body).toMatchObject({
-    name: 'Greenwood High', email: 'asha@greenwood.in', phone: '9876543210', admin_name: 'Asha',
+  const body = h.posts[0].body as Record<string, unknown> & { details: Record<string, unknown> }
+  expect(body).toMatchObject({
+    name: 'Greenwood High', email: 'asha@greenwood.in', admin_mobile: '9876543210', admin_name: 'Asha',
     plan: { tier: 'standard', billingPeriod: 'yearly', discount: { type: 'percent', value: 10, reason: 'Launch offer', renews: false } },
   })
-
-  await page.getByTestId('wizard-live-resend').click()
-  await expect(page.getByText('Sent again — WhatsApp: sent')).toBeVisible()
-  expect(h.posts[1]).toEqual({ url: '/api/platform/billing/9', body: { action: 'send_link' } })
+  expect(body.details).toMatchObject({
+    legalName: 'Greenwood Educational Trust', stateCode: '36', pin: '500001', gstin: '36ABCDE1234F1Z5', academicStartMonth: 6,
+    contacts: { accountant: { name: 'Ravi', mobile: '9123456780' } }, approxStudents: 600, approxStaff: 40,
+  })
 
   h.pay()
   await expect(page.getByTestId('wizard-live-banner')).toContainText('Paid and verified', { timeout: 15000 })
-  await expect(page.getByTestId('wizard-live-active')).toHaveAttribute('data-done', 'true')
-  await expect(page.getByTestId('wizard-live-sent')).toHaveAttribute('data-done', 'true')
   await expect(page.getByTestId('wizard-live-invoice')).toHaveText('View tax invoice (PDF)')
   await page.screenshot({ path: 'test-results/tour/o3-live-paid.png', fullPage: true })
-})
-
-test('No plan yet: plain create, nothing to pay', async ({ page }) => {
-  const h = await setup(page)
-  await page.route('**/api/schools', async r => {
-    if (r.request().method() !== 'POST') return r.fulfill({ json: [] })
-    h.posts.push({ url: '/api/schools', body: JSON.parse(r.request().postData() ?? 'null') })
-    return r.fulfill({ status: 201, json: { id: 43, name: 'Free School', email: 'a@f.in', setup_email_sent: true, bill_id: null } })
-  })
-  await page.goto('/platform-admin')
-  await page.getByRole('button', { name: /Add School/ }).first().click()
-  await page.getByTestId('wizard-name').fill('Free School'); await page.getByTestId('wizard-city').fill('Pune'); await page.getByTestId('wizard-address').fill('Somewhere 1')
-  await page.getByTestId('wizard-next').click()
-  await page.getByTestId('wizard-admin-name').fill('Ravi'); await page.getByTestId('wizard-email').fill('a@f.in'); await page.getByTestId('wizard-phone').fill('9123456789')
-  await page.getByTestId('wizard-next').click()
-  await page.getByTestId('wizard-plan-none').click()
-  await page.getByTestId('wizard-next').click()
-  await page.getByTestId('wizard-next').click()
-  await expect(page.getByTestId('wizard-send')).toHaveText('Create school')
-  await page.getByTestId('wizard-send').click()
-  await expect(page.getByTestId('add-school-wizard')).toHaveCount(0)
-  expect((h.posts[0].body as { plan?: unknown }).plan).toBeUndefined()
 })

@@ -11,6 +11,14 @@ import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/phone'
 
 const startSchema = z.object({
   phone: z.string().max(20).transform(v => normalizeIndianMobile(v)).refine((v): v is string => v !== null, INDIAN_MOBILE_ERROR),
+  // Acceptance of the terms (required until the school has accepted the current version) and, for a
+  // payment request, the billing details for the tax invoice.
+  acceptedBy: z.string().trim().max(120).optional().default(''),
+  accept: z.boolean().optional().default(false),
+  billing: z.object({
+    legalName: z.string().max(255), address: z.string().max(500), city: z.string().max(100),
+    stateCode: z.string().max(2), pin: z.string().max(6), gstin: z.string().max(15),
+  }).strict().optional(),
 }).strict()
 
 const noStore = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }
@@ -46,9 +54,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const { token } = await params
   if (!isPayToken(token)) return NextResponse.json({ error: 'This payment link is not valid.' }, { status: 404, headers: noStore })
   const body = startSchema.safeParse(await req.json().catch(() => null))
-  if (!body.success) return NextResponse.json({ error: INDIAN_MOBILE_ERROR }, { status: 400, headers: noStore })
+  if (!body.success) {
+    const phoneIssue = body.error.issues.some(i => i.path[0] === 'phone')
+    return NextResponse.json({ error: phoneIssue ? INDIAN_MOBILE_ERROR : 'Check the details and try again.' }, { status: 400, headers: noStore })
+  }
   try {
-    return NextResponse.json(await startBillPayment(token, body.data.phone), { headers: noStore })
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || null
+    const { phone, acceptedBy, accept, billing } = body.data
+    return NextResponse.json(await startBillPayment(token, phone, { acceptedBy, accept, billing, ip }), { headers: noStore })
   } catch (err) {
     if (err instanceof PayError) return NextResponse.json({ error: err.message }, { status: err.status, headers: noStore })
     console.error('[pay POST]', err)

@@ -124,6 +124,8 @@ export type Bill = {
   pendingChange: string | null // 'Premium' — a plan change switched on only when this bill is paid
   pendingChangeApplied: boolean
   cancelledReason: string | null
+  billTo: { name: string; address: string; stateCode: string | null; gstin: string | null }
+  gstLines: { label: string; amount: number }[]   // CGST+SGST (same state as WLYL), IGST, or one GST line if the state is unknown
   isRequest: boolean          // a payment request (PR-…): the tax invoice is issued only once it is paid
   invoiceUrl: string | null   // the PDF (tax invoice once issued, else the payment request)
   onlinePayments: BillOnlinePayment[]  // Cashfree attempts on the pay link (Platform Admin view)

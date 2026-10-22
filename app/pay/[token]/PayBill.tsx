@@ -7,6 +7,7 @@ import { inr } from '@/lib/billingFormat'
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile, sanitizeMobileTyping } from '@/lib/phone'
 import { openCashfreeCheckout } from '@/components/payments/cashfreeCheckout'
 import type { PublicBill } from '@/lib/billPayments'
+import { INDIAN_STATES, stateName } from '@/lib/gst'
 
 // One bill, its amount left, and a Pay button. Coming back from Cashfree (?order=…) the server checks the
 // order with Cashfree first, then this page says exactly what happened — paid, refunded, not completed, or
@@ -26,6 +27,13 @@ export default function PayBill({ token }: { token: string }) {
   const [phone, setPhone] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Acceptance of the terms (until this school has accepted the current version) and, for a payment
+  // request, the billing details printed on the tax invoice.
+  const [acceptedBy, setAcceptedBy] = useState('')
+  const [accept, setAccept] = useState(false)
+  const [billing, setBilling] = useState<NonNullable<PublicBill['billing']> | null>(null)
+  const [editBilling, setEditBilling] = useState(false)
+  const setB = (k: keyof NonNullable<PublicBill['billing']>, v: string) => { setBilling(x => x ? { ...x, [k]: v } : x); setError('') }
 
   const load = useCallback(async (withOrder: string | null) => {
     setLoadError('')
@@ -34,6 +42,7 @@ export default function PayBill({ token }: { token: string }) {
       const body = await res.json().catch(() => null) as (View & { error?: string }) | null
       if (!res.ok || !body?.bill) throw new Error(body?.error ?? 'This payment link is not valid.')
       setView(body)
+      setBilling(prev => prev ?? body.bill.billing)
     } catch (e) { setLoadError(e instanceof Error ? e.message : 'Something went wrong') }
   }, [token])
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount / return from checkout
@@ -51,9 +60,16 @@ export default function PayBill({ token }: { token: string }) {
   async function pay() {
     const p = normalizeIndianMobile(phone)
     if (!p) return setError(INDIAN_MOBILE_ERROR)
+    const needsTerms = !view?.bill.termsAccepted
+    if (needsTerms && acceptedBy.trim().length < 2) return setError('Enter your name.')
+    if (needsTerms && !accept) return setError('Please accept the Terms, Refund Policy and Privacy Policy to continue.')
+    if (billing && !billing.stateCode) return setError('Choose the state for the invoice.')
     setBusy(true); setError('')
     try {
-      const res = await fetch(`/api/pay/${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: p }) })
+      const res = await fetch(`/api/pay/${encodeURIComponent(token)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: p, acceptedBy: acceptedBy.trim(), accept, ...(billing ? { billing: { ...billing, stateCode: billing.stateCode ?? '' } } : {}) }),
+      })
       const body = await res.json().catch(() => null) as { paymentSessionId?: string; mode?: 'sandbox' | 'production'; error?: string } | null
       if (!res.ok || !body?.paymentSessionId || !body.mode) throw new Error(body?.error ?? 'Could not start the payment. Please try again.')
       await openCashfreeCheckout(body.paymentSessionId, body.mode)
@@ -89,7 +105,7 @@ export default function PayBill({ token }: { token: string }) {
             <p className="mt-1 text-xs text-[#626e66]">{b.isRequest ? 'Payment request' : 'Bill'} {b.number} · dated {day(b.billDate)}{b.isRequest ? ' · the tax invoice is issued when it is paid' : ''}</p>
             <div className="mt-5 space-y-2 text-sm tabular-nums">
               {b.lines.map((l, i) => <div key={i} className="flex justify-between gap-3"><span>{l.description}</span><span>{inr(l.amount)}</span></div>)}
-              <div className="flex justify-between border-t border-[#e1e0d9] pt-2 text-[#626e66]"><span>GST 18%</span><span>{inr(b.gst)}</span></div>
+              {b.gstLines.map(g => <div key={g.label} className="flex justify-between border-t border-[#e1e0d9] pt-2 text-[#626e66] first-of-type:border-t"><span>{g.label}</span><span>{inr(g.amount)}</span></div>)}
               <div className="flex justify-between font-semibold"><span>Total</span><span>{inr(b.total)}</span></div>
               {b.paid > 0 && <div className="flex justify-between text-green-700"><span>Received</span><span>{inr(b.paid)}</span></div>}
             </div>
@@ -104,11 +120,49 @@ export default function PayBill({ token }: { token: string }) {
                 <span className="text-2xl font-semibold tabular-nums" data-testid="pay-amount">{inr(b.left)}</span>
               </div>
               {b.note && <p className="mt-2 text-sm text-[#52514e]" data-testid="pay-note">{b.note}</p>}
+              {billing && (
+                <div className="mt-5 rounded-lg border border-[#e1e0d9] p-3 text-sm" data-testid="pay-billing">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium">Invoice to</p>
+                      <p className="text-[#52514e]">{billing.legalName}<br />{[billing.address, billing.city, billing.pin].filter(Boolean).join(', ')}<br />
+                        {stateName(billing.stateCode) ?? 'State not set'}{billing.gstin ? ` · GSTIN ${billing.gstin}` : ' · no GSTIN'}</p>
+                    </div>
+                    <button type="button" data-testid="pay-billing-edit" onClick={() => setEditBilling(e => !e)} className="text-xs underline">{editBilling ? 'Done' : 'Correct'}</button>
+                  </div>
+                  {editBilling && (
+                    <div className="mt-3 grid gap-2">
+                      <input aria-label="Legal name" data-testid="pay-billing-name" value={billing.legalName} onChange={e => setB('legalName', e.target.value)} placeholder="Legal name (trust / society / company)" className="rounded-lg border border-[#c9cfc8] px-3 py-2" />
+                      <input aria-label="Address" value={billing.address} onChange={e => setB('address', e.target.value)} placeholder="Address" className="rounded-lg border border-[#c9cfc8] px-3 py-2" />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input aria-label="City" value={billing.city} onChange={e => setB('city', e.target.value)} placeholder="City" className="rounded-lg border border-[#c9cfc8] px-3 py-2" />
+                        <input aria-label="PIN code" inputMode="numeric" maxLength={6} value={billing.pin} onChange={e => setB('pin', e.target.value.replace(/\D/g, ''))} placeholder="PIN" className="rounded-lg border border-[#c9cfc8] px-3 py-2" />
+                      </div>
+                      <select aria-label="State" data-testid="pay-billing-state" value={billing.stateCode ?? ''} onChange={e => setB('stateCode', e.target.value)} className="rounded-lg border border-[#c9cfc8] px-3 py-2">
+                        <option value="">Choose state</option>{INDIAN_STATES.map(st => <option key={st.code} value={st.code}>{st.name}</option>)}
+                      </select>
+                      <input aria-label="GSTIN" data-testid="pay-billing-gstin" maxLength={15} value={billing.gstin} onChange={e => setB('gstin', e.target.value.toUpperCase())} placeholder="GSTIN (if registered)" className="rounded-lg border border-[#c9cfc8] px-3 py-2" />
+                      <p className="text-xs text-[#626e66]">These go on your tax invoice, which is issued once you pay.</p>
+                    </div>
+                  )}
+                </div>
+              )}
               {b.onlineReady ? <>
+                {!b.termsAccepted && <>
+                  <label className="mt-5 block text-sm font-medium" htmlFor="pay-name">Your name</label>
+                  <input id="pay-name" data-testid="pay-name" value={acceptedBy} disabled={busy} onChange={e => { setAcceptedBy(e.target.value); setError('') }} placeholder="e.g. R. Sharma, Correspondent"
+                    className="mt-1 w-full rounded-lg border border-[#c9cfc8] bg-white px-3 py-2.5 text-base" />
+                </>}
                 <label className="mt-5 block text-sm font-medium" htmlFor="pay-phone">Mobile number for the payment receipt</label>
                 <input id="pay-phone" data-testid="pay-phone" inputMode="numeric" autoComplete="tel" value={phone} disabled={busy}
                   onChange={e => { setPhone(sanitizeMobileTyping(e.target.value)); setError('') }} placeholder="98765 43210"
                   className="mt-1 w-full rounded-lg border border-[#c9cfc8] bg-white px-3 py-2.5 text-base" />
+                {!b.termsAccepted && (
+                  <label className="mt-4 flex items-start gap-2 text-sm" data-testid="pay-terms">
+                    <input type="checkbox" data-testid="pay-accept" checked={accept} disabled={busy} onChange={e => { setAccept(e.target.checked); setError('') }} className="mt-1" />
+                    <span>On behalf of {b.schoolName}, I accept the <a href="/terms" target="_blank" className="underline">Terms &amp; Conditions</a> (including automatic yearly renewal and the pause of access if a bill is unpaid), the <a href="/refund-policy" target="_blank" className="underline">Refund &amp; Cancellation Policy</a> and the <a href="/privacy" target="_blank" className="underline">Privacy Policy</a> (how WLYL processes the school&apos;s data).</span>
+                  </label>
+                )}
                 {error && <p className="mt-2 text-sm text-red-700" role="alert" data-testid="pay-error">{error}</p>}
                 <button data-testid="pay-button" onClick={pay} disabled={busy}
                   className="mt-4 w-full rounded-lg bg-[#245b46] px-4 py-3 text-base font-semibold text-white hover:bg-[#1d4a39] disabled:opacity-60">

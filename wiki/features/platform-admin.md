@@ -27,6 +27,7 @@ The WLYL team's console: create schools, set plans, switch features per plan and
 - Feature flags are two-layer: tier (`plan_features`) then per-school override (`school_feature_overrides`); Watchline is per school only.
 - The school page's Student/Parent Portal Access toggles (and the AI Access precondition on the same page) show the real gate: an explicit override, or else what the plan tier actually grants — mirroring `schoolHasFeature()`'s tier-inheritance. They used to default to "on" whenever no override existed, even on a plan that didn't include the portal, disagreeing with the school list (which was always correct) and with the login itself. (#251)
 - "Reset password" for a school resets only the owner account.
+- **School details** (school page): everything from onboarding, editable (needed for older schools — the State drives the invoice GST), the setup checklist progress and the school's Terms acceptance. See `DOCS/SCHOOL-ONBOARDING.md`.
 - **Add School (with payment)**: a wizard with these steps (`DOCS/PAYMENTS-WORKFLOW.md` §2.5):
   - School, Admin (name, email, WhatsApp mobile), Plan, Price (optional discount, % or ₹, with a reason, first term or renewals too), and Review & send, which previews the WhatsApp message.
   - Sending creates a payment request and sends the pay link on WhatsApp and email.

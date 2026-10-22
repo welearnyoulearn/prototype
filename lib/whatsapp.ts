@@ -187,9 +187,9 @@ export async function sendWhatsappMessage(params: WhatsappSendParams): Promise<v
 // plan or balance (DOCS/PAYMENTS-WORKFLOW.md §2.5). Meta templates (utility):
 //   plan_payment_link     body: school, plan, amount, due · URL button: <APP_URL>/{{1}} → pay/<token>
 //   plan_payment_received header: invoice PDF · body: school, amount, plan, valid until, invoice no.
-//                         · URL button: <APP_URL>/{{1}} → set-password or login path
+//   school_welcome        body: school, login id, WLYL contact, support · URL button: <APP_URL>/{{1}} → set-password
 // Returns the whatsapp_messages id (its delivered / read status comes from the webhook) or null.
-export type PlatformTemplate = 'plan_payment_link' | 'plan_payment_received'
+export type PlatformTemplate = 'plan_payment_link' | 'plan_payment_received' | 'school_welcome'
 export const PLATFORM_TEMPLATES: Record<PlatformTemplate, { params: string[]; sampleBody: string }> = {
   plan_payment_link: {
     params: ['school_name', 'plan', 'amount', 'due'],
@@ -197,20 +197,24 @@ export const PLATFORM_TEMPLATES: Record<PlatformTemplate, { params: string[]; sa
   },
   plan_payment_received: {
     params: ['school_name', 'amount', 'plan', 'valid_until', 'invoice_number'],
-    sampleBody: 'Thank you, {{school_name}}. We received {{amount}}. Your {{plan}} plan is active until {{valid_until}}. Tax invoice {{invoice_number}} is attached. Tap the button to sign in.',
+    sampleBody: 'Thank you, {{school_name}}. We received {{amount}} for {{plan}}, active until {{valid_until}}. Your tax invoice {{invoice_number}} is attached.',
+  },
+  school_welcome: {
+    params: ['school_name', 'login_id', 'contact_name', 'support'],
+    sampleBody: 'Welcome to WeLearnYouLearn, {{school_name}}! Your school account is ready. Sign in as {{login_id}} with the button below (the link works for 3 days), then follow your setup checklist: logo, classes, staff, students and fees. Your WLYL contact: {{contact_name}}. Help: {{support}}.',
   },
 }
 
 export async function sendPlatformTemplate(input: {
   schoolId: number; to: string; recipientName?: string | null; template: PlatformTemplate
-  params: Record<string, string>; buttonPath: string; document?: { link: string; filename: string }
+  params: Record<string, string>; buttonPath?: string; document?: { link: string; filename: string }
 }): Promise<{ messageId: number | null; status: SendResult['status'] }> {
   try {
     const phone = normalisePhone(input.to)
     const components: MetaComponent[] = []
     if (input.document) components.push({ type: 'header', parameters: [{ type: 'document', document: { link: input.document.link, filename: input.document.filename } }] })
     components.push({ type: 'body', parameters: PLATFORM_TEMPLATES[input.template].params.map(p => ({ type: 'text' as const, text: (input.params[p] ?? '').slice(0, 200) })) })
-    components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: input.buttonPath.replace(/^\//, '') }] })
+    if (input.buttonPath) components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: input.buttonPath.replace(/^\//, '') }] })
     const result: SendResult = phone
       ? await callMeta(phone, input.template, process.env.WHATSAPP_TEMPLATE_LANG || 'en', components)
       : { status: 'failed', providerMessageId: null, failureReason: 'invalid_phone' }

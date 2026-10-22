@@ -33,6 +33,7 @@ School admin (owner).
   - **Mid-term upgrade:** it is billed for the days left, and the higher plan switches on when that bill is paid. It never locks.
   - **Payment safety:** a payment is recorded exactly once. A double payment is refunded automatically; the school sees it as "Refunded" on the bill.
   - **Older bills:** bills made before this release never lock.
+- **Setup checklist** (Overview): logo & receipt header, classes & sections (created from onboarding), staff, students, fee structure, and a test WhatsApp notice if WhatsApp was chosen. Each item ticks itself when its data exists, and the card disappears when everything is done.
 - **Plan changes and seats.** Seats are active accounts only; a plan change never switches anybody off.
   - *Downgrade that leaves the school over the new limit* (e.g. Standard with 5 active → Basic, limit 2): the platform admin is shown the exact numbers and must confirm; nothing is applied until they do. The school then keeps every account working but is **over its limit** — it cannot add or reactivate until it deactivates enough accounts (or upgrades). Its administrators get an email and a banner in Settings → Staff Accounts.
   - *Deactivate first, then downgrade:* once active accounts fit the new limit there is no warning at all. Deactivated accounts are kept.

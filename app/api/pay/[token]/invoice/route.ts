@@ -11,12 +11,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
   const { token } = await params
   if (!isPayToken(token)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   try {
-    const { rows: [r] } = await pool.query<{ id: number; name: string; address: string | null; city: string | null }>(
-      `SELECT i.id, s.name, s.address, s.city FROM saas_invoices i JOIN schools s ON s.id = i.school_id
+    const { rows: [r] } = await pool.query<{ id: number }>(
+      `SELECT i.id FROM saas_invoices i JOIN schools s ON s.id = i.school_id
         WHERE i.pay_token = $1 AND i.kind = 'plan' AND i.cancelled_at IS NULL AND i.total_amount > 0`, [token])
     if (!r) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const bill = await getBill(r.id)
-    const pdf = invoicePdf(bill, { name: r.name, address: r.address, city: r.city })
+    const pdf = invoicePdf(bill)
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         'Content-Type': 'application/pdf',

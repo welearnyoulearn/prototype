@@ -16,6 +16,10 @@ export type LegalInfo = {
 
 const v = (key: string, placeholder: string) => process.env[key]?.trim() || `[${placeholder}]`
 
+// The version of the Terms, Refund Policy and Privacy Policy a school accepts on the pay page. Changing
+// LEGAL_EFFECTIVE_DATE (when the documents change) makes every school accept again on its next payment.
+export const legalVersion = () => process.env.LEGAL_EFFECTIVE_DATE?.trim() || '2026-10-22'
+
 export function legalInfo(): LegalInfo {
   return {
     brand: 'WeLearnYouLearn',

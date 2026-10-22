@@ -1,6 +1,6 @@
 # School onboarding — what we collect, and what happens after payment
 
-**Status:** design agreed 2026-10-22, not yet built. It extends the payment flow in `DOCS/PAYMENTS-WORKFLOW.md` §2.5.
+**Status:** built 2026-10-22 (§8 maps it to the code). It extends the payment flow in `DOCS/PAYMENTS-WORKFLOW.md` §2.5. The academic year default is June 1 – May 31 (agreed).
 
 ## Why
 
@@ -71,8 +71,41 @@ Each item is ticked automatically when its data exists, and Platform Admin sees 
 - **Recommended dates:** June 1 – May 31, so May (the summer break) still belongs to a year.
 - **To confirm with the user:** "June to April" was asked for, which would leave May outside every year. See §7.
 
-## 7. Open points
+## 7. Open points (resolved)
 
-- Academic year end: May 31 (recommended) or April 30.
+- Academic year end: **May 31** (agreed).
 - Meta template `school_welcome` (utility): welcome text, checklist summary, and a "Sign in" URL button `https://<domain>/{{1}}`.
 - Older schools: Platform Admin → the school's page gets the same fields, to fill in State and the other details over time.
+
+## 8. As built
+
+| Piece | Where |
+|---|---|
+| Rules (shared by the browser and the server) | `lib/schoolDetails.ts`; GST states, the GSTIN check and the CGST/SGST/IGST split in `lib/gst.ts` |
+| Saving and reading, academic year from the start month, classes created (section A) | `lib/schoolProfile.ts` |
+| Wizard, 8 steps | `app/platform-admin/components/AddSchoolWizard.tsx` and `components/school/SchoolDetailsFields.tsx`; `POST /api/schools` with `details`, `admin_mobile` and `plan` |
+| Older schools: edit the details, see the checklist and the Terms acceptance | Platform Admin → school → School details (`SchoolDetailsPanel`), `GET/PUT /api/platform/schools/[id]/details` |
+| Invoice "bill to" kept on the invoice; still editable while it is a payment request; frozen once issued | `saas_invoices.bill_to_*`, set in `lib/bills.ts` (at creation and at issue) |
+| Pay page: Terms acceptance (stored with name, mobile, IP and versions) and billing details correction | `recordConsent` in `lib/billPayments.ts`, table `terms_acceptances`; the version is `LEGAL_EFFECTIVE_DATE` |
+| After payment, in order: invoice → welcome + checklist → login and website link | `onRequestPaid()` in `lib/planOnboarding.ts` |
+| Who gets what | Pay link and invoice: admin + accountant. Welcome: admin by WhatsApp; admin, principal and correspondent by email. Bill emails and reminders also go to the accountant. |
+| Setup checklist (ticks itself from the school's data) | `lib/setupChecklist.ts`, `GET /api/school/setup-checklist`, the Overview card `SetupChecklist.tsx` |
+| All WhatsApp templates in one set | `lib/whatsappTemplateCatalog.ts`, which generates `DOCS/WHATSAPP-TEMPLATES.md` (`npx tsx scripts/whatsapp-templates-doc.ts`) |
+| Schema | `SCHEMA_VERSION` 69 |
+
+**Environment:**
+- WLYL's own GST state comes from `BILLING_GSTIN` (or `BILLING_STATE_CODE` before registration). Without it, invoices keep one GST line.
+- The WhatsApp welcome shows `LEGAL_CONTACT_PHONE` and `LEGAL_CONTACT_EMAIL`.
+
+**Tests:** 9 checks against the real code and a Postgres engine:
+- the rules;
+- the academic year;
+- the GST split;
+- the accountant's copies;
+- Terms acceptance;
+- the order after payment;
+- an issued invoice staying frozen;
+- the checklist;
+- the template catalog.
+
+`e2e/add-school-wizard-ui.spec.ts` and `e2e/plan-pay-ui.spec.ts` cover the screens.

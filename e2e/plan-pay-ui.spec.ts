@@ -13,6 +13,10 @@ const bill = (over: Record<string, unknown> = {}) => ({
   number: 'WLYL-P-2026-7', schoolName: 'Alpha School', title: 'Plan · Standard 2026–27', billDate: '2026-10-22', dueDate: '2026-11-06',
   lines: [{ description: 'Plan · Standard 2026–27', amount: 10000 }], subtotal: 10000, gst: 1800, total: 11800, paid: 0, left: 11800,
   state: 'due', note: 'Your plan becomes active as soon as this bill is paid.', onlineReady: true,
+  gstLines: [{ label: 'CGST 9%', amount: 900 }, { label: 'SGST 9%', amount: 900 }],
+  billTo: { name: 'Sri Vidya Educational Trust', address: '1 MG Road, Hyderabad, 500001', stateCode: '36', gstin: null },
+  billing: { legalName: 'Sri Vidya Educational Trust', address: '1 MG Road', city: 'Hyderabad', stateCode: '36', pin: '500001', gstin: '' },
+  termsAccepted: false, isRequest: true, invoiceUrl: null,
   bank: { name: 'WeLearnYouLearn Pvt Ltd', account: '000111222333', ifsc: 'HDFC0000001', bank: 'HDFC Bank' }, supportEmail: 'support@wlyl.test',
   ...over,
 })
@@ -44,8 +48,17 @@ test.describe('Pay link — public page', () => {
     await expect(page.getByTestId('pay-error')).toContainText('10-digit')
     await page.getByTestId('pay-phone').fill('98765 43210')
     await page.getByTestId('pay-button').click()
+    await expect(page.getByTestId('pay-error')).toContainText('your name')
+    await page.getByTestId('pay-name').fill('Asha')
+    await page.getByTestId('pay-button').click()
+    await expect(page.getByTestId('pay-error')).toContainText('accept the Terms')
+    await page.getByTestId('pay-accept').check()
+    await expect(page.getByTestId('pay-billing')).toContainText('Telangana')
+    await page.getByTestId('pay-button').click()
     await expect.poll(() => page.evaluate(() => (window as unknown as { __cf?: { session: string } }).__cf?.session)).toBe('sess_123')
-    expect(posts).toEqual([{ phone: '9876543210' }])
+    expect(posts).toEqual([{ phone: '9876543210', acceptedBy: 'Asha', accept: true,
+      billing: { legalName: 'Sri Vidya Educational Trust', address: '1 MG Road', city: 'Hyderabad', stateCode: '36', pin: '500001', gstin: '' } }])
+    await expect(page.getByText('CGST 9%')).toBeVisible()
   })
 
   for (const [name, payment, testId] of [
@@ -152,7 +165,8 @@ const platformBill = (over: Record<string, unknown> = {}) => ({
   billDate: '2026-10-22', dueDate: '2026-11-06', subtotal: 10000, gst: 1800, total: 11800, paid: 0, status: 'due',
   lines: [{ id: 1, type: 'plan_fee', meterKey: null, description: 'Plan · Standard 2026–27', quantity: 1, unitRate: 10000, amount: 10000 }],
   payments: [], payUrl: `https://app.example/pay/${TOKEN}`, requiresPayment: true, lockFrom: '2026-10-22', pendingChange: null, pendingChangeApplied: false,
-  cancelledReason: null,
+  cancelledReason: null, isRequest: false, invoiceUrl: null,
+  gstLines: [{ label: 'IGST 18%', amount: 1800 }], billTo: { name: 'Alpha Trust', address: 'Bengaluru', stateCode: '29', gstin: null },
   onlinePayments: [
     { orderId: ORDER, amount: 11800, status: 'paid', method: 'upi', createdAt: '2026-10-22T05:00:00Z', paidAt: '2026-10-22T05:01:00Z', note: null, refund: 'failed' },
   ],

@@ -7,6 +7,16 @@ import { sendMail, escapeHtml } from './email'
 import { computeCharge, getEffectivePrice, getMonthUsage, monthBoundsIST, nextMonth } from './usage'
 import type { Bill, BillAction, BillLine, BillOnlinePayment, BillPayment, BillStatus } from './billingTypes'
 import { newPayToken, payUrl, invoiceUrl } from './payLink'
+import { gstLines, gstSplit, stateName } from './gst'
+
+// WLYL's GST state: the first 2 digits of BILLING_GSTIN (or BILLING_STATE_CODE before registration).
+export const sellerStateCode = () => process.env.BILLING_GSTIN?.trim().slice(0, 2) || process.env.BILLING_STATE_CODE?.trim() || null
+// The invoice's "bill to" comes from the school's details at this moment and is kept on the invoice, so a
+// later edit never changes an issued invoice (DOCS/SCHOOL-ONBOARDING.md §3).
+const SNAPSHOT_BILL_TO = `UPDATE saas_invoices i SET bill_to_name = COALESCE(NULLIF(s.legal_name, ''), s.name),
+    bill_to_address = concat_ws(', ', NULLIF(s.address, ''), NULLIF(s.city, ''), NULLIF(s.pin, '')),
+    bill_to_state_code = s.state_code, bill_to_gstin = s.gstin
+  FROM schools s WHERE i.id = $1 AND s.id = i.school_id`
 
 const DUE_DAYS = 15
 const REMINDER_DAYS = 7
@@ -65,6 +75,7 @@ type InvoiceRow = {
   bill_month: string | null; invoice_date: string; due_date: string; subtotal: number; gst: number; total: number; paid: number
   pay_token: string | null; requires_payment: boolean; lock_from: string | null; on_paid: PlanChange | null
   on_paid_applied: boolean; cancelled: boolean; cancel_reason: string | null; is_request: boolean
+  bill_to_name: string | null; bill_to_address: string | null; bill_to_state_code: string | null; bill_to_gstin: string | null
 }
 
 // A plan change billed before it is switched on (a mid-term upgrade): applied by applyPaidPlanChange once
@@ -81,7 +92,10 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
             to_char(i.due_date, 'YYYY-MM-DD') AS due_date, i.subtotal::float8 AS subtotal, i.gst_amount::float8 AS gst,
             i.total_amount::float8 AS total, i.paid_amount::float8 AS paid, i.pay_token, i.requires_payment,
             to_char(i.lock_from, 'YYYY-MM-DD') AS lock_from, i.on_paid, i.on_paid_applied_at IS NOT NULL AS on_paid_applied,
-            i.cancelled_at IS NOT NULL AS cancelled, i.cancel_reason, i.is_request
+            i.cancelled_at IS NOT NULL AS cancelled, i.cancel_reason, i.is_request,
+            COALESCE(i.bill_to_name, NULLIF(s.legal_name, ''), s.name) AS bill_to_name,
+            COALESCE(i.bill_to_address, concat_ws(', ', NULLIF(s.address, ''), NULLIF(s.city, ''), NULLIF(s.pin, ''))) AS bill_to_address,
+            COALESCE(i.bill_to_state_code, s.state_code) AS bill_to_state_code, COALESCE(i.bill_to_gstin, s.gstin) AS bill_to_gstin
      FROM saas_invoices i JOIN schools s ON s.id = i.school_id
      WHERE i.kind IN ('usage', 'plan', 'recharge') AND (${where})
      ORDER BY i.invoice_date DESC, s.name, i.id`,
@@ -126,6 +140,8 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
     pendingChange: r.on_paid ? r.on_paid.planName : null,
     pendingChangeApplied: r.on_paid_applied,
     cancelledReason: r.cancelled ? r.cancel_reason : null,
+    billTo: { name: r.bill_to_name ?? r.school_name, address: r.bill_to_address ?? '', stateCode: r.bill_to_state_code, gstin: r.bill_to_gstin },
+    gstLines: gstLines(gstSplit(r.gst, r.bill_to_state_code, sellerStateCode())),
     isRequest: r.is_request,
     invoiceUrl: r.pay_token && !r.cancelled && paise(r.total) > 0 ? invoiceUrl(r.pay_token) : null,
     onlinePayments: online.rows.filter(o => o.invoiceId === r.id).map(o => ({
@@ -162,9 +178,12 @@ async function emailBill(bill: Bill, mode: 'bill' | 'reminder' | { subject: stri
   const reminder = mode === 'reminder'
   const custom = typeof mode === 'object' ? mode : null
   const { rows: recipients } = await pool.query<{ email: string }>(
-    `SELECT DISTINCT email FROM users
+    `SELECT DISTINCT lower(email) AS email FROM users
      WHERE school_id = $1 AND role IN ('school_admin', 'principal')
-       AND COALESCE(status, 'active') = 'active' AND email IS NOT NULL AND email <> ''`,
+       AND COALESCE(status, 'active') = 'active' AND email IS NOT NULL AND email <> ''
+     UNION
+     -- The school's accountant (onboarding contact) pays the bills, so gets them too.
+     SELECT lower(email) FROM school_contacts WHERE school_id = $1 AND role = 'accountant' AND email IS NOT NULL AND email <> ''`,
     [bill.schoolId],
   )
   if (!recipients.length || !process.env.RESEND_API_KEY) return 0 // sendMail skips silently without a key: don't mark it sent
@@ -188,13 +207,14 @@ async function emailBill(bill: Bill, mode: 'bill' | 'reminder' | { subject: stri
 <table style="border-collapse:collapse;font-size:14px">
 ${bill.lines.map(l => row(escapeHtml(l.description), inr(l.amount))).join('\n')}
 ${row('Subtotal', inr(bill.subtotal))}
-${row('GST 18%', inr(bill.gst))}
+${bill.gstLines.map(g => row(g.label, inr(g.amount))).join('\n')}
 ${row('Total', inr(bill.total), true)}
 ${bill.paid > 0 ? row('Received', inr(bill.paid)) + row('Left to pay', inr(left), true) : ''}
 </table>
 ${bill.payUrl && !receipt ? `<p><a href="${escapeHtml(bill.payUrl)}" style="display:inline-block;padding:10px 18px;background:#245b46;color:#fff;border-radius:8px;text-decoration:none">Pay ${inr(left)} online</a></p>
 <p style="font-size:13px;color:#4b5563">${escapeHtml(payNote(bill))} UPI, cards and net banking are accepted. Anyone you forward this link to can pay it.</p>` : ''}
 <p>See Plan &amp; Billing in your school admin dashboard for details.</p>
+<p style="font-size:12px;color:#6b7280">Bill to: ${escapeHtml(bill.billTo.name)}${bill.billTo.address ? `, ${escapeHtml(bill.billTo.address)}` : ''}${bill.billTo.gstin ? ` · GSTIN ${escapeHtml(bill.billTo.gstin)}` : ''}${bill.billTo.stateCode ? ` · Place of supply: ${escapeHtml(stateName(bill.billTo.stateCode) ?? '')} (${bill.billTo.stateCode})` : ''}</p>
 <p style="font-size:12px;color:#6b7280">${from}</p>`
   let sent = 0
   for (const { email } of recipients) {
@@ -245,6 +265,7 @@ async function insertInvoice(c: PoolClient, inv: {
      inv.planTermId, inv.notes, planFee, subtotal, gst, total, inv.createdBy],
   )
   if (!rowCount) return false
+  await c.query(SNAPSHOT_BILL_TO, [inv.id])
   for (const l of inv.lines) {
     await c.query(
       `INSERT INTO saas_invoice_items (invoice_id, school_id, item_type, description, quantity, unit_rate, amount, meter_key, used, included, created_by)
@@ -528,6 +549,7 @@ export async function issueTaxInvoice(billId: number, today = todayIST()): Promi
       `UPDATE saas_invoices SET invoice_number = $2, invoice_date = $3::date, invoice_issued_at = NOW(), is_request = FALSE,
               requires_payment = FALSE, updated_at = NOW() WHERE id = $1`,
       [billId, `WLYL-P-${today.slice(0, 4)}-${billId}`, today])
+    await c.query(SNAPSHOT_BILL_TO, [billId])
     if (inv.term_id && inv.start && inv.end && inv.start >= inv.bill_date && inv.start < today) {
       const newEnd = addDays(addYearsTo(today, 1), -1)
       await c.query(`UPDATE school_plan_terms SET start_date = $2::date, end_date = $3::date WHERE id = $1`, [inv.term_id, today, inv.period === 'yearly' ? newEnd : inv.end])

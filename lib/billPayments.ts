@@ -11,9 +11,10 @@ import { randomBytes } from 'crypto'
 import pool from './db'
 import { sendMail, escapeHtml } from './email'
 import { cashfreeMode, createOrder, createRefund, getOrder, getRefund, getSuccessfulPayment, isCashfreeConfigured, lastPaymentAttempt, type CashfreeMode } from './cashfree'
-import { BillError, payNote, recordPayment, todayIST } from './bills'
+import { BillError, getBill, payNote, recordPayment, todayIST } from './bills'
+import { GSTIN_RE, INDIAN_STATES, PIN_RE, gstinProblem } from './gst'
 import { invoiceUrl, isPayToken, payUrl } from './payLink'
-import { legalInfo } from './legalInfo'
+import { legalInfo, legalVersion } from './legalInfo'
 
 const paise = (n: number) => Math.round(n * 100)
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -52,6 +53,17 @@ export type PublicBill = {
   supportEmail: string
   isRequest: boolean      // payment request: the tax invoice is issued once paid
   invoiceUrl: string | null
+  gstLines: { label: string; amount: number }[]
+  billTo: { name: string; address: string; stateCode: string | null; gstin: string | null }
+  // A payment request's billing details can still be corrected on the pay page (the tax invoice is issued
+  // only after payment). The current values, to pre-fill the form:
+  billing: { legalName: string; address: string; city: string; stateCode: string | null; pin: string; gstin: string } | null
+  termsAccepted: boolean  // this school accepted the current terms already (then no tick box)
+}
+
+export type PayConsent = {
+  acceptedBy: string; accept: boolean; ip: string | null
+  billing?: { legalName: string; address: string; city: string; stateCode: string; pin: string; gstin: string }
 }
 
 type TokenBill = {
@@ -92,7 +104,15 @@ export async function publicBill(token: string): Promise<PublicBill | null> {
   const { rows: lines } = await pool.query<{ description: string; amount: number }>(
     `SELECT description, amount::float8 AS amount FROM saas_invoice_items WHERE invoice_id = $1 ORDER BY id`, [b.id])
   const state = stateOf(b)
+  const full = await getBill(b.id)
+  const { rows: [sc] } = await pool.query<{ legal_name: string | null; address: string | null; city: string | null; state_code: string | null; pin: string | null; gstin: string | null }>(
+    `SELECT legal_name, address, city, state_code, pin, gstin FROM schools WHERE id = $1`, [b.school_id])
   return {
+    gstLines: full.gstLines, billTo: full.billTo, termsAccepted: await termsAccepted(b.school_id),
+    billing: b.is_request && state === 'due' ? {
+      legalName: sc?.legal_name ?? b.school_name, address: sc?.address ?? '', city: sc?.city ?? '', stateCode: sc?.state_code ?? null,
+      pin: sc?.pin ?? '', gstin: sc?.gstin ?? '',
+    } : null,
     number: b.invoice_number, schoolName: b.school_name, title: b.notes ?? 'Bill', billDate: b.invoice_date, dueDate: b.due_date,
     lines, subtotal: b.subtotal, gst: b.gst, total: b.total, paid: b.paid, left: state === 'cancelled' ? 0 : leftOf(b), state,
     note: state === 'due' ? payNote({
@@ -104,7 +124,41 @@ export async function publicBill(token: string): Promise<PublicBill | null> {
   }
 }
 
-export async function startBillPayment(token: string, phone: string): Promise<{ orderId: string; paymentSessionId: string; mode: CashfreeMode; amount: number }> {
+async function termsAccepted(schoolId: number): Promise<boolean> {
+  const { rows: [t] } = await pool.query(`SELECT 1 FROM terms_acceptances WHERE school_id = $1 AND versions->>'terms' = $2 LIMIT 1`, [schoolId, legalVersion()])
+  return !!t
+}
+
+// Before the payment starts: the school's acceptance of the terms (required until it has accepted the
+// current version) and, for a payment request, its corrected billing details for the tax invoice.
+async function recordConsent(b: TokenBill, phone: string, consent: PayConsent): Promise<void> {
+  if (consent.billing && b.is_request) {
+    const g = consent.billing
+    if (g.legalName.trim().length < 3) throw new PayError('Enter the legal name for the invoice.')
+    if (g.address.trim().length < 5 || g.city.trim().length < 2) throw new PayError('Enter the billing address and city.')
+    if (!INDIAN_STATES.some(s => s.code === g.stateCode)) throw new PayError('Choose the state.')
+    if (!PIN_RE.test(g.pin.trim())) throw new PayError('PIN code must be 6 digits.')
+    const gstin = g.gstin.trim().toUpperCase()
+    if (gstin && (!GSTIN_RE.test(gstin) || gstinProblem(gstin, g.stateCode))) throw new PayError(gstinProblem(gstin, g.stateCode) || 'Check the GSTIN.')
+    await pool.query(
+      `UPDATE schools SET legal_name = $2, address = $3, city = $4, state_code = $5, pin = $6, gstin = $7 WHERE id = $1`,
+      [b.school_id, g.legalName.trim(), g.address.trim(), g.city.trim(), g.stateCode, g.pin.trim(), gstin || null])
+    await pool.query(
+      `UPDATE saas_invoices i SET bill_to_name = s.legal_name, bill_to_address = concat_ws(', ', NULLIF(s.address, ''), NULLIF(s.city, ''), NULLIF(s.pin, '')),
+              bill_to_state_code = s.state_code, bill_to_gstin = s.gstin
+         FROM schools s WHERE i.id = $1 AND s.id = i.school_id AND i.is_request`, [b.id])
+  }
+  if (await termsAccepted(b.school_id)) return
+  if (!consent.accept) throw new PayError('Please accept the Terms, Refund Policy and Privacy Policy to continue.')
+  if (consent.acceptedBy.trim().length < 2) throw new PayError('Enter your name.')
+  const v = legalVersion()
+  await pool.query(
+    `INSERT INTO terms_acceptances (school_id, invoice_id, accepted_by_name, accepted_by_mobile, ip, versions) VALUES ($1,$2,$3,$4,$5,$6)`,
+    [b.school_id, b.id, consent.acceptedBy.trim().slice(0, 120), phone, consent.ip?.slice(0, 64) ?? null,
+     JSON.stringify({ terms: v, refund: v, privacy: v })])
+}
+
+export async function startBillPayment(token: string, phone: string, consent: PayConsent = { acceptedBy: '', accept: false, ip: null }): Promise<{ orderId: string; paymentSessionId: string; mode: CashfreeMode; amount: number }> {
   const b = await billByToken(token)
   if (!b) throw new PayError('This payment link is not valid.', 404)
   const state = stateOf(b)
@@ -116,6 +170,7 @@ export async function startBillPayment(token: string, phone: string): Promise<{ 
   const { rows: [recent] } = await pool.query<{ n: number }>(
     `SELECT COUNT(*)::int AS n FROM bill_payment_orders WHERE invoice_id = $1 AND created_at > NOW() - INTERVAL '1 hour'`, [b.id])
   if (recent.n >= MAX_ORDERS_PER_HOUR) throw new PayError('Too many payment attempts for this bill. Please wait an hour or contact WLYL support.', 429)
+  await recordConsent(b, phone, consent)
 
   const left = leftOf(b)
   const orderId = `pl_${b.id}_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`

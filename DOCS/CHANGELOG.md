@@ -20,6 +20,15 @@ All notable changes to the WLYL School prototype are documented here.
   - **Platform Admin → Billing:** alerts for schools locked until paid, renewals waiting and refunds needing a person. Each bill shows its pay link (copy), online attempts, and Cancel (unpaid bills only; a cancelled renewal stops automatic renewal).
   - **School Settings → Bills:** a "Pay now" button on each unpaid bill.
   - **Terms and Refund Policy:** updated for auto-renewal, pay-first, the 7-day pause and duplicate payments.
+- **What we keep about each school** (DOCS/SCHOOL-ONBOARDING.md):
+  - **8 steps:** Add School has 8 steps: School, Tax, Profile, Contacts, Size & needs, Plan, Price and Review. It covers the legal entity, State and PIN, GSTIN and PAN, board, medium, classes run, academic year start (default **June → 1 June – 31 May**), UDISE+ code and affiliation number, the principal, correspondent and accountant, size, sales owner, go-live date and needs.
+  - **Ready on first login:** the classes are created, and the academic year follows the start month.
+  - **Correct GST:** the invoice charges **CGST + SGST** in WLYL's state and **IGST** elsewhere. It carries the legal name, billing address, place of supply and the school's GSTIN. That "bill to" is frozen once the invoice is issued.
+  - **Pay page:** the school confirms its billing details and must **accept the Terms, Refund Policy and Privacy Policy**. The acceptance is recorded with name, mobile, IP and version.
+  - **After payment, in order:** the invoice PDF goes to the admin and the accountant, then a welcome with the setup checklist, then the login and website link.
+  - **Accountant copies:** bill emails, reminders and the pay link also go to the accountant.
+  - **Setup checklist:** on the school's Overview, ticking itself from real data. Platform Admin sees it, plus the Terms acceptance, in the new **School details** section, where older schools' details can be filled in.
+  - **WhatsApp templates:** all 21 are in one set, `DOCS/WHATSAPP-TEMPLATES.md`, generated from the code.
 - **Add School with payment** (DOCS/PAYMENTS-WORKFLOW.md §2.5):
   - **Wizard steps:** a step-by-step wizard (School → Admin → Plan → Price → Review & send) with a live price summary. The discount is % or ₹, with a reason, for the first term only or for renewals too.
   - **Sending:** creates the school and a **payment request** (PR-…). The **pay link goes to the admin on WhatsApp and email**, and the school is locked until it pays.

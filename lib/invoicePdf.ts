@@ -1,13 +1,15 @@
 // A WLYL tax invoice (or payment request) as a PDF — sent on WhatsApp after payment and downloadable from
 // the bill. Built on the server with jsPDF's standard fonts, which have no ₹ glyph, so amounts read "Rs.".
-// GST is one 18% line, as on the email bill (CGST/SGST vs IGST split: see DOCS/KNOWN_ISSUES.md).
+// GST: CGST + SGST for a school in WLYL's state, else IGST (lib/gst.ts); one 18% line only while the
+// school's state is unknown. "Bill to" is the invoice's own snapshot of the school's details.
 import { jsPDF } from 'jspdf'
 import type { Bill } from './billingTypes'
+import { stateName } from './gst'
 
 const rs = (n: number) => 'Rs. ' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
-export function invoicePdf(bill: Bill, school: { name: string; address: string | null; city: string | null }): Buffer {
+export function invoicePdf(bill: Bill): Buffer {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   const W = doc.internal.pageSize.getWidth()
   const L = 48, R = W - 48
@@ -33,8 +35,11 @@ export function invoicePdf(bill: Bill, school: { name: string; address: string |
 
   y += 30
   text('Bill to', L, { bold: true, size: 9, color: 90 })
-  y += 14; text(school.name, L, { bold: true })
-  for (const line of [school.address, school.city].filter((v): v is string => !!v)) { y += 13; text(line, L, { size: 9 }) }
+  y += 14; text(bill.billTo.name, L, { bold: true })
+  const st = bill.billTo.stateCode
+  for (const line of [bill.billTo.address, bill.billTo.gstin && `GSTIN ${bill.billTo.gstin}`, st && `Place of supply: ${stateName(st) ?? ''} (${st})`].filter((v): v is string => !!v)) {
+    for (const part of doc.splitTextToSize(line, R - L - 200) as string[]) { y += 13; text(part, L, { size: 9 }) }
+  }
 
   y += 30
   doc.setDrawColor(200); doc.line(L, y - 12, R, y - 12)
@@ -48,7 +53,7 @@ export function invoicePdf(bill: Bill, school: { name: string; address: string |
   doc.line(L, y, R, y); y += 16
   const row = (label: string, value: string, bold = false) => { text(label, R - 160, { bold }); text(value, R, { bold, align: 'right' }); y += 15 }
   row('Subtotal', rs(bill.subtotal))
-  row('GST 18%', rs(bill.gst))
+  for (const g of bill.gstLines) row(g.label, rs(g.amount))
   row('Total', rs(bill.total), true)
   if (bill.paid > 0) row('Received', rs(bill.paid))
   const left = Math.round((bill.total - bill.paid) * 100) / 100
