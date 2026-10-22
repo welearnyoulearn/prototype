@@ -12,6 +12,7 @@ export type LegalInfo = {
   grievanceEmail: string
   jurisdictionCity: string
   effectiveDate: string
+  hasGstin: boolean   // false until WLYL is GST-registered: the GSTIN line is then left out, not shown as a placeholder
 }
 
 const v = (key: string, placeholder: string) => process.env[key]?.trim() || `[${placeholder}]`
@@ -32,5 +33,6 @@ export function legalInfo(): LegalInfo {
     grievanceEmail: v('LEGAL_GRIEVANCE_EMAIL', 'grievance email'),
     jurisdictionCity: v('LEGAL_JURISDICTION_CITY', 'city'),
     effectiveDate: v('LEGAL_EFFECTIVE_DATE', 'effective date'),
+    hasGstin: !!process.env.BILLING_GSTIN?.trim(),
   }
 }
