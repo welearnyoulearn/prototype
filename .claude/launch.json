@@ -7,6 +7,24 @@
       "runtimeArgs": ["run", "dev"],
       "port": 3000,
     "autoPort": true
+    },
+    {
+      "name": "details",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d C:\\Users\\pkows\\dev\\WLYL\\prototype-details && set PORT=3200&& set DATABASE_URL=postgresql://nobody@127.0.0.1:1/none&& npm run dev"],
+      "port": 3200
+    },
+    {
+      "name": "payments",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d C:\\Users\\pkows\\dev\\WLYL\\prototype-payments && set PORT=3300&& set DATABASE_URL=postgresql://nobody@127.0.0.1:1/none&& npm run dev"],
+      "port": 3300
+    },
+    {
+      "name": "help",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d C:\\Users\\pkows\\dev\\WLYL\\prototype-help && node node_modules/next/dist/bin/next dev --webpack -p 3400"],
+      "port": 3400
     }
   ]
 }
