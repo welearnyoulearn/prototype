@@ -15,14 +15,15 @@
 | Student removed | `student_removed` | `app/api/students/[id]/route.ts` |
 | Teacher added (bulk = also single) | `staff_credentials` | `app/api/teachers/bulk/route.ts` |
 | Teacher's login reset by the school | `staff_credentials` | `app/api/teachers/[id]/reset-credentials` (**added in this audit**) |
+| School staff account added or invite resent (principal, vice principal, admin) — if a mobile is given | `staff_invite` | `app/api/school-admin/staff-accounts` (+ `/resend`) (**added**) |
 | Teacher reactivated / phone changed / removed | `staff_reactivated`, `contact_info_changed`, `staff_removed` | `app/api/teachers/[id]/route.ts` |
 | Forgot password (email link also sent on WhatsApp) | `password_reset` | `app/api/student/auth/forgot-password`, `app/api/teacher/auth/forgot-password` |
 | Forgot password by **code** — parents | `wlyl_parent_otp` (authentication) | `app/api/parent/auth/otp/*` |
 | Forgot password by **code** — students, teachers, school admin / principal / vice principal | `wlyl_parent_otp` (authentication) | `lib/accountOtp.ts`, `app/api/auth/otp/*`, the three forgot-password pages (**new**) |
 | Notices the school sends (composer) | 9 composer templates | `lib/whatsappCampaigns.ts` (drain, pause/resume, stop) |
-| Replies: STOP / START / anything else | free text inside the 24-hour window | `handleIncomingText` in `lib/whatsappCampaigns.ts` |
+| Replies: STOP / START / anything else | free text inside the 24-hour window | `handleIncomingText` in `lib/whatsappCampaigns.ts`. A reply from a school's own admin, principal, accountant or correspondent is **emailed to the WLYL team** (`LEGAL_CONTACT_EMAIL`), and they are told so (**added**). |
 
-**Every call was checked:** the parameters sent match each template exactly (17 call sites, all correct).
+**Every call was checked:** the parameters sent match each template exactly (17 call sites, all correct, plus the 2 new staff-invite sends).
 
 ### 1b. WLYL's own messages to the school (paid by WLYL, never from the school's credit)
 
@@ -83,10 +84,10 @@
 
 | # | Gap | Why it matters | Suggestion |
 |---|---|---|---|
-| G1 | **School staff invites** (principal, vice principal, more admins) are email only, and the form asks no mobile | The WhatsApp code reset needs a mobile on their profile; invites can be missed | Add an optional mobile to "Add staff account", plus a `staff_invite` template with a set-password button |
+| G1 | ~~Staff invites email only~~ | — | **Fixed:** an optional WhatsApp mobile on "Add staff account" (saved to their profile); the invite and its resend also go on WhatsApp (`staff_invite`, link redacted in the log) |
 | G2 | **Platform admins** have no WhatsApp code reset | — | Keep email only (more secure for the highest-privilege accounts) |
-| G3 | The auto-reply to "anything else" says to contact the school, even when a **school admin** replies to WLYL's pay-link message | Confusing for our own customers | A different reply when the number belongs to a school admin or accountant: "Reply received — WLYL support will contact you" |
-| G4 | If processing a Meta status webhook fails, it is logged but not retried | A delivered/read tick may be missing | Store the raw event and re-process it (low priority) |
+| G3 | ~~Admins got the parents' auto-reply~~ | — | **Fixed:** a school's own staff get "the WLYL team has received your message", and every message they send is emailed to the WLYL team. If the lookup fails, they get the normal reply. |
+| G4 | ~~Webhook failures not retried~~ | — | **Fixed:** a processing failure answers 500, so Meta resends the event; every step is safe to repeat |
 | G5 | Fee reminders and receipts are not on WhatsApp | The biggest parent use case | Part of the fee-collection phase (`DOCS/FEE-SETTLEMENT.md`) |
 | G6 | Classes run only goes up to class 10 (`GRADE_SEQUENCE`) | Schools with classes 11–12 can't pick them at onboarding | App-wide decision; add 11–12 to the grade list when supported |
 | G7 | A code request for a school whose WhatsApp is off says "sent if a number is on file" | The person waits for a code that never comes | Acceptable (anti-enumeration); the page also offers the email link |

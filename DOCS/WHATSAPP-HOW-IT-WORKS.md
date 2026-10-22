@@ -40,6 +40,7 @@
 | Parent uses **Forgot password** | Parent | **6-digit code** (OTP) — enter it, then set a new password (#152) |
 | Student, teacher or school admin chooses **Forgot password → WhatsApp code** | That person (a student without a number: a parent) | **6-digit code**, then their normal set-password page |
 | The school resets a student's or teacher's login | Student + parents / teacher | The new login details (same as when they were added) |
+| The school adds a staff account (principal, vice principal, admin) with a mobile | That person | The invite with a set-password link |
 
 These **always go out, even when the school has no credit** — a school must never be locked out of its own accounts. The balance simply goes negative and the next recharge clears it.
 
@@ -239,7 +240,7 @@ Alerts reset after a recharge, so they come again next time.
 | 2 | Meta Business verification, WhatsApp number, display name **WeLearnYouLearn**, payment method | WLYL | business.facebook.com — `DOCS/WHATSAPP-SETUP.md` |
 | 3 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WABA_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | WLYL | Vercel env vars |
 | 4 | Meta webhook → `https://<domain>/api/whatsapp/webhook`, subscribe to **messages** and **message_template_status_update** | WLYL | Meta app dashboard |
-| 5 | **System templates** created in WhatsApp Manager (exact names): `student_credentials`, `parent_credentials`, `staff_credentials`, `staff_reactivated`, `student_removed`, `staff_removed`, `contact_info_changed`, `password_reset` (Utility) and `wlyl_parent_otp` (Authentication, copy-code button) | WLYL | WhatsApp Manager — texts in `lib/whatsapp.ts` |
+| 5 | **System templates** created in WhatsApp Manager (exact names): `student_credentials`, `parent_credentials`, `staff_credentials`, `staff_reactivated`, `student_removed`, `staff_removed`, `contact_info_changed`, `password_reset`, `staff_invite` (Utility) and `wlyl_parent_otp` (Authentication, copy-code button) | WLYL | WhatsApp Manager — texts in `lib/whatsapp.ts` |
 | 5a | **The complete list of every template** (21: WLYL's own, system, OTP, composer) with the exact name, category, body, samples and buttons is in **`DOCS/WHATSAPP-TEMPLATES.md`**. It is generated from the code by `npx tsx scripts/whatsapp-templates-doc.ts`. | WLYL | — |
 | 5b | **WLYL's own templates** (Utility, paid by WLYL, never from a school's credit):<br>• `plan_payment_link` — the body is the `PLATFORM_TEMPLATES` text in `lib/whatsapp.ts`, with a **URL button "Pay now"** whose URL is `https://<domain>/{{1}}`.<br>• `plan_payment_received` — a **document header** (the invoice PDF), the same body text, and a **URL button "Sign in"** whose URL is `https://<domain>/{{1}}`.<br>Until these are approved, the pay link and the invoice go by email only. | WLYL | WhatsApp Manager |
 | 6 | **Composer templates** — submit the 9 (Platform Admin → WhatsApp → Message templates); picture/PDF ones created in WhatsApp Manager | WLYL | Platform Admin |

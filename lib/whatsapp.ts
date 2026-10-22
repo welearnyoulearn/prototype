@@ -25,6 +25,7 @@ export type WhatsappTemplateName =
   | 'staff_removed'
   | 'contact_info_changed'
   | 'password_reset'
+  | 'staff_invite'
 
 // Every template this scaffold knows about, with the exact params it expects.
 // Keeping the param shape typed here means a future real-send implementation
@@ -58,6 +59,10 @@ export const WHATSAPP_TEMPLATES: Record<WhatsappTemplateName, { params: string[]
     params: ['name', 'school_name', 'field', 'new_value'],
     sampleBody: 'Hi {{name}}, your login {{field}} at {{school_name}} was changed to {{new_value}} by your school. Your password is unchanged.',
   },
+  staff_invite: {
+    params: ['staff_name', 'role', 'school_name', 'invite_url', 'hours'],
+    sampleBody: 'Hi {{staff_name}}, you have been added as {{role}} at {{school_name}} on WeLearnYouLearn. Set your password here: {{invite_url}}\nThis link works for {{hours}} hours. Your login is your email address.',
+  },
   password_reset: {
     params: ['name', 'reset_url'],
     sampleBody: 'Hi {{name}}, here\'s your WLYL password reset link: {{reset_url}}\nThis link expires in 1 hour. If you didn\'t request this, ignore this message.',
@@ -74,7 +79,7 @@ export type WhatsappSendParams = {
 }
 
 // The audit row must never hold a usable password or reset link.
-const SECRET_PARAMS = new Set(['temp_password', 'reset_url'])
+const SECRET_PARAMS = new Set(['temp_password', 'reset_url', 'invite_url'])
 function redact(params: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(params).map(([k, v]) => [k, SECRET_PARAMS.has(k) ? '[redacted]' : v]))
 }

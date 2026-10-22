@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getSession, generateResetToken, hashResetToken } from '@/lib/auth'
 import { sendStaffInviteEmail } from '@/lib/email'
+import { sendWhatsappMessage } from '@/lib/whatsapp'
 import { INVITE_LINK_HOURS } from '@/lib/staffInvite'
 
 const SCHOOL_ROLES = ['school_admin', 'principal', 'vice_principal']
@@ -25,9 +26,10 @@ export async function POST(req: NextRequest) {
 
     const { rows: [user] } = await pool.query(
       `SELECT u.id, u.full_name, u.email, u.role, u.school_id, u.status,
-              s.name AS school_name
+              s.name AS school_name, p.phone
        FROM users u
        JOIN schools s ON s.id = u.school_id
+       LEFT JOIN user_profiles p ON p.user_id = u.id
        WHERE u.id = $1 AND u.school_id = $2 AND u.role IN ('school_admin','principal','vice_principal')`,
       [id, session.schoolId]
     )
@@ -57,8 +59,14 @@ export async function POST(req: NextRequest) {
       inviteUrl: `${appUrl}/reset-password?token=${token}`,
       hours: INVITE_LINK_HOURS,
     }).catch(console.error)
+    if (user.phone) {
+      sendWhatsappMessage({
+        schoolId: user.school_id, to: user.phone, templateName: 'staff_invite', recipientName: user.full_name,
+        templateParams: { staff_name: user.full_name, role: ROLE_LABELS[user.role] || user.role, school_name: user.school_name, invite_url: `${appUrl}/reset-password?token=${token}`, hours: String(INVITE_LINK_HOURS) },
+      }).catch(console.error)
+    }
 
-    return NextResponse.json({ success: true })
+    return NextResponse.json({ success: true, whatsapp: !!user.phone })
   } catch (err: unknown) {
     console.error('[API]', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

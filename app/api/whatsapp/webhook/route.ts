@@ -102,7 +102,10 @@ export async function POST(request: NextRequest) {
       }
     }
   } catch (err) {
-    console.error('[whatsapp-webhook] status update failed:', err instanceof Error ? err.message : err)
+    // A 5xx makes Meta send the event again later. Safe: every step can run twice — statuses only move
+    // forward, a failed message is refunded once, opt-outs are upserts, the auto-reply is once a day.
+    console.error('[whatsapp-webhook] processing failed, Meta will retry:', err instanceof Error ? err.message : err)
+    return NextResponse.json({ error: 'Temporary failure' }, { status: 500 })
   }
   return NextResponse.json({ ok: true })
 }

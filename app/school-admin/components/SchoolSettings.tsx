@@ -167,7 +167,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
   // ── Staff ──────────────────────────────────────────────────────────────────
   const [staffList, setStaffList]   = useState<StaffAccount[]>([])
   const [staffLoading, setStaffLoading] = useState(false)
-  const [staffForm, setStaffForm]   = useState({ full_name: '', email: '', role: 'principal' })
+  const [staffForm, setStaffForm]   = useState({ full_name: '', email: '', mobile: '', role: 'principal' })
   const [staffSaving, setStaffSaving] = useState(false)
   const [staffError, setStaffError] = useState('')
   const [staffSuccess, setStaffSuccess] = useState('')
@@ -496,8 +496,8 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
     const d = await res.json()
     if (!res.ok) { setStaffError(d.error || 'Failed'); setStaffSaving(false); return }
     setStaffList(prev => [...prev, d])
-    setStaffForm({ full_name: '', email: '', role: 'principal' })
-    setStaffSuccess(`✓ Invite sent to ${d.email} — they set their own password from the email link`)
+    setStaffForm({ full_name: '', email: '', mobile: '', role: 'principal' })
+    setStaffSuccess(`✓ Invite sent to ${d.email}${staffForm.mobile.trim() ? ' and on WhatsApp' : ''} — they set their own password from the link`)
     setStaffSaving(false)
   }
 
@@ -1342,6 +1342,9 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                         onChange={e => setStaffForm(f => ({ ...f, email: e.target.value }))}
                         className="border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
                     </div>
+                    <input type="tel" inputMode="numeric" placeholder="WhatsApp mobile (optional) — invite + password reset by code" value={staffForm.mobile}
+                      data-testid="staff-add-mobile" onChange={e => setStaffForm(f => ({ ...f, mobile: e.target.value.replace(/[^\d+\s-]/g, '') }))}
+                      className="w-full border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
                     <div className="flex gap-3">
                       <select value={staffForm.role} onChange={e => setStaffForm(f => ({ ...f, role: e.target.value }))}
                         className="flex-1 border border-gray-200 rounded-md px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300">
@@ -1351,7 +1354,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                       </select>
                       <button type="submit" disabled={staffSaving}
                         className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold px-6 py-2.5 rounded-md text-sm transition-colors whitespace-nowrap">
-                        {staffSaving ? 'Sending…' : '+ Add & Send Email'}
+                        {staffSaving ? 'Sending…' : '+ Add & Send Invite'}
                       </button>
                     </div>
                   </form>

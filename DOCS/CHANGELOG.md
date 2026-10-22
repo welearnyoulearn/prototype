@@ -20,6 +20,9 @@ All notable changes to the WLYL School prototype are documented here.
   - **Platform Admin → Billing:** alerts for schools locked until paid, renewals waiting and refunds needing a person. Each bill shows its pay link (copy), online attempts, and Cancel (unpaid bills only; a cancelled renewal stops automatic renewal).
   - **School Settings → Bills:** a "Pay now" button on each unpaid bill.
   - **Terms and Refund Policy:** updated for auto-renewal, pay-first, the 7-day pause and duplicate payments.
+- **Staff invites on WhatsApp:** "Add staff account" has an optional WhatsApp mobile. The invite (and any resend) also goes there, and the number is used for the WhatsApp code reset.
+- **Replies from school staff go to the WLYL team:** when a school's admin, principal, accountant or correspondent writes to our WhatsApp number, the message is emailed to the WLYL team and they are told it was received. Parents keep the usual reply.
+- **Meta webhook retries:** a failure answers 500, so Meta resends the event.
 - **WhatsApp code password reset for students, teachers and school staff.** The forgot-password pages offer **Email link** or **WhatsApp code**; a student without a number gets the code on a parent's number. Same limits and privacy as the parent flow.
 - **Audit of every WhatsApp and Cashfree integration** (DOCS/WHATSAPP-CASHFREE-AUDIT.md). Fixed:
   - **Credential resets:** when the school resets a student's or teacher's login, it now also goes on WhatsApp.

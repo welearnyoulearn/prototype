@@ -2,7 +2,7 @@
 
 > Generated from `lib/whatsappTemplateCatalog.ts` by `npx tsx scripts/whatsapp-templates-doc.ts`. Do not edit by hand — change the template in the code and run the script again.
 
-All 21 templates WLYL sends, from one WhatsApp Business number. For each, create it in **WhatsApp Manager → Message templates** exactly as below:
+All 22 templates WLYL sends, from one WhatsApp Business number. For each, create it in **WhatsApp Manager → Message templates** exactly as below:
 - the **name** and **category** given;
 - the **language** given;
 - **variables** as numbers (`{{1}}`, `{{2}}`…), in this order;
@@ -14,7 +14,7 @@ A template is not sent until Meta approves it. WLYL’s own messages also go by 
 | Group | Templates |
 |---|---|
 | WLYL ↔ school (onboarding, payment, invoice) | `plan_payment_link`, `plan_payment_received`, `school_welcome` |
-| Accounts and passwords (system) | `student_credentials`, `parent_credentials`, `staff_credentials`, `staff_reactivated`, `student_removed`, `staff_removed`, `contact_info_changed`, `password_reset` |
+| Accounts and passwords (system) | `student_credentials`, `parent_credentials`, `staff_credentials`, `staff_reactivated`, `student_removed`, `staff_removed`, `contact_info_changed`, `staff_invite`, `password_reset` |
 | One-time codes (authentication) | `wlyl_parent_otp` |
 | Notices schools send (composer) | `wlyl_general_notice`, `wlyl_notice_image`, `wlyl_circular_document`, `wlyl_holiday`, `wlyl_exam_schedule`, `wlyl_ptm`, `wlyl_fee_reminder`, `wlyl_timing_change`, `wlyl_event` |
 
@@ -258,6 +258,29 @@ Hi {{1}}, your login {{3}} at {{2}} was changed to {{4}} by your school. Your pa
 - `{{2}}` = Sri Vidya High School
 - `{{3}}` = mobile number
 - `{{4}}` = 98765 43210
+
+### `staff_invite`
+
+- **Used for:** A new school staff account (principal, vice principal, admin): set-password link
+- **Category:** Utility
+- **Language:** `en`
+- **Header:** None
+- **Paid by:** the school (its WhatsApp credit)
+
+**Body**
+
+```
+Hi {{1}}, you have been added as {{2}} at {{3}} on WeLearnYouLearn. Set your password here: {{4}}
+This link works for {{5}} hours. Your login is your email address.
+```
+
+**Samples:**
+
+- `{{1}}` = Priya
+- `{{2}}` = Principal
+- `{{3}}` = Sri Vidya High School
+- `{{4}}` = https://welearnyoulearn.com/reset-password?token=abc123
+- `{{5}}` = 72
 
 ### `password_reset`
 

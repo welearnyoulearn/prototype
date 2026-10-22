@@ -22,6 +22,7 @@ const TEMPLATE_CATEGORY: Record<WhatsappTemplateName, WhatsappCategory> = {
   staff_removed: 'utility',
   contact_info_changed: 'utility',
   password_reset: 'utility',
+  staff_invite: 'utility',
 }
 export function categoryForTemplate(name: WhatsappTemplateName): WhatsappCategory {
   return TEMPLATE_CATEGORY[name] ?? 'utility'

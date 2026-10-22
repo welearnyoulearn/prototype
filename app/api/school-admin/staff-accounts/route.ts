@@ -3,6 +3,8 @@ import type { PoolClient } from 'pg'
 import pool, { ensureDB } from '@/lib/db'
 import { getSession, hashPassword, generateTempPassword, generateResetToken, hashResetToken } from '@/lib/auth'
 import { sendStaffInviteEmail } from '@/lib/email'
+import { sendWhatsappMessage } from '@/lib/whatsapp'
+import { INDIAN_MOBILE_ERROR, normalizeIndianMobile } from '@/lib/phone'
 import { INVITE_LINK_HOURS } from '@/lib/staffInvite'
 import { STAFF_ROLES, lockStaffSeats, getStaffLimit, countActiveStaff, logStaffEvent } from '@/lib/staffAccounts'
 
@@ -66,7 +68,13 @@ export async function POST(req: NextRequest) {
     const session = auth.session
     const schoolId = Number(session.schoolId)
 
-    const { full_name, email, role, school_id } = await req.json()
+    const { full_name, email, role, school_id, mobile } = await req.json()
+    // Optional WhatsApp mobile: the invite also goes there, and it is the number for a WhatsApp code
+    // password reset later (lib/accountOtp.ts reads it from the profile).
+    const mobileNorm = typeof mobile === 'string' && mobile.trim() ? normalizeIndianMobile(mobile) : null
+    if (typeof mobile === 'string' && mobile.trim() && !mobileNorm) {
+      return NextResponse.json({ error: INDIAN_MOBILE_ERROR }, { status: 400 })
+    }
 
     if (!full_name?.trim() || !email?.trim() || !role) {
       return NextResponse.json({ error: 'Name, email and role are required' }, { status: 400 })
@@ -147,6 +155,12 @@ export async function POST(req: NextRequest) {
          VALUES ($1, $2, NOW() + make_interval(hours => $3))`,
         [user.id, hashResetToken(token), INVITE_LINK_HOURS]
       )
+      if (mobileNorm) {
+        await client.query(
+          `INSERT INTO user_profiles (user_id, full_name, phone, updated_at) VALUES ($1, $2, $3, NOW())
+           ON CONFLICT (user_id) DO UPDATE SET phone = $3, updated_at = NOW()`,
+          [user.id, full_name.trim(), mobileNorm])
+      }
       await logStaffEvent(client, {
         schoolId, userId: user.id, action: 'created', actorUserId: session.userId,
         detail: { role, email: emailNorm },
@@ -174,6 +188,12 @@ export async function POST(req: NextRequest) {
       inviteUrl: `${appUrl}/reset-password?token=${token}`,
       hours: INVITE_LINK_HOURS,
     }).catch(console.error)
+    if (mobileNorm) {
+      sendWhatsappMessage({
+        schoolId, to: mobileNorm, templateName: 'staff_invite', recipientName: full_name.trim(),
+        templateParams: { staff_name: full_name.trim(), role: ROLE_LABELS[role] || role, school_name: schoolName, invite_url: `${appUrl}/reset-password?token=${token}`, hours: String(INVITE_LINK_HOURS) },
+      }).catch(console.error)
+    }
 
     return NextResponse.json(created, { status: 201 })
   } catch (error) {

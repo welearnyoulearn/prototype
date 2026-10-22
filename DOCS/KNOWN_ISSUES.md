@@ -5,11 +5,9 @@ Current bugs and workarounds for the WLYL School prototype.
 ### WhatsApp — gaps found in the 2026-10-22 audit (DOCS/WHATSAPP-CASHFREE-AUDIT.md §4)
 - **Severity:** Low–Medium
 - **Gaps:**
-  - **Staff invites are email only.** School staff invites (principal, vice principal, extra admins) go by email only, and "Add staff account" asks for no mobile. So staff can only use the WhatsApp code reset after adding a mobile to their profile.
-  - **Wrong auto-reply for our customers.** When a school admin replies to WLYL's pay-link message, they get the parents' auto-reply ("contact your school").
-  - **Lost status updates aren't retried.** A Meta status webhook that fails to process is logged but not retried.
-  - **Classes 11–12 can't be chosen.** "Classes run" goes only up to class 10, which is the app-wide grade list.
-- **Status:** Recommended next steps are in the audit doc.
+  - **Classes 11–12 can't be chosen.** "Classes run" goes only up to class 10, which is the app-wide grade list (it drives promotion and graduation; a separate decision).
+  - **Replies need a support inbox.** Replies from school staff are emailed to the WLYL team only when `LEGAL_CONTACT_EMAIL` is set.
+- **Status:** The other gaps (staff invites, the auto-reply for school staff, webhook retries) were fixed on 2026-10-22.
 
 ### Plan bills online — before go-live
 - **Severity:** Medium before launch

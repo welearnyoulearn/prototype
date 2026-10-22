@@ -36,11 +36,13 @@ const SYSTEM_SAMPLES: Record<string, string> = {
   student_name: 'Asha', parent_name: 'Ramesh', staff_name: 'Priya', name: 'Asha', school_name: 'Sri Vidya High School',
   login: 'asha.r@srividya', temp_password: 'Xy7#kP2q', login_url: `${SITE}/student/login`, reset_url: `${SITE}/reset-password?token=abc123`,
   field: 'mobile number', new_value: '98765 43210',
+  role: 'Principal', invite_url: `${SITE}/reset-password?token=abc123`, hours: '72',
 }
 const SYSTEM_PURPOSE: Record<WhatsappTemplateName, string> = {
   student_credentials: 'A student’s login details', parent_credentials: 'A parent’s login details for their child', staff_credentials: 'A staff member’s login details',
   staff_reactivated: 'A staff account reactivated with a new password', student_removed: 'A student account deactivated', staff_removed: 'A staff account deactivated',
   contact_info_changed: 'Login email / mobile changed by the school', password_reset: 'Password reset link',
+  staff_invite: 'A new school staff account (principal, vice principal, admin): set-password link',
 }
 const WLYL_SAMPLES: Record<string, string> = {
   school_name: 'Sri Vidya High School', plan: 'Plan · Standard 2026–27', amount: '₹11,800.00', due: 'to activate your account',

@@ -18,6 +18,7 @@ import { computeRecipients } from './announcementAudience'
 import { normaliseAudience, normaliseClasses, type TargetClass } from './announcements'
 import { getRates, isWhatsappInPlan, ensureMonthlyGrant } from './whatsappWallet'
 import { normalisePhone, sendTemplateMessage, sendWhatsappText } from './whatsapp'
+import { escapeHtml, sendMail } from './email'
 import {
   TEMPLATE_LIBRARY, TEMPLATE_BY_KEY, fillTemplate, missingInputs,
   type TemplateCategory, type TemplateDef, type TemplateHeader, type TemplateStatus,
@@ -427,11 +428,41 @@ export const REPLY_TEXT = {
   stop: 'You will no longer receive school notices from WLYL on WhatsApp. Login and password messages may still be sent. Reply START to receive notices again.',
   start: 'You will receive school notices from WLYL on WhatsApp again. Reply STOP to stop them.',
   other: 'This WhatsApp number only sends messages from your school and cannot read replies. Please contact your school directly. Reply STOP to stop school notices.',
+  // A school's own admin / principal / accountant / correspondent writing to us (e.g. replying to WLYL's pay
+  // link or invoice): they are our customer, so the message is passed to the WLYL team.
+  customer: 'Thank you — the WeLearnYouLearn team has received your message and will get back to you soon.',
+}
+
+// Is this number one of our customers — a school's admin, principal, vice principal (their profile mobile),
+// the school's office number, or an accountant / correspondent / principal from onboarding?
+async function customerContact(phone: string): Promise<{ schoolId: number; schoolName: string; name: string | null } | null> {
+  const last10 = phone.slice(-10)
+  const { rows: [c] } = await pool.query<{ school_id: number; school_name: string; name: string | null }>(
+    `SELECT x.school_id, s.name AS school_name, x.name FROM (
+       SELECT u.school_id, COALESCE(p.full_name, u.full_name) AS name, p.phone FROM users u JOIN user_profiles p ON p.user_id = u.id
+        WHERE u.role IN ('school_admin', 'principal', 'vice_principal') AND u.school_id IS NOT NULL AND COALESCE(u.status, 'active') = 'active'
+       UNION ALL
+       SELECT school_id, name, mobile FROM school_contacts
+       UNION ALL
+       SELECT id, NULL, phone FROM schools WHERE deleted_at IS NULL
+     ) x JOIN schools s ON s.id = x.school_id
+     WHERE x.phone IS NOT NULL AND right(regexp_replace(x.phone, '\\D', '', 'g'), 10) = $1
+     LIMIT 1`, [last10])
+  return c ? { schoolId: c.school_id, schoolName: c.school_name, name: c.name } : null
+}
+
+async function forwardToSupport(phone: string, text: string, who: { schoolId: number; schoolName: string; name: string | null }): Promise<void> {
+  const to = process.env.LEGAL_CONTACT_EMAIL?.trim()
+  if (!to) { console.warn('[whatsapp] customer reply not forwarded: LEGAL_CONTACT_EMAIL is not set', who.schoolId); return }
+  const html = `<p><strong>${escapeHtml(who.name ?? 'Someone')}</strong> from <strong>${escapeHtml(who.schoolName)}</strong> (+${escapeHtml(phone)}) wrote on WhatsApp:</p>
+<blockquote style="border-left:3px solid #ccc;margin:0;padding:4px 12px">${escapeHtml(text.slice(0, 2000))}</blockquote>
+<p>Reply to them on WhatsApp within 24 hours, or call them.</p>`
+  await sendMail(to, `WhatsApp from ${who.schoolName}`, html, { schoolId: who.schoolId, source: 'whatsapp.customer_reply' })
 }
 
 // Someone wrote to our number. STOP / START change their opt-out and get a confirmation; anything else gets
 // a short "we can't read replies, contact your school" note — at most once per number per 24 hours.
-export async function handleIncomingText(fromRaw: string, text: string): Promise<'opted_out' | 'opted_in' | 'auto_replied' | null> {
+export async function handleIncomingText(fromRaw: string, text: string): Promise<'opted_out' | 'opted_in' | 'auto_replied' | 'forwarded' | null> {
   const phone = normalisePhone(fromRaw)
   if (!phone) return null
   const word = text.trim().toUpperCase().replace(/[.!]+$/, '')
@@ -445,10 +476,14 @@ export async function handleIncomingText(fromRaw: string, text: string): Promise
     await sendWhatsappText(phone, REPLY_TEXT.start)
     return 'opted_in'
   }
+  // A school's own staff: every message goes to the WLYL team; they get our reply once a day.
+  // A failed lookup must never stop the normal reply: treat the sender as a parent.
+  const customer = await customerContact(phone).catch(err => { console.error('[whatsapp] customer lookup failed', err); return null })
+  if (customer) await forwardToSupport(phone, text, customer).catch(err => console.error('[whatsapp] forward failed', err))
   const { rowCount } = await pool.query(
     `INSERT INTO whatsapp_autoreplies (phone, last_at) VALUES ($1, NOW())
      ON CONFLICT (phone) DO UPDATE SET last_at = NOW() WHERE whatsapp_autoreplies.last_at < NOW() - INTERVAL '24 hours'`, [phone])
-  if (!rowCount) return null
-  await sendWhatsappText(phone, REPLY_TEXT.other)
-  return 'auto_replied'
+  if (!rowCount) return customer ? 'forwarded' : null
+  await sendWhatsappText(phone, customer ? REPLY_TEXT.customer : REPLY_TEXT.other)
+  return customer ? 'forwarded' : 'auto_replied'
 }
