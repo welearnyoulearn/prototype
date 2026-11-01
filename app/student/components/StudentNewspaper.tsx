@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { Check, ExternalLink } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { NewspaperView } from '@/lib/newspaper/service'
-import { StudentAlert, StudentEmptyState, StudentPageIntro, studentReveal } from './StudentExperience'
+import { StudentAlert, StudentEmptyState, StudentPageIntro, StudentProgressTrack, studentReveal } from './StudentExperience'
 import { Sticker, type Tone } from './stickers'
 import { celebrate } from './celebrate'
 import Infi from './Infi'
@@ -137,6 +137,12 @@ export default function StudentNewspaper() {
       <InfiSays mood={done ? 'happy' : v.state === 'question' ? 'think' : 'wave'}>
         {done ? 'All read. See you tomorrow morning!' : v.state === 'question' ? 'One question left. The answer is in the stories!' : 'Fresh stories! Let’s read them together.'}
       </InfiSays>
+      {v.goal && (
+        <div className="sb-card p-4" data-tone="paper" data-testid="newspaper-goal">
+          <p className="mb-2 text-sm font-semibold">{v.goal.remaining} points to a {v.goal.emoji} {v.goal.name}</p>
+          <StudentProgressTrack value={Math.round((v.balance / v.goal.pointsCost) * 100)} label={`${v.balance} of ${v.goal.pointsCost} points`} tone="yellow" />
+        </div>
+      )}
 
       <div className="space-y-6">
         {v.items.map((item, index) => (

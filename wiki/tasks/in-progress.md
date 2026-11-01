@@ -4,6 +4,17 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Rewards Marketplace (pilot) (#486)
+**Type:** Feature
+**Portals:** Student, Parent, School Admin, Platform Admin
+**Branch:** `feature/486-school-store` (the November branch moved onto dev)
+**Summary:** Students and parents spend points (one balance with the quiz and newspaper) on cheap stationery; WLYL ships one parcel per school per month; the school admin hands items out. OFF at every tier.
+**Progress:**
+- [x] Catalog, ordering, monthly run, Sent, Parcel arrived, Collected, Can't deliver, order alert email, four screens
+- [x] Tests: service, ledger and end to end (`e2e/newspaper-rewards.spec.ts`)
+- [ ] Review and merge
+- [ ] Real supplier prices; `REWARDS_ALERT_EMAIL` in production
+
 ### Student portal: Infi and celebrations (#642)
 **Type:** Feature
 **Portals:** Student (website)

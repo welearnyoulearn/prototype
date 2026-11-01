@@ -32,6 +32,7 @@ const QUESTS: Quest[] = [
   { key: 'weekly-test', label: 'Weekly test', description: '30 questions, Sunday to Tuesday. Class ranks on Thursday.', sticker: 'trophy', tone: 'yellow', tilt: -8 },
   { key: 'newspaper', label: 'Today’s newspaper', description: 'Short new reads, one question, real points.', sticker: 'scroll', tone: 'yellow', tilt: -4 },
   { key: 'games', label: 'Games', description: 'Quick memory games and a new daily puzzle.', sticker: 'soccer-ball', tone: 'pink', tilt: 8 },
+  { key: 'rewards', label: 'Rewards shop', description: 'Turn your points into pencils, pens and more.', sticker: 'wrapped-gift', tone: 'pink', tilt: 6 },
   { key: 'syllabus', label: 'Syllabus', description: 'See what you’re learning in each subject.', sticker: 'graduation-cap', tone: 'blue', tilt: -10 },
   { key: 'my-marks', label: 'My marks', description: 'Check your released results.', sticker: 'trophy', tone: 'yellow', tilt: 8 },
   { key: 'library', label: 'Digital library', description: 'Open your textbooks and handbooks.', sticker: 'books', tone: 'violet', tilt: -6 },

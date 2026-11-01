@@ -42,6 +42,8 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   { key: 'teacher-chat',        label: 'Teacher Chat',                    category: 'Learning', portals: ['school-admin', 'teacher', 'student', 'parent'] },
   // Daily Newspaper. Seeded OFF at every tier in lib/newspaperSchema.ts until the pilot.
   { key: 'daily-newspaper',     label: 'Daily Newspaper',                 category: 'Learning', portals: ['student'] },
+  // Rewards Marketplace (#486): spend points on stationery. Seeded OFF at every tier in lib/marketplace/schema.ts.
+  { key: 'rewards-marketplace', label: 'Rewards Marketplace',             category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
   // Student Search (#538). Seeded OFF at every tier; a student also needs a parent's consent.
   { key: 'student-search',      label: 'Student Search',                  category: 'Learning', portals: ['student', 'parent'] },
   // The "See Google AI answer" button inside Student Search. Seeded OFF; also needs a separate parent consent.
@@ -94,4 +96,5 @@ export const PORTAL_NAV_KEY_ALIASES: Record<string, string> = {
   'newspaper': 'daily-newspaper',     // student portal's Daily Newspaper nav key
   'search': 'student-search',         // student and parent portals' Search nav key
   'games': 'student-games',            // student portal's Games nav key
+  'rewards': 'rewards-marketplace',   // student/parent portals' and school admin's Rewards nav key
 }

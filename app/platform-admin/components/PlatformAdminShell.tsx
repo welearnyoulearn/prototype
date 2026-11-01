@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users, House, FlaskConical, BadgeIndianRupee, FolderOpen, SlidersHorizontal, ShieldCheck } from 'lucide-react'
+import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users, House, FlaskConical, BadgeIndianRupee, FolderOpen, SlidersHorizontal, ShieldCheck, Gift } from 'lucide-react'
 import { LoopLoader, WlylTile } from '@/components/brand/WlylMark'
 import PortalSidebar from '@/components/portal/PortalSidebar'
 import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
@@ -17,6 +17,7 @@ const NAV_SECTIONS = [
     { key: 'schools', label: 'Schools', href: '/platform-admin', icon: School },
     { key: 'renewals', label: 'Renewals', href: '/platform-admin/renewals', icon: RefreshCw },
     { key: 'billing', label: 'Billing', href: '/platform-admin/billing', icon: Receipt },
+    { key: 'rewards', label: 'Rewards', href: '/platform-admin/rewards', icon: Gift },
     { key: 'support', label: 'Support Tickets', href: '/platform-admin/support', icon: Ticket },
     { key: 'demo', label: 'Demo School', href: '/platform-admin/demo', icon: FlaskConical },
   ] },

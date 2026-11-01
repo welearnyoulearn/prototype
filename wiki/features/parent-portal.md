@@ -49,6 +49,8 @@ API routes these screens call (all exist):
 - `GET` /api/parent/child-summary
 - `GET` /api/parent/daily-report
 - `GET/POST` /api/parent/fees
+- `GET/POST` /api/parent/rewards
+- `POST` /api/parent/rewards/orders/{}/cancel
 - `DELETE/GET/POST` /api/parent/search
 - `GET` /api/parent/subjects
 - `GET` /api/parent/weekly-test
