@@ -52,10 +52,10 @@ A student asks a teacher any doubt in a chat. Their parents can read every messa
 | Item | Issue |
 |---|---|
 | Load test on staging with the transaction pooler; keeping chat refreshes out of per-request usage logging (that count feeds billing, so it needs a decision) | #559 |
-| Opening the right screen from a mobile app push | #560 |
+| Opening the right screen from a parent or teacher app push (the student app opens the chat on a reply since #560's first part) | #560 |
 | A named safeguarding teacher as reviewer (only school admin and principal today) | #556 |
 | Retention clean-up (agreed: current plus one academic year) | #556 |
-| Class FAQ, photos, Telugu and Hindi screen text, mobile apps | #560 |
+| Class FAQ, photos, Telugu and Hindi screen text, parent and teacher mobile apps (the student app has Teacher Chat) | #560 |
 
 A message still waiting to be sent is lost if the page is closed; an unfinished draft is kept for the browser tab.
 

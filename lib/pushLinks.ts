@@ -80,5 +80,10 @@ export function studentAppLink(type: string, data: unknown): string {
   if (type.startsWith('daily_quiz')) return '/quiz'
   if (type === 'daily_newspaper') return '/newspaper'
   if (type === 'birthday') return '/class-circle'
+  // Teacher Chat (#558): a teacher's reply opens that chat; anything else about chat opens the teacher list.
+  if (type.startsWith('chat_')) {
+    const threadId = positiveId(data, 'thread_id')
+    return type === 'chat_reply' && threadId ? `/chat/${threadId}` : '/chat'
+  }
   return '/notifications'
 }
