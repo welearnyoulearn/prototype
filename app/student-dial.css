@@ -24,9 +24,6 @@
 .sd-fab:hover { transform: translateY(-2px) scale(1.04); }
 .sd-fab:active { transform: scale(.97); }
 .sd-fab:focus-visible { outline: 3px solid #e4572e; outline-offset: 3px; border-radius: 16px; }
-.sd-tile-face { position: absolute; inset: 0; pointer-events: none; }
-.sd-tile-day { position: absolute; top: 9px; left: 0; right: 0; text-align: center; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .08em; line-height: 1; }
-.sd-tile-date { position: absolute; top: 22px; left: 0; right: 0; text-align: center; color: #1f2937; font-size: 26px; font-weight: 700; line-height: 1; }
 .sd-fab svg { display: block; }
 .sd-badge {
   position: absolute; right: -2px; top: -2px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
