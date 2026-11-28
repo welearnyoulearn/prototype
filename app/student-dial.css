@@ -16,18 +16,17 @@
   position: fixed; z-index: 40; width: 68px; height: 68px; padding: 0; border: 0; background: none; cursor: pointer;
   right: calc(16px + env(safe-area-inset-right, 0px));
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  filter: drop-shadow(0 10px 14px rgb(124 58 237 / .45));
+  filter: drop-shadow(0 6px 8px rgb(31 41 55 / .35));
   transition: transform .15s;
 }
 /* Phones: sit above the bottom tab bar. */
 @media (max-width: 1023px) { .sd-fab { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); } }
 .sd-fab:hover { transform: translateY(-2px) scale(1.04); }
 .sd-fab:active { transform: scale(.97); }
-.sd-fab:focus-visible { outline: 3px solid #7c3aed; outline-offset: 3px; border-radius: 22px; }
-.sd-tile-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #fff; pointer-events: none; }
-.sd-tile-count { font-size: 12px; font-weight: 700; line-height: 1; }
-.sd-tile-spark { animation: sd-twinkle 3.2s ease-in-out infinite; }
-@keyframes sd-twinkle { 0%, 70%, 100% { transform: scale(1) rotate(0deg); } 80% { transform: scale(1.18) rotate(14deg); } 90% { transform: scale(.94) rotate(-8deg); } }
+.sd-fab:focus-visible { outline: 3px solid #e4572e; outline-offset: 3px; border-radius: 16px; }
+.sd-tile-face { position: absolute; inset: 0; pointer-events: none; }
+.sd-tile-day { position: absolute; top: 9px; left: 0; right: 0; text-align: center; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .08em; line-height: 1; }
+.sd-tile-date { position: absolute; top: 22px; left: 0; right: 0; text-align: center; color: #1f2937; font-size: 26px; font-weight: 700; line-height: 1; }
 .sd-fab svg { display: block; }
 .sd-badge {
   position: absolute; right: -2px; top: -2px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
@@ -119,5 +118,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sd-fab, .sd-overlay, .sd-panel, .sd-task { transition: none; }
-  .sd-tile-spark { animation: none; }
 }
