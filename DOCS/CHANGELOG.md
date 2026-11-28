@@ -2,6 +2,14 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Student app: a Teacher Chat reply push opens the chat (#560)
+
+### Changed
+- `studentAppLink`: `chat_reply` opens `/chat/<thread_id>` in the WLYL Student app; other chat notifications open `/chat` (the teacher list) instead of Notifications.
+
+### Tests
+- `lib/pushLinks.test.ts`: chat reply links, with and without a thread id.
+
 ## [Unreleased] - Student app privacy and account deletion pages (#569)
 
 ### Added
