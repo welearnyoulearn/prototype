@@ -77,7 +77,7 @@ test('the feature is seeded off for every plan', opts, async () => {
 test('a doubt goes to the subject teacher, else the class teacher', opts, async () => {
   const s = await school()
   const setup = await studentSetup(pool, s.student.studentId, s.schoolId)
-  assert.deepEqual(setup.subjects, [{ name: 'Maths', teacher: 'Maths Teacher' }, { name: 'Science', teacher: 'Class Teacher' }])
+  assert.deepEqual(setup.subjects, [{ name: 'Maths', teacher: 'Maths Teacher' }, { name: 'Science', teacher: 'Class Teacher' }, { name: 'Class teacher', teacher: 'Class Teacher' }])
   const maths = await ask(s)
   const science = await ask(s, 'Why is the sky blue?', 'science')
   assert.deepEqual((await listThreads(pool, s.maths)).map(t => t.id), [maths.threadId])

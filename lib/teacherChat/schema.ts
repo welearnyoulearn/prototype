@@ -127,6 +127,15 @@ export async function ensureTeacherChatSchema(db: Db): Promise<void> {
       PRIMARY KEY (class_id, subject_name, week_start)
     );
 
+    -- Rows whose phone alerts a student or teacher switched off (#575). subject is lower case.
+    CREATE TABLE IF NOT EXISTS chat_mutes (
+      actor_type VARCHAR(10) NOT NULL CHECK (actor_type IN ('student', 'teacher')),
+      actor_id INTEGER NOT NULL,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      subject VARCHAR(100) NOT NULL,
+      PRIMARY KEY (actor_type, actor_id, student_id, subject)
+    );
+
     -- OFF at every tier until a platform admin switches it on.
     INSERT INTO plan_features (feature_key, tier, enabled)
     VALUES ('teacher-chat', 'basic', false), ('teacher-chat', 'standard', false), ('teacher-chat', 'premium', false)

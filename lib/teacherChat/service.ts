@@ -19,6 +19,8 @@ import {
 } from './rules'
 
 export { ChatError }
+/** General doubts for the class teacher; routed to them because no subject has this name. */
+export const CLASS_TEACHER_SUBJECT = 'Class teacher'
 /** Different students asking about one subject in a week before the teacher is told. */
 export const REPEAT_ALERT_STUDENTS = 3
 
@@ -26,7 +28,8 @@ type Queryable = Pick<Pool, 'query'>
 export type ChatDb = Pick<Pool, 'query' | 'connect'>
 
 export type ThreadSummary = {
-  id: number; subject: string; title: string; status: ChatStatus; student: string; className: string
+  id: number; subject: string; title: string; status: ChatStatus; student: string; studentId: number; className: string
+  waitingSince: string | null
   teacher: string | null; lastMessageAt: string; unread: number; needsReview: boolean
 }
 export type ChatMessage = {
@@ -108,6 +111,9 @@ export async function studentSetup(db: Queryable, studentId: number, schoolId: n
     JOIN teachers t ON t.id = ${ROUTED_TEACHER('$1', 'q.name')}
     ORDER BY q.name
   `, [me.class_id])
+  const { rows: [form] } = await db.query<{ teacher: string }>(
+    `SELECT t.name AS teacher FROM classes c JOIN teachers t ON t.id = c.class_teacher_id AND t.status = 'active' AND t.removed_at IS NULL WHERE c.id = $1`, [me.class_id])
+  if (form && !rows.some(r => r.name.toLowerCase() === CLASS_TEACHER_SUBJECT.toLowerCase())) rows.push({ name: CLASS_TEACHER_SUBJECT, teacher: form.teacher })
   if (!rows.length) return off('No teachers are set up for your class yet.', me.class_id)
   return { available: true, reason: null, subjects: rows, classId: me.class_id }
 }
@@ -127,6 +133,7 @@ function scope(viewer: Viewer): { where: string; args: number[] } {
 type ThreadRow = {
   id: number; subject_name: string; title: string; status: ChatStatus; needs_review: boolean; last_message_at: Date
   student: string; grade: string; section: string; teacher: string | null; unread: number; in_class: boolean
+  student_id: number; waiting_since: Date | null
 }
 
 async function threadRows(db: Queryable, viewer: Viewer, threadId: number | null): Promise<ThreadRow[]> {
@@ -140,7 +147,7 @@ async function threadRows(db: Queryable, viewer: Viewer, threadId: number | null
   let filter = ''
   if (threadId !== null) { extra.push(threadId); filter = `AND t.id = $${args.length + 1}` }
   const { rows } = await db.query<ThreadRow>(`
-    SELECT t.id, t.subject_name, t.title, t.status, t.needs_review, t.last_message_at, s.name AS student, c.grade, c.section,
+    SELECT t.id, t.student_id, t.waiting_since, t.subject_name, t.title, t.status, t.needs_review, t.last_message_at, s.name AS student, c.grade, c.section,
            tr.name AS teacher, ${unread} AS unread, (t.class_id = ${CURRENT_CLASS('t.student_id')}) AS in_class
     FROM chat_threads t
     JOIN students s ON s.id = t.student_id
@@ -154,7 +161,7 @@ async function threadRows(db: Queryable, viewer: Viewer, threadId: number | null
 }
 
 const summary = (r: ThreadRow, viewer: Viewer): ThreadSummary => ({
-  id: r.id, subject: r.subject_name, title: r.title, status: r.status, student: r.student, className: `${r.grade}-${r.section}`,
+  id: r.id, subject: r.subject_name, title: r.title, status: r.status, student: r.student, studentId: r.student_id, waitingSince: r.waiting_since?.toISOString() ?? null, className: `${r.grade}-${r.section}`,
   teacher: r.teacher, lastMessageAt: r.last_message_at.toISOString(), unread: r.unread,
   // Only the school sees which chats are marked for review.
   needsReview: viewer.role === 'school' && r.needs_review,
@@ -280,16 +287,24 @@ async function notifyOnce(db: Queryable, column: 'recipient_student_id' | 'recip
   `, [schoolId, recipientId, type, title, message, threadId, quiet])
 }
 
+async function isMuted(db: Queryable, role: ChatSender, actorId: number, threadId: number) {
+  const { rows } = await db.query(`
+    SELECT 1 FROM chat_mutes m JOIN chat_threads t ON t.id = $3 AND m.student_id = t.student_id AND m.subject = LOWER(t.subject_name)
+    WHERE m.actor_type = $1 AND m.actor_id = $2
+  `, [role, actorId, threadId])
+  return rows.length > 0
+}
+
 async function afterMessage(db: Queryable, viewer: ChatParticipant, threadId: number, flag: ChatFlag | null, now: Date) {
   const { rows: [t] } = await db.query<{ student_id: number; teacher_id: number | null }>(
     `SELECT student_id, ${ROUTED_TEACHER('t.class_id', 't.subject_name')} AS teacher_id FROM chat_threads t WHERE id = $1`, [threadId])
   if (viewer.role === 'student' && t.teacher_id) {
     await notifyOnce(db, 'recipient_teacher_id', t.teacher_id, viewer.schoolId, 'chat_new_message', '💬 A student sent you a message', 'Open Teacher Chat to read it.', threadId,
       // Teachers' phones stay quiet outside chat hours.
-      !withinHours(await chatHours(db, viewer.schoolId), now))
+      !withinHours(await chatHours(db, viewer.schoolId), now) || await isMuted(db, 'teacher', t.teacher_id, threadId))
   }
   if (viewer.role === 'teacher') {
-    await notifyOnce(db, 'recipient_student_id', t.student_id, viewer.schoolId, 'chat_reply', '💬 Your teacher replied', 'Open Teacher Chat to read it.', threadId)
+    await notifyOnce(db, 'recipient_student_id', t.student_id, viewer.schoolId, 'chat_reply', '💬 Your teacher replied', 'Open Teacher Chat to read it.', threadId, await isMuted(db, 'student', t.student_id, threadId))
     const { rows: parents } = await db.query<{ parent_id: number }>(`
       SELECT sp.parent_id FROM student_parents sp
       JOIN parents p ON p.id = sp.parent_id AND p.school_id = $2

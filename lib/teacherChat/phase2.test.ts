@@ -9,6 +9,9 @@ import { ChatError, markRead, schoolOverview, sendMessage, setClassEnabled, setS
 import { addSavedReply, chatHours, deleteSavedReply, setChatHours, setHideOnline, setParentAlerts, teacherSettings, MAX_SAVED_REPLIES } from './extras'
 import { escalateOverdue, parentDailySummary, type DailyDeps } from './daily'
 import { DEFAULT_HOURS, clock, withinHours } from './hours'
+import { chatList, setMuted } from './contacts'
+import { quizChatMessage, saveChatHandoff, takeChatHandoff } from './handoff'
+import { checkMessage, MAX_STUDENT_MESSAGE } from './rules'
 
 const url = process.env.TEST_DATABASE_URL
 if (url && !['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) throw new Error('TEST_DATABASE_URL must be a local database')
@@ -190,4 +193,61 @@ test('saved replies are private, limited and checked', opts, async () => {
   await deleteSavedReply(pool, s.maths.teacherId, reply.id)
   assert.equal((await teacherSettings(pool, s.maths.teacherId, s.schoolId)).savedReplies.length, MAX_SAVED_REPLIES - 1)
   assert.equal((await teacherSettings(pool, other.maths.teacherId, other.schoolId)).savedReplies.length, 0)
+})
+
+test('a quiz question becomes one editable message that fits and passes the safety check', () => {
+  const q = { subject: 'Maths', question: 'What is 12 x 12?', options: ['124', '144', '154', '164'], chosenIndex: 0, correctIndex: 1 }
+  const text = quizChatMessage(q)
+  assert.ok(text.includes('I chose A.') && text.includes('The right answer is B.'))
+  assert.equal(checkMessage(text).ok, true)
+  const long = quizChatMessage({ ...q, question: 'x '.repeat(900) })
+  assert.ok(long.length <= MAX_STUDENT_MESSAGE)
+  assert.ok(long.includes('The right answer is B.'))
+  const store = new Map<string, string>()
+  const storage = { setItem: (k: string, v: string) => void store.set(k, v), getItem: (k: string) => store.get(k) ?? null, removeItem: (k: string) => void store.delete(k) }
+  saveChatHandoff(storage, q)
+  assert.equal(takeChatHandoff(storage)?.subject, 'Maths')
+  assert.equal(takeChatHandoff(storage), null, 'only once')
+  saveChatHandoff(storage, q, new Date(Date.now() - 3600_000))
+  assert.equal(takeChatHandoff(storage), null, 'too old')
+})
+
+test('one row per teacher and subject, holding separate doubts', opts, async () => {
+  const s = await school()
+  const at = ist('10:00')
+  const empty = await chatList(pool, s.student, at)
+  assert.deepEqual(empty.contacts.map(c => [c.subject, c.name, c.sessions, c.canStart]), [['Class teacher', 'Class Teacher', 0, true], ['Maths', 'Maths Teacher', 0, true]])
+  await ask(s, at)
+  await ask(s, ist('10:01'))
+  await startThread(pool, s.student, { subject: 'Class teacher', ...msg('About the trip') }, ist('10:02'))
+  const mine = (await chatList(pool, s.student, ist('10:03'))).contacts
+  assert.deepEqual(mine.map(c => [c.subject, c.sessions]), [['Class teacher', 1], ['Maths', 2]])
+  const teacher = (await chatList(pool, s.maths, ist('10:03'))).contacts
+  assert.deepEqual(teacher.map(c => [c.name, c.subject, c.sessions, c.unread, c.online]), [['Child', 'Maths', 2, 2, true]])
+  assert.equal(teacher[0].waitingSince, ist('10:00').toISOString())
+  assert.equal((await chatList(pool, s.student, ist('10:03'))).contacts.find(c => c.subject === 'Maths')!.online, true)
+  assert.equal((await chatList(pool, s.student, ist('21:00'))).contacts.some(c => c.online), false)
+  const parent = (await chatList(pool, s.parent, at)).contacts
+  assert.equal(parent.length, 2)
+  assert.equal(parent.some(c => c.canStart || c.online), false)
+})
+
+test('muting a row stops phone alerts only, and only for rows you can see', opts, async () => {
+  const s = await school()
+  const other = await school()
+  const { threadId } = await ask(s, ist('10:00'))
+  await rejects(setMuted(pool, other.maths, { studentId: s.student.studentId, subject: 'Maths', muted: true }), 404)
+  await rejects(setMuted(pool, s.student, { studentId: null, subject: 'History', muted: true }), 404)
+  await setMuted(pool, s.maths, { studentId: s.student.studentId, subject: 'Maths', muted: true })
+  await setMuted(pool, s.student, { studentId: other.student.studentId, subject: 'maths', muted: true }) // a student only ever mutes their own
+  await markRead(pool, s.maths, threadId, 2147483647)
+  await sendMessage(pool, s.student, threadId, msg('again'), ist('10:10'))
+  await sendMessage(pool, s.maths, threadId, msg('reply'), ist('10:11'))
+  assert.deepEqual((await notes(s.schoolId, 'chat_new_message')).map(n => n.pushed), [false, true])
+  assert.deepEqual((await notes(s.schoolId, 'chat_reply')).map(n => n.pushed), [true])
+  assert.equal((await chatList(pool, s.maths, ist('10:12'))).contacts[0].muted, true)
+  await setMuted(pool, s.student, { studentId: null, subject: 'Maths', muted: false })
+  await markRead(pool, s.student, threadId, 2147483647)
+  await sendMessage(pool, s.maths, threadId, msg('welcome'), ist('10:14'))
+  assert.deepEqual((await notes(s.schoolId, 'chat_reply')).map(n => n.pushed), [true, false])
 })

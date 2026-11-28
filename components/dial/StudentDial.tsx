@@ -6,7 +6,7 @@
 // already exist; the wording and counts are decided in lib/studentDial.ts.
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { BookOpen, CalendarDays, Check, ChevronRight, CircleHelp, ClipboardCheck, MessageCircle, Newspaper, X, type LucideIcon } from 'lucide-react'
+import { BookOpen, CalendarDays, Check, ChevronRight, CircleHelp, ClipboardCheck, MessageCircle, Newspaper, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { NOTIFICATIONS_CHANGED_EVENT } from '@/app/components/notificationGroups'
 import { todayIST } from '@/lib/attendanceRules'
 import { buildDialModel, type DialDoubt, type DialLink, type DialNewspaper, type DialProgress, type DialRing, type DialStat, type DialTask, type DialToday } from '@/lib/studentDial'
@@ -58,6 +58,27 @@ function Gauge({ ring, size, idPrefix }: { ring: DialRing; size: number; idPrefi
       <circle cx="36" cy="36" r={r} fill="none" stroke="#235b46" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(circ * fraction).toFixed(1)} ${circ.toFixed(1)}`} transform="rotate(-90 36 36)" />
       <text x="36" y="40.5" textAnchor="middle" className="sd-num" fontSize="14" fontWeight="700" fill="#153b2d">{ring.label}</text>
     </svg>
+  )
+}
+
+/** The closed button: a bright tile with a spark, today's progress around its edge and the count underneath. */
+function LaunchTile({ ring, idPrefix }: { ring: DialRing; idPrefix: string }) {
+  const fraction = ring.total > 0 ? ring.done / ring.total : 0
+  return (
+    <>
+      <svg width="68" height="68" viewBox="0 0 68 68" aria-hidden="true">
+        <defs>
+          <linearGradient id={`${idPrefix}t`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7c3aed" /><stop offset=".55" stopColor="#db2777" /><stop offset="1" stopColor="#f59e0b" /></linearGradient>
+        </defs>
+        <rect x="2" y="2" width="64" height="64" rx="22" fill={`url(#${idPrefix}t)`} />
+        <rect x="6" y="6" width="56" height="56" rx="18" fill="none" stroke="#fff" strokeOpacity=".3" strokeWidth="3" />
+        {fraction > 0 && <rect x="6" y="6" width="56" height="56" rx="18" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" pathLength="100" strokeDasharray={`${(fraction * 100).toFixed(1)} 100`} />}
+      </svg>
+      <span className="sd-tile-face" aria-hidden="true">
+        <Sparkles size={26} className="sd-tile-spark" />
+        <span className="sd-num sd-tile-count">{ring.label}</span>
+      </span>
+    </>
   )
 }
 
@@ -158,7 +179,7 @@ export default function StudentDial({ dailyQuiz, doubts, attendance, calendar, n
         onClick={openPanel}
         data-testid="student-dial-fab-btn"
       >
-        <Gauge ring={model.ring} size={72} idPrefix={`${gid}fab`} />
+        <LaunchTile ring={model.ring} idPrefix={`${gid}fab`} />
         {model.badge > 0 && <span className="sd-badge" data-testid="student-dial-fab-badge-text">{model.badge}</span>}
       </button>
 

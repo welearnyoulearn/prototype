@@ -13,17 +13,21 @@
 
 /* ── Floating button ─────────────────────────────────────────────── */
 .sd-fab {
-  position: fixed; z-index: 40; width: 72px; height: 72px; padding: 0; border: 0; background: none; cursor: pointer;
+  position: fixed; z-index: 40; width: 68px; height: 68px; padding: 0; border: 0; background: none; cursor: pointer;
   right: calc(16px + env(safe-area-inset-right, 0px));
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  filter: drop-shadow(0 8px 8px rgb(21 59 45 / .4));
+  filter: drop-shadow(0 10px 14px rgb(124 58 237 / .45));
   transition: transform .15s;
 }
 /* Phones: sit above the bottom tab bar. */
 @media (max-width: 1023px) { .sd-fab { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); } }
 .sd-fab:hover { transform: translateY(-2px) scale(1.04); }
 .sd-fab:active { transform: scale(.97); }
-.sd-fab:focus-visible { outline: 3px solid var(--sd-brass); outline-offset: 3px; border-radius: 50%; }
+.sd-fab:focus-visible { outline: 3px solid #7c3aed; outline-offset: 3px; border-radius: 22px; }
+.sd-tile-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #fff; pointer-events: none; }
+.sd-tile-count { font-size: 12px; font-weight: 700; line-height: 1; }
+.sd-tile-spark { animation: sd-twinkle 3.2s ease-in-out infinite; }
+@keyframes sd-twinkle { 0%, 70%, 100% { transform: scale(1) rotate(0deg); } 80% { transform: scale(1.18) rotate(14deg); } 90% { transform: scale(.94) rotate(-8deg); } }
 .sd-fab svg { display: block; }
 .sd-badge {
   position: absolute; right: -2px; top: -2px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
@@ -115,4 +119,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sd-fab, .sd-overlay, .sd-panel, .sd-task { transition: none; }
+  .sd-tile-spark { animation: none; }
 }
