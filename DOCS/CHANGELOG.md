@@ -2,6 +2,16 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - QA fixes from the 25 November pass, second batch (#527)
+
+### Fixed
+- **Fees:** a payment across several bills clears the oldest first, and bill lists follow the billing period from April to March (#507). Money already recorded against a later month is not moved.
+- **Students:** duplicate cleanup removes empty duplicates and leaves any record with history in place, saying why (#513). The command bar (Ctrl+K) finds what is typed and opens the student list or the staff screen (#514).
+- **Staff:** the removal dialog lists the subjects and classes that will be unassigned (#515).
+- **Admissions:** a parent email already used at another school no longer rejects the import; that parent is saved without the email, signs in by phone, and the admin is warned (#516). Siblings sharing an email or phone get one parent account (#517).
+- **Portal activation:** missing parent accounts are created without replacing existing student passwords (#518), and the result shows the Login ID students sign in with (#519).
+- **Year rollover:** classes that promoted students move into are created and listed. The rollover stops if students would move into a removed class (#520).
+
 ## [Unreleased] - Student app privacy and account deletion pages (#569)
 
 ### Added
