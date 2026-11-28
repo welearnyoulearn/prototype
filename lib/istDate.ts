@@ -17,3 +17,10 @@ export function todayIST(): string {
 export function formatISTDateTime(d: Date | string | number): string {
   return new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
 }
+
+/** True for a real date written YYYY-MM-DD (so not 2026-02-31). */
+export function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const time = Date.parse(`${value}T00:00:00Z`)
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value
+}

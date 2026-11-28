@@ -7,6 +7,7 @@ import { todayIST } from '@/lib/istDate'
 import { claimIdempotencyKey, saveIdempotentResponse } from '@/lib/idempotency'
 import { lockLedgerYears } from '@/lib/feeRollover'
 import { oldestBillFirstSql } from '@/lib/feeBillOrder'
+import { dayClosedBody, findClosedDay } from '@/lib/feeDayLock'
 
 // Hard ceiling on rows per request so a payment history can never come back unbounded.
 const MAX_LIMIT = 500
@@ -200,6 +201,15 @@ async function handlePOST(req: NextRequest) {
       const schoolCode = String(school_id).padStart(3, '0')
       const receipt_number = `RCP-${schoolCode}-${new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata", year: "numeric" })}-${String(seq.n).padStart(6, '0')}`
       const payDate = paid_date || todayIST()
+
+      // After the duplicate check above, so a retry of a payment that already went through still gets its receipt.
+      if (payment_status === 'completed') {
+        const closedDay = await findClosedDay(client, school_id, [payDate])
+        if (closedDay) {
+          await client.query('ROLLBACK')
+          return NextResponse.json(dayClosedBody(closedDay), { status: 409 })
+        }
+      }
 
       const createdPayments = []
 

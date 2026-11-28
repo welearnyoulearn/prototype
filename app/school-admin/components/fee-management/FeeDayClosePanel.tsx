@@ -13,6 +13,11 @@ export default function FeeDayClosePanel({ schoolId, academicYear }: { schoolId:
     receipts: { first: string | null; last: string | null; count: number; total: number }
     payments: Array<{ id: number; student_name: string; grade: string; section: string; fee_head_name: string; period_label: string; amount: number; payment_mode: string; receipt_number: string; collected_by_name: string | null; notes: string | null }>
     already_closed: boolean
+    close_record: {
+      actual_cash: string | null; difference: string | null; submitted_by: string; submitted_at: string
+      is_reopened: boolean; reopened_by: string | null; reopen_reason: string | null
+    } | null
+    history: Array<{ id: number; action: 'closed' | 'reopened'; done_by: string; reason: string | null; created_at: string; record: { total_cash: string; actual_cash: string | null } }>
   }
   const [dayCloseData, setDayCloseData] = useState<DayCloseData | null>(null)
   const [dayCloseDate, setDayCloseDate] = useState(todayLocal())
@@ -20,6 +25,7 @@ export default function FeeDayClosePanel({ schoolId, academicYear }: { schoolId:
   const [actualCash, setActualCash] = useState('')
   const [dayCloseMsg, setDayCloseMsg] = useState('')
   const [dayCloseSubmitting, setDayCloseSubmitting] = useState(false)
+  const [reopenReason, setReopenReason] = useState('')
 
   const loadDayClose = useCallback(async (date: string) => {
     setDayCloseLoading(true); setDayCloseMsg('')
@@ -41,8 +47,23 @@ export default function FeeDayClosePanel({ schoolId, academicYear }: { schoolId:
     const d = await r.json()
     setDayCloseMsg(r.ok ? '✓ Day closed and locked' : (d.error || 'Failed'))
     setDayCloseSubmitting(false)
-    if (r.ok) loadDayClose(dayCloseDate)
+    if (r.ok) { setActualCash(''); await loadDayClose(dayCloseDate); setDayCloseMsg('✓ Day closed and locked') }
   }
+
+  async function reopenDay() {
+    setDayCloseSubmitting(true); setDayCloseMsg('')
+    const r = await fetch('/api/fees/day-close', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ school_id: schoolId, date: dayCloseDate, action: 'reopen', reason: reopenReason }),
+    })
+    const d = await r.json()
+    if (r.ok) { setReopenReason(''); await loadDayClose(dayCloseDate) } else setDayCloseMsg(d.error || 'Failed')
+    setDayCloseSubmitting(false)
+  }
+
+  const record = dayCloseData?.close_record ?? null
+  const locked = !!dayCloseData?.already_closed
+  const reopened = !!record?.is_reopened
 
 
   return (
@@ -50,9 +71,9 @@ export default function FeeDayClosePanel({ schoolId, academicYear }: { schoolId:
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-semibold text-gray-800">Day Close — End of Day Reconciliation</h3>
-              <p className="text-xs text-gray-400 mt-0.5">Review the day&apos;s collections and verify cash in hand. Closing locks the day&apos;s record.</p>
+              <p className="text-xs text-gray-400 mt-0.5">Review the day&apos;s collections and verify cash in hand. Closing locks the day: payments dated that day can&apos;t be recorded, cancelled or approved until it is reopened.</p>
             </div>
-            <input type="date" value={dayCloseDate} onChange={e => setDayCloseDate(e.target.value)}
+            <input type="date" value={dayCloseDate} max={todayLocal()} onChange={e => { setDayCloseDate(e.target.value); setActualCash(''); setReopenReason('') }}
               className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white" />
           </div>
 
@@ -146,7 +167,7 @@ export default function FeeDayClosePanel({ schoolId, academicYear }: { schoolId:
                     <label className="text-xs font-medium text-gray-600">Actual cash in hand</label>
                     <div className="relative mt-1">
                       <span className="absolute left-3 top-2.5 text-gray-400 text-sm">₹</span>
-                      <input type="number" min="0" placeholder="0" value={actualCash}
+                      <input type="number" min="0" placeholder="0" value={locked ? record?.actual_cash ?? '' : actualCash} disabled={locked}
                         onChange={e => setActualCash(e.target.value)}
                         className="w-full pl-7 pr-3 py-2 border border-gray-200 rounded-lg text-sm" />
                     </div>
@@ -155,7 +176,9 @@ export default function FeeDayClosePanel({ schoolId, academicYear }: { schoolId:
                     <p className="text-xs text-gray-400">Difference</p>
                     {(() => {
                       const sys = dayCloseData.by_mode['cash']?.total || 0
-                      const diff = actualCash !== '' ? parseFloat(actualCash) - sys : null
+                      const diff = locked
+                        ? (record?.difference != null ? Number(record.difference) : null)
+                        : actualCash !== '' ? parseFloat(actualCash) - sys : null
                       if (diff === null) return <p className="text-lg font-bold text-gray-300">—</p>
                       return <p className={`text-lg font-bold ${diff === 0 ? 'text-green-600' : 'text-red-600'}`}>{diff === 0 ? '✓ Matches' : fmt(diff)}</p>
                     })()}
@@ -163,9 +186,21 @@ export default function FeeDayClosePanel({ schoolId, academicYear }: { schoolId:
                 </div>
               </div>
 
-              {dayCloseData.already_closed && (
-                <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-700">
-                  🔒 This day was already closed. Re-submitting will update the record.
+              {locked && record && (
+                <div data-testid="dayclose-locked" className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-800 space-y-2">
+                  <p>🔒 Closed by {record.submitted_by} on {new Date(record.submitted_at).toLocaleString('en-IN')}. To change this day&apos;s payments, reopen it.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <input data-testid="input-reopen-reason" value={reopenReason} onChange={e => setReopenReason(e.target.value)} maxLength={500}
+                      aria-label="Reason for reopening" placeholder="Reason for reopening (required)"
+                      className="flex-1 min-w-[14rem] border border-amber-200 bg-white rounded-lg px-3 py-1.5 text-sm text-gray-800" />
+                    <button data-testid="btn-reopen-day" onClick={reopenDay} disabled={dayCloseSubmitting || !reopenReason.trim()}
+                      className="border border-amber-300 bg-white px-4 py-1.5 rounded-lg font-medium hover:bg-amber-100 disabled:opacity-50">Reopen Day</button>
+                  </div>
+                </div>
+              )}
+              {reopened && record && (
+                <div data-testid="dayclose-reopened" className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-sm text-blue-800">
+                  Reopened by {record.reopened_by}: {record.reopen_reason}. Close the day again when the changes are done.
                 </div>
               )}
               {dayCloseMsg && (
@@ -174,11 +209,28 @@ export default function FeeDayClosePanel({ schoolId, academicYear }: { schoolId:
               <div className="flex justify-end gap-2">
                 <a href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=payments&date=${dayCloseDate}`} download
                   className="text-sm border border-gray-200 text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-50">Export Day Report</a>
-                <button data-testid="btn-submit-dayclose" onClick={submitDayClose} disabled={dayCloseSubmitting || dayCloseData.receipts.count === 0}
-                  className="text-sm bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
-                  {dayCloseSubmitting ? 'Closing…' : dayCloseData.already_closed ? 'Update Day Close' : 'Submit Day Close'}
-                </button>
+                {!locked && (
+                  <button data-testid="btn-submit-dayclose" onClick={submitDayClose} disabled={dayCloseSubmitting || (dayCloseData.receipts.count === 0 && !reopened)}
+                    className="text-sm bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
+                    {dayCloseSubmitting ? 'Closing…' : reopened ? 'Close Day Again' : 'Submit Day Close'}
+                  </button>
+                )}
               </div>
+
+              {dayCloseData.history.length > 0 && (
+                <div data-testid="dayclose-history" className="bg-white rounded-xl border border-gray-100 p-4">
+                  <p className="text-sm font-semibold text-gray-700 mb-2">History</p>
+                  <ul className="space-y-1 text-xs text-gray-600">
+                    {dayCloseData.history.map(h => (
+                      <li key={h.id}>
+                        {new Date(h.created_at).toLocaleString('en-IN')} — {h.action === 'closed' ? 'Closed' : 'Reopened'} by {h.done_by}
+                        {h.action === 'closed' && ` · system cash ${fmt(Number(h.record.total_cash))}${h.record.actual_cash != null ? `, in hand ${fmt(Number(h.record.actual_cash))}` : ''}`}
+                        {h.reason && ` · ${h.reason}`}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </>
           ) : null}
         </div>

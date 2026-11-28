@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { PoolClient } from 'pg'
+import { z } from 'zod'
 import pool, { ensureDB } from '@/lib/db'
 import { requireFeeAccess } from '@/lib/auth'
-import { todayIST } from '@/lib/istDate'
+import { isCalendarDate, todayIST } from '@/lib/istDate'
+import { DAY_CLOSED, lockFeeDay } from '@/lib/feeDayLock'
 
 // GET /api/fees/day-close?school_id=X&date=YYYY-MM-DD
 // Returns collection summary for a date (or today if no date)
@@ -57,9 +60,14 @@ export async function GET(req: NextRequest) {
         [school_id, date]
       )
 
-      // Check if already closed
+      // The saved record, if the day was ever closed, and everything that happened to it
       const { rows: [existing] } = await client.query(
         `SELECT * FROM fee_day_close WHERE school_id = $1 AND close_date = $2`,
+        [school_id, date]
+      )
+      const { rows: history } = await client.query(
+        `SELECT id, action, done_by, reason, record, created_at FROM fee_day_close_history
+         WHERE school_id = $1 AND close_date = $2 ORDER BY id`,
         [school_id, date]
       )
 
@@ -79,8 +87,9 @@ export async function GET(req: NextRequest) {
           total: parseFloat(receipts?.total || '0'),
         },
         payments: todayPayments,
-        already_closed: !!existing,
+        already_closed: !!existing && !existing.is_reopened,
         close_record: existing || null,
+        history,
       })
     } catch (e) {
       await client.query('ROLLBACK')
@@ -90,79 +99,120 @@ export async function GET(req: NextRequest) {
 }
 
 // POST /api/fees/day-close
-// Body: { school_id, date, actual_cash, submitted_by, notes? }
+// Body: { school_id, date, actual_cash?, notes? }                 close the day
+//       { school_id, date, action: 'reopen', reason }             reopen a closed day
+// A closed day is locked (409 DAY_CLOSED) until reopened; every close and reopen is kept in the history.
+const DaySchema = z.object({
+  school_id: z.coerce.number().int().positive(),
+  date: z.string().refine(isCalendarDate, 'date must be a real date (YYYY-MM-DD)'),
+})
+const CloseSchema = DaySchema.extend({
+  action: z.literal('close').optional(),
+  actual_cash: z.preprocess(
+    v => (v === '' || v === null ? undefined : typeof v === 'string' ? Number(v) : v),
+    z.number({ error: 'actual_cash must be a number' }).min(0, 'actual_cash cannot be negative').max(99999999).optional(),
+  ),
+  notes: z.string().max(1000).nullish(),
+})
+const ReopenSchema = DaySchema.extend({
+  action: z.literal('reopen'),
+  reason: z.string({ error: 'Give a reason for reopening the day' }).trim().min(1, 'Give a reason for reopening the day').max(500),
+})
+
 export async function POST(req: NextRequest) {
   try {
     await ensureDB()
-    const { school_id, date, actual_cash, notes } = await req.json()
-    const access = await requireFeeAccess(school_id)
+    const body = await req.json().catch(() => null)
+    const access = await requireFeeAccess(body?.school_id)
     if (!access) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    const submitted_by = access.actor
-    if (!school_id || !date) {
-      return NextResponse.json({ error: 'school_id, date required' }, { status: 400 })
+
+    const parsed = (body?.action === 'reopen' ? ReopenSchema : CloseSchema).safeParse(body)
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
+    const input = parsed.data
+    if (input.date > todayIST() || input.date < '2000-01-01') {
+      return NextResponse.json({ error: 'Only today or a past day can be closed' }, { status: 400 })
     }
-    if (actual_cash != null && !Number.isFinite(parseFloat(actual_cash))) {
-      return NextResponse.json({ error: 'actual_cash must be a number' }, { status: 400 })
-    }
 
-    // Get system totals for the day AND the receipt range/count in ONE query,
-    // not two separate autocommit pool.query() calls — each of those took its
-    // own independent read snapshot, so a payment collected/cancelled between
-    // them could leave the saved receipt count/range inconsistent with the
-    // saved cash/mode totals (e.g. txn_count reflecting one more payment than
-    // total_cash does). A single SQL statement's sub-selects all execute
-    // against the SAME snapshot, even outside an explicit transaction.
-    const { rows: byMode } = await pool.query(
-      `WITH day_payments AS (
-         SELECT payment_mode, amount, receipt_number
-         FROM fee_payments
-         WHERE school_id = $1 AND paid_date = $2 AND payment_status = 'completed'
-       )
-       SELECT payment_mode, SUM(amount) AS total,
-              (SELECT MIN(receipt_number) FROM day_payments) AS first_receipt,
-              (SELECT MAX(receipt_number) FROM day_payments) AS last_receipt,
-              (SELECT COUNT(DISTINCT receipt_number) FROM day_payments) AS cnt
-       FROM day_payments
-       GROUP BY payment_mode`,
-      [school_id, date]
-    )
-    const modeMap: Record<string, number> = {}
-    byMode.forEach((r: { payment_mode: string; total: string }) => {
-      modeMap[r.payment_mode] = parseFloat(r.total)
-    })
-    // first_receipt/last_receipt/cnt are the same on every grouped row (they're
-    // computed over the whole day_payments CTE, not per-mode) — or absent
-    // entirely if there were no payments at all for the day, in which case
-    // there's nothing that could have been inconsistent anyway.
-    const receipts = byMode[0]
-      ? { first_receipt: byMode[0].first_receipt, last_receipt: byMode[0].last_receipt, cnt: byMode[0].cnt }
-      : { first_receipt: null, last_receipt: null, cnt: 0 }
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      // Payments for this day wait here, so the saved totals match what is locked.
+      await lockFeeDay(client, input.school_id, input.date)
+      const result = input.action === 'reopen'
+        ? await reopenDay(client, input.school_id, input.date, access.actor, input.reason)
+        : await closeDay(client, input.school_id, input.date, access.actor, input.actual_cash ?? null, input.notes ?? null)
+      if ('refusal' in result) {
+        await client.query('ROLLBACK')
+        return NextResponse.json(result.refusal, { status: 409 })
+      }
+      await client.query(
+        `INSERT INTO fee_day_close_history (school_id, close_date, action, done_by, reason, record)
+         VALUES ($1,$2,$3,$4,$5,$6)`,
+        [input.school_id, input.date, input.action === 'reopen' ? 'reopened' : 'closed', access.actor,
+         input.action === 'reopen' ? input.reason : null, JSON.stringify(result.record)])
+      await client.query('COMMIT')
+      return NextResponse.json({ success: true, record: result.record })
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {})
+      throw e
+    } finally { client.release() }
+  } catch (e) { console.error(e); return NextResponse.json({ error: 'Failed to update day close' }, { status: 500 }) }
+}
 
-    const systemCash = modeMap['cash'] || 0
-    const diff = actual_cash != null ? parseFloat(actual_cash) - systemCash : null
+type DayResult = { record: Record<string, unknown> } | { refusal: { error: string; code?: string } }
 
-    const { rows: [record] } = await pool.query(
-      `INSERT INTO fee_day_close
-         (school_id, close_date, total_cash, total_cheque, total_upi, total_online, total_dd,
-          system_cash, actual_cash, difference, receipt_from, receipt_to, txn_count,
-          submitted_by, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-       ON CONFLICT (school_id, close_date)
-       DO UPDATE SET
-         total_cash=$3, total_cheque=$4, total_upi=$5, total_online=$6, total_dd=$7,
-         system_cash=$8, actual_cash=$9, difference=$10,
-         receipt_from=$11, receipt_to=$12, txn_count=$13,
-         submitted_by=$14, notes=$15, submitted_at=NOW()
-       RETURNING *`,
-      [school_id, date,
-       systemCash, modeMap['cheque'] || 0, modeMap['upi'] || 0,
-       modeMap['online'] || 0, modeMap['dd'] || 0,
-       systemCash, actual_cash != null ? parseFloat(actual_cash) : null, diff,
-       receipts?.first_receipt || null, receipts?.last_receipt || null,
-       parseInt(receipts?.cnt || '0'),
-       submitted_by, notes || null]
-    )
+async function reopenDay(client: PoolClient, schoolId: number, date: string, actor: string, reason: string): Promise<DayResult> {
+  const { rows: [record] } = await client.query(
+    `UPDATE fee_day_close SET is_reopened = TRUE, reopened_by = $3, reopened_at = NOW(), reopen_reason = $4
+     WHERE school_id = $1 AND close_date = $2 AND is_reopened = FALSE RETURNING *, close_date::text AS close_date`,
+    [schoolId, date, actor, reason])
+  return record ? { record } : { refusal: { error: 'This day is not closed' } }
+}
 
-    return NextResponse.json({ success: true, record })
-  } catch (e) { console.error(e); return NextResponse.json({ error: 'Failed to close day' }, { status: 500 }) }
+async function closeDay(client: PoolClient, schoolId: number, date: string, actor: string, actualCash: number | null, notes: string | null): Promise<DayResult> {
+  const { rows: [locked] } = await client.query(
+    `SELECT 1 FROM fee_day_close WHERE school_id = $1 AND close_date = $2 AND is_reopened = FALSE`, [schoolId, date])
+  if (locked) return { refusal: { error: 'This day is already closed. Reopen it to change the record.', code: DAY_CLOSED } }
+
+  // Totals and receipt range in one statement, so they describe the same set of payments.
+  const { rows: byMode } = await client.query<{ payment_mode: string; total: string; first_receipt: string; last_receipt: string; cnt: string }>(
+    `WITH day_payments AS (
+       SELECT payment_mode, amount, receipt_number
+       FROM fee_payments
+       WHERE school_id = $1 AND paid_date = $2 AND payment_status = 'completed'
+     )
+     SELECT payment_mode, SUM(amount) AS total,
+            (SELECT MIN(receipt_number) FROM day_payments) AS first_receipt,
+            (SELECT MAX(receipt_number) FROM day_payments) AS last_receipt,
+            (SELECT COUNT(DISTINCT receipt_number) FROM day_payments) AS cnt
+     FROM day_payments
+     GROUP BY payment_mode`,
+    [schoolId, date]
+  )
+  const total = (mode: string) => parseFloat(byMode.find(r => r.payment_mode === mode)?.total ?? '0')
+  const systemCash = total('cash')
+  // The receipt range is the same on every grouped row; there is none on a day without payments.
+  const receipts = byMode[0]
+
+  const { rows: [record] } = await client.query(
+    `INSERT INTO fee_day_close
+       (school_id, close_date, total_cash, total_cheque, total_upi, total_online, total_dd,
+        system_cash, actual_cash, difference, receipt_from, receipt_to, txn_count,
+        submitted_by, notes)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+     ON CONFLICT (school_id, close_date)
+     DO UPDATE SET
+       total_cash=$3, total_cheque=$4, total_upi=$5, total_online=$6, total_dd=$7,
+       system_cash=$8, actual_cash=$9, difference=$10,
+       receipt_from=$11, receipt_to=$12, txn_count=$13,
+       submitted_by=$14, notes=$15, submitted_at=NOW(),
+       is_reopened=FALSE, reopened_by=NULL, reopened_at=NULL, reopen_reason=NULL
+     RETURNING *, close_date::text AS close_date`,
+    [schoolId, date,
+     systemCash, total('cheque'), total('upi'), total('online'), total('dd'),
+     systemCash, actualCash, actualCash === null ? null : actualCash - systemCash,
+     receipts?.first_receipt ?? null, receipts?.last_receipt ?? null, parseInt(receipts?.cnt ?? '0'),
+     actor, notes]
+  )
+  return { record }
 }

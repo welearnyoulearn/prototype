@@ -5,6 +5,7 @@ import { sendFeePaymentConfirmedEmail, sendFeePaymentRejectedEmail } from '@/lib
 import { requireFeeAccess, schoolHasFeature } from '@/lib/auth'
 import { withWatchline } from '@/lib/logger'
 import { lockYearClose } from '@/lib/feeRollover'
+import { dayClosedBody, findClosedDay } from '@/lib/feeDayLock'
 
 // GET /api/fees/payments/verify?school_id=X — list pending_verification payments
 async function handleGET(req: NextRequest) {
@@ -103,7 +104,7 @@ async function handlePOST(req: NextRequest) {
       // now-current row — so it correctly finds nothing and 404s instead of
       // racing.
       const { rows: [payment] } = await client.query(
-        `SELECT * FROM fee_payments WHERE id = $1 AND payment_status = 'pending_verification' FOR UPDATE`,
+        `SELECT *, paid_date::text AS paid_day FROM fee_payments WHERE id = $1 AND payment_status = 'pending_verification' FOR UPDATE`,
         [payment_id]
       )
       if (!payment) {
@@ -124,6 +125,13 @@ async function handlePOST(req: NextRequest) {
         if (!await schoolHasFeature(pmtRow.school_id, 'online-payments', client)) {
           await client.query('ROLLBACK')
           return NextResponse.json({ error: 'Online payments is not enabled for this school' }, { status: 403 })
+        }
+
+        // Approving adds the money to the day it was reported on.
+        const closedDay = await findClosedDay(client, pmtRow.school_id, [payment.paid_day])
+        if (closedDay) {
+          await client.query('ROLLBACK')
+          return NextResponse.json(dayClosedBody(closedDay), { status: 409 })
         }
 
         // Lock the ledger row and check its CURRENT balance before crediting.
