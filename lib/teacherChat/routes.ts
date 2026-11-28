@@ -9,10 +9,12 @@ import { getParentSession, getStudentSession, getTeacherSession, requireSchoolAd
 import { parentOwnsStudent } from '@/lib/examsAuth'
 import { dispatchPendingPushes } from '@/lib/push'
 import { cached } from '@/lib/ttlCache'
+import { addSavedReply, deleteSavedReply, parentAlerts, setChatHours, setHideOnline, setParentAlerts, teacherSettings, MAX_SAVED_REPLY } from './extras'
+import { chatList, setMuted } from './contacts'
 import { MAX_STUDENT_MESSAGE, MAX_TEACHER_MESSAGE, SUPPORT_MESSAGE } from './rules'
 import {
-  ChatError, hideMessage, listThreads, markRead, markReviewed, reportChat, resolveReport, schoolOverview, sendMessage,
-  setClassEnabled, setStatus, startThread, studentSetup, viewThread, type ChatViewer,
+  ChatError, hideMessage, markRead, markReviewed, reportChat, resolveReport, schoolOverview, sendMessage,
+  setClassEnabled, setStatus, startThread, viewThread, type ChatViewer,
 } from './service'
 
 export type ChatPortal = 'student' | 'teacher' | 'parent' | 'school'
@@ -88,9 +90,7 @@ const reportBody = z.object({ message_id: z.number().int().positive().nullable()
 
 // ── Everyone ─────────────────────────────────────────────────────────────────
 export const handleList = (req: NextRequest, portal: 'student' | 'teacher' | 'parent') => handle(req, portal, `${portal} list`, async viewer => {
-  const threads = await listThreads(pool, viewer)
-  if (viewer.role !== 'student') return NextResponse.json({ threads }, NO_STORE)
-  return NextResponse.json({ threads, setup: await studentSetup(pool, viewer.studentId, viewer.schoolId) }, NO_STORE)
+  return NextResponse.json(await chatList(pool, viewer), NO_STORE)
 })
 
 export const handleView = (req: NextRequest, portal: ChatPortal, rawId: string) => handle(req, portal, `${portal} view`, async viewer =>
@@ -151,3 +151,42 @@ export const handleResolve = (req: NextRequest, rawId: string) => handle(req, 's
 
 export const handleReviewed = (req: NextRequest, rawId: string) => handle(req, 'school', 'reviewed', async viewer =>
   NextResponse.json(await markReviewed(pool, viewer, id(rawId))))
+
+// ── Phase 2 settings (#559) ──────────────────────────────────────────────────
+export const handleTeacherSettings = (req: NextRequest) => handle(req, 'teacher', 'settings', async viewer =>
+  NextResponse.json(await teacherSettings(pool, viewer.teacherId, viewer.schoolId), NO_STORE))
+
+const onlineBody = z.object({ hide_online: z.boolean() }).strict()
+export const handleTeacherOnline = (req: NextRequest) => handle(req, 'teacher', 'online', async viewer => {
+  const input = await body(req, onlineBody)
+  return NextResponse.json(await setHideOnline(pool, viewer.teacherId, input.hide_online))
+})
+
+const savedBody = z.object({ body: text(MAX_SAVED_REPLY) }).strict()
+export const handleAddSaved = (req: NextRequest) => handle(req, 'teacher', 'saved reply', async viewer => {
+  const input = await body(req, savedBody)
+  return NextResponse.json(await addSavedReply(pool, viewer.teacherId, input.body), { status: 201 })
+})
+
+export const handleDeleteSaved = (req: NextRequest, rawId: string) => handle(req, 'teacher', 'delete saved reply', async viewer =>
+  NextResponse.json(await deleteSavedReply(pool, viewer.teacherId, id(rawId))))
+
+export const handleParentAlerts = (req: NextRequest) => handle(req, 'parent', 'alerts', async viewer =>
+  NextResponse.json(await parentAlerts(pool, viewer.parentId), NO_STORE))
+
+const alertsBody = z.object({ instant: z.boolean() }).strict()
+export const handleSetParentAlerts = (req: NextRequest) => handle(req, 'parent', 'set alerts', async viewer => {
+  const input = await body(req, alertsBody)
+  return NextResponse.json(await setParentAlerts(pool, viewer.parentId, input.instant))
+})
+
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 08:00.')
+const hoursBody = z.object({ opens: time, closes: time }).strict()
+export const handleSchoolHours = (req: NextRequest) => handle(req, 'school', 'hours', async viewer =>
+  NextResponse.json(await setChatHours(pool, viewer.schoolId, viewer.userId, await body(req, hoursBody))))
+
+const muteBody = z.object({ subject: z.string().trim().min(1).max(100), muted: z.boolean(), student_id: z.number().int().positive().optional() }).strict()
+export const handleMute = (req: NextRequest, portal: 'student' | 'teacher') => handle(req, portal, `${portal} mute`, async viewer => {
+  const input = await body(req, muteBody)
+  return NextResponse.json(await setMuted(pool, viewer, { studentId: input.student_id ?? null, subject: input.subject, muted: input.muted }))
+})

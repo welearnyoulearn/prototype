@@ -393,7 +393,7 @@ function StudentPortal() {
             <AnnouncementPopup schoolId={student.school_id} />
             {switchScreen && <TutorSearchSwitch active={switchScreen} aiLabel={aiAccessTier === 'ai_pro' ? 'AI Tutor' : 'AI Hub'} onSelect={navigateTo} />}
             {visitedNav.has('dashboard')   && <div hidden={activeNav !== 'dashboard'}><StudentDashboard student={student} classId={classId} schoolId={student.school_id} onNavigate={navigateTo} isNavItemVisible={isNavItemVisible} /></div>}
-            {visitedNav.has('daily-quiz') && isNavItemVisible('daily-quiz') && <div hidden={activeNav !== 'daily-quiz'}><StudentDailyQuiz doubtsEnabled={enabledFeatures?.has('student-doubts') ?? false} tutorEnabled={aiAccessTier === 'ai_pro'} /></div>}
+            {visitedNav.has('daily-quiz') && isNavItemVisible('daily-quiz') && <div hidden={activeNav !== 'daily-quiz'}><StudentDailyQuiz doubtsEnabled={enabledFeatures?.has('student-doubts') ?? false} tutorEnabled={aiAccessTier === 'ai_pro'} chatEnabled={isNavItemVisible('teacher-chat')} /></div>}
             {visitedNav.has('teacher-chat') && isNavItemVisible('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><TeacherChat role="student" active={activeNav === 'teacher-chat'} /></div>}
             {visitedNav.has('announcements') && <div hidden={activeNav !== 'announcements'}><NoticeCenter schoolId={student.school_id} experience="student" mode="page" /></div>}
             {visitedNav.has('newspaper') && isNavItemVisible('newspaper') && <div hidden={activeNav !== 'newspaper'}><StudentNewspaper /></div>}

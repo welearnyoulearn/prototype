@@ -106,6 +106,8 @@
     "ui": [
       "components/teacherChat/TeacherChat.tsx",
       "components/teacherChat/ChatThread.tsx",
+      "components/teacherChat/ChatSettings.tsx",
+      "components/teacherChat/QuizChatButton.tsx",
       "app/school-admin/components/SchoolTeacherChat.tsx"
     ]
   },

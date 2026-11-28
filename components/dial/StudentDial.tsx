@@ -5,7 +5,7 @@
 // doesn't have to hunt through the portal. Data comes from the quiz, progress, doubts and attendance APIs that
 // already exist; the wording and counts are decided in lib/studentDial.ts.
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { BookOpen, CalendarDays, Check, ChevronRight, CircleHelp, ClipboardCheck, MessageCircle, Newspaper, X, type LucideIcon } from 'lucide-react'
 import { NOTIFICATIONS_CHANGED_EVENT } from '@/app/components/notificationGroups'
 import { todayIST } from '@/lib/attendanceRules'
@@ -41,28 +41,27 @@ async function getJson<T>(url: string): Promise<T | null> {
   }
 }
 
-function Gauge({ ring, size, idPrefix }: { ring: DialRing; size: number; idPrefix: string }) {
-  const r = 18
-  const circ = 2 * Math.PI * r
+/** Today as a calendar page: weekday on the red band, the date below, today's progress as a green bar along the foot.
+ *  Used for the floating button and the panel header. */
+function TodayCalendar({ ring, size }: { ring: DialRing; size: number }) {
   const fraction = ring.total > 0 ? ring.done / ring.total : 0
+  const day = new Date(`${todayIST()}T00:00:00Z`)
+  const weekday = day.toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'UTC' }).toUpperCase()
   return (
-    <svg width={size} height={size} viewBox="0 0 72 72" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${idPrefix}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f3dfb8" /><stop offset=".5" stopColor="#b0702a" /><stop offset="1" stopColor="#6e4416" /></linearGradient>
-        <radialGradient id={`${idPrefix}f`} cx=".4" cy=".3" r=".8"><stop offset="0" stopColor="#fffaf0" /><stop offset="1" stopColor="#e4d8bb" /></radialGradient>
-      </defs>
-      <circle cx="36" cy="36" r="35" fill={`url(#${idPrefix}b)`} />
-      <circle cx="36" cy="36" r="29" fill="#153b2d" />
-      <circle cx="36" cy="36" r="26" fill={`url(#${idPrefix}f)`} />
-      <circle cx="36" cy="36" r={r} fill="none" stroke="#d6c9a8" strokeWidth="5" />
-      <circle cx="36" cy="36" r={r} fill="none" stroke="#235b46" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(circ * fraction).toFixed(1)} ${circ.toFixed(1)}`} transform="rotate(-90 36 36)" />
-      <text x="36" y="40.5" textAnchor="middle" className="sd-num" fontSize="14" fontWeight="700" fill="#153b2d">{ring.label}</text>
+    <svg width={size} height={size} viewBox="0 0 68 68" aria-hidden="true">
+      <rect x="3" y="5" width="62" height="60" rx="14" fill="#fffdf7" stroke="#1f2937" strokeWidth="2.5" />
+      <path d="M4.25 19V18.5a12.75 12.75 0 0 1 12.75-12.75h34a12.75 12.75 0 0 1 12.75 12.75V19z" fill="#e4572e" />
+      <rect x="18" y="1.5" width="5" height="9" rx="2.5" fill="#1f2937" />
+      <rect x="45" y="1.5" width="5" height="9" rx="2.5" fill="#1f2937" />
+      <text x="34" y="16.5" textAnchor="middle" fontSize="9.5" fontWeight="800" letterSpacing=".8" fill="#fff">{weekday}</text>
+      <text x="34" y="44" textAnchor="middle" className="sd-num" fontSize="24" fontWeight="700" fill="#1f2937">{day.getUTCDate()}</text>
+      <rect x="12" y="53" width="44" height="5" rx="2.5" fill="#e5e7eb" />
+      {fraction > 0 && <rect x="12" y="53" width={(44 * fraction).toFixed(1)} height="5" rx="2.5" fill="#16a34a" />}
     </svg>
   )
 }
 
 export default function StudentDial({ dailyQuiz, doubts, attendance, calendar, newspaper = false, suspended = false, onNavigate }: Props) {
-  const gid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const [open, setOpen] = useState(false)
   const [today, setToday] = useState<DialToday | null>(null)
   const [progress, setProgress] = useState<DialProgress | null>(null)
@@ -158,7 +157,7 @@ export default function StudentDial({ dailyQuiz, doubts, attendance, calendar, n
         onClick={openPanel}
         data-testid="student-dial-fab-btn"
       >
-        <Gauge ring={model.ring} size={72} idPrefix={`${gid}fab`} />
+        <TodayCalendar ring={model.ring} size={68} />
         {model.badge > 0 && <span className="sd-badge" data-testid="student-dial-fab-badge-text">{model.badge}</span>}
       </button>
 
@@ -181,7 +180,7 @@ export default function StudentDial({ dailyQuiz, doubts, attendance, calendar, n
           <button type="button" className="sd-close" onClick={close} aria-label="Close" tabIndex={open ? 0 : -1} data-testid="student-dial-close-btn"><X size={18} aria-hidden="true" /></button>
 
           <header className="sd-head">
-            <Gauge ring={model.ring} size={64} idPrefix={`${gid}hd`} />
+            <TodayCalendar ring={model.ring} size={64} />
             <div className="sd-head-text">
               <p className="sd-eyebrow">{date}</p>
               <h2 data-testid="student-dial-headline-text">{loaded ? model.headline : 'Checking your day…'}</h2>
