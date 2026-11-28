@@ -27121,8 +27121,8 @@
         "tags": [
           "Ledger & payments"
         ],
-        "summary": "Submit day close",
-        "description": "Records (or updates) the day-close reconciliation for a date: system totals per payment mode from completed payments, receipt range, transaction count, and the physically counted actual_cash with its difference from system cash. Re-submitting the same date updates actual_cash, difference, submitted_by, notes and submitted_at.\n\n**Who can call:** Platform admin, School admin.\n\n**Checks:** requireFeeAccess(body.school_id) is checked before body validation.",
+        "summary": "Close or reopen a day",
+        "description": "Closes a day, or with action 'reopen' and a reason reopens it. Closing saves system totals per payment mode from completed payments, receipt range, transaction count, and the counted actual_cash with its difference from system cash. A closed day is locked: payments dated that day cannot be recorded, cancelled, corrected or approved (409 DAY_CLOSED), and closing it again is refused until it is reopened. Every close and reopen is kept in the day's history.\n\n**Who can call:** Platform admin, School admin.\n\n**Checks:** requireFeeAccess(body.school_id) is checked before body validation.",
         "operationId": "postFeesDayClose",
         "security": [
           {
@@ -27220,7 +27220,10 @@
             }
           },
           "400": {
-            "description": "school_id, date required; or actual_cash must be a number"
+            "description": "Missing or invalid school_id or date, a future date, negative or non-numeric actual_cash, or a reopen without a reason"
+          },
+          "409": {
+            "description": "The day is already closed (DAY_CLOSED), or a reopen was asked for a day that is not closed"
           },
           "403": {
             "description": "Forbidden"
@@ -27247,6 +27250,15 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": ["close", "reopen"],
+                    "description": "Default close"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Required to reopen"
+                  },
                   "school_id": {
                     "type": "integer"
                   },

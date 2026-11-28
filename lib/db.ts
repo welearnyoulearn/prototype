@@ -90,7 +90,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 81
+const SCHEMA_VERSION = 82
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -3387,6 +3387,24 @@ async function runIncrementalMigrations() {
       UNIQUE(school_id, close_date)
     )
   `).catch(() => {})
+  // A closed day is locked until reopened, and each close and reopen is kept (#508).
+  await pool.query(`
+    ALTER TABLE fee_day_close ADD COLUMN IF NOT EXISTS is_reopened BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE fee_day_close ADD COLUMN IF NOT EXISTS reopened_by TEXT;
+    ALTER TABLE fee_day_close ADD COLUMN IF NOT EXISTS reopened_at TIMESTAMPTZ;
+    ALTER TABLE fee_day_close ADD COLUMN IF NOT EXISTS reopen_reason TEXT;
+    CREATE TABLE IF NOT EXISTS fee_day_close_history (
+      id          SERIAL PRIMARY KEY,
+      school_id   INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      close_date  DATE NOT NULL,
+      action      TEXT NOT NULL CHECK (action IN ('closed', 'reopened')),
+      done_by     TEXT NOT NULL,
+      reason      TEXT,
+      record      JSONB NOT NULL,
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_fee_day_close_history_day ON fee_day_close_history(school_id, close_date, id);
+  `)
   await pool.query(`
     CREATE TABLE IF NOT EXISTS fee_payment_corrections (
       id SERIAL PRIMARY KEY,

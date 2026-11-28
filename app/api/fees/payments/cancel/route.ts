@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ledgerStatusSql } from '@/lib/feeLedgerStatus'
-import { todayIST } from '@/lib/istDate'
+import { isCalendarDate, todayIST } from '@/lib/istDate'
 import pool, { ensureDB } from '@/lib/db'
 import { requireFeeAccess } from '@/lib/auth'
 import { withWatchline } from '@/lib/logger'
 import { lockYearClose, recordedBeforeClose } from '@/lib/feeRollover'
+import { dayClosedBody, findClosedDay } from '@/lib/feeDayLock'
+
+/** A real calendar date, from 2000 up to today. */
+function isPastOrToday(value: unknown): value is string {
+  return typeof value === 'string' && isCalendarDate(value) && value >= '2000-01-01' && value <= todayIST()
+}
 
 // POST /api/fees/payments/cancel
 // Cancel (reverse) a completed payment, OR correct it (cancel + re-record with new values).
@@ -65,7 +71,7 @@ async function handlePOST(req: NextRequest) {
       // the race against year-end APPLY specifically, which locks this same
       // ledger row (FOR UPDATE OF l) while closing out the year.
       const { rows: [pmt] } = await client.query(
-        `SELECT fp.*, l.academic_year, l.amount_due, l.amount_paid AS ledger_paid
+        `SELECT fp.*, fp.paid_date::text AS paid_day, l.academic_year, l.amount_due, l.amount_paid AS ledger_paid
          FROM fee_payments fp
          JOIN student_fee_ledger l ON l.id = fp.ledger_id
          WHERE fp.id = $1
@@ -89,6 +95,18 @@ async function handlePOST(req: NextRequest) {
 
       const wasCompleted = pmt.payment_status === 'completed'
       const origAmount = parseFloat(pmt.amount)
+
+      // Neither the day the payment counts on now nor the day a correction books it to may be closed.
+      const days: string[] = wasCompleted ? [pmt.paid_day] : []
+      if (action === 'correct') {
+        const target = body.new_paid_date || pmt.paid_day
+        if (isPastOrToday(target)) days.push(target)   // anything else is refused below
+      }
+      const closedDay = await findClosedDay(client, pmt.school_id, days)
+      if (closedDay) {
+        await client.query('ROLLBACK')
+        return NextResponse.json(dayClosedBody(closedDay), { status: 409 })
+      }
 
       // 1. Mark original payment cancelled (soft) — preserved for audit
       await client.query(
@@ -118,10 +136,10 @@ async function handlePOST(req: NextRequest) {
         const newAmount = body.new_amount != null ? parseFloat(body.new_amount) : origAmount
         const newMode = body.new_payment_mode || pmt.payment_mode
         const newRef  = body.new_transaction_ref ?? pmt.transaction_ref
-        const newDate = body.new_paid_date || pmt.paid_date
+        const newDate = body.new_paid_date || pmt.paid_day
         // Same date rules as payments POST — an unvalidated date either 500s on a bad
         // string or books a payment into a future day-close.
-        if (body.new_paid_date != null && !(/^d{4}-d{2}-d{2}$/.test(String(body.new_paid_date)) && !isNaN(new Date(body.new_paid_date).getTime()) && body.new_paid_date <= todayIST() && body.new_paid_date >= '2000-01-01')) {
+        if (body.new_paid_date != null && !isPastOrToday(body.new_paid_date)) {
           await client.query('ROLLBACK')
           return NextResponse.json({ error: 'new_paid_date must be a valid past date (YYYY-MM-DD)' }, { status: 400 })
         }

@@ -1165,6 +1165,13 @@ test.describe.serial('Fee Management — Full Lifecycle', () => {
     expect(d.already_closed).toBe(true)
   })
 
+  test('DC-004: a closed day is reopened with a reason before more is collected', async () => {
+    const { status } = await api('/api/fees/day-close', 'POST', {
+      school_id: schoolId, date: today(), action: 'reopen', reason: 'later tests collect today',
+    }, adminCookie)
+    expect(status).toBe(200)
+  })
+
   // ══════════════════════════════════════════════════════════════════════════
   // SECTION 10 — YEAR-END
   // ══════════════════════════════════════════════════════════════════════════
@@ -2202,22 +2209,24 @@ test.describe.serial('Fee Management — Full Lifecycle', () => {
     expect(entry, 'bill for studentC must exist — category/structure/generate must have succeeded').toBeDefined()
     if (!entry) return
 
-    // First close for today (DC-002 earlier in this suite already closed
-    // `today()` once, with whatever cash existed at that point).
+    // Close today again (DC-002 closed it earlier and DC-004 reopened it).
     const { data: firstClose } = await api('/api/fees/day-close', 'POST', {
       school_id: schoolId, date: dcDate, actual_cash: 5000, submitted_by: 'Test Admin',
     }, adminCookie)
     const firstRecord = (firstClose as { record: { system_cash: string } }).record
     const systemCashBefore = parseFloat(firstRecord.system_cash)
 
-    // Collect MORE cash after that first close.
+    // Reopen the day and collect MORE cash.
+    expect((await api('/api/fees/day-close', 'POST', {
+      school_id: schoolId, date: dcDate, action: 'reopen', reason: 'late collection',
+    }, adminCookie)).status).toBe(200)
     const payRes = await api('/api/fees/payments', 'POST', {
       school_id: schoolId, student_id: studentC, ledger_id: entry.id, amount: 250,
       payment_mode: 'cash', collected_by_name: 'Test Admin', paid_date: dcDate,
     }, adminCookie)
     expect(payRes.status).toBe(201)
 
-    // Resubmit day-close for the same date — system_cash (and the other
+    // Close the same date again — system_cash (and the other
     // recomputed totals) must reflect the new ₹250, not stay frozen at the
     // first submission's snapshot.
     const { status, data } = await api('/api/fees/day-close', 'POST', {
