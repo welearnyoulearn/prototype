@@ -58,6 +58,13 @@ test('student app (#552): results open that exam, doubts, quiz, newspaper and bi
   assert.equal(studentAppLink('birthday', null), '/class-circle')
 })
 
+test('student app: a teacher chat reply opens that chat (#560)', () => {
+  assert.equal(studentAppLink('chat_reply', { thread_id: 71 }), '/chat/71')
+  assert.equal(studentAppLink('chat_reply', JSON.parse('{"thread_id":"9"}')), '/chat/9')
+  assert.equal(studentAppLink('chat_reply', null), '/chat')
+  assert.equal(studentAppLink('chat_reply', { thread_id: 'x' }), '/chat')
+})
+
 test('student app: anything without its own screen opens Notifications', () => {
   for (const type of ['exam_scheduled', 'exam_cancelled', 'teacher_broadcast', 'something_new']) {
     assert.equal(studentAppLink(type, null), '/notifications')
