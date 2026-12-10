@@ -30,6 +30,9 @@ export async function listGamesForStudent(db: Db, { studentId, schoolId }: Stude
   }
 }
 
+export type StudentGamesView = Awaited<ReturnType<typeof listGamesForStudent>>
+export type StudentGame = StudentGamesView['games'][number]
+
 /** A second daily for the same game and IST day violates the partial unique index (Postgres error 23505). */
 export async function saveGameResult(db: Db, p: Student & GameResultInput) {
   const today = todayIST()

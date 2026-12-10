@@ -134,7 +134,11 @@
   },
   "student-games": {
     "doc": "wiki/features/student-games.md",
-    "ui": []
+    "ui": [
+      "app/student/components/StudentGames.tsx",
+      "app/student/games",
+      "lib/games/GameShell.tsx"
+    ]
   },
   "announcements": {
     "doc": "wiki/features/announcements.md",

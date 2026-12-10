@@ -12,7 +12,8 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 **Summary:** Five memory games with personal bests and a daily play. OFF at every tier.
 **Progress:**
 - [x] Backend: feature key, table, catalog, API, unit tests
-- [ ] Game screens
+- [x] Game screens: list, game page (web + app skin, embed), five games, nav + dashboard tile, e2e
+- [ ] Review, PR, merge
 
 ### Student Search (#538)
 **Type:** Feature

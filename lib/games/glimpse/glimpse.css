@@ -1,0 +1,785 @@
+/* Glimpse: one status line, one sub-slot, one square grid, bottom-anchored for the thumb.
+   Animate only transform/opacity. States differ by lightness AND shape (colour-blind safe). */
+.wlyl-game .glimpse {
+  --g-idle: color-mix(in srgb, var(--game-primary) 16%, var(--game-surface));
+  --g-edge: color-mix(in srgb, var(--game-primary) 60%, var(--game-surface));
+  --g-on: var(--game-primary);
+  --g-wrong: color-mix(in srgb, var(--game-danger) 14%, var(--game-surface));
+  --g-pill: var(--game-accent); /* a light accent fill with dark `text` on it (both WLYL skins) */
+  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --g-gloss: rgba(255, 255, 255, 0.55);
+  --g-depth: color-mix(in srgb, var(--game-text) 16%, transparent);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 24px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.wlyl-game .glimpse-status {
+  position: relative;
+  min-height: 32px;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.wlyl-game .glimpse-status-text {
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 28px;
+  color: var(--game-text);
+  text-wrap: balance;
+}
+
+.wlyl-game .glimpse-status-text.is-pulse {
+  animation: glimpse-pulse 900ms ease-in-out;
+}
+
+.wlyl-game .glimpse-status-text.is-pill {
+  background: var(--g-pill);
+  color: var(--game-text);
+  border-radius: 16px;
+  padding: 2px 16px;
+  animation: glimpse-pill 220ms var(--ease-back) both;
+}
+
+.wlyl-game .glimpse-bonus {
+  /* rises above the status, centred: never runs off the side next to a long status ("Безупречно ×2,5 МАКС +♥") */
+  position: absolute;
+  bottom: 100%;
+  inset-inline: 0;
+  text-align: center;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 18px;
+  color: var(--primary-text);
+  white-space: nowrap;
+  animation: glimpse-float 500ms var(--ease-out) both;
+}
+
+.wlyl-game .glimpse-sub {
+  height: 20px;
+  margin: 6px 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wlyl-game .glimpse-sub-text {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--game-text-muted);
+  white-space: nowrap;
+}
+
+.wlyl-game .glimpse-pips {
+  display: flex;
+  gap: 10px;
+}
+
+.wlyl-game .pip {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--g-edge);
+  box-sizing: border-box;
+}
+
+.wlyl-game .pip.is-used {
+  background: var(--game-danger);
+  border-color: var(--game-danger);
+  animation: glimpse-pip 180ms var(--ease-back) both;
+}
+
+/* ------------------------------------------------------------ round track (level runs) */
+.wlyl-game .glimpse-track {
+  margin: auto 0 26px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--game-surface);
+  box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--game-text) 40%, transparent);
+}
+
+.wlyl-game .track-token {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--g-edge);
+  background: var(--g-idle);
+  color: var(--game-text-muted);
+}
+
+.wlyl-game .track-token.is-now {
+  border-color: var(--g-on);
+  background: var(--g-pill);
+  color: var(--game-text);
+  animation: glimpse-breathe 1.6s ease-in-out infinite;
+}
+
+.wlyl-game .track-token.is-done {
+  border-color: var(--g-on);
+  background: var(--g-on);
+  animation: glimpse-pop 220ms var(--ease-back);
+}
+
+.wlyl-game .track-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.wlyl-game .track-check {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--game-on-primary);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wlyl-game .track-token .twist-icon .hole {
+  fill: var(--g-idle);
+}
+
+.wlyl-game .track-token.is-now .twist-icon .hole {
+  fill: var(--g-pill);
+}
+
+/* ------------------------------------------------------------ tray (the board's frame) */
+.wlyl-game .glimpse-tray {
+  position: relative;
+  flex: none;
+  border-radius: calc(var(--r) + 10px);
+  background: linear-gradient(180deg, var(--game-surface), color-mix(in srgb, var(--game-primary) 10%, transparent));
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--game-text) 35%, transparent), 0 2px 0 color-mix(in srgb, var(--game-text) 6%, transparent), inset 0 1px 0 var(--g-gloss);
+  /* no overflow clip: a turning grid sweeps past the tray's corners */
+}
+
+.wlyl-game .glimpse-tray.is-hurt {
+  animation: glimpse-nudge 260ms ease-out;
+}
+
+/* Idle shimmer: one soft light band drifts across the tray every few seconds (transform only, one element).
+   Hidden while tiles are lit, so it never touches what you must remember. */
+.wlyl-game .glimpse-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.wlyl-game .glimpse-sheen::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.3) 50%, rgba(255, 255, 255, 0));
+  transform: translateX(-120%);
+  animation: glimpse-sheen 7s ease-in-out 1.5s infinite;
+}
+
+.wlyl-game .glimpse-tray.is-focus .glimpse-sheen {
+  display: none;
+}
+
+.wlyl-game .glimpse-stage {
+  position: relative;
+  perspective: 900px;
+}
+
+/* ------------------------------------------------------------ grid */
+.wlyl-game .glimpse-grid {
+  position: relative;
+  display: grid;
+  flex: none;
+  touch-action: none;
+  animation: glimpse-enter 250ms var(--ease-out) both;
+}
+
+.wlyl-game .glimpse-grid::before {
+  /* fail flash: an outline that only animates opacity */
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: calc(var(--r) + 6px);
+  border: 3px solid var(--game-danger);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wlyl-game .glimpse-grid.phase-failed::before {
+  animation: glimpse-flash 200ms linear;
+}
+
+.wlyl-game .glimpse-grid.is-over {
+  animation: glimpse-dim 300ms ease-out 500ms both;
+}
+
+.wlyl-game .tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  border: 1.5px solid var(--g-edge);
+  border-radius: var(--r);
+  /* depth: a gloss on top, a darker lip at the bottom */
+  background: linear-gradient(180deg, var(--g-gloss), rgba(255, 255, 255, 0) 55%), var(--g-idle);
+  box-shadow: inset 0 -3px 0 var(--g-depth), 0 1px 2px color-mix(in srgb, var(--game-text) 12%, transparent);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overflow: visible;
+}
+
+.wlyl-game .tile:active {
+  transform: scale(0.95);
+}
+
+.wlyl-game .tile:focus {
+  outline: none;
+}
+
+.wlyl-game .tile:focus-visible {
+  outline: 3px solid var(--game-text);
+  outline-offset: 2px;
+}
+
+/* Round in: tiles settle in a quick diagonal wave while "Watch" shows (smooth hand-over between rounds). */
+.wlyl-game .phase-ready .tile {
+  animation: glimpse-tile-in 320ms var(--ease-out) var(--d) both;
+}
+
+/* Lit overlay: on instantly, off over 80ms (same for everyone, also with reduced motion). White dot = 28%. */
+.wlyl-game .tile::after {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 50%),
+    radial-gradient(circle closest-side, var(--game-on-primary) 0 27%, var(--g-on) 29%);
+  box-shadow: 0 0 14px 1px color-mix(in srgb, var(--game-primary) 45%, transparent);
+  opacity: 0;
+  transition: opacity 80ms linear;
+  pointer-events: none;
+}
+
+.wlyl-game .tile--lit::after {
+  opacity: 1;
+  transition: none;
+}
+
+/* Negative: most tiles go dark and steady (no dot, no glow); the idle ones are the answer. */
+.wlyl-game .is-negative .tile::after {
+  background: var(--game-text);
+  box-shadow: none;
+}
+
+.wlyl-game .glimpse.is-paused .tile::after {
+  transition: none;
+}
+
+.wlyl-game .tile--found {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 55%), var(--g-on);
+  border-color: var(--g-on);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18), 0 2px 6px color-mix(in srgb, var(--game-primary) 35%, transparent);
+  animation: glimpse-pop 180ms var(--ease-back);
+}
+
+.wlyl-game .phase-cleared .tile--found,
+.wlyl-game .is-won .tile--found {
+  animation: glimpse-wave 260ms ease-in-out var(--d) both;
+}
+
+.wlyl-game .tile--wrong {
+  background: var(--g-wrong);
+  border: 3px solid var(--game-danger);
+  animation: glimpse-shake 240ms ease-out;
+}
+
+.wlyl-game .tile--missed {
+  border: 3px dashed var(--g-on);
+}
+
+/* Decoys: light, hatched, a dashed edge and a hollow square (targets are dark with a dot): never hue alone. */
+.wlyl-game .tile--decoy {
+  border: 2px dashed var(--game-text);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--game-text) 14%, transparent) 0 3px, color-mix(in srgb, var(--game-text) 0%, transparent) 3px 8px), var(--g-idle);
+}
+
+.wlyl-game .phase-failed .tile--missed,
+.wlyl-game .phase-over .tile--missed {
+  animation: glimpse-reveal 450ms ease-in-out 2;
+}
+
+.wlyl-game .glyph {
+  width: 40%;
+  height: 40%;
+  fill: none;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.wlyl-game .glyph--check {
+  stroke: var(--game-on-primary);
+}
+
+.wlyl-game .glyph--cross {
+  stroke: var(--game-danger);
+}
+
+.wlyl-game .glyph--ring {
+  width: 36%;
+  height: 36%;
+  stroke: var(--g-on);
+  stroke-width: 3;
+}
+
+.wlyl-game .glyph--hollow {
+  width: 46%;
+  height: 46%;
+  stroke: var(--game-text);
+  stroke-width: 2.6;
+}
+
+/* Hit: a ring expands from the tile (transform + opacity). */
+.wlyl-game .ripple {
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 3px solid var(--g-on);
+  pointer-events: none;
+  animation: glimpse-ripple 420ms var(--ease-out) both;
+}
+
+.wlyl-game .floater {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  text-align: center;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 18px;
+  color: var(--primary-text);
+  pointer-events: none;
+  z-index: 3;
+  animation: glimpse-float 500ms var(--ease-out) both;
+}
+
+.wlyl-game .sparks {
+  position: absolute;
+  inset-inline-start: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.wlyl-game .spark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border-radius: 50%;
+  background: var(--g-pill);
+  animation: glimpse-spark 450ms var(--ease-out) both;
+}
+
+.wlyl-game .spark--1 {
+  background: var(--g-on);
+  border-radius: 2px;
+}
+
+.wlyl-game .spark--2 {
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  background: var(--game-success);
+}
+
+.wlyl-game .sparks.is-big .spark {
+  animation: glimpse-spark-big 900ms var(--ease-out) both;
+}
+
+/* ------------------------------------------------------------ twists */
+.wlyl-game .glimpse-twist-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 12px 1px 8px;
+  border-radius: 999px;
+  background: var(--g-pill);
+  color: var(--game-text);
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 18px;
+  white-space: nowrap;
+  animation: glimpse-pill 220ms var(--ease-back) both;
+}
+
+.wlyl-game .twist-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  flex: none;
+}
+
+.wlyl-game .twist-icon .fill {
+  fill: currentColor;
+}
+
+.wlyl-game .twist-icon .hole {
+  fill: var(--g-pill);
+  stroke: none;
+}
+
+/* Orientation mark: an L-bracket just outside one corner; it rides the turn, then sits at the new corner. */
+.wlyl-game .orient-mark {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: solid var(--game-text);
+  border-width: 3px 0 0 3px;
+  border-radius: 3px 0 0 0;
+  pointer-events: none;
+}
+
+.wlyl-game .orient-mark.corner-0 { top: -8px; left: -8px; }
+.wlyl-game .orient-mark.corner-1 { top: -8px; right: -8px; transform: rotate(90deg); }
+.wlyl-game .orient-mark.corner-2 { bottom: -8px; right: -8px; transform: rotate(180deg); }
+.wlyl-game .orient-mark.corner-3 { bottom: -8px; left: -8px; transform: rotate(270deg); }
+
+.wlyl-game .glimpse-stage.xf-rot1 { animation: glimpse-rot1 700ms var(--ease-out) both; }
+.wlyl-game .glimpse-stage.xf-rot2 { animation: glimpse-rot2 900ms var(--ease-out) both; }
+.wlyl-game .glimpse-stage.xf-rot3 { animation: glimpse-rot3 700ms var(--ease-out) both; }
+.wlyl-game .glimpse-stage.xf-flip-v { animation: glimpse-flip-v 600ms var(--ease-out) both; }
+.wlyl-game .glimpse-stage.xf-flip-h { animation: glimpse-flip-h 600ms var(--ease-out) both; }
+.wlyl-game .glimpse-stage.xf-flip-d { animation: glimpse-flip-d 600ms var(--ease-out) both; }
+
+.wlyl-game .glimpse-xf-pill,
+.wlyl-game .glimpse-callout {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -20px 0 0 -60px;
+  width: 120px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--g-pill);
+  color: var(--game-text);
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 20px;
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--game-text) 50%, transparent);
+  pointer-events: none;
+  z-index: 4;
+  animation: glimpse-pill 220ms var(--ease-back) both;
+}
+
+.wlyl-game .glimpse-callout {
+  top: 0;
+  width: auto;
+  min-width: 120px;
+  left: 0;
+  right: 0;
+  margin: 10px auto 0;
+  padding: 0 16px;
+  justify-self: center;
+  max-width: max-content;
+  font-size: 17px;
+  height: 34px;
+  animation: glimpse-callout 900ms var(--ease-out) both;
+}
+
+/* ------------------------------------------------------------ twist card demo (core's level intro) */
+.wlyl-game .gd {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 14px 0 6px;
+}
+
+.wlyl-game .gd-stage {
+  position: relative;
+  width: 132px;
+  height: 132px;
+}
+
+.wlyl-game .gd-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+}
+
+.wlyl-game .gd-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1.5px solid color-mix(in srgb, var(--game-primary) 60%, var(--game-surface));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 55%), color-mix(in srgb, var(--game-primary) 16%, var(--game-surface));
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--game-text) 16%, transparent);
+}
+
+.wlyl-game .gd-tile.is-lit {
+  background: radial-gradient(circle closest-side, var(--game-on-primary) 0 27%, var(--game-primary) 29%);
+  border-color: var(--game-primary);
+}
+
+.wlyl-game .gd.is-negative .gd-tile.is-lit {
+  background: var(--game-text);
+  border-color: var(--game-text);
+}
+
+.wlyl-game .gd-tile.is-ghost {
+  background: var(--game-primary);
+  border-color: var(--game-primary);
+  opacity: 0.35;
+}
+
+.wlyl-game .gd-tile.is-decoy {
+  border: 2px dashed var(--game-text);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--game-text) 14%, transparent) 0 3px, color-mix(in srgb, var(--game-text) 0%, transparent) 3px 8px), color-mix(in srgb, var(--game-primary) 16%, var(--game-surface));
+}
+
+.wlyl-game .gd-hollow {
+  width: 44%;
+  height: 44%;
+  border: 2.4px solid var(--game-text);
+  border-radius: 3px;
+}
+
+.wlyl-game .gd-tile.is-answer {
+  background: var(--game-primary);
+  border-color: var(--game-primary);
+  animation: glimpse-pop 260ms var(--ease-back) calc(var(--i) * 260ms) both;
+}
+
+.wlyl-game .gd-tile svg {
+  width: 50%;
+  height: 50%;
+  fill: none;
+  stroke: var(--game-on-primary);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wlyl-game .gd-mark {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: solid var(--game-text);
+  border-width: 3px 0 0 3px;
+}
+
+.wlyl-game .gd-corner-0 { top: -7px; left: -7px; }
+.wlyl-game .gd-corner-1 { top: -7px; right: -7px; transform: rotate(90deg); }
+.wlyl-game .gd-corner-2 { bottom: -7px; right: -7px; transform: rotate(180deg); }
+.wlyl-game .gd-corner-3 { bottom: -7px; left: -7px; transform: rotate(270deg); }
+
+.wlyl-game .gd-stage.gd-xf-rot1 { animation: glimpse-rot1 800ms var(--ease-out, ease-out) 100ms both; }
+.wlyl-game .gd-stage.gd-xf-rot3 { animation: glimpse-rot3 800ms var(--ease-out, ease-out) 100ms both; }
+.wlyl-game .gd-stage.gd-xf-flip-v { animation: glimpse-flip-v 800ms var(--ease-out, ease-out) 100ms both; }
+.wlyl-game .gd-stage.gd-xf-flip-h { animation: glimpse-flip-h 800ms var(--ease-out, ease-out) 100ms both; }
+
+.wlyl-game .gd-glyph {
+  /* beside the grid, never on it */
+  position: absolute;
+  top: 50%;
+  left: calc(50% + 84px);
+  margin-top: -12px;
+  line-height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--g-pill, var(--game-accent));
+  color: var(--game-text);
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 16px;
+}
+
+/* ------------------------------------------------------------ keyframes */
+@keyframes glimpse-enter {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes glimpse-tile-in {
+  from { opacity: 0.4; transform: scale(0.88); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes glimpse-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+@keyframes glimpse-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+@keyframes glimpse-pill {
+  from { transform: scale(0.6); }
+  to { transform: scale(1); }
+}
+@keyframes glimpse-pop {
+  0% { transform: scale(0.85); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes glimpse-wave {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+@keyframes glimpse-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+@keyframes glimpse-nudge {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(4px); }
+  60% { transform: translateY(-2px); }
+}
+@keyframes glimpse-pip {
+  from { transform: scale(0.4); }
+  to { transform: scale(1); }
+}
+@keyframes glimpse-reveal {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+@keyframes glimpse-dim {
+  to { opacity: 0.5; }
+}
+@keyframes glimpse-flash {
+  0%, 100% { opacity: 0; }
+  30% { opacity: 0.3; }
+}
+@keyframes glimpse-float {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-24px); }
+}
+@keyframes glimpse-ripple {
+  from { opacity: 0.7; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.45); }
+}
+@keyframes glimpse-spark {
+  from { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1); }
+  to { opacity: 0; transform: rotate(var(--a)) translateX(120px) scale(0.4); }
+}
+@keyframes glimpse-spark-big {
+  0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1.4); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(190px) scale(0.3); }
+}
+@keyframes glimpse-callout {
+  0% { opacity: 0; transform: translateY(8px) scale(0.7); }
+  25% { opacity: 1; transform: translateY(0) scale(1.06); }
+  75% { opacity: 1; transform: translateY(-4px) scale(1); }
+  100% { opacity: 0; transform: translateY(-14px) scale(1); }
+}
+@keyframes glimpse-sheen {
+  0% { transform: translateX(-120%); }
+  35%, 100% { transform: translateX(320%); }
+}
+@keyframes glimpse-rot1 {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(90deg); }
+}
+@keyframes glimpse-rot2 {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(180deg); }
+}
+@keyframes glimpse-rot3 {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-90deg); }
+}
+@keyframes glimpse-flip-v {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(180deg); }
+}
+@keyframes glimpse-flip-h {
+  from { transform: rotateX(0deg); }
+  to { transform: rotateX(180deg); }
+}
+@keyframes glimpse-flip-d {
+  from { transform: rotate3d(1, 1, 0, 0deg); }
+  to { transform: rotate3d(1, 1, 0, 180deg); }
+}
+
+/* Reduced motion: no scale/translate/shake/pulse/wave/turns/floaters/sparkles; colour + opacity stay. Timings
+   unchanged: the transform phase lasts as long, the glyph pill and the mark's jump tell what happened. */
+@media (prefers-reduced-motion: reduce) {
+  .wlyl-game .glimpse-grid,
+  .wlyl-game .glimpse-status-text.is-pulse,
+  .wlyl-game .glimpse-status-text.is-pill,
+  .wlyl-game .glimpse-twist-chip,
+  .wlyl-game .track-token,
+  .wlyl-game .glimpse-tray.is-hurt,
+  .wlyl-game .phase-ready .tile,
+  .wlyl-game .pip.is-used,
+  .wlyl-game .tile--found,
+  .wlyl-game .phase-cleared .tile--found,
+  .wlyl-game .is-won .tile--found,
+  .wlyl-game .tile--wrong,
+  .wlyl-game .phase-failed .tile--missed,
+  .wlyl-game .phase-over .tile--missed,
+  .wlyl-game .glimpse-stage,
+  .wlyl-game .glimpse-sheen::before,
+  .wlyl-game .gd-stage,
+  .wlyl-game .gd-tile.is-answer,
+  .wlyl-game .glimpse-xf-pill {
+    animation: none;
+  }
+  .wlyl-game .tile:active {
+    transform: none;
+  }
+  .wlyl-game .glimpse-grid.is-over {
+    animation: glimpse-dim 120ms ease-out 500ms both;
+  }
+  .wlyl-game .floater,
+  .wlyl-game .glimpse-bonus,
+  .wlyl-game .sparks,
+  .wlyl-game .ripple,
+  .wlyl-game .glimpse-callout {
+    display: none;
+  }
+}

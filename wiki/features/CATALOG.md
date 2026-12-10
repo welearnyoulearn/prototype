@@ -24,7 +24,7 @@ Every feature a school can be switched on for has exactly one doc below. "Code e
 | **Daily Newspaper** (`daily-newspaper`) | Learning | student | [daily-newspaper.md](daily-newspaper.md) | ✅ all routes exist |
 | **Student Search** (`student-search`) | Learning | student, parent | [student-search.md](student-search.md) | ✅ all routes exist |
 | **Student Search: Google AI button** (`student-search-ai`) | Learning | student, parent | [student-search-ai.md](student-search-ai.md) | ✅ all routes exist |
-| **Student Games** (`student-games`) | Learning | school-admin, student, parent | [student-games.md](student-games.md) | 🕓 planned — no screens yet |
+| **Student Games** (`student-games`) | Learning | school-admin, student, parent | [student-games.md](student-games.md) | ✅ all routes exist |
 | **Announcement Board** (`announcements`) | Communication | school-admin | [announcements.md](announcements.md) | ✅ all routes exist |
 | **Feedback Management** (`feedback-management`) | Communication | school-admin | [feedback-management.md](feedback-management.md) | ✅ all routes exist |
 | **Fee Management** (`fee-management`) | Finance | school-admin, parent | [fee-management.md](fee-management.md) | ✅ all routes exist |
