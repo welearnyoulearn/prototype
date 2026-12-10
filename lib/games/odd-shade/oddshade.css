@@ -19,10 +19,10 @@
 
 /* Free space split 60 % above, 40 % below: the board sits a little low, within thumb reach. */
 .wlyl-game .os-space-top {
-  flex: 3 1 0;
+  flex: 0 1 12px;
 }
 .wlyl-game .os-space-bottom {
-  flex: 2 1 0;
+  flex: 1 1 0;
 }
 
 .wlyl-game .os-stack {

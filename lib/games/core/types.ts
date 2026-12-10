@@ -66,6 +66,8 @@ export interface GameStorage {
 export interface HudState {
   score?: number | string
   label?: string
+  /** Shown on its own line, apart from the score. */
+  level?: number
   lives?: { left: number; max: number }
   timerMs?: number
   /** 0..1 */

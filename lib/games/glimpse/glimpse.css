@@ -15,8 +15,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  padding-bottom: 24px;
+  justify-content: flex-start;
+  padding: 20px 0 24px; /* top: room for the bonus that rises above the status */
   user-select: none;
   -webkit-user-select: none;
 }

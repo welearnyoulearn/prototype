@@ -8,7 +8,7 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  padding-top: 24px; /* the floating meta row (META_H) */
   user-select: none;
   -webkit-user-select: none;
   --nr-gold: var(--game-accent); /* pills with dark text: both WLYL skins use a light accent */
@@ -144,6 +144,13 @@
   background: var(--game-primary);
   transform-origin: left center;
   will-change: transform;
+}
+
+.wlyl-game .nr-speed-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--game-text-muted);
+  white-space: nowrap;
 }
 
 .wlyl-game .nr-speed {

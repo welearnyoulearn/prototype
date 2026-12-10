@@ -182,6 +182,7 @@ export default function GameShell({ game, skin, onExit, embed = false }: {
             <div className="wg-hud-score" aria-live="off">
               <span className="wg-hud-label">{run.mode === 'daily' ? 'Daily · ' : ''}{hud.label ?? 'Score'}</span>
               <span className="wg-hud-value" data-testid="game-hud-score">{typeof hud.score === 'number' ? format(hud.score) : hud.score ?? 0}</span>
+              {hud.level != null && <span className="wg-hud-label" data-testid="game-hud-level">Level {hud.level}</span>}
             </div>
             <div className="wg-hud-side">
               {hud.timerMs != null ? (
@@ -219,8 +220,9 @@ export default function GameShell({ game, skin, onExit, embed = false }: {
       {screen === 'result' && finished && (
         <section className="wg-screen wg-result" aria-labelledby="wg-result-title" data-testid="game-result">
           <h1 id="wg-result-title" className="wg-title">{finished.mode === 'daily' ? 'Daily done!' : 'Game over'}</h1>
-          <p className="wg-score-label">{hud.label ?? 'Score'}</p>
+          <p className="wg-score-label">Score</p>
           <p className="wg-score" data-testid="game-result-score">{format(finished.result.score)}</p>
+          {hud.level != null && <p className="wg-best" data-testid="game-result-level">Level {hud.level}</p>}
           {finished.save.state === 'saved' && finished.save.isBest && <p className="wg-new-best" data-testid="game-new-best">New best!</p>}
           {best !== null && <p className="wg-best" data-testid="game-result-best">Best: <b>{format(best)}</b></p>}
           <div aria-live="polite">

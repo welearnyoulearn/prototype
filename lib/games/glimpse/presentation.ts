@@ -71,7 +71,7 @@ export function hudFor(s: GlimpseState, t: T): HudState {
     const done = s.run.won ? total : s.run.slot;
     return { score: s.score, label: t('hud.round', { n: Math.min(total, s.run.slot + 1), total }), lives: { left: s.lives, max: MAX_LIVES }, progress: done / total };
   }
-  const hud: HudState = { score: s.score, label: t('hud.level', { n: s.level }), lives: { left: s.lives, max: MAX_LIVES } };
+  const hud: HudState = { score: s.score, level: s.level, lives: { left: s.lives, max: MAX_LIVES } };
   if (s.best && s.best > 0) hud.progress = Math.min(1, s.score / ghostTarget(s.score, s.best));
   return hud;
 }

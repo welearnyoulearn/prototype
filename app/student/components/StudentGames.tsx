@@ -54,7 +54,8 @@ export default function StudentGames() {
       {categories.map(cat => (
         <section key={cat.key} aria-labelledby={`games-cat-${cat.key}`} data-testid={`games-category-${cat.key}`}>
           <h2 id={`games-cat-${cat.key}`} className="sb-display text-2xl">{cat.title}</h2>
-          <div className="sb-quests">
+          {/* The icons stick up 24px above their cards: leave room under the heading and between rows. */}
+          <div className="sb-quests" style={{ paddingTop: 36, rowGap: 44 }}>
             {games.filter(g => g.category === cat.key).map((g, index) => (
               <motion.div key={g.key} custom={index} variants={studentReveal} initial={reduceMotion ? false : 'hidden'} animate="visible">
                 <Link href={`/student/games/${g.key}`} className="sb-quest sb-press h-full" data-tone={TONE[g.color]} data-testid={`games-card-${g.key}`}>

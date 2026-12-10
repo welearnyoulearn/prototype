@@ -595,10 +595,11 @@ function Run({ mode, seed, best, paused, fx, setHud, onFinish, t, checkpoint, st
           <bdi>{statusText}</bdi>
         </span>
       </div>
-      <div className={`nr-bar-row${study ? '' : ' off'}`} dir="ltr" aria-hidden="true">
-        <div className="nr-bar" ref={barRef} key={`bar-${view.roundsPlayed}`}>
+      <div className={`nr-bar-row${study ? '' : ' off'}`} dir="ltr" aria-hidden={study ? undefined : true}>
+        <div className="nr-bar" ref={barRef} key={`bar-${view.roundsPlayed}`} aria-hidden="true">
           <div className="nr-bar-fill" ref={fillRef} />
         </div>
+        <span className="nr-speed-label">Speed bonus</span>
         <span className="nr-speed" ref={speedRef} key={`sp-${view.roundsPlayed}`}>
           +{formatNumber(speedLeft(n, 0), t.locale)}
         </span>
