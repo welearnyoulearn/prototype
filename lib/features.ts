@@ -45,6 +45,9 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   // The "See Google AI answer" button inside Student Search. Seeded OFF; also needs a separate parent consent.
   { key: 'student-search-ai',   label: 'Student Search: Google AI button', category: 'Learning', portals: ['student', 'parent'] },
 
+  // Student memory games (#582). Seeded OFF at every tier in lib/db.ts.
+  { key: 'student-games',       label: 'Student Games',                   category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
+
   // ── Analytics & Intelligence ─────────────────────────────────────────────────
 
   // ── Communication ────────────────────────────────────────────────────────────
@@ -88,4 +91,5 @@ export const PORTAL_NAV_KEY_ALIASES: Record<string, string> = {
   'academic-calendar': 'calendar',    // school-admin's nav key for the Academic Calendar feature
   'newspaper': 'daily-newspaper',     // student portal's Daily Newspaper nav key
   'search': 'student-search',         // student and parent portals' Search nav key
+  'games': 'student-games',            // student portal's Games nav key
 }

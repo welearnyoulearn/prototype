@@ -4,7 +4,7 @@
 
 Every feature a school can be switched on for has exactly one doc below. "Code evidence" is computed: the feature's screens are read and every `/api/...` route they call is looked up on disk. ⚠ means a screen calls a route that does not exist on `dev` (that call returns 404), so the feature cannot be shown as fully working.
 
-## Platform Admin features (25)
+## Platform Admin features (26)
 
 | Feature (Platform Admin → features) | Category | Portals | Doc | Code evidence |
 |---|---|---|---|---|
@@ -24,6 +24,7 @@ Every feature a school can be switched on for has exactly one doc below. "Code e
 | **Daily Newspaper** (`daily-newspaper`) | Learning | student | [daily-newspaper.md](daily-newspaper.md) | ✅ all routes exist |
 | **Student Search** (`student-search`) | Learning | student, parent | [student-search.md](student-search.md) | ✅ all routes exist |
 | **Student Search: Google AI button** (`student-search-ai`) | Learning | student, parent | [student-search-ai.md](student-search-ai.md) | ✅ all routes exist |
+| **Student Games** (`student-games`) | Learning | school-admin, student, parent | [student-games.md](student-games.md) | 🕓 planned — no screens yet |
 | **Announcement Board** (`announcements`) | Communication | school-admin | [announcements.md](announcements.md) | ✅ all routes exist |
 | **Feedback Management** (`feedback-management`) | Communication | school-admin | [feedback-management.md](feedback-management.md) | ✅ all routes exist |
 | **Fee Management** (`fee-management`) | Finance | school-admin, parent | [fee-management.md](fee-management.md) | ✅ all routes exist |
