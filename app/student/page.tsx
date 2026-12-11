@@ -64,6 +64,7 @@ const StudentClassCircle = dynamic(() => import('./components/StudentClassCircle
 const StudentNewspaper  = dynamic(() => import('./components/StudentNewspaper'),  { loading: () => <ModuleSkeleton /> })
 const TeacherChat       = dynamic(() => import('@/components/teacherChat/TeacherChat'), { loading: () => <ModuleSkeleton /> })
 const StudentSearch     = dynamic(() => import('./components/StudentSearch'),     { loading: () => <ModuleSkeleton /> })
+const StudentGames      = dynamic(() => import('./components/StudentGames'),      { loading: () => <ModuleSkeleton /> })
 
 type Student = {
   id: number; name: string; grade: string; section: string; roll_number: string
@@ -91,6 +92,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { key: 'newspaper', label: 'Today’s newspaper', sticker: 'scroll' },
       { key: 'search', label: 'Search', sticker: 'magnifying-glass' },
+      { key: 'games', label: 'Games', sticker: 'soccer-ball' },
       { key: 'class-circle', label: 'Class circle', sticker: 'party-popper' },
     ],
   },
@@ -190,6 +192,7 @@ function StudentPortal() {
     if (key === 'daily-quiz') return enabledFeatures?.has('daily-quiz') ?? false
     if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (key === 'newspaper') return enabledFeatures?.has('daily-newspaper') ?? false
+    if (key === 'games') return enabledFeatures?.has(PORTAL_NAV_KEY_ALIASES.games) ?? false
     if (key === 'search') return searchEnabled && searchAllowed
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
     if (enabledFeatures === null) return true
@@ -397,6 +400,7 @@ function StudentPortal() {
             {visitedNav.has('teacher-chat') && isNavItemVisible('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><TeacherChat role="student" active={activeNav === 'teacher-chat'} /></div>}
             {visitedNav.has('announcements') && <div hidden={activeNav !== 'announcements'}><NoticeCenter schoolId={student.school_id} experience="student" mode="page" /></div>}
             {visitedNav.has('newspaper') && isNavItemVisible('newspaper') && <div hidden={activeNav !== 'newspaper'}><StudentNewspaper /></div>}
+            {visitedNav.has('games') && isNavItemVisible('games') && <div hidden={activeNav !== 'games'}><StudentGames /></div>}
             {visitedNav.has('search') && isNavItemVisible('search') && <div hidden={activeNav !== 'search'}><StudentSearch schoolBooks={isNavItemVisible('library')} tutorQuestion={tutorQuestion} onBackToTutor={() => navigateTo('ai-hub')} /></div>}
             {visitedNav.has('class-circle') && <div hidden={activeNav !== 'class-circle'}><StudentClassCircle /></div>}
             {visitedNav.has('attendance') && isNavItemVisible('attendance') && (

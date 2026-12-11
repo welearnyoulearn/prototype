@@ -2,6 +2,17 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Student memory games (#582)
+
+### Added
+- Student portal Games (nav item, dashboard tile, `/student/games`): Flip Pairs, Echo, Glimpse, Number Recall and Odd Shade, each with Classic and one Daily a day, personal bests saved to `/api/student/games/results`. Hidden while `student-games` is off (OFF at every tier).
+- `/student/games/<key>?skin=app&embed=1` for the Student app's WebView: app colours, no portal chrome, Back posts `wlyl-game-exit` to the app.
+- `lib/games/`: GameShell, `web`/`app` skins, loaders, a trimmed copy of brain-arcade's core, and `_template/` for adding a game.
+
+### Tests
+- `e2e/student-games.spec.ts`: the list shows five games; a Classic Glimpse run reaches the result screen and saves its score.
+- `lib/games/skins.test.ts`: body text in both skins reaches 4.5:1.
+
 ## [Unreleased] - Student app: a Teacher Chat reply push opens the chat (#560)
 
 ### Changed

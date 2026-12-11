@@ -90,7 +90,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 83
+const SCHEMA_VERSION = 84
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4534,4 +4534,28 @@ async function runIncrementalMigrations() {
 
   // Teacher Chat (#558): chat tables, feature seeded OFF.
   await ensureTeacherChatSchema(pool)
+
+  // Student Games (#582): one row per finished game, feature seeded OFF at every tier.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS student_game_results (
+      id BIGSERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      game_key TEXT NOT NULL,
+      mode TEXT NOT NULL CHECK (mode IN ('classic', 'daily')),
+      score INTEGER NOT NULL CHECK (score >= 0),
+      level INTEGER,
+      duration_ms INTEGER,
+      meta JSONB,
+      played_on DATE NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_student_game_results_student ON student_game_results (student_id, game_key);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_student_game_results_daily
+      ON student_game_results (student_id, game_key, played_on) WHERE mode = 'daily';
+
+    INSERT INTO plan_features (feature_key, tier, enabled)
+    VALUES ('student-games', 'basic', false), ('student-games', 'standard', false), ('student-games', 'premium', false)
+    ON CONFLICT (feature_key, tier) DO NOTHING;
+  `)
 }

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Odd Shade: a 3x3 of big tiles straight on the blue, no frame; one tile far lighter, so it reads at 48 px.
+       Full bleed; the grid sits inside the adaptive-icon safe zone (centre ~60%). -->
+  <rect width="1024" height="1024" fill="#2F80ED"/>
+  <g fill="#1652B0">
+    <rect x="210" y="210" width="184" height="184" rx="42"/>
+    <rect x="420" y="210" width="184" height="184" rx="42"/>
+    <rect x="630" y="210" width="184" height="184" rx="42"/>
+    <rect x="210" y="420" width="184" height="184" rx="42"/>
+    <rect x="420" y="420" width="184" height="184" rx="42"/>
+    <rect x="630" y="420" width="184" height="184" rx="42"/>
+    <rect x="210" y="630" width="184" height="184" rx="42"/>
+    <rect x="420" y="630" width="184" height="184" rx="42"/>
+    <rect x="630" y="630" width="184" height="184" rx="42"/>
+  </g>
+  <rect x="630" y="210" width="184" height="184" rx="42" fill="#B9D7FF"/>
+</svg>

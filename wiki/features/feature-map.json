@@ -132,6 +132,14 @@
       "app/parent/components/ParentSearch.tsx"
     ]
   },
+  "student-games": {
+    "doc": "wiki/features/student-games.md",
+    "ui": [
+      "app/student/components/StudentGames.tsx",
+      "app/student/games",
+      "lib/games/GameShell.tsx"
+    ]
+  },
   "announcements": {
     "doc": "wiki/features/announcements.md",
     "ui": [
