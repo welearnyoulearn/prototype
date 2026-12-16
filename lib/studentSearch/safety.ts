@@ -28,7 +28,7 @@ const RULES: readonly { flag: SearchFlag; pattern: RegExp }[] = [
 
 // Telugu and Devanagari digits become 0-9, so a phone number is recognised however it is typed. Invisible joining
 // characters are dropped so they cannot split a word. (Rules and text are compared in the same composed form.)
-const normalise = (query: string) => query.normalize('NFC')
+export const normalise = (query: string) => query.normalize('NFC')
   .replace(/[\u200B-\u200D\uFEFF]/g, '')
   .replace(/[\u0C66-\u0C6F]/g, d => String(d.charCodeAt(0) - 0x0C66))
   .replace(/[\u0966-\u096F]/g, d => String(d.charCodeAt(0) - 0x0966))

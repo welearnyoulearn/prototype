@@ -22,6 +22,8 @@ Students (own data only).
 - **AI Hub** is a page of links to external AI assistants (Gemini, Claude, ChatGPT), shown only for schools with AI access enabled. For AI Pro schools it also hosts the built-in **AI Tutor** (see below).
 - Removed from `dev` (each preserved on its own branch): the Learning Hub and Daily Knowledge (#164), the weekly test (#168) and the rewards marketplace (#165).
 
+- **Community** (when `student-community` is on, #584): a nav item and dashboard tile for posts, doubts, parent-approved friends and chat with students of the same age band; see [student-community.md](student-community.md).
+
 ## Student mobile app (#552)
 
 **Status:** Built (app in welearnyoulearn/wlyl-student-mobile; platform support on this repo)

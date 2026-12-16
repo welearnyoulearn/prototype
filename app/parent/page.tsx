@@ -29,6 +29,7 @@ import { CalendarDays, Home, GraduationCap, Phone, School, UserRound } from 'luc
 import { Skeleton } from '@/components/ui/skeleton'
 import { unregisterPushDevice } from '@/lib/pushClient'
 import ParentDailyReport, { ParentDailyReportCard } from './components/ParentDailyReport'
+import ParentCommunityRequests from './components/ParentCommunityRequests'
 import ParentSearch from './components/ParentSearch'
 import TeacherChat from '@/components/teacherChat/TeacherChat'
 
@@ -903,6 +904,8 @@ function ParentDashboard() {
               )
             })}
 
+
+            {enabledFeatures?.has('student-community') && <ParentCommunityRequests />}
 
             {isNavItemVisible('daily-quiz') && (
               <ParentDailyReportCard key={student.id} studentId={student.id} studentName={student.name} onOpen={() => navigateTo('daily-quiz')} />

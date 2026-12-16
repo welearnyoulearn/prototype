@@ -85,5 +85,10 @@ export function studentAppLink(type: string, data: unknown): string {
     const threadId = positiveId(data, 'thread_id')
     return type === 'chat_reply' && threadId ? `/chat/${threadId}` : '/chat'
   }
+  // Community (#584): the push carries its web page; the app's routeForPush opens it in the Community screen.
+  if (type.startsWith('community_')) {
+    const url = data && typeof data === 'object' ? (data as { url?: unknown }).url : undefined
+    return typeof url === 'string' && url.startsWith('/student/community') ? url : '/student/community'
+  }
   return '/notifications'
 }

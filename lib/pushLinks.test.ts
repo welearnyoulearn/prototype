@@ -50,6 +50,8 @@ test('teacher pushes open the matching teacher-app screen', () => {
 test('student app (#552): results open that exam, doubts, quiz, newspaper and birthdays open their screens', () => {
   assert.equal(studentAppLink('marks_released', { exam_id: 12, percentage: '82.0' }), '/marks/12')
   assert.equal(studentAppLink('marks_released', JSON.parse('{"exam_id":"7"}')), '/marks/7')
+  assert.equal(studentAppLink('community_comment', { url: '/student/community/posts/5' }), '/student/community/posts/5')
+  assert.equal(studentAppLink('community_warning', { url: 'https://evil.example' }), '/student/community')
   assert.equal(studentAppLink('marks_released', null), '/progress')
   assert.equal(studentAppLink('doubt_answered', { doubt_id: 3 }), '/doubts')
   assert.equal(studentAppLink('daily_quiz_ready', { quiz_id: 1 }), '/quiz')

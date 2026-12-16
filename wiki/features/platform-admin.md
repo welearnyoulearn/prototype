@@ -19,6 +19,8 @@ The WLYL team's console: create schools, set plans, switch features per plan and
 | Audit Log | `audit/` | `/api/platform/audit` |
 | Admins | — | `/api/platform/admins`, `/admins/{id}/reset` |
 
+- **Community** (`/platform-admin/community`, #584): moderation queue for flagged and reported Student Community items with hide, restore, mute (7 days) and warn; see [student-community.md](student-community.md).
+
 ## Rules
 
 - Changing a school's plan, or lowering a plan's staff limit, asks for confirmation when it would leave schools with more active staff than the new limit (numbers shown; nobody is disabled). Both are recorded in the audit log with the admin and the seat numbers — see settings.md.

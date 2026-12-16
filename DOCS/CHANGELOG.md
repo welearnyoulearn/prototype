@@ -2,6 +2,18 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Student Community (#584)
+
+### Added
+- Student Community (`student-community`, OFF at every tier): posts, doubts and discussions shared across WLYL schools within an age band (Classes 1-5, 6-8, 9-12), comments, likes, "helped" and best answer, translate (EN/Telugu/Hindi), an AI draft answer on doubts, and similar doubts.
+- Friends need both parents' approval (new Friend requests card in the Parent portal); chat between approved friends, 06:00-21:00 IST.
+- One safety check for every post, comment and message (contact details, links, grooming, unkind wording; distress is held for moderators and the student sees Tele-MANAS 14416 and Childline 1098). Reports auto-hide at 3; daily limits.
+- Platform Admin → Community: moderation queue with hide, restore, mute (7 days) and warn.
+- `/student/community?skin=app&embed=1` and push links for the Student app's Community tile (`wlyl-student-mobile`, branch `feature/584-community`).
+
+### Not included
+- Sign-up from outside WLYL, images, voice, group chats, a parent mobile screen.
+
 ## [Unreleased] - Student memory games (#582)
 
 ### Added
