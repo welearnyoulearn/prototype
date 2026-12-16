@@ -90,7 +90,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 84
+const SCHEMA_VERSION = 85
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4556,6 +4556,127 @@ async function runIncrementalMigrations() {
 
     INSERT INTO plan_features (feature_key, tier, enabled)
     VALUES ('student-games', 'basic', false), ('student-games', 'standard', false), ('student-games', 'premium', false)
+    ON CONFLICT (feature_key, tier) DO NOTHING;
+  `)
+
+  // Student Community (#584): posts, comments, friends with parent approval, chat, moderation. Seeded OFF.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS community_posts (
+      id SERIAL PRIMARY KEY,
+      author_student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      band SMALLINT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('learning', 'doubt', 'discussion')),
+      subject TEXT NOT NULL,
+      body TEXT NOT NULL,
+      audience TEXT NOT NULL DEFAULT 'all' CHECK (audience IN ('all', 'school')),
+      status TEXT NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'hidden', 'flagged')),
+      flag TEXT,
+      report_count INTEGER NOT NULL DEFAULT 0,
+      best_comment_id INTEGER,
+      ai_answer TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_community_posts_feed ON community_posts (band, status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_community_posts_author ON community_posts (author_student_id);
+
+    CREATE TABLE IF NOT EXISTS community_comments (
+      id SERIAL PRIMARY KEY,
+      post_id INTEGER NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+      author_student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'hidden', 'flagged')),
+      flag TEXT,
+      report_count INTEGER NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_community_comments_post ON community_comments (post_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS community_reactions (
+      post_id INTEGER NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('like', 'helped')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (post_id, student_id, kind)
+    );
+
+    -- Points paid once per (kind, target, student) even when a reaction is taken back and given again.
+    CREATE TABLE IF NOT EXISTS community_awards (
+      kind TEXT NOT NULL CHECK (kind IN ('helped', 'best')),
+      target_id INTEGER NOT NULL,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (kind, target_id, student_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS community_reports (
+      id SERIAL PRIMARY KEY,
+      target_type TEXT NOT NULL CHECK (target_type IN ('post', 'comment', 'message')),
+      target_id INTEGER NOT NULL,
+      reporter_student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      reason TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      UNIQUE (target_type, target_id, reporter_student_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS community_translations (
+      target_type TEXT NOT NULL CHECK (target_type IN ('post', 'comment')),
+      target_id INTEGER NOT NULL,
+      lang TEXT NOT NULL CHECK (lang IN ('en', 'te', 'hi')),
+      text TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (target_type, target_id, lang)
+    );
+
+    CREATE TABLE IF NOT EXISTS community_friendships (
+      id SERIAL PRIMARY KEY,
+      requester_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      addressee_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'awaiting_parents', 'approved', 'declined', 'blocked')),
+      requester_parent_ok BOOLEAN NOT NULL DEFAULT false,
+      addressee_parent_ok BOOLEAN NOT NULL DEFAULT false,
+      blocked_by INTEGER,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      CHECK (requester_id <> addressee_id)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_community_friendships_pair
+      ON community_friendships (LEAST(requester_id, addressee_id), GREATEST(requester_id, addressee_id));
+    CREATE INDEX IF NOT EXISTS idx_community_friendships_addressee ON community_friendships (addressee_id);
+
+    CREATE TABLE IF NOT EXISTS community_messages (
+      id SERIAL PRIMARY KEY,
+      friendship_id INTEGER NOT NULL REFERENCES community_friendships(id) ON DELETE CASCADE,
+      sender_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      flag TEXT,
+      hidden BOOLEAN NOT NULL DEFAULT false,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_community_messages_friendship ON community_messages (friendship_id, id);
+
+    CREATE TABLE IF NOT EXISTS community_mutes (
+      student_id INTEGER PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,
+      until TIMESTAMPTZ NOT NULL,
+      reason TEXT,
+      created_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS community_mod_actions (
+      id SERIAL PRIMARY KEY,
+      actor TEXT NOT NULL,
+      target_type TEXT NOT NULL,
+      target_id INTEGER NOT NULL,
+      action TEXT NOT NULL,
+      note TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_community_mod_actions_target ON community_mod_actions (target_type, target_id);
+
+    INSERT INTO plan_features (feature_key, tier, enabled)
+    VALUES ('student-community', 'basic', false), ('student-community', 'standard', false), ('student-community', 'premium', false)
     ON CONFLICT (feature_key, tier) DO NOTHING;
   `)
 }

@@ -47,6 +47,8 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
 
   // Student memory games (#582). Seeded OFF at every tier in lib/db.ts.
   { key: 'student-games',       label: 'Student Games',                   category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
+  // Student Community (#584): posts, doubts, friends (parent-approved) and chat across WLYL schools. Seeded OFF in lib/db.ts.
+  { key: 'student-community',   label: 'Student Community',               category: 'Learning', portals: ['student', 'parent'] },
 
   // ── Analytics & Intelligence ─────────────────────────────────────────────────
 
@@ -92,4 +94,5 @@ export const PORTAL_NAV_KEY_ALIASES: Record<string, string> = {
   'newspaper': 'daily-newspaper',     // student portal's Daily Newspaper nav key
   'search': 'student-search',         // student and parent portals' Search nav key
   'games': 'student-games',            // student portal's Games nav key
+  'community': 'student-community',    // student portal's Community nav key
 }
