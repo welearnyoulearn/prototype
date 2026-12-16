@@ -140,6 +140,14 @@
       "lib/games/GameShell.tsx"
     ]
   },
+  "student-community": {
+    "doc": "wiki/features/student-community.md",
+    "ui": [
+      "app/student/community",
+      "app/parent/components/ParentCommunityRequests.tsx",
+      "app/platform-admin/community/page.tsx"
+    ]
+  },
   "announcements": {
     "doc": "wiki/features/announcements.md",
     "ui": [

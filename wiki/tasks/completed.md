@@ -6,6 +6,11 @@ All finished features and bug fixes. Most recent first.
 
 <!-- Add new entries at the top -->
 
+### 2026-12-16 — Student Community (#584)
+**Type:** Feature
+**Portal:** Student, Parent, Platform Admin (and the Student app's WebView)
+**Summary:** Posts, doubts and discussions across WLYL schools by age band, parent-approved friends, chat (06:00-21:00 IST), safety check with helplines, reports and a platform moderation queue. Feature `student-community`, OFF at every tier. See [student-community.md](../features/student-community.md).
+
 ### 2026-10-31 — Parent mobile app stays signed in for life (#424)
 **Type:** Bug fix
 **Portal:** Parent (mobile app)
