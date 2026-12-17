@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react'
 import NoticeCenter from '@/components/announcements/NoticeCenter'
+import AnnouncementPopup from '@/components/announcements/AnnouncementPopup'
+import { useUnreadAnnouncements } from '@/components/announcements/useUnreadAnnouncements'
 import { useRouter } from 'next/navigation'
 import { FullPageLoader } from '@/components/loaders'
 import Link from 'next/link'
@@ -26,6 +28,9 @@ import { HUES } from '@/components/portal/sectionHues'
 import { CalendarDays, Home, GraduationCap, Phone, School, UserRound } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { unregisterPushDevice } from '@/lib/pushClient'
+import ParentDailyReport, { ParentDailyReportCard } from './components/ParentDailyReport'
+import ParentSearch from './components/ParentSearch'
+import TeacherChat from '@/components/teacherChat/TeacherChat'
 
 // Used by printParentReceipt below — fee category names (admin-set),
 // transaction references (parent-typed, directly attacker-controlled) and
@@ -121,7 +126,10 @@ const STATUS_COLOR: Record<string, string> = {
 }
 
 const NAV = [
+  { key: 'announcements', label: 'Announcements', icon: 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z' },
   { key: 'overview',   label: 'Overview',          icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
+  { key: 'daily-quiz', label: 'Daily Report',         icon: 'M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z' },
+  { key: 'teacher-chat', label: 'Teacher Chats',     icon: 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.9 9.9 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z' },
   { key: 'attendance', label: 'Attendance',         icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
   { key: 'calendar',   label: 'School Calendar',    icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
   { key: 'fees',       label: 'Fees',               icon: 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z' },
@@ -129,6 +137,7 @@ const NAV = [
   { key: 'results',    label: 'Results',            icon: 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' },
   { key: 'syllabus',   label: 'Syllabus',           icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253' },
   { key: 'library',    label: 'Digital Library',    icon: 'M12 6.253C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253m0-13v13' },
+  { key: 'search',     label: 'Search',             icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z' },
   { key: 'profile',    label: 'Profile',            icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
 ]
 
@@ -179,6 +188,10 @@ function ParentDashboard() {
   // enabled for this portal — null (still loading) means "show everything"
   // so the sidebar doesn't flash empty before the fetch resolves.
   function isNavItemVisible(key: string) {
+    // Off by default for every plan, so it stays hidden until the school is confirmed to have it.
+    if (key === 'daily-quiz') return enabledFeatures?.has('daily-quiz') ?? false
+    if (key === 'search') return enabledFeatures?.has('student-search') ?? false
+    if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
     if (enabledFeatures === null) return true
     return enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[key] ?? key)
@@ -248,7 +261,9 @@ function ParentDashboard() {
   }
 
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const { counts: navCounts, latest: navLatest } = useNavNotifications('parent')
+  const { counts: baseNavCounts, latest: navLatest } = useNavNotifications('parent')
+  const unreadAnnouncements = useUnreadAnnouncements(student?.school_id)
+  const navCounts: Record<string, number> = { ...baseNavCounts, announcements: unreadAnnouncements }
   const [launcherOpen, setLauncherOpen] = useState(false)
 
   const [lang, setLang] = useState<Lang>('en')
@@ -297,7 +312,9 @@ function ParentDashboard() {
   }, [activeNav, student]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Auth ──────────────────────────────────────────────────────────────────────
-  async function selectChild(child: Child) {
+  // keepTab: the automatic pick on page load (only one child) keeps the section in the URL, so a link
+  // like /parent?tab=announcements opens that section. Switching children goes back to Overview.
+  async function selectChild(child: Child, opts: { keepTab?: boolean } = {}) {
     // Resolve class_id from grade + section
     let cid = 0
     try {
@@ -315,7 +332,7 @@ function ParentDashboard() {
     setShowChildPicker(false)
     setSummary(null); setFeeLedger([]); setFeePayments([]); setFeeWaivers([]); setFeeSummary(null); setPriorDues(null)
     setContact(null)
-    resetNav('overview'); setVisited(new Set(['overview']))
+    if (!opts.keepTab) { resetNav('overview'); setVisited(new Set(['overview'])) }
 
     fetch(`/api/parent/subjects?student_id=${child.id}`)
       .then(r => r.ok ? r.json() : null)
@@ -364,7 +381,7 @@ function ParentDashboard() {
           .then(d => { if (d?.enabled) setEnabledFeatures(new Set<string>(d.enabled)) })
           .catch(() => {})
         if (data.children.length === 1) {
-          await selectChild(data.children[0])
+          await selectChild(data.children[0], { keepTab: true })
         } else if (data.children.length > 1) {
           setShowChildPicker(true)
         }
@@ -601,7 +618,7 @@ function ParentDashboard() {
   }
   const launcherSections: LauncherSection[] = ([
     { id: 'home', label: T.navGroups.home, icon: <Home className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['overview'] },
-    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['attendance', 'results', 'exams', 'syllabus', 'library'] },
+    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['attendance', 'results', 'exams', 'syllabus', 'library', 'search'] },
     { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['calendar', 'fees'] },
     { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile'] },
   ] as const)
@@ -887,8 +904,34 @@ function ParentDashboard() {
             })}
 
 
+            {isNavItemVisible('daily-quiz') && (
+              <ParentDailyReportCard key={student.id} studentId={student.id} studentName={student.name} onOpen={() => navigateTo('daily-quiz')} />
+            )}
+
             {/* Notices: unread marks, animated greeting cards, acknowledgement (Telugu supported) */}
             <NoticeCenter schoolId={student.school_id} lang={lang} schoolName={parentInfo?.school_name} />
+          </div>
+          )}
+
+          {/* ── DAILY REPORT (the nav key stays 'daily-quiz') ─────────────────────────────────────────────────── */}
+          {visited.has('daily-quiz') && isNavItemVisible('daily-quiz') && (
+          <div hidden={activeNav !== 'daily-quiz'}>
+            <ParentDailyReport key={student.id} studentId={student.id} studentName={student.name} />
+          </div>
+          )}
+
+          {/* ── TEACHER CHATS: this child's chats, read only ──────────────── */}
+          {visited.has('teacher-chat') && isNavItemVisible('teacher-chat') && (
+          <div hidden={activeNav !== 'teacher-chat'} className="max-w-3xl">
+            <TeacherChat key={student.id} role="parent" studentId={student.id} studentName={student.name} active={activeNav === 'teacher-chat'} />
+          </div>
+          )}
+
+          {/* ── ANNOUNCEMENTS: popup once per notice, full list in this tab ── */}
+          <AnnouncementPopup schoolId={student.school_id} lang={lang} schoolName={parentInfo?.school_name} />
+          {visited.has('announcements') && (
+          <div hidden={activeNav !== 'announcements'}>
+            <NoticeCenter schoolId={student.school_id} lang={lang} schoolName={parentInfo?.school_name} mode="page" />
           </div>
           )}
 
@@ -910,6 +953,13 @@ function ParentDashboard() {
           {visited.has('library') && isNavItemVisible('library') && (
           <div hidden={activeNav !== 'library'}>
             <DigitalLibrary apiUrl={`/api/school/library?school_id=${student.school_id}&student_id=${student.id}`} />
+          </div>
+          )}
+
+          {/* ── STUDENT SEARCH: consent and this child's searches ──────────── */}
+          {visited.has('search') && isNavItemVisible('search') && (
+          <div hidden={activeNav !== 'search'}>
+            <ParentSearch key={student.id} studentId={student.id} studentName={student.name} />
           </div>
           )}
 

@@ -10,6 +10,7 @@ import {
 import { sendWhatsappMessage } from '@/lib/whatsapp'
 import { findAutoAssignableSubjects, findStaleAssignments, type ClassSubjectRow } from '@/lib/matchTeacher'
 import { normalizeStaffInput, validateStaffStatus } from '@/lib/staffValidation'
+import { removeTeacherDevices } from '@/lib/portalSessionPolicy'
 import { invalidateCache } from '@/lib/responseCache'
 import { syncOpenExamSubjectTeachers } from '@/lib/classManagement'
 import { canonicalStaffSubject, getStaffSubjectOptions } from '@/lib/staffSubjectOptions'
@@ -44,6 +45,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         return NextResponse.json({ error: 'Staff Management is not enabled for this school', code: 'FEATURE_DISABLED' }, { status: 403 })
       }
 
+      if (req.nextUrl.searchParams.get('consequences') === 'true') {
+        return NextResponse.json(await removalConsequences(id))
+      }
+
       const result = await pool.query(
         `SELECT id, school_id, name, email, phone, subject, department, qualification, date_of_joining,
                 staff_type, status, teaches_grades, employee_id, password_changed, removed_at, created_at
@@ -60,6 +65,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     console.error('[API]', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
+}
+
+// What removing a teacher would unassign, shown before the admin confirms.
+async function removalConsequences(id: string) {
+  const [subjects, classes] = await Promise.all([
+    pool.query(
+      `SELECT cs.subject_name, c.grade, c.section
+       FROM class_subjects cs JOIN classes c ON c.id = cs.class_id
+       WHERE cs.teacher_id = $1 AND c.deleted_at IS NULL ORDER BY c.grade, c.section, cs.subject_name`, [id]),
+    pool.query(`SELECT grade, section FROM classes WHERE class_teacher_id = $1 AND deleted_at IS NULL ORDER BY grade, section`, [id]),
+  ])
+  return { subjects_teaching: subjects.rows, class_teacher_of: classes.rows }
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -182,6 +199,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       await client.query('UPDATE classes SET class_teacher_id=NULL WHERE class_teacher_id=$1', [id])
     }
     if (becomingInactive || becomingActive) await revokePortalSessions('teacher', id, undefined, client)
+    // A login email change hands the account to someone else: end its (possibly long-lived mobile)
+    // sessions too, and stop pushes to the phones it was signed in on.
+    if (emailChanged && !becomingInactive && !becomingActive) await revokePortalSessions('teacher', id, undefined, client)
+    if (becomingInactive || becomingActive || emailChanged) await removeTeacherDevices(client, id)
 
     if ((subjectChanged || gradesChanged) && teacher.staff_type === 'teaching' && teacher.status === 'active') {
       // Release subjects the updated details no longer fit, so the teacher is
@@ -276,23 +297,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
     // Preview mode: return what will be affected without deleting
     if (url.searchParams.get('consequences') === 'true') {
-      try {
-        const [subjectsRes, classTeacherRes] = await Promise.all([
-          pool.query(
-            `SELECT cs.subject_name, c.grade, c.section
-             FROM class_subjects cs JOIN classes c ON c.id = cs.class_id
-             WHERE cs.teacher_id = $1`, [id]),
-          pool.query(
-            `SELECT grade, section FROM classes WHERE class_teacher_id = $1`, [id]),
-        ])
-        return NextResponse.json({
-          subjects_teaching: subjectsRes.rows,
-          class_teacher_of: classTeacherRes.rows,
-        })
-      } catch (error) {
-        console.error(error)
-        return NextResponse.json({ error: 'Failed to fetch consequences' }, { status: 500 })
-      }
+      return NextResponse.json(await removalConsequences(id))
     }
 
     const client = await pool.connect()
@@ -322,6 +327,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       await client.query('UPDATE notifications SET recipient_teacher_id = NULL WHERE recipient_teacher_id = $1', [id])
       await client.query('UPDATE notifications SET sender_teacher_id = NULL WHERE sender_teacher_id = $1', [id])
       await revokePortalSessions('teacher', Number(id), undefined, client)
+      await removeTeacherDevices(client, Number(id))
 
       // Soft-delete: mark as removed (keeps record in DB)
       const result = await client.query(
