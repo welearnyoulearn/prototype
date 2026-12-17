@@ -14,7 +14,8 @@ type Notification = {
   is_read: boolean
   created_at: string
   sender_name: string | null
-  data?: string | null  // JSON string with exam_id, class_id, subject_name etc.
+  // exam_id, class_id, subject_name etc. The column is JSONB, so the API sends an object; older callers sent a string.
+  data?: string | Record<string, unknown> | null
 }
 
 type NavPayload = { examId?: number; classId?: number; tab?: string; subjectName?: string }
@@ -97,6 +98,22 @@ const TYPE_NAV: Record<string, string> = {
   fee_year_end_reminder: 'fee-management', // school admin: open Fee Management (Year-End tab)
   fee_writeoff_request: 'fee-management',
   fee_writeoff_decided: 'fee-management',
+  daily_quiz_ready: 'daily-quiz',       // student / parent: open the Daily Quiz
+  daily_quiz_reminder: 'daily-quiz',
+  daily_quiz_results: 'daily-quiz',
+  quiz_weekly_report: 'daily-quiz',     // parent: the child's learning week
+  doubt_answered: 'daily-quiz',         // student: teacher answered → My doubts on the Daily quiz page
+  doubt_new: 'doubts',                  // teacher: a student asked
+  doubt_reopened: 'doubts',
+  doubt_clarified: 'doubts',
+  chat_new_message: 'teacher-chat',     // teacher: a student wrote
+  chat_reply: 'teacher-chat',           // student: the teacher replied
+  chat_safety: 'teacher-chat',          // school admin: a message needs attention
+  chat_report: 'teacher-chat',          // school admin: a chat was reported
+  chat_overdue: 'teacher-chat',         // school admin / class teacher: a doubt unanswered for two school days
+  chat_repeated_subject: 'teacher-chat', // teacher: several students asking about one subject
+  chat_parent_reply: 'teacher-chat',    // parent: a teacher replied to the child
+  chat_parent_summary: 'teacher-chat',  // parent: the day's chats
 }
 
 export type NotificationPortal = 'teacher' | 'admin' | 'student' | 'parent'
@@ -264,7 +281,8 @@ export default function NotificationBell({ teacherId, schoolId, studentId, paren
       let payload: NavPayload | undefined
       if (n.data) {
         try {
-          const parsed = JSON.parse(n.data)
+          const parsed = (typeof n.data === 'string' ? JSON.parse(n.data) : n.data) as
+            { exam_id?: number; class_id?: number; subject_name?: string }
           payload = {
             examId: parsed.exam_id,
             classId: parsed.class_id,

@@ -2,6 +2,116 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Student memory games (#582)
+
+### Added
+- Student portal Games (nav item, dashboard tile, `/student/games`): Flip Pairs, Echo, Glimpse, Number Recall and Odd Shade, each with Classic and one Daily a day, personal bests saved to `/api/student/games/results`. Hidden while `student-games` is off (OFF at every tier).
+- `/student/games/<key>?skin=app&embed=1` for the Student app's WebView: app colours, no portal chrome, Back posts `wlyl-game-exit` to the app.
+- `lib/games/`: GameShell, `web`/`app` skins, loaders, a trimmed copy of brain-arcade's core, and `_template/` for adding a game.
+
+### Tests
+- `e2e/student-games.spec.ts`: the list shows five games; a Classic Glimpse run reaches the result screen and saves its score.
+- `lib/games/skins.test.ts`: body text in both skins reaches 4.5:1.
+
+## [Unreleased] - Student app: a Teacher Chat reply push opens the chat (#560)
+
+### Changed
+- `studentAppLink`: `chat_reply` opens `/chat/<thread_id>` in the WLYL Student app; other chat notifications open `/chat` (the teacher list) instead of Notifications.
+
+### Tests
+- `lib/pushLinks.test.ts`: chat reply links, with and without a thread id.
+
+## [Unreleased] - Student app privacy and account deletion pages (#569)
+
+### Added
+- `/privacy/student-app` and `/privacy/student-app/delete-account`: the WLYL Student Android app's privacy policy and account-deletion pages, on our own domain, for its Google Play listing and the app's Me screen. Public, no sign-in.
+
+### Tests
+- `e2e/student-app-legal.spec.ts`: both pages open without signing in (never redirected to the student sign-in).
+
+## [Unreleased] - Student mobile app: long sessions and Expo push (#552)
+
+### Added
+- **Student mobile app sessions**: a student login sent with `x-wlyl-client: mobile` gets the long-lived session the parent and teacher apps have (persistent cookie, no 20-minute idle timeout). It ends on logout, a password change or reset, a credentials reset by the school, deactivation, or the school switching Student Portal Access off. Web student logins keep 20 min idle / 12 h.
+- **Reporting AI answers**: `POST /api/student/ai-report` lets a student flag an AI tutor answer or a WLYL AI quiz hint; reports are stored in the new `ai_content_reports` table (`SCHEMA_VERSION` 80). Needed for Google Play's AI-generated content policy.
+- **Student push via Expo**: `POST/DELETE /api/student/push/expo` registers the student app's Expo push token in `device_tokens` (platform `expo`). The dispatcher sends students a deep link into the student app (`studentAppLink`: result, doubts, daily quiz, newspaper, Class Circle, else Notifications).
+
+### Changed
+- Deactivating a student, resetting their credentials, a student password reset, and Student Portal Access being switched off now delete the student's push devices (`removeStudentDevices`). Students of a school with Student Portal Access off get no pushes.
+
+### Tests
+- `lib/portalSessionPolicy.test.ts`, `lib/pushLinks.test.ts`.
+
+## [Unreleased] - QA fixes from the 25 November pass (#527)
+
+### Fixed
+- **Students:** viewing, editing, removing and restoring a student no longer fails with a server error (#496).
+- **Platform billing:** renewing or saving a plan cancels a downgrade still waiting to start, which the school page now shows with a cancel button (#497). The monthly run no longer charges a monthly plan fee after a newer term has replaced it (#498).
+- **Closed fee year:** dues left open can be collected, waived, carried forward or written off after the year is closed, also after rollover (#495). A reported payment waiting for approval blocks carry forward, write-off and passout (#509).
+- **Exams:** marks with one or two decimals are accepted (#502). A class without a class teacher can be released by the school admin (#500), and a student who joins after marks are submitted no longer blocks release (#501).
+- **Results:** the marks CSV lists only the exam's students and shows no result without marks (#506). Report cards print one page per student (#499).
+- **Teacher portal:** exam notifications open the class (#511). The class overview shows real results and attendance (#503). Teachers can save their phone number and qualification (#504).
+- **Attendance:** late counts as attended in the admin day register, the teacher's today card and Class Management (#505).
+
+## [Unreleased] - Teacher mobile app: long sessions and Expo push
+
+### Added
+- **Teacher mobile app sessions**: a teacher login sent with `x-wlyl-client: mobile` gets the same long-lived session as the parent mobile app (persistent cookie, no 20-minute idle timeout; ends on logout, password change or reset, deactivation, removal or a login-email change). Web teacher logins keep 20 min idle / 12 h.
+- **Teacher push via Expo**: `POST/DELETE /api/teacher/push/expo` registers the teacher app's Expo push token in `device_tokens` (platform `expo`), mirroring `/api/parent/push/expo`. The dispatcher sends teachers a deep link into the teacher app (`teacherAppLink`: class Marks & Results, Exam Schedule, Doubts, Syllabus, else Notifications); `marks_*` notifications use the `results` sound channel.
+
+### Changed
+- Deactivating, reactivating, removing a teacher, resetting their credentials or changing their login email now also deletes their push devices (`removeTeacherDevices`), so a signed-out phone stops receiving pushes; a login-email change also ends their sessions.
+
+### Tests
+- `lib/portalSessionPolicy.test.ts`, `lib/pushLinks.test.ts`, `lib/expoPush.test.ts`.
+
+## [Unreleased] - Daily Newspaper (#484, PR #485)
+
+### Added
+- **Daily Newspaper** (feature `daily-newspaper`, new *Learning* category, OFF at every tier):
+  - A nightly job (04:00 IST) builds one edition a day for grades 6-10 (one shared band; other grades get no newspaper) from an allow-list of real feeds (NASA, ESA, Science News Explores, ScienceDaily, WHO, PIB). A block-list removes unsuitable stories; the writer may use only the source text; a second blind model call rejects any note with a claim not in the source, an unsuitable topic or activity, or a different answer. An edition needs 3 passing notes, otherwise it is one "Today's Big Idea" from the reviewed topic bank. Nothing unchecked is published.
+  - Students see it from 06:00 to 06:00 IST: 3-4 short notes, "I've read it" (after a 20 second minimum), one question graded on the server (the key is never sent before answering). +2 points for answering, +3 more when right, paid once per student per edition into the shared points ledger (`student_points`, the same balance as the Daily Quiz).
+  - Both jobs run every day of the week, weekends and holidays included.
+  - A 07:00 IST job sends one bell + push to students who have not finished; it also builds any missing edition first.
+  - Student screen (Learning section, a dashboard card and a task in the Today dial) and a Platform Admin **Newspaper** page: last 7 days of editions, Pull / Restore a note or an edition, and Build today's editions now.
+  - Tables `news_editions`, `news_items`, `news_questions`, `news_attempts` (`lib/newspaperSchema.ts`); cron schedules in `vercel.json`; `CRON_SECRET` is required in production.
+
+### Tests
+- Unit and database tests for the pipeline, the overnight build, the student flow, the reminder and the points (database tests run only against a local database via `TEST_DATABASE_URL`).
+- `e2e/newspaper.spec.ts`: platform admin builds, student reads and answers, reload and repeat answers, pull, with real logins on a throwaway local database (`E2E_LOCAL_DATABASE_URL`).
+- `DOCS/openapi.json` documents the new operations.
+
+## [Unreleased] - Announcement popup shows once (#536)
+
+### Fixed
+- **Announcement popup came back on every visit** in the teacher, student and parent portals when the same browser was also signed in to the school-admin portal. The admin login took priority, so "seen" and "acknowledged" were never saved. Each portal now sends `as=teacher|student|parent` to the announcement APIs, and only that portal's login is used.
+- Tapping "I have read this" in the popup now closes it.
+- `/parent?tab=<section>` links now open that section. Before, picking the only child on page load reset the tab to Overview.
+
+## [Unreleased] - Parent session revoke (#468)
+
+### Fixed
+- **Parent login change**: changing a parent's email or phone on the student record now ends that parent's sessions, so the old contact cannot stay signed in.
+
+## [Unreleased] - School onboarding details (branch feature/school-onboarding-details)
+
+### Added
+- **Add School wizard**: School → Tax → Profile → Contacts → Size & needs → Plan → Review. It collects:
+  - the legal entity, State and PIN, GSTIN and PAN;
+  - board, medium, classes run and the academic year start month (default June → 1 June – 31 May), UDISE+ code, affiliation no.;
+  - the admin's name and mobile, plus principal, correspondent and accountant;
+  - size, WLYL contact, referral, go-live date and needs.
+
+  Each step is checked before moving on. The classes run (section A) and the academic year are created with the school.
+- **School details** on Platform Admin's school page: edit everything above (needed for older schools) and see the setup checklist.
+- **Setup checklist** on the school's Overview: logo and receipt header, classes, staff, students, fee structure. It ticks itself and disappears when done.
+- **GST on bills**: CGST 9% + SGST 9% in WLYL's state, IGST 18% elsewhere. Each bill keeps its own "bill to" (legal name, address, State, GSTIN), and later edits never change it.
+- **Accountant copies**: bill emails and reminders also go to the school's accountant.
+- **Public policy pages** (Terms, Privacy, Refund & Cancellation, Contact, Pricing), linked from the home page footer.
+
+### Changed
+- `POST /api/schools` accepts `admin_name`, `admin_mobile` and `details`. Callers that send only the old fields work as before (April–March year, no details).
+
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 <!-- 
@@ -27,6 +137,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 -->
 
 ## [Unreleased]
+- **AI tutor metered per school.** Each answered tutor question and the tokens it used are recorded. A school gets 10,000 questions a month by default (no extra charge); after that its students are told the tutor is back on the 1st. Limits and prices are set in Plans & Pricing and per school in Billing, and Billing → Usage shows a new **Our cost** column per school. (#441)
+- **Student AI tutor (#407):** AI Pro students can ask questions in AI Hub and get answers drawn only from their board and grade textbooks, cited by book and page, with chats saved to `ai_chat_sessions` and 60 questions per student per day. Retrieval combines vector (Cloudflare `@cf/baai/bge-m3`) and keyword search; the answer comes from OmniRoute (Claude Haiku 4.5, then GPT-5.4 mini). Garbled legacy-font PDF text is filtered out, and the indexer stops cleanly on Cloudflare's daily quota and resumes on re-run. About 25 books can't be read yet (see Known Issues).
+- **Parent mobile app stays signed in for life.** A login from the app now lasts until the parent taps Logout or changes their password, with no idle timeout and no 1-year cap (technically 50 years). The web parent portal keeps its 20-minute idle timeout and 12-hour cap. (#424)
 - **Platform Admin: Billing and Traffic tables page 50 rows at a time.** Billing → Usage and Bills, and Traffic → By school, School Health and a school's users list now have Previous/Next and a "Showing X–Y of Z" line instead of one long list. Changing a search, filter, month or period goes back to page 1. (#400)
 - **Usage tracking, service prices and limits.** Every school's WhatsApp messages, AI tokens and requests, emails and exports are now recorded once each, with daily totals, after the provider accepts. Platform Admin → Billing → Usage shows each school's month against its plan, with daily usage and per-school own prices in a drawer. Plans & Pricing → Service prices sets what each plan includes, the price per extra unit and the monthly limit, and the changes apply from next month. School admins and principals see this month's usage and estimated extra charges. Admins get one email at 80% and one at 100% of the included amount. WhatsApp now really sends through Meta when the platform number is configured, pauses at the monthly limit except for login and password messages, and stores no passwords or reset links in its log. A Meta delivery-status webhook is added at `/api/whatsapp/webhook`. Bills are created automatically on the 1st at 06:00 IST for the month before. They carry GST and accept part payments, and corrections land on the next bill. Overdue bills get a reminder every 7 days. Plans have monthly and yearly prices. A school can get an agreed price with a reason, a yearly term creates a plan bill, and the quick Renew carries the last deal forward. File uploads and API requests are counted, and emails are counted per school. Platform Admin → Traffic shows the busiest hours and links to Cloudflare Web Analytics for website visitors. School admins get their own Traffic page. (#358, #359)
 - **School admin: Student List loads 50 students per page** with server-side search, status, grade and section filters. Totals and the grade/section options come from a small summary (`GET /api/students?summary=1`), so they stay accurate across pages. The plain `/api/students` read still returns the whole roster, which the fee screens rely on. (#352)

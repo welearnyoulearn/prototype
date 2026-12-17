@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
-import { requireSchoolAdmin } from '@/lib/auth'
+import { requireSchoolAdmin, revokePortalSessions } from '@/lib/auth'
+import { parentLoginChanged, removeParentDevices, removeStudentDevices } from '@/lib/portalSessionPolicy'
 import { sendStudentRemovedEmail, sendParentStudentRemovedEmail } from '@/lib/email'
 import { sendWhatsappMessage } from '@/lib/whatsapp'
 import { parsePositiveInteger, validateOptionalStudentUpdate } from '@/lib/studentValidation'
@@ -9,7 +10,7 @@ import { ClassWorkflowError, ensureClassWithSetup } from '@/lib/classManagement'
 
 const SAFE_STUDENT_COLUMNS = `id, school_id, name, email, grade, section, roll_number,
   school_roll_number, parent_name, parent_phone, parent_email, phone, status,
-  password_changed, created_at, date_of_birth, gender, avatar_url`
+  password_changed, created_at, date_of_birth`
 
 const EDITABLE_FIELDS = new Set([
   'name', 'email', 'grade', 'section', 'phone', 'parent_name', 'parent_phone',
@@ -91,6 +92,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     })
     values.push(studentId)
     await client.query(`UPDATE students SET ${assignments.join(', ')} WHERE id = $${values.length}`, values)
+    // A student who is no longer active stops getting pushes on their phones (#552).
+    if (body.status !== undefined && normalizeUpdateValue('status', body.status) !== 'active') await removeStudentDevices(client, studentId)
 
     const nextGrade = body.grade !== undefined ? String(body.grade).trim() : existing.grade
     const nextSection = body.section !== undefined ? String(body.section).trim().toUpperCase() : existing.section
@@ -103,7 +106,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const parentFields = entries.filter(([field]) => ['parent_name', 'parent_phone', 'parent_email'].includes(field))
     if (parentFields.length > 0) {
       const linkedParents = await client.query(
-        `SELECT p.id FROM parents p
+        `SELECT p.id, p.email, p.phone FROM parents p
          JOIN student_parents sp ON sp.parent_id = p.id
          WHERE sp.student_id = $1 AND p.school_id = $2 FOR UPDATE`,
         [studentId, admin.schoolId],
@@ -116,6 +119,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         })
         parentValues.push(parent.id)
         await client.query(`UPDATE parents SET ${parentAssignments.join(', ')} WHERE id = $${parentValues.length}`, parentValues)
+        if (parentLoginChanged(parent, parentFields)) {
+          await revokePortalSessions('parent', parent.id, undefined, client)
+          await removeParentDevices(client, parent.id)
+        }
         await client.query(
           `UPDATE students s
            SET parent_name = p.name, parent_phone = p.phone, parent_email = p.email
@@ -157,6 +164,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     const result = await pool.query(
       `UPDATE students SET status = 'inactive' WHERE id = $1 RETURNING ${SAFE_STUDENT_COLUMNS}`, [studentId],
     )
+    await removeStudentDevices(pool, studentId)
     const student = result.rows[0]
     const schoolRes = await pool.query('SELECT name FROM schools WHERE id = $1', [student.school_id])
     const schoolName = schoolRes.rows[0]?.name || 'Your School'
