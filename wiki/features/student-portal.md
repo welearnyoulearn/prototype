@@ -19,8 +19,34 @@ Students (own data only).
 
 - **Look and feel (#229):** a student-only "sticker-book" design — bold outlined cards, 3D Fluent Emoji stickers, a display + handwritten font pair, and a per-screen colour (the page wash and the active nav chip change colour per section). Each screen uses the pattern that fits its job: dashboard quest tiles and a notice pinboard, syllabus subject folders with notebook chapters, a library bookshelf, birthday greeting cards with chat-bubble wishes, a report-card marks page with a certificate score card, a habit-tracker attendance calendar, a wall-planner school calendar, an ID-card profile and retro-window AI Hub. The school's uploaded logo shows top-left, as in the school admin portal. Styles live in `app/student-ui.css`, scoped to `[data-student-ui]`, so no other portal changes.
 - Dashboard (attendance note, quests, announcements), Syllabus progress (each subject panel shows a "Taught by …" chip, from `/api/student/subjects` — the class_subjects assignment, not the syllabus data itself), Digital Library, **My Attendance** (own calendar, month/year %, trend, upcoming holidays), School Calendar, My Marks, Class Circle (classmates' birthdays), profile and password.
-- **AI Hub** is a page of links to external AI assistants (Gemini, Claude, ChatGPT), shown only for schools with AI access enabled — it is not a built-in tutor.
+- **AI Hub** is a page of links to external AI assistants (Gemini, Claude, ChatGPT), shown only for schools with AI access enabled. For AI Pro schools it also hosts the built-in **AI Tutor** (see below).
 - Removed from `dev` (each preserved on its own branch): the Learning Hub and Daily Knowledge (#164), the weekly test (#168) and the rewards marketplace (#165).
+
+## Student mobile app (#552)
+
+**Status:** Built (app in welearnyoulearn/wlyl-student-mobile; platform support on this repo)
+
+- **Session:** a login from the app (`x-wlyl-client: mobile`) stays signed in like the parent and teacher apps; the web portal keeps 20 min / 12 h. See [auth.md](auth.md).
+- **Push:** `POST/DELETE /api/student/push/expo` stores the app's Expo token in `device_tokens` (role `student`, platform `expo`). The dispatcher (`lib/push.ts`) opens app screens with `studentAppLink`: results → `/marks/<examId>`, doubts → `/doubts`, daily quiz → `/quiz`, newspaper → `/newspaper`, birthday → `/class-circle`, else `/notifications`.
+- **Devices removed** (`removeStudentDevices`) when the school deactivates the student or resets their credentials, when they reset their password, and when `/api/student/auth/me` finds Student Portal Access switched off. No pushes go to students of a school with Student Portal Access off.
+- **Reporting AI answers:** `POST /api/student/ai-report` stores a student's flag on an AI tutor answer or a WLYL AI quiz hint (reason: harmful, inappropriate, wrong, other) in `ai_content_reports`, as Google Play's AI-generated content policy requires. Rate limited to 20 an hour per student. A Platform Admin review screen is still to build.
+- Student Search stays web-only for now.
+
+## AI Tutor (AI Pro)
+
+**Status:** Built (#407, on `feature/407-student-rag-tutor`, not yet merged)
+
+**What it does:** AI Pro students ask questions in AI Hub and get answers drawn only from their school's board and grade textbooks, citing book and page. Limit is 60 questions per student per day, and the school has a monthly question limit (default 10,000, set in Platform admin → Plans & Pricing / Billing); once it's used, students see "Your school has used this month's AI tutor questions. The tutor will be back on the 1st." (#441). Chats are saved in `ai_chat_sessions`.
+
+**How it works:**
+- `POST /api/student/tutor` streams the answer (NDJSON). Retrieval is hybrid — vector plus keyword search fused with RRF — scoped by board, grade and subject (falling back to the whole grade; a school with no subscribed subjects searches its board's books, and with no `schools.board` either it gets no retrieval).
+- Textbook chunks live in `material_chunks`, built offline by `scripts/index-materials.ts`. Embeddings are Cloudflare `@cf/baai/bge-m3` (1024 dims); the answer comes from OmniRoute (`ddgw/claude-haiku-4-5`, then `ddgw/gpt-5.4-mini`). Key files: `lib/rag/`, `lib/tutor.ts`, `app/student/components/StudentTutorChat.tsx`.
+- See `DOCS/DECISIONS.md` (2026-10-20, amended 2026-10-24).
+
+**Limits:**
+- About 25 books (Telugu & Sanskrit literature, Value Education, all Maths SEM-II, parts of the bilingual science/social books) use legacy fonts that can't be extracted; they have few or no chunks until OCR is added.
+- Telugu keyword matching is weak because of broken conjuncts in the extracted text; vector search carries Telugu questions.
+- The Cloudflare free embedding tier (10,000 neurons/day) covers live questions, but a full re-index may need two days or the paid plan.
 
 ## Rules and limits
 
@@ -32,7 +58,7 @@ Students (own data only).
 <!-- AUTO:evidence:student-portal:start (generated by scripts/product-docs.mjs — do not edit by hand) -->
 **Code evidence** — checked against the repository on every run of `node scripts/product-docs.mjs`.
 
-Screens: `app/student/page.tsx`, `app/student/components/stickers.tsx`, `app/student/components/StudentAiHub.tsx`, `app/student/components/StudentClassCircle.tsx`, `app/student/components/StudentDashboard.tsx`, `app/student/components/StudentExperience.tsx`, `app/student/components/StudentMarks.tsx`, `app/student/components/StudentProfile.tsx`, `app/student/components/StudentSyllabus.tsx`
+Screens: `app/student/page.tsx`, `app/student/components/SearchAnswerCards.tsx`, `app/student/components/SearchKeyboard.tsx`, `app/student/components/StudentAiHub.tsx`, `app/student/components/StudentClassCircle.tsx`, `app/student/components/StudentDailyQuiz.tsx`, `app/student/components/StudentDashboard.tsx`, `app/student/components/StudentExperience.tsx`, `app/student/components/StudentGames.tsx`, `app/student/components/StudentMarks.tsx`, `app/student/components/StudentNewspaper.tsx`, `app/student/components/StudentProfile.tsx` (+7 more)
 
 API routes these screens call (all exist):
 - `GET` /api/academic-year/current
@@ -48,7 +74,18 @@ API routes these screens call (all exist):
 - `GET` /api/student/auth/me
 - `GET` /api/student/class-circle
 - `POST` /api/student/class-circle/wish
+- `GET/POST` /api/student/doubts
+- `GET` /api/student/games
+- `GET` /api/student/newspaper
+- `POST` /api/student/newspaper/ack
+- `POST` /api/student/newspaper/answer
+- `GET` /api/student/quiz/progress
+- `GET` /api/student/quiz/today
+- `GET/POST` /api/student/search
+- `POST` /api/student/search/ai-open
+- `POST` /api/student/search/textbooks
 - `GET` /api/student/subjects
+- `GET/POST` /api/student/tutor
 - `GET` /api/students/{}/exams
 - `DELETE/GET/POST` /api/syllabus
 
@@ -68,3 +105,4 @@ API routes these screens call (all exist):
 |------|--------|-------|
 | 2026-09-21 | Doc created from the code; status checked with `scripts/product-docs.mjs` | #162 |
 | 2026-09-24 | Sticker-book redesign of every student screen; school logo in the sidebar | #229 |
+| 2026-10-24 | AI Tutor (RAG over board textbooks) in AI Hub for AI Pro | #407 |

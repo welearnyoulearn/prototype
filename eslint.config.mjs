@@ -5,6 +5,16 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Games ported as-is from brain-arcade (#582): their render-time ref/clock patterns predate the React Compiler
+  // rules, and rewriting them would risk the gameplay. New games (lib/games/_template) are linted normally.
+  {
+    files: ["lib/games/{flip-pairs,echo,glimpse,number-recall,odd-shade}/**"],
+    rules: {
+      "react-hooks/refs": "off",
+      "react-hooks/purity": "off",
+      "react-hooks/set-state-in-effect": "off",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

@@ -37,18 +37,26 @@ export function featureRequirementForApiPath(pathname: string, method = 'GET'): 
 
   if (pathname.startsWith('/api/fees/') || pathname === '/api/fees' || pathname.startsWith('/api/parent/fees')) return one('fee-management')
   if (pathname.startsWith('/api/expenses')) return one('expenses')
+  if (pathname.startsWith('/api/student/newspaper')) return one('daily-newspaper')
+  // Parent search routes check for themselves, so withdrawing consent works even after a school switches it off.
+  if (pathname.startsWith('/api/student/search')) return one('student-search')
+  if (pathname.startsWith('/api/student/games')) return one('student-games')
   if (pathname.startsWith('/api/attendance') || pathname.startsWith('/api/parent/attendance') || pathname.startsWith('/api/student/attendance')) return one('attendance')
   if (pathname.startsWith('/api/exams') || pathname.startsWith('/api/exam-notification-settings') || pathname.startsWith('/api/export/marks')) return one('exam-marks')
   if (pathname.startsWith('/api/export/attendance')) return one('attendance')
   if (pathname.startsWith('/api/school/subjects/materials')) return any('curriculum', ['curriculum', 'library'])
   if (pathname.startsWith('/api/syllabus') || pathname.startsWith('/api/school/custom/') || pathname.startsWith('/api/school/subjects')) return one('curriculum')
   if (pathname.startsWith('/api/school/library') || pathname.startsWith('/api/textbooks')) return one('library')
+  if (pathname === '/api/materials/file') return null // checks library or AI Pro itself: tutor source chips need only AI Pro
   if (pathname.startsWith('/api/materials/')) return any('library', ['library', 'feedback-management'])
   if (pathname.startsWith('/api/school-calendar')) return one('calendar')
   if (pathname.startsWith('/api/data-export')) return one('export')
   if (pathname.startsWith('/api/feedback/') && !pathname.startsWith('/api/feedback/resolve') && !pathname.startsWith('/api/feedback/submit') && !pathname.startsWith('/api/feedback/voice-upload-url')) return one('feedback-management')
   if (pathname.startsWith('/api/announcements')) return one('announcements')
   if (pathname.startsWith('/api/academic-years/rollover')) return one('year-rollover')
+  if (pathname.startsWith('/api/teacher/quiz-bank') || pathname.startsWith('/api/student/quiz') || pathname.startsWith('/api/parent/quiz') || pathname.startsWith('/api/school/quiz-report')) return one('daily-quiz')
+  if (pathname.startsWith('/api/student/doubts') || pathname.startsWith('/api/parent/doubts') || pathname.startsWith('/api/teacher/doubts') || pathname.startsWith('/api/school/doubts-report')) return one('student-doubts')
+  if (['student', 'parent', 'teacher', 'school'].some(portal => pathname === `/api/${portal}/chat` || pathname.startsWith(`/api/${portal}/chat/`))) return one('teacher-chat')
   return null
 }
 
@@ -59,5 +67,5 @@ export function featureForApiPath(pathname: string): string | null {
 export const GATED_FEATURE_KEYS = [
   'staff', 'students', 'class-management', 'attendance', 'curriculum', 'exam-marks',
   'library', 'announcements', 'export', 'year-rollover', 'fee-management',
-  'expenses', 'calendar', 'feedback-management',
+  'expenses', 'calendar', 'feedback-management', 'daily-quiz', 'student-doubts', 'teacher-chat',
 ] as const

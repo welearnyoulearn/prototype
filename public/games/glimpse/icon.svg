@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Glimpse: the eye from the feature graphic, its iris a lit tile, with a flash above. Full bleed; motif inside
+       the adaptive-icon safe zone (centre ~60%). -->
+  <rect width="1024" height="1024" fill="#0B7E74"/>
+  <circle cx="512" cy="560" r="330" fill="#14B8A6" fill-opacity=".35"/>
+  <!-- flash -->
+  <g stroke="#7EE8C8" stroke-width="36" stroke-linecap="round">
+    <path d="M512 214v-64"/>
+    <path d="M362 262 326 210"/>
+    <path d="M662 262 698 210"/>
+  </g>
+  <!-- eye -->
+  <path d="M202 560Q512 260 822 560Q512 860 202 560Z" fill="#FFFFFF"/>
+  <rect x="412" y="460" width="200" height="200" rx="48" fill="#0B6A62"/>
+  <circle cx="512" cy="560" r="40" fill="#FFFFFF"/>
+</svg>
