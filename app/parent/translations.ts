@@ -29,6 +29,9 @@ const en = {
   // Nav
   nav: {
     overview:     'Overview',
+    'daily-quiz': 'Daily Report',
+    'teacher-chat': 'Teacher Chats',
+    announcements: 'Announcements',
     syllabus:     'Syllabus',
     library:      'Digital Library',
     attendance:   'Attendance',
@@ -39,6 +42,7 @@ const en = {
     'weekly-tests': 'Weekly Tests',
     activity:     'Activity Log',
     'ai-chats':   'AI Chat History',
+    search:       'Search',
     profile:      'Profile',
   },
 
@@ -187,6 +191,9 @@ const te: typeof en = {
   // Nav
   nav: {
     overview:     'అవలోకనం',
+    'daily-quiz': 'రోజువారీ నివేదిక',
+    'teacher-chat': 'టీచర్ చాట్‌లు',
+    announcements: 'ప్రకటనలు',
     syllabus:     'పాఠ్యక్రమం',
     library:      'డిజిటల్ లైబ్రరీ',
     attendance:   'హాజరు',
@@ -197,6 +204,7 @@ const te: typeof en = {
     'weekly-tests': 'వారపు పరీక్షలు',
     activity:     'కార్యకలాప నమోదు',
     'ai-chats':   'AI చాట్ చరిత్ర',
+    search:       'శోధన',
     profile:      'ప్రొఫైల్',
   },
 
