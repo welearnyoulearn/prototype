@@ -79,3 +79,21 @@ test('a Classic Glimpse run ends on the result screen and saves the score', asyn
   await expect(page.getByTestId('game-result-score')).toHaveText(String(body.score))
   await expect(page.getByTestId('game-new-best')).toBeVisible()
 })
+
+test('a daily played offline in the Student app syncs on the day it was played (#586)', async ({ page }) => {
+  await login(page)
+  const save = (body: object) => page.request.post('/api/student/games/results', { data: { gameKey: 'echo', mode: 'daily', score: 40, level: 3, durationMs: 9000, ...body } })
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString()
+  expect((await save({ playedAt: yesterday })).status()).toBe(201)
+  // Yesterday's daily doesn't use up today's.
+  let games = (await (await page.request.get('/api/student/games')).json()) as { games: { key: string; best: number; dailyDone: boolean }[] }
+  expect(games.games.find(g => g.key === 'echo')).toMatchObject({ best: 40, dailyDone: false })
+  const again = await save({ playedAt: yesterday })
+  expect(again.status()).toBe(409)
+  expect(await again.json()).toMatchObject({ code: 'DAILY_DONE' })
+  expect((await save({ playedAt: new Date().toISOString(), score: 55 })).status()).toBe(201)
+  games = (await (await page.request.get('/api/student/games')).json()) as typeof games
+  expect(games.games.find(g => g.key === 'echo')).toMatchObject({ best: 55, dailyDone: true })
+  expect((await save({ playedAt: new Date(Date.now() - 8 * 86_400_000).toISOString() })).status()).toBe(400)
+  expect((await save({ playedAt: new Date(Date.now() + 86_400_000).toISOString() })).status()).toBe(400)
+})

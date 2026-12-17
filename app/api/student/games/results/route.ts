@@ -8,7 +8,8 @@ import { saveGameResult } from '@/lib/games/service'
 
 const MAX_RESULTS_PER_DAY = 500
 
-// POST /api/student/games/results { gameKey, mode, score, level, durationMs, meta? } — saves one finished game.
+// POST /api/student/games/results { gameKey, mode, score, level, durationMs, meta?, playedAt? } — saves one finished game
+// (playedAt: when a run played offline in the Student app was played; it counts on that IST day).
 // The student and school come from the session, never from the body.
 export async function POST(req: Request) {
   try {
