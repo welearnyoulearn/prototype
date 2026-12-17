@@ -4,6 +4,92 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Student memory games (#582)
+**Type:** Feature
+**Portals:** Student
+**Branch:** `feature/582-student-games`
+**Started:** 2026-12-10
+**Summary:** Five memory games with personal bests and a daily play. OFF at every tier.
+**Progress:**
+- [x] Backend: feature key, table, catalog, API, unit tests
+- [x] Game screens: list, game page (web + app skin, embed), five games, nav + dashboard tile, e2e
+- [ ] Review, PR, merge
+
+### Student Search (#538)
+**Type:** Feature
+**Portals:** Student, Parent
+**Branch:** `feature/538-wikipedia-languages` (first build: `feature/538-student-search`)
+**Started:** 2026-11-25
+**Summary:** One search box (Google results plus maths, word meaning and Wikipedia cards) with parent consent and a 30-day search history. OFF at every tier; not cleared for real students.
+**Progress:**
+- [x] Feature key (OFF), tables, safety checks, student screen, parent consent and history
+- [x] Unit and database tests; checked in both portals on a local database
+- [ ] Compliance blockers in `wiki/features/student-search.md`
+- [ ] Review and merge
+
+### Daily Newspaper (pilot) (#484)
+**Type:** Feature
+**Portals:** Student, Platform Admin
+**Branch:** `feature/484-newspaper-rewards-marketplace` (PR #485); the Rewards Marketplace is a separate PR
+**Summary:** A short, real, fact-checked newspaper every morning (all seven days) for grades 6-10, with one question; points go into the same balance as the Daily Quiz. OFF at every tier.
+**Progress:**
+- [x] Feature key (OFF), tables, points helper, grade bands
+- [x] Feed fetch, filter, writer, blind checker, fallback, 04:00 build and 07:00 reminder, student screen, Today dial task, Platform Admin Pull page
+- [x] Tests: unit, database and end to end (`e2e/newspaper.spec.ts`)
+- [x] One band for grades 6-10 instead of three; confirmed both jobs run every day
+- [ ] Review and merge
+- [ ] Live dry run with a working GROQ_API_KEY (the local key returned 401 on 2026-11-04) and the real feeds; set CRON_SECRET in production
+
+### Teacher–Student Chat (#556)
+**Type:** Feature
+**Portals:** School Admin, Teacher, Student, Parent
+**Branch:** `feature/558-teacher-chat`
+**Started:** 2026-11-28
+**Summary:** A student asks a teacher any doubt in a chat with delivery ticks; parents read along. Key `teacher-chat` (OFF).
+**Progress:**
+- [x] Phase 1 (#558): chat, parent view, school review, safety controls
+- [x] Browser tests (`e2e/teacher-chat.spec.ts`)
+- [ ] Review and merge
+- [x] Phase 2 (#559): hours, online status, parent alerts, saved replies, escalation, reply report
+- [x] Teacher list, separate sessions, mute, quiz hand-off (#575)
+- [ ] Reviews before real students (#557) · staging load test
+
+### Daily Quiz + Student Doubts (#430)
+**Type:** Feature (epic)
+**Portals:** School Admin, Teacher, Student, Parent
+**Branch:** `feature/431-learning-feature-keys` (P0)
+**Started:** 2026-10-27
+**Summary:** Daily MCQ quiz per class from covered topics (bank prepared once), class leaderboard, parent summaries; wrong answers become tracked doubts that only the student can mark clarified, escalated after 2 working days. Plan: issues #431–#438.
+**Progress:**
+- [x] Issues created (#430 epic, #431–#438)
+- [x] P0 #431: feature keys `daily-quiz` / `student-doubts` (OFF), Learning category, docs (PR #439)
+- [x] P1 #432 question bank: Platform Admin → Question Bank (Claude batch + Groq check, review, publish), teacher Quiz Questions view, student report endpoint (`feature/432-quiz-question-bank`)
+- [x] P2 #433 daily quiz: posting per class, student + parent quiz screens, answers after the close, late for 7 days, ready/reminder/results notices, Platform Admin → Daily Quiz settings (`feature/433-daily-quiz`)
+- [x] P3 #434 points ledger, working-day streak, badges, weekly leaderboard, parent view + weekly report, School Admin report (`feature/434-quiz-points-leaderboard`)
+- [x] P4 #435 doubts: Ask WLYL AI → Ask Teacher, teacher Doubts (misconceptions, covered in class, replies), proof question, points + WLYL Stars, parent timeline, School Admin report (`feature/435-student-doubts`)
+- [x] #444 questions made at syllabus import (8 per topic, auto-published), subject language, schools' own topics, daily topic = completed since the last quiz else revision (`feature/444-quiz-questions-at-import`)
+- [ ] Next: P5 #436 SLA · P6 #437 insights · P7 #438 AI hook
+
+### Student AI tutor — RAG over board textbooks (#407)
+**Type:** Feature
+**Branch:** `feature/407-student-rag-tutor`
+**Portals:** Student (AI Hub, AI Pro tier)
+**Summary:** Students ask questions in AI Hub and get answers (via OmniRoute: `ddgw/claude-haiku-4-5` → `ddgw/gpt-5.4-mini` fallback) grounded in their board + grade textbooks/handbooks (`master_subject_materials`, PDFs in R2), cited by book and page. Chats saved to `ai_chat_sessions` (parent-visible). 60 questions/student/IST day.
+**Progress:**
+- [x] pgvector + `material_chunks`; `scripts/index-materials.ts` (R2 → pages → chunks → embeddings); dry run on 2 PDFs OK
+- [x] Hybrid retrieval (vector + keyword, RRF) in `lib/rag/retrieve.ts`
+- [x] `/api/student/tutor` (NDJSON stream) and `StudentTutorChat` in the AI Pro branch of AI Hub
+- [x] Tutor LLM via OmniRoute with ordered key × model fallback (`lib/tutor.ts`); Anthropic SDK removed
+- [x] Embeddings optional — keyword-only retrieval and NULL-embedding indexing when `EMBEDDINGS_*` is unset (schema v58)
+- [x] Embeddings via Cloudflare Workers AI `@cf/baai/bge-m3` (1024 dims), superseding Gemini; fail-fast on the daily quota (`EmbeddingQuotaError`), resumable index script
+- [x] Garbled legacy-font text filtered in the chunker (`dropLegacyFontWords`, `wordShare`)
+- [x] Full index run and embeddings backfilled; `material_chunks` recreated and re-indexed after the 2026-10-24 drop
+- [x] OmniRoute gateway verified locally (`ddgw/claude-haiku-4-5` → `ddgw/gpt-5.4-mini`)
+- [ ] `OMNIROUTE_BASE_URL` / `OMNIROUTE_API_KEYS` (and `EMBEDDINGS_*`) in the deploy env
+- [ ] Run `e2e/student-tutor.spec.ts` against a non-production DB
+- [ ] Open the PR
+- [ ] Set `schools.board` for schools (231 of 234 are NULL → those schools get no retrieval unless they have subscribed subjects)
+
 ### Push notifications via Firebase (FCM)
 **Type:** Feature
 **Branch:** `feature/fcm-push-backend` (no GitHub issue yet — branch to be renamed with the issue number)
@@ -14,6 +100,8 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 - [x] Call `dispatchPendingPushes()` / `drainPendingPushes()` from every notification-creating route and cron
 - [x] Web: `firebase-messaging-sw.js`, "Turn on" prompt in NotificationBell, token registered on enable/visit and removed on logout (all four portals). Needs a real Firebase project to test end to end.
 - [x] Parent mobile app (Expo, #133): `/api/parent/push/expo` on `device_tokens`, Expo sender in the same dispatcher
+- [x] Teacher mobile app (Expo): `/api/teacher/push/expo`, teacher deep links (`teacherAppLink`); devices removed when the school deactivates / removes / re-emails a teacher
+- [x] Student mobile app (Expo, #552): `/api/student/push/expo`, student deep links (`studentAppLink`); devices removed on deactivation, credential/password reset and Student Portal Access off; long-lived student mobile session
 - [ ] `FIREBASE_SERVICE_ACCOUNT` in Vercel; real-phone test of the mobile app on a development or Play build
 ### Usage credits & real WhatsApp sending (#358, #359)
 **Type:** Feature
