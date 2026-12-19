@@ -19,7 +19,7 @@ const SCHOOL_TARGETS: Record<string, (schoolId: number) => Target> = {
   // Expenses → bill attachments, kept per school
   'expense-bills': schoolId => ({ folder: `expense-bills/school-${schoolId}` }),
 }
-const PLATFORM_FOLDERS = new Set(['curriculum-resources', 'textbooks', 'attachments'])
+const PLATFORM_FOLDERS = new Set(['curriculum-resources', 'textbooks', 'attachments', 'help-screenshots'])
 
 export async function POST(req: NextRequest) {
   try {

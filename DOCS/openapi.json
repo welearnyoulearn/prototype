@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "WLYL School Management API",
-    "version": "2026-11-28",
+    "version": "2026-12-19",
     "description": "Every API route in the WLYL platform, generated from the route handlers on the `dev` branch.\n\n## How to read this\n\n- **Sections and subcategories.** The sidebar groups routes by area, such as Fees & finance, then by topic, such as Waivers.\n- **Who can call.** The coloured badges on each route show which signed-in users it accepts. A red **Public** badge means the route has no sign-in check in code.\n- **Checks.** Extra rules inside the route, such as \"parent must own this student\", are listed under Checks.\n- **Feature flag.** Routes that are switched off unless the school's plan includes a feature say which one.\n\n## Signing in\n\nEach portal has its own session cookie: `wlyl-platform`, `wlyl-auth` (school admin), `wlyl-teacher`, `wlyl-student` and `wlyl-parent`. Sign in to the app in this browser, then use **Test Request** on any route. Scheduled jobs take `Authorization: Bearer $CRON_SECRET`."
   },
   "servers": [
@@ -195,6 +195,10 @@
     {
       "name": "Teacher chat",
       "description": "A student asks a teacher any doubt; parents read along; the school reviews. Needs the teacher-chat feature."
+    },
+    {
+      "name": "Help Centre",
+      "description": "Public how-to guides at /help and their Platform Admin editor (#590)."
     }
   ],
   "x-tagGroups": [
@@ -56116,6 +56120,521 @@
           }
         ],
         "x-source-file": "app/api/teacher/chat/mute/route.ts"
+      }
+    },
+    "/api/help/feedback": {
+      "post": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Was this guide helpful?",
+        "description": "Counts a 👍/👎 on a published guide. One vote per address per guide per day; extra votes return 200 and are not counted.\n\n**Who can call:** anyone, no sign-in check.\n\n**Checks:** Zod body; per-address daily cap.",
+        "operationId": "postHelpFeedback",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "404": {
+            "description": "Guide not found or not published"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/help/feedback/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string"
+                  },
+                  "helpful": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/help/search-log": {
+      "post": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Log a Help Centre search",
+        "description": "The search runs in the browser; it reports each search the person paused on (query and result count) for the top-searches / no-result report. Capped at 60 per address per hour.\n\n**Who can call:** anyone, no sign-in check.\n\n**Checks:** Zod body (q 2–120 chars, results 0–50); per-address hourly cap.",
+        "operationId": "postHelpSearchLog",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/help/search-log/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string"
+                  },
+                  "results": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/help": {
+      "get": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "List guides and search report",
+        "description": "Every guide (drafts too) with views and feedback counts, plus the last 30 days' top searches and searches with no result.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session.",
+        "operationId": "getPlatformHelp",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/help/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Create a guide",
+        "description": "Creates a Help Centre guide.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session; Zod guide schema (lib/help/guides.ts).",
+        "operationId": "postPlatformHelp",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid guide"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "Slug already used"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/help/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "school-admin",
+                      "teacher",
+                      "parent",
+                      "student",
+                      "platform-admin"
+                    ]
+                  },
+                  "app": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "parent-app",
+                      "teacher-app",
+                      "student-app"
+                    ]
+                  },
+                  "keywords": {
+                    "type": "string"
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "image_url": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  },
+                  "video_url": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "published": {
+                    "type": "boolean"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "getting-started",
+                      "people-classes",
+                      "attendance",
+                      "fees",
+                      "exams",
+                      "communication",
+                      "learning"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/help/{id}": {
+      "put": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Update a guide",
+        "description": "Replaces a guide's content.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session; Zod guide schema.",
+        "operationId": "putPlatformHelpId",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id or guide"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Slug already used"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/help/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "school-admin",
+                      "teacher",
+                      "parent",
+                      "student",
+                      "platform-admin"
+                    ]
+                  },
+                  "app": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "parent-app",
+                      "teacher-app",
+                      "student-app"
+                    ]
+                  },
+                  "keywords": {
+                    "type": "string"
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "image_url": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  },
+                  "video_url": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "published": {
+                    "type": "boolean"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "getting-started",
+                      "people-classes",
+                      "attendance",
+                      "fees",
+                      "exams",
+                      "communication",
+                      "learning"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Delete a guide",
+        "description": "Deletes a guide permanently (untick Published to hide it instead).\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session.",
+        "operationId": "deletePlatformHelpId",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/help/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/help/ask": {
+      "post": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Ask the Help Centre",
+        "description": "Finds the three best-matching published guides and asks the AI (completeOnce, OmniRoute) to answer only from them. answer is null when the page should show search results instead: AI not configured or failing, no guide matched, the guides do not answer it, the question was flagged by the Student Search safety check, or the cap of 20 per address per hour is used.\n\n**Who can call:** anyone, no sign-in check.\n\n**Checks:** Zod body (q 3–200 chars); safety check; per-address hourly cap.",
+        "operationId": "postHelpAsk",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "guides": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/help/ask/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   },

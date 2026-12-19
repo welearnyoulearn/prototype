@@ -4,6 +4,17 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Help Centre (#590)
+**Type:** Feature
+**Portals:** Public (`/help`), Platform Admin
+**Branch:** `feature/590-help-centre`
+**Started:** 2026-12-19
+**Summary:** Public as-you-type search over step-by-step guides for every role and app, an AI Ask box answered only from the guides, "Was this helpful?", a top / no-result search report, and a Platform Admin editor. Per-screen ❓ button, tours and Telugu/Hindi come later.
+**Progress:**
+- [x] Tables, seed guides, search, public pages, admin editor, API docs, tests
+- [ ] Review, PR, merge
+- [ ] Team adds screenshots and videos to the seed guides
+
 ### Student memory games (#582)
 **Type:** Feature
 **Portals:** Student
