@@ -11,7 +11,7 @@ function digest(value: string): string {
   return createHash('sha256').update(value).digest('hex')
 }
 
-function clientAddress(req: NextRequest): string {
+export function clientAddress(req: NextRequest): string {
   return (req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
     || req.headers.get('x-real-ip')?.trim()
     || 'unknown').slice(0, 128)

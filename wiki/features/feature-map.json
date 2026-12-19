@@ -221,6 +221,13 @@
         "app/login",
         "app/school-admin/components/IdleSessionGuard.tsx"
       ]
+    },
+    "help-centre": {
+      "doc": "wiki/features/help-centre.md",
+      "ui": [
+        "app/help",
+        "app/platform-admin/help"
+      ]
     }
   }
 }

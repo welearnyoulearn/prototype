@@ -11,6 +11,16 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-19 — Help Centre: guides in the database, searched in the browser (#590)
+
+**Context:** Schools, teachers and parents keep asking how to do routine things; a new hire must be able to own the answers.
+
+**Decision:** Guides live in `help_guides` and are edited in Platform Admin (screenshots through the existing Cloudinary signed upload), so no developer or deploy is needed to change one. `/help` is public. All published guides are sent with the page and searched in the browser with a small word matcher plus a per-guide *keywords* field (the plain words people type), so results appear on every keystroke with no server round-trip; a search is logged only after a 1.5 s pause. An Ask button (not every keystroke) sends the question and only the three best-matching guides to the existing `completeOnce` helper, which must answer from them or say `NO_ANSWER`; anything else falls back to the search results, so the page works with AI off.
+
+**Alternatives considered:** Markdown files in the repo (every edit needs a developer); Postgres full-text search per keystroke (more moving parts for a few dozen guides); an AI call on every keystroke (cost, and a public endpoint), or sending all guides to the AI (cost grows with guides; search already picks the relevant ones).
+
+**Consequences:** Searching in the browser is fine to a few hundred guides; past that, move search to Postgres FTS. Seed guides are inserted once per slug and never overwrite an edit.
+
 ## 2026-10-27 — AI tutor metered as questions (limit) and tokens (cost) (#441)
 
 **Context:** The student AI tutor only logged its tokens. We need a per-school monthly limit and to know what each school costs us.
