@@ -7,13 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useConfirm } from '@/components/ui/use-confirm'
-import { APP_LABEL, AUDIENCE_LABEL, HELP_APPS, HELP_AUDIENCES, helpGuideInputSchema, type HelpGuideInput } from '@/lib/help/guides'
+import { APP_LABEL, AUDIENCE_LABEL, CATEGORY_LABEL, HELP_APPS, HELP_AUDIENCES, HELP_CATEGORIES, helpGuideInputSchema, type HelpGuideInput } from '@/lib/help/guides'
 
 type Guide = HelpGuideInput & { id: number; views: number; helpful_yes: number; helpful_no: number }
 type SearchCount = { query: string; count: number }
 type Data = { guides: Guide[]; topSearches: SearchCount[]; noResultSearches: SearchCount[] }
 
-const BLANK: HelpGuideInput = { slug: '', title: '', summary: '', audience: 'school-admin', app: 'web', keywords: '', steps: [{ text: '', image_url: null }], video_url: null, published: false }
+const BLANK: HelpGuideInput = { slug: '', title: '', summary: '', audience: 'school-admin', app: 'web', category: 'getting-started', keywords: '', steps: [{ text: '', image_url: null }], video_url: null, published: false }
 const field = 'block text-sm font-medium text-gray-700'
 const select = 'mt-1 h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm'
 
@@ -126,6 +126,8 @@ export default function HelpAdminPage() {
                 {HELP_AUDIENCES.map(a => <option key={a} value={a}>{AUDIENCE_LABEL[a]}</option>)}</select></label>
               <label className={field}>Where<select className={select} value={editing.g.app} onChange={e => set({ app: e.target.value as HelpGuideInput['app'] })} data-testid="help-admin-app">
                 {HELP_APPS.map(a => <option key={a} value={a}>{APP_LABEL[a]}</option>)}</select></label>
+              <label className={field}>Topic (sidebar section)<select className={select} value={editing.g.category} onChange={e => set({ category: e.target.value as HelpGuideInput['category'] })} data-testid="help-admin-category">
+                {HELP_CATEGORIES.map(c => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select></label>
             </div>
             <label className={field}>One-line answer<Input className="mt-1" value={editing.g.summary} onChange={e => set({ summary: e.target.value })} data-testid="help-admin-summary" /></label>
             <label className={field}>Words people type (comma separated — helps search understand plain wording)
@@ -188,12 +190,12 @@ export default function HelpAdminPage() {
                           {!g.published && <span className="ml-2 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-700">Draft</span>}
                           <span className="block text-xs text-gray-500">{APP_LABEL[g.app]} · {g.steps.length} steps{g.steps.some(s => !s.image_url) ? ' · screenshots missing' : ''}</span>
                         </td>
-                        <td className="px-4 py-2 text-gray-600">{AUDIENCE_LABEL[g.audience]}</td>
+                        <td className="px-4 py-2 text-gray-600">{AUDIENCE_LABEL[g.audience]}<span className="block text-xs text-gray-400">{CATEGORY_LABEL[g.category]}</span></td>
                         <td className="px-4 py-2 text-gray-600">{g.views}</td>
                         <td className="px-4 py-2 text-gray-600">👍 {g.helpful_yes} · 👎 {g.helpful_no}</td>
                         <td className="whitespace-nowrap px-4 py-2 text-right">
                           {g.published && <Link href={`/help/${g.slug}`} target="_blank" className="mr-2 inline-flex items-center text-gray-500" aria-label={`Open ${g.title}`} data-testid={`help-admin-open-${g.slug}`}><ExternalLink className="size-4" aria-hidden="true" /></Link>}
-                          <Button size="sm" variant="outline" onClick={() => setEditing({ id: g.id, g: { slug: g.slug, title: g.title, summary: g.summary, audience: g.audience, app: g.app, keywords: g.keywords, steps: g.steps, video_url: g.video_url, published: g.published } })} data-testid={`help-admin-edit-${g.slug}`}>Edit</Button>
+                          <Button size="sm" variant="outline" onClick={() => setEditing({ id: g.id, g: { slug: g.slug, title: g.title, summary: g.summary, audience: g.audience, app: g.app, category: g.category, keywords: g.keywords, steps: g.steps, video_url: g.video_url, published: g.published } })} data-testid={`help-admin-edit-${g.slug}`}>Edit</Button>
                           <Button size="sm" variant="ghost" disabled={busy === `del-${g.id}`} onClick={() => remove(g)} aria-label={`Delete ${g.title}`} data-testid={`help-admin-delete-${g.slug}`}><Trash2 aria-hidden="true" /></Button>
                         </td>
                       </tr>

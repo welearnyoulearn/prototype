@@ -4,6 +4,18 @@ import { z } from 'zod'
 
 export const HELP_AUDIENCES = ['school-admin', 'teacher', 'parent', 'student', 'platform-admin'] as const
 export const HELP_APPS = ['web', 'parent-app', 'teacher-app', 'student-app'] as const
+// Topics the wiki sidebar groups guides under, in sidebar order.
+export const HELP_CATEGORIES = ['getting-started', 'people-classes', 'attendance', 'fees', 'exams', 'communication', 'learning'] as const
+export type HelpCategory = (typeof HELP_CATEGORIES)[number]
+export const CATEGORY_LABEL: Record<HelpCategory, string> = {
+  'getting-started': 'Getting started', 'people-classes': 'Students, staff & classes', attendance: 'Attendance', fees: 'Fees & payments',
+  exams: 'Exams & results', communication: 'Calendar & announcements', learning: 'Learning tools',
+}
+export const CATEGORY_BLURB: Record<HelpCategory, string> = {
+  'getting-started': 'Sign in, reset a password and set up the apps.', 'people-classes': 'Add students and staff, create classes.',
+  attendance: 'Mark and follow attendance.', fees: 'Fee plans, collection, receipts and UPI.', exams: 'Create exams, enter marks, release results.',
+  communication: 'School calendar, holidays and notices.', learning: 'Daily quiz, Teacher Chat, games and library.',
+}
 export type HelpAudience = (typeof HELP_AUDIENCES)[number]
 export type HelpApp = (typeof HELP_APPS)[number]
 
@@ -33,6 +45,7 @@ export const helpGuideInputSchema = z.object({
   summary: z.string().trim().min(3).max(300),
   audience: z.enum(HELP_AUDIENCES),
   app: z.enum(HELP_APPS),
+  category: z.enum(HELP_CATEGORIES),
   keywords: z.string().trim().max(500).default(''),
   steps: z.array(helpStepSchema).min(1).max(30),
   video_url: z.string().trim().max(300).refine(v => youtubeEmbedUrl(v) !== null, 'Must be a YouTube video link').nullish(),
@@ -42,7 +55,7 @@ export type HelpGuideInput = z.infer<typeof helpGuideInputSchema>
 export type HelpStep = z.infer<typeof helpStepSchema>
 
 /** What the search box needs for each guide; steps are flattened to one text field. */
-export type HelpSearchDoc = { slug: string; title: string; summary: string; audience: HelpAudience; app: HelpApp; keywords: string; body: string }
+export type HelpSearchDoc = { slug: string; title: string; summary: string; audience: HelpAudience; app: HelpApp; category: HelpCategory; keywords: string; body: string }
 
 const STOP = new Set(['a', 'an', 'the', 'is', 'are', 'am', 'i', 'my', 'me', 'we', 'our', 'to', 'do', 'does', 'how', 'can', 'in', 'on', 'of', 'for', 'and', 'or', 'it', 'not', 'what', 'where', 'why', 'when', 'with', 'from', 'at', 'be', 'get'])
 

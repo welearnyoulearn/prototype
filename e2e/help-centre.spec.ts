@@ -85,6 +85,21 @@ test('anyone finds the guide by plain wording and says it helped', async ({ brow
   await page.waitForTimeout(2000) // the search is logged after a 1.5 s pause
 })
 
+test('wiki navigation: role page, sidebar and header search', async ({ page }) => {
+  await page.goto('/help')
+  await page.getByTestId('help-role-teacher').click()
+  await expect(page.getByTestId('help-role-page-teacher')).toBeVisible()
+  await expect(page.getByTestId('help-guide-teacher-mark-attendance')).toBeVisible()
+  await page.getByTestId('help-nav-fee-setup-fee-plan').click()
+  await expect(page.getByTestId('help-nav-fee-setup-fee-plan')).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByTestId('help-toc')).toBeVisible()
+  await page.getByTestId('help-header-search').fill('forgot password')
+  await page.getByTestId('help-header-search').press('Enter')
+  await expect(page).toHaveURL(/\/help\?q=forgot%20password$/)
+  await expect(page.getByTestId('help-results')).toContainText('reset a forgotten password')
+  expect((await page.request.get('/help/for/nobody')).status()).toBe(404)
+})
+
 test('the admin report shows the searches and the vote', async ({ page }) => {
   expect((await page.request.post('/api/auth/login', { data: { email, password: PASSWORD } })).status()).toBe(200)
   await page.goto('/platform-admin/help')

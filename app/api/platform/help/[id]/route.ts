@@ -20,9 +20,9 @@ export async function PUT(req: Request, ctx: Ctx) {
     if (!body.success) return NextResponse.json({ error: body.error.issues[0]?.message ?? 'Invalid guide' }, { status: 400 })
     const g = body.data
     const { rowCount } = await pool.query(
-      `UPDATE help_guides SET slug = $1, title = $2, summary = $3, audience = $4, app = $5, keywords = $6, steps = $7,
-              video_url = $8, published = $9, updated_at = NOW() WHERE id = $10`,
-      [g.slug, g.title, g.summary, g.audience, g.app, g.keywords, JSON.stringify(g.steps), g.video_url || null, g.published, id])
+      `UPDATE help_guides SET slug = $1, title = $2, summary = $3, audience = $4, app = $5, category = $6, keywords = $7, steps = $8,
+              video_url = $9, published = $10, updated_at = NOW() WHERE id = $11`,
+      [g.slug, g.title, g.summary, g.audience, g.app, g.category, g.keywords, JSON.stringify(g.steps), g.video_url || null, g.published, id])
     if (!rowCount) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json({ ok: true })
   } catch (err) {

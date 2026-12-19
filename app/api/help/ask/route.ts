@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     if (!body.success) return NextResponse.json({ error: 'Ask a question of 3 to 200 characters' }, { status: 400 })
     const q = body.data.q
     await ensureDB()
-    const { rows } = await pool.query<Row>(`SELECT slug, title, summary, audience, app, keywords, steps FROM help_guides WHERE published`)
+    const { rows } = await pool.query<Row>(`SELECT slug, title, summary, audience, app, category, keywords, steps FROM help_guides WHERE published`)
     const matched = searchGuides(rows.map(({ steps, ...r }) => ({ ...r, body: steps.map((s, i) => `${i + 1}. ${s.text}`).join('\n') })), q, 3)
     const guides = matched.map(g => ({ slug: g.slug, title: g.title }))
     if (!matched.length || checkQuery(q)) return NextResponse.json({ answer: null, guides })

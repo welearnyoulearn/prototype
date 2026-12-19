@@ -56362,6 +56362,18 @@
                   },
                   "published": {
                     "type": "boolean"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "getting-started",
+                      "people-classes",
+                      "attendance",
+                      "fees",
+                      "exams",
+                      "communication",
+                      "learning"
+                    ]
                   }
                 }
               }
@@ -56476,6 +56488,18 @@
                   },
                   "published": {
                     "type": "boolean"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "getting-started",
+                      "people-classes",
+                      "attendance",
+                      "fees",
+                      "exams",
+                      "communication",
+                      "learning"
+                    ]
                   }
                 }
               }

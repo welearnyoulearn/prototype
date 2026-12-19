@@ -1,35 +1,31 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Search, Sparkles } from 'lucide-react'
-import { APP_LABEL, AUDIENCE_LABEL, HELP_AUDIENCES, searchGuides, type HelpAudience, type HelpSearchDoc } from '@/lib/help/guides'
+import { searchGuides } from '@/lib/help/guides'
+import type { HelpListGuide } from '@/lib/help/load'
+import GuideCard from './GuideCard'
 
-type Guide = HelpSearchDoc & { views: number }
-// Platform Admin guides are for the WLYL team; they are searchable but not offered as a public category.
-const ROLES = HELP_AUDIENCES.filter(a => a !== 'platform-admin')
+type AskState = { q: string; state: 'loading' | 'done'; answer: string | null; guides: { slug: string; title: string }[] }
+const SUGGESTIONS = ['fees not showing', 'forgot password', 'add students from Excel', 'parent app setup', 'enter exam marks']
 
-function GuideLink({ g }: { g: Guide }) {
-  return (
-    <li>
-      <Link href={`/help/${g.slug}`} data-testid={`help-guide-${g.slug}`} className="block rounded-lg border border-[#dce2db] bg-white p-4 hover:border-[#245b46]">
-        <span className="font-medium">{g.title}</span>
-        <span className="mt-1 block text-sm text-[#626e66]">{g.summary}</span>
-        <span className="mt-2 block text-xs text-[#626e66]">{AUDIENCE_LABEL[g.audience]} · {APP_LABEL[g.app]}</span>
-      </Link>
-    </li>
-  )
-}
-
-export default function HelpSearch({ guides }: { guides: Guide[] }) {
-  const [q, setQ] = useState('')
-  const [role, setRole] = useState<HelpAudience | null>(null)
-  const pool = useMemo(() => role ? guides.filter(g => g.audience === role) : guides, [guides, role])
-  const results = useMemo(() => searchGuides(pool, q), [pool, q])
+/** The hero search box. Results replace the home sections (children) while something is typed. */
+export default function HelpSearch({ guides, initialQ, children }: { guides: HelpListGuide[]; initialQ: string; children: ReactNode }) {
+  const [q, setQ] = useState(initialQ)
+  const results = useMemo(() => searchGuides(guides, q, 12), [guides, q])
   const searching = q.trim().length > 0
-  // The AI answer for the question last asked; it is cleared as soon as the question changes.
-  const [ask, setAsk] = useState<{ q: string; state: 'loading' | 'done'; answer: string | null; guides: { slug: string; title: string }[] } | null>(null)
+  const [ask, setAsk] = useState<AskState | null>(null)
   const shownAsk = ask && ask.q === q.trim() ? ask : null
+
+  // Report a search once the person stops typing, for the "top searches / no result" report.
+  useEffect(() => {
+    const query = q.trim()
+    if (query.length < 2) return
+    const t = setTimeout(() => {
+      fetch('/api/help/search-log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: query.slice(0, 120), results: results.length }) }).catch(() => {})
+    }, 1500)
+    return () => clearTimeout(t)
+  }, [q, results.length])
 
   async function askAi(e: React.FormEvent) {
     e.preventDefault()
@@ -45,86 +41,64 @@ export default function HelpSearch({ guides }: { guides: Guide[] }) {
     }
   }
 
-  // Report a search once the person stops typing, for the "top searches / no result" report.
-  useEffect(() => {
-    const query = q.trim()
-    if (query.length < 2) return
-    const t = setTimeout(() => {
-      fetch('/api/help/search-log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: query.slice(0, 120), results: results.length }) }).catch(() => {})
-    }, 1500)
-    return () => clearTimeout(t)
-  }, [q, results.length])
-
-  const popular = [...pool].sort((a, b) => b.views - a.views).slice(0, 6)
-
   return (
-    <div className="mt-6">
-      <form onSubmit={askAi} className="flex gap-2" role="search">
-      <label className="relative block flex-1">
-        <span className="sr-only">Search the Help Centre</span>
-        <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-[#626e66]" aria-hidden />
-        <input
-          type="search" value={q} onChange={e => setQ(e.target.value)} autoFocus maxLength={120}
-          placeholder="e.g. fees not showing, add students from Excel, reset password"
-          data-testid="help-search-input"
-          className="w-full rounded-xl border border-[#cfd8cf] bg-white py-4 pl-12 pr-4 text-base shadow-sm outline-none focus:border-[#245b46] focus:ring-2 focus:ring-[#245b46]/20"
-        />
-      </label>
-      <button type="submit" disabled={q.trim().length < 3 || shownAsk?.state === 'loading'} data-testid="help-ask-button"
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#245b46] px-4 text-sm font-medium text-white disabled:opacity-50">
-        <Sparkles className="size-4" aria-hidden />Ask
-      </button>
-      </form>
-      <p className="mt-2 text-xs text-[#626e66]">Results appear as you type. Press Ask (or Enter) for a short answer written from our guides.</p>
+    <>
+      <section className="relative overflow-hidden rounded-3xl bg-[#1d4a39] px-5 py-10 text-white sm:px-10 sm:py-14">
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgb(120_200_160/0.35),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgb(255_255_255/0.08),transparent_50%)]" />
+        <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full border-[28px] border-white/5" />
+        <div className="relative max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#a9d8c0]">WLYL Help Centre</p>
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-[2.6rem] sm:leading-[1.1]">How can we help you today?</h1>
+          <p className="mt-3 text-[15px] text-white/75">Step-by-step guides for school admins, teachers, parents and students — on the website and the WLYL apps.</p>
+          <form onSubmit={askAi} role="search" className="mt-7 flex gap-2 rounded-2xl bg-white p-1.5 shadow-[0_20px_40px_-20px_rgb(0_0_0/0.5)]">
+            <label className="relative flex-1">
+              <span className="sr-only">Search the Help Centre</span>
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-[#6b7a71]" aria-hidden />
+              <input type="search" value={q} onChange={e => setQ(e.target.value)} autoFocus maxLength={120}
+                placeholder="Describe what you want to do…" data-testid="help-search-input"
+                className="h-12 w-full rounded-xl bg-transparent pl-11 pr-3 text-base text-[#1b2620] outline-none placeholder:text-[#8a978f]" />
+            </label>
+            <button type="submit" disabled={q.trim().length < 3 || shownAsk?.state === 'loading'} data-testid="help-ask-button"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#245b46] px-4 text-sm font-semibold text-white transition hover:bg-[#1d4a39] disabled:opacity-50">
+              <Sparkles className="size-4" aria-hidden /><span>Ask<span className="hidden sm:inline"> AI</span></span>
+            </button>
+          </form>
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-white/60">Try:</span>
+            {SUGGESTIONS.map(s => (
+              <button key={s} type="button" onClick={() => setQ(s)} data-testid={`help-suggestion-${s.replace(/\s+/g, '-')}`}
+                className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-white/90 transition hover:bg-white/20">{s}</button>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {shownAsk && (
-        <section className="mt-6 rounded-xl border border-[#245b46]/30 bg-white p-4 sm:p-5" aria-live="polite" data-testid="help-ask-answer">
-          {shownAsk.state === 'loading' ? <p className="text-[#626e66]">Finding the answer in our guides…</p>
-            : shownAsk.answer ? (
-              <>
-                <p className="leading-7 whitespace-pre-line" data-testid="help-ask-text">{shownAsk.answer}</p>
-                <p className="mt-3 text-sm text-[#626e66]">From: {shownAsk.guides.map((g, i) => <span key={g.slug}>{i > 0 && ', '}<a href={`/help/${g.slug}`} className="text-[#245b46] underline">{g.title}</a></span>)}. AI answers can be wrong — the guide has the exact steps.</p>
-              </>
-            ) : <p data-testid="help-ask-fallback">We could not write a short answer for that. {results.length ? 'These guides are the closest match:' : 'Try other words, or email us from the link below.'}</p>}
+        <section className="mt-6 rounded-2xl border border-[#cfe0d6] bg-gradient-to-br from-white to-[#f2f8f4] p-5 sm:p-6" aria-live="polite" data-testid="help-ask-answer">
+          <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#e3efe8] px-2.5 py-1 text-xs font-semibold text-[#245b46]"><Sparkles className="size-3.5" aria-hidden />AI answer from our guides</p>
+          {shownAsk.state === 'loading' ? (
+            <div className="space-y-2" aria-label="Finding the answer in our guides"><div className="h-3 w-3/4 animate-pulse rounded bg-[#dbe7df]" /><div className="h-3 w-2/3 animate-pulse rounded bg-[#dbe7df]" /><div className="h-3 w-1/2 animate-pulse rounded bg-[#dbe7df]" /></div>
+          ) : shownAsk.answer ? (
+            <>
+              <p className="whitespace-pre-line leading-7 text-[#1b2620]" data-testid="help-ask-text">{shownAsk.answer}</p>
+              <p className="mt-4 border-t border-[#dfeae3] pt-3 text-sm text-[#5d6b63]">Based on {shownAsk.guides.map((g, i) => <span key={g.slug}>{i > 0 && ', '}<a href={`/help/${g.slug}`} className="font-medium text-[#245b46] underline underline-offset-2">{g.title}</a></span>)}. AI answers can be wrong — the guide has the exact steps.</p>
+            </>
+          ) : <p data-testid="help-ask-fallback" className="text-[#33413a]">We could not write a short answer for that. {results.length ? 'These guides are the closest match.' : 'Try other words, or contact us below.'}</p>}
         </section>
       )}
-
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Show guides for">
-        {[null, ...ROLES].map(r => (
-          <button key={r ?? 'all'} type="button" onClick={() => setRole(r)} aria-pressed={role === r} data-testid={`help-role-${r ?? 'all'}`}
-            className={`rounded-full border px-3 py-1.5 text-sm ${role === r ? 'border-[#245b46] bg-[#245b46] text-white' : 'border-[#cfd8cf] bg-white text-[#202a25] hover:border-[#245b46]'}`}>
-            {r ? AUDIENCE_LABEL[r] : 'Everyone'}
-          </button>
-        ))}
-      </div>
 
       {searching ? (
         <section className="mt-8" aria-live="polite">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#6b7a71]">{results.length ? `${results.length} guide${results.length > 1 ? 's' : ''} found` : 'No guides found'}</h2>
           {results.length ? (
-            <ul className="space-y-3" data-testid="help-results">{results.map(g => <GuideLink key={g.slug} g={g} />)}</ul>
+            <ul className="mt-3 grid gap-3 md:grid-cols-2" data-testid="help-results">{results.map(g => <li key={g.slug}><GuideCard g={g} /></li>)}</ul>
           ) : (
-            <p className="rounded-lg border border-[#dce2db] bg-white p-4" data-testid="help-no-results">
-              No guide matches that yet. Try other words, or email us from the link below — we read every search with no answer and write the missing guide.
+            <p className="mt-3 rounded-xl border border-dashed border-[#cfd8cf] bg-white p-6 text-[#4c5a52]" data-testid="help-no-results">
+              No guide matches that yet. Try other words, or contact us below — we read every search with no answer and write the missing guide.
             </p>
           )}
         </section>
-      ) : (
-        <>
-          <section className="mt-8">
-            <h2 className="text-lg font-semibold">Popular guides</h2>
-            <ul className="mt-3 grid gap-3 sm:grid-cols-2" data-testid="help-popular">{popular.map(g => <GuideLink key={g.slug} g={g} />)}</ul>
-          </section>
-          {(role ? [role] : ROLES).map(r => {
-            const list = pool.filter(g => g.audience === r)
-            return list.length ? (
-              <section key={r} className="mt-10" data-testid={`help-section-${r}`}>
-                <h2 className="text-lg font-semibold">For {AUDIENCE_LABEL[r]}s</h2>
-                <ul className="mt-3 grid gap-3 sm:grid-cols-2">{list.map(g => <GuideLink key={g.slug} g={g} />)}</ul>
-              </section>
-            ) : null
-          })}
-        </>
-      )}
-    </div>
+      ) : children}
+    </>
   )
 }

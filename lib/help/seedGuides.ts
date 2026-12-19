@@ -12,6 +12,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Sign in with your own email address and password; if you forgot it, use Forgot password? to get a reset link by email.',
     audience: 'school-admin',
     app: 'web',
+    category: 'getting-started',
     keywords: 'login, log in, sign in, cannot login, forgot password, reset password, password not working, locked out, school id, admin login, principal login, signed out, session expired, change password, new password',
     steps: [
       step('Open the WLYL website, choose School, then Enter School portal.'),
@@ -31,6 +32,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Sign in with the email and temporary password your school sent you; use Forgot password? to get a reset link by email.',
     audience: 'teacher',
     app: 'web',
+    category: 'getting-started',
     keywords: 'teacher login, log in, sign in, cannot login, forgot password, reset password, temporary password, password not working, welcome email, change password, teacher account',
     steps: [
       step('Open the WLYL website, choose Teacher, then Enter Teacher portal.'),
@@ -49,6 +51,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Sign in with the email or phone number the school has on record and your password; use Forgot password? to get a reset link by email.',
     audience: 'parent',
     app: 'web',
+    category: 'getting-started',
     keywords: 'parent login, log in, sign in, cannot login, forgot password, reset password, phone number login, mobile number, temporary password, password not working, parent account, credentials',
     steps: [
       step('Open the WLYL website, choose Parent, then Enter Parent portal.'),
@@ -66,6 +69,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Sign in with your Student ID (roll number) and password; use Forgot password? with your Student ID, email or mobile to get a reset link.',
     audience: 'student',
     app: 'web',
+    category: 'getting-started',
     keywords: 'student login, log in, sign in, cannot login, roll number, student id, forgot password, reset password, password not working, welcome email, workspace',
     steps: [
       step('Open the WLYL website, choose Student, then Enter Student portal.'),
@@ -86,6 +90,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Open Student Management, fill a row per student on the Onboard Students tab and press Enroll Students.',
     audience: 'school-admin',
     app: 'web',
+    category: 'people-classes',
     keywords: 'add student, new student, enroll student, admission, new admission, onboard student, student not showing, create student, student login, parent login, credentials, roll number',
     steps: [
       step('Open Student Management, then the Onboard Students tab.'),
@@ -105,6 +110,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Download the Template, fill it in, load it with Import CSV / Excel, check the rows and press Enroll Students.',
     audience: 'school-admin',
     app: 'web',
+    category: 'people-classes',
     keywords: 'bulk upload, excel, import students, upload students, csv, spreadsheet, template, many students, mass enroll, xlsx, student list upload, duplicate students',
     steps: [
       step('Open Student Management, then the Onboard Students tab.'),
@@ -124,6 +130,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Open Staff Management, then Onboard Staff, fill a row per person (or import the Excel template) and press Onboard Staff.',
     audience: 'school-admin',
     app: 'web',
+    category: 'people-classes',
     keywords: 'add teacher, new teacher, add staff, onboard staff, teacher login, staff account, non-teaching staff, bulk upload teachers, excel template, teacher not showing, employee',
     steps: [
       step('Open Staff Management, then the Onboard Staff tab.'),
@@ -143,6 +150,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'In Class Management press +, pick the grade and section, press Create & Setup, then assign the class teacher and subject teachers.',
     audience: 'school-admin',
     app: 'web',
+    category: 'people-classes',
     keywords: 'create class, add class, new section, add section, grade, class teacher, assign teacher, subject teacher, class setup, classes not showing, section A',
     steps: [
       step('Open Class Management.'),
@@ -164,6 +172,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Open Attendance, tap the class Morning or Afternoon session, mark each student and press Review & submit, then Submit attendance.',
     audience: 'teacher',
     app: 'web',
+    category: 'attendance',
     keywords: 'mark attendance, take attendance, attendance register, absent, present, late, morning, afternoon, already marked, attendance locked, edit attendance, wrong attendance, roll call',
     steps: [
       step('Open Attendance. Stay on the Mark tab and choose Today or Yesterday.'),
@@ -184,6 +193,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: "Open the Attendance tab in the WLYL Parent app to see your child's calendar, monthly % and days absent.",
     audience: 'parent',
     app: 'parent-app',
+    category: 'attendance',
     keywords: 'attendance, absent, present, late, attendance percentage, days absent, was my child in school, holiday, half day, absence alert, attendance low',
     steps: [
       step('Open the WLYL Parent app and sign in.'),
@@ -205,6 +215,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'In Fee Management open More, then Fee Plan: add fee heads, set the amount per grade, press Generate All Bills, then lock the plan.',
     audience: 'school-admin',
     app: 'web',
+    category: 'fees',
     keywords: 'fees not showing, fee structure, fee amount, term fee, tuition, fee heads, set fees, fee setup, fee plan, transport fee, generate bills, lock fee plan, fee categories, annual fee',
     steps: [
       step('Open Fee Management, then More, then Fee Plan.'),
@@ -225,6 +236,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Open Fee Management, then Ledger, find the student on the Daily Counter, press Collect, record the payment and press Print Receipt.',
     audience: 'school-admin',
     app: 'web',
+    category: 'fees',
     keywords: 'collect fee, fee payment, receive fees, cash payment, cheque, receipt, print receipt, fee receipt, partial payment, part payment, pay fees at counter, record payment, waiver, discount',
     steps: [
       step('Open Fee Management, then the Ledger tab, then Daily Counter.'),
@@ -245,6 +257,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Save the school UPI ID in Fee Plan; parent UPI payments then appear under Ledger, Online, where you press Approve.',
     audience: 'school-admin',
     app: 'web',
+    category: 'fees',
     keywords: 'upi, online payment, qr code, gpay, phonepe, paytm, parent paid online, approve payment, verify payment, pending verification, transaction id, utr, reject payment',
     steps: [
       step('Open Fee Management, then More, then Fee Plan.'),
@@ -264,6 +277,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'In the WLYL Parent app open Fees, tap Pay, pay from your UPI app, then enter the UPI transaction ID so the school can verify it.',
     audience: 'parent',
     app: 'parent-app',
+    category: 'fees',
     keywords: 'pay fees, pay online, upi, gpay, phonepe, paytm, qr code, fee payment, transaction id, utr, payment pending, pending verification, how to pay fees, fee due, receipt',
     steps: [
       step('Open the WLYL Parent app and tap the Fees tab.'),
@@ -285,6 +299,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'In Exam Schedule press + Schedule Exam to create it; once marks are in and reviewed, open Results & Release and press Release to Students & Parents.',
     audience: 'school-admin',
     app: 'web',
+    category: 'exams',
     keywords: 'create exam, schedule exam, add exam, exam timetable, unit test, mid term, final exam, release results, publish results, marks not showing, report card, results not visible',
     steps: [
       step('Open Exam Schedule, then + Schedule Exam.'),
@@ -305,6 +320,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Open My Classes, pick the class, open Marks & Results, choose the exam and subject, type the marks and press Submit Marks.',
     audience: 'teacher',
     app: 'web',
+    category: 'exams',
     keywords: 'enter marks, upload marks, exam marks, marks entry, absent in exam, max marks, pass marks, submit marks, send to admin, review marks, results, marks locked',
     steps: [
       step('Open My Classes and pick the class.'),
@@ -326,6 +342,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'In Academic Calendar tap a day, press + Add on this day, choose what it is and who can see it, then save.',
     audience: 'school-admin',
     app: 'web',
+    category: 'communication',
     keywords: 'holiday, add holiday, school calendar, academic calendar, event, ptm, meeting, vacation, weekly off, sunday holiday, festival, calendar, attendance closed',
     steps: [
       step('Open Academic Calendar.'),
@@ -345,6 +362,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'In Announcements press New announcement, write it (or start from a template), choose who gets it and press Publish.',
     audience: 'school-admin',
     app: 'web',
+    category: 'communication',
     keywords: 'announcement, notice, circular, send message to parents, notify parents, festival greeting, holiday notice, ptm notice, broadcast, notice board, inform students, schedule notice',
     steps: [
       step('Open Announcements and press New announcement.'),
@@ -367,6 +385,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Install WLYL Parent from Google Play and sign in with the email or phone number the school has on record; your children are linked by the school.',
     audience: 'parent',
     app: 'parent-app',
+    category: 'getting-started',
     keywords: 'parent app, install app, download app, play store, google play, android, sign in, login, mobile app, add child, link child, child not showing, switch child, two children, siblings',
     steps: [
       step('Open Google Play, search for WLYL Parent and install it.'),
@@ -385,6 +404,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Install WLYL Student from Google Play and sign in with your Student ID and the password from your school.',
     audience: 'student',
     app: 'student-app',
+    category: 'getting-started',
     keywords: 'student app, install app, download app, play store, google play, android, sign in, login, student id, roll number, password, forgot password, mobile app',
     steps: [
       step('Open Google Play, search for WLYL Student and install it.'),
@@ -406,6 +426,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Open Daily quiz, press Start quiz, answer one question per subject and press Finish quiz to see your score and the right answers.',
     audience: 'student',
     app: 'web',
+    category: 'learning',
     keywords: 'daily quiz, quiz, start quiz, quiz not showing, no quiz today, quiz closed, missed quiz, take it late, points, streak, leaderboard, wrong question, report question',
     steps: [
       step('Open Daily quiz (in the app, tap the Quiz tab).'),
@@ -426,6 +447,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Open Ask your teacher, pick the subject teacher, press New doubt, type your question and send it.',
     audience: 'student',
     app: 'web',
+    category: 'learning',
     keywords: 'ask teacher, doubt, teacher chat, chat with teacher, message teacher, question, help, no reply, still not clear, i understand now, cannot send message',
     steps: [
       step('Open Ask your teacher (in the app, tap Ask your teacher on Home or Learn).'),
@@ -446,6 +468,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Open Teacher Chat, pick the student (longest waiting first), type your reply and press Mark answered.',
     audience: 'teacher',
     app: 'web',
+    category: 'learning',
     keywords: 'teacher chat, student doubt, reply to student, answer doubt, mark answered, chat hours, mute alerts, saved replies, student message',
     steps: [
       step('Open Teacher Chat. Students who waited longest are at the top.'),
@@ -465,6 +488,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Open Games, pick a game and press Play classic, or play Today\'s daily once a day.',
     audience: 'student',
     app: 'web',
+    category: 'learning',
     keywords: 'games, play, memory games, brain games, flip pairs, echo, glimpse, number recall, odd shade, daily game, best score, done for today',
     steps: [
       step('Open Games (in the app, tap Games on Home).'),
@@ -484,6 +508,7 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     summary: 'Open Digital library (Textbooks in the app), search a subject or book title and open the book.',
     audience: 'student',
     app: 'web',
+    category: 'learning',
     keywords: 'library, digital library, textbook, books, ebook, pdf, read book, study material, textbooks, book not showing, handbook',
     steps: [
       step('Open Digital library (in the app, tap Textbooks on Home or Learn).'),

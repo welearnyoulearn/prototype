@@ -2,7 +2,7 @@
 // Every statement is idempotent. Seed guides are inserted only if their slug is new, so an edit made in
 // Platform Admin is never overwritten by a later deploy.
 import type { Pool } from 'pg'
-import { HELP_APPS, HELP_AUDIENCES } from './guides'
+import { HELP_APPS, HELP_AUDIENCES, HELP_CATEGORIES } from './guides'
 import { SEED_GUIDES } from './seedGuides'
 
 type Db = Pick<Pool, 'query'>
@@ -17,6 +17,7 @@ export async function ensureHelpSchema(db: Db): Promise<void> {
       summary VARCHAR(300) NOT NULL,
       audience VARCHAR(20) NOT NULL CHECK (audience IN (${list(HELP_AUDIENCES)})),
       app VARCHAR(20) NOT NULL CHECK (app IN (${list(HELP_APPS)})),
+      category VARCHAR(30) NOT NULL DEFAULT 'getting-started' CHECK (category IN (${list(HELP_CATEGORIES)})),
       keywords VARCHAR(500) NOT NULL DEFAULT '',
       steps JSONB NOT NULL,
       video_url VARCHAR(300),
@@ -38,9 +39,9 @@ export async function ensureHelpSchema(db: Db): Promise<void> {
   `)
   for (const g of SEED_GUIDES) {
     await db.query(
-      `INSERT INTO help_guides (slug, title, summary, audience, app, keywords, steps, video_url, published)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (slug) DO NOTHING`,
-      [g.slug, g.title, g.summary, g.audience, g.app, g.keywords, JSON.stringify(g.steps), g.video_url ?? null, g.published],
+      `INSERT INTO help_guides (slug, title, summary, audience, app, category, keywords, steps, video_url, published)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (slug) DO NOTHING`,
+      [g.slug, g.title, g.summary, g.audience, g.app, g.category, g.keywords, JSON.stringify(g.steps), g.video_url ?? null, g.published],
     )
   }
 }

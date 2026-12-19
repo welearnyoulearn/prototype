@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { askPrompt, helpGuideInputSchema, NO_ANSWER, searchGuides, youtubeEmbedUrl, type HelpSearchDoc } from './guides'
 
 const doc = (slug: string, title: string, keywords = '', body = ''): HelpSearchDoc =>
-  ({ slug, title, summary: '', audience: 'school-admin', app: 'web', keywords, body })
+  ({ slug, title, summary: '', audience: 'school-admin', app: 'web', category: 'fees', keywords, body })
 const docs = [
   doc('fee-setup', 'Set up fees for a class', 'fees not showing, fee structure, tuition'),
   doc('collect-fee', 'Collect a fee payment', 'receipt, paid', 'Open Fees, then Collect.'),
@@ -43,7 +43,7 @@ test('YouTube links become nocookie embeds; other links are refused', () => {
 })
 
 test('guide input: bad slug, http screenshot and non-YouTube video are rejected', () => {
-  const ok = { slug: 'fee-setup', title: 'Fee setup', summary: 'Set fees.', audience: 'school-admin', app: 'web', steps: [{ text: 'Open Fees.' }] }
+  const ok = { slug: 'fee-setup', title: 'Fee setup', summary: 'Set fees.', audience: 'school-admin', app: 'web', category: 'fees', steps: [{ text: 'Open Fees.' }] }
   assert.ok(helpGuideInputSchema.safeParse(ok).success)
   assert.ok(!helpGuideInputSchema.safeParse({ ...ok, slug: 'Fee Setup' }).success)
   assert.ok(!helpGuideInputSchema.safeParse({ ...ok, steps: [{ text: 'x', image_url: 'http://a.b/c.png' }] }).success)
