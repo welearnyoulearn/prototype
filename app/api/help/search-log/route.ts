@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool, { ensureDB } from '@/lib/db'
 import { clientAddress, reserveCount } from '@/lib/authRateLimit'
+import { checkQuery } from '@/lib/studentSearch/safety'
 
 const bodySchema = z.object({ q: z.string().trim().min(2).max(120), results: z.number().int().min(0).max(50) })
 
@@ -11,6 +12,8 @@ export async function POST(req: NextRequest) {
   try {
     const body = bodySchema.safeParse(await req.json().catch(() => null))
     if (!body.success) return NextResponse.json({ error: 'q and results are required' }, { status: 400 })
+    // A search holding a phone number, email or ID number (or another flagged search) is not stored.
+    if (checkQuery(body.data.q)) return NextResponse.json({ ok: true })
     await ensureDB()
     const hour = new Date().toISOString().slice(0, 13)
     if (!await reserveCount(`help-search:${clientAddress(req)}:${hour}`, 60)) return NextResponse.json({ ok: true })
