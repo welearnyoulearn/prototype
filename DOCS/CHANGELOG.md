@@ -2,6 +2,15 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Games work offline in the Student app (#586)
+
+### Added
+- `pnpm build:offline-games`: one self-contained `games.html` of all games for the Student app, so games play with no internet.
+- `POST /api/student/games/results` accepts optional `playedAt` (≤ 7 days old) so offline Dailies count on the day they were played.
+
+### Tests
+- `lib/games/schema.test.ts` (playedAt rules); `e2e/student-games.spec.ts` offline-daily case.
+
 ## [Unreleased] - Student memory games (#582)
 
 ### Added
