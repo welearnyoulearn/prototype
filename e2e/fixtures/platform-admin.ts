@@ -44,9 +44,9 @@ export async function platformAdminCookie(): Promise<string> {
   await ensureDB()
   const testEmail = `e2e-platform-${process.pid}@test.invalid`
   const user = await pool.query<{ id: number }>(
-    `INSERT INTO users (email, school_code, password_hash, role, first_login, profile_completed, status)
-     VALUES ($1,$2,'test-session-only','platform_admin',FALSE,TRUE,'active')
-     ON CONFLICT (school_code) DO UPDATE SET email=EXCLUDED.email, role='platform_admin', first_login=FALSE, profile_completed=TRUE, status='active'
+    `INSERT INTO users (email, school_code, password_hash, role, platform_role, first_login, profile_completed, status)
+     VALUES ($1,$2,'test-session-only','platform_admin','founder',FALSE,TRUE,'active')
+     ON CONFLICT (school_code) DO UPDATE SET email=EXCLUDED.email, role='platform_admin', platform_role='founder', first_login=FALSE, profile_completed=TRUE, status='active'
      RETURNING id`,
     [testEmail, `E2E-PLATFORM-${process.pid}`],
   )

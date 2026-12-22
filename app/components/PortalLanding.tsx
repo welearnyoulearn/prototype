@@ -92,7 +92,7 @@ function SignInForm({ portal, onBack }: { portal: (typeof portals)[number]; onBa
 
       if (portal.id === 'admin') {
         if (data.role === 'platform_admin') {
-          window.location.href = data.firstLogin ? '/change-password?first=1&portal=platform' : '/platform-admin'
+          window.location.href = data.firstLogin ? '/change-password?first=1&portal=platform' : data.home ?? '/platform-admin'
         } else if (['school_admin', 'principal', 'vice_principal'].includes(data.role)) {
           if (data.account) {
             try { localStorage.setItem('wlyl_last_staff_account', JSON.stringify({ name: data.account.name, email: data.account.email, role: data.account.role })) } catch {}

@@ -41,7 +41,7 @@ const yearsLabel = (start: string, end: string) => start.slice(0, 4) === end.sli
 const longDate = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 async function canReadPlan(schoolId: number): Promise<boolean> {
-  if (await requirePlatformAdmin()) return true
+  if (await requirePlatformAdmin('schools.view')) return true
   const session = await getSession()
   return !!session && STAFF_ROLES.includes(session.role) && Number(session.schoolId) === schoolId
 }
@@ -50,7 +50,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const { id } = await params
     if (!/^\d+$/.test(id)) return NextResponse.json({ error: 'Invalid school id' }, { status: 400 })
-    const platformAdmin = !!(await requirePlatformAdmin())
+    const platformAdmin = !!(await requirePlatformAdmin('schools.view'))
     if (!platformAdmin && !(await canReadPlan(Number(id)))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     try {
       // Try to join staff_limit — column may not exist until migration runs
@@ -109,7 +109,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const session = await requirePlatformAdmin()
+    const session = await requirePlatformAdmin('schools.plan')
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const { id } = await params
     if (!/^\d+$/.test(id)) return NextResponse.json({ error: 'Invalid school id' }, { status: 400 })

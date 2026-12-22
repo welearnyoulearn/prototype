@@ -7,7 +7,7 @@ import { getAnySession, requirePlatformAdmin } from '@/lib/auth'
 // data. School management staff need the names for curriculum customization;
 // student and parent sessions must not receive the administrative catalog.
 export async function GET(req: NextRequest) {
-  const platformSession = await requirePlatformAdmin()
+  const platformSession = await requirePlatformAdmin('content')
   const anySession = platformSession ? null : await getAnySession()
   const allowedSchoolRoles = ['school_admin', 'principal', 'vice_principal']
   if (!platformSession && (!anySession || !allowedSchoolRoles.includes(anySession.role))) {
@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
 
 // POST /api/platform/subjects
 export async function POST(req: NextRequest) {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const { board, grade, subject_name: rawSubjectName, category } = await req.json()
     const subject_name = typeof rawSubjectName === 'string' ? rawSubjectName.trim() : rawSubjectName
@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
 
 // DELETE /api/platform/subjects?id=
 export async function DELETE(req: NextRequest) {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const id = req.nextUrl.searchParams.get('id')
   if (!id) {
     return NextResponse.json({ error: 'id required' }, { status: 400 })

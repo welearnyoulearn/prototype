@@ -1,6 +1,6 @@
 # Platform Admin Portal
 
-**Route:** `/platform-admin` (admin subdomain only) · **Cookie:** `wlyl-platform` · **Status:** Built · **Last verified against the code:** 2026-09-21
+**Route:** `/platform-admin` (admin subdomain only) · **Cookie:** `wlyl-platform` · **Status:** Built · **Last verified against the code:** 2026-12-22
 
 Full detail: [`docs/product/features/21-platform-admin-portal.md`](../../docs/product/features/21-platform-admin-portal.md).
 
@@ -17,10 +17,11 @@ The WLYL team's console: create schools, set plans, switch features per plan and
 | Usage Analytics | `usage-analytics/` | `/api/platform/usage-analytics` (+ growth, feature-adoption, school-health) |
 | Watchline | `logs/` | `/api/platform/watchline`, `/api/internal/*` |
 | Audit Log | `audit/` | `/api/platform/audit` |
-| Admins | — | `/api/platform/admins`, `/admins/{id}/reset` |
+| Team | `team/` | `/api/platform/admins`, `/admins/{id}`, `/admins/{id}/reset`, `/api/platform/me` |
 
 ## Rules
 
+- **Staff roles** (#594, `lib/staff/roles.ts`, [plan](../../DOCS/WLYL-TEAMS-PLAN.md)): founder, senior manager, manager, sales, onboarding, support, finance, content, technical. Each sees only its own menu and starts on its own page; every platform API checks a named permission, and an account without a role can do nothing. Roles are given in **Team**: nobody can give access they do not have, change themselves, or manage their own level (founders excepted). Changes work on the person's next click.
 - Changing a school's plan, or lowering a plan's staff limit, asks for confirmation when it would leave schools with more active staff than the new limit (numbers shown; nobody is disabled). Both are recorded in the audit log with the admin and the seat numbers — see settings.md.
 - **Renewals** (`renewals/`, `/api/platform/renewals`): the queue of schools that asked to renew. Each request shows the school, plan, end date and status, who asked, and contact details; the admin can add notes, mark it contacted, dismiss/reopen it, or **Set next plan…** (plan + new end date, with a confirmation if it leaves the school over its staff limit). Applying a plan — here or on the school page — closes the school's waiting request as *Renewed* and records the agreed plan and end date. The nav item shows a badge with the number of new requests.
 - Assigning a plan takes an end date (default one year; presets; or *No expiry*). Renew 1 year and the status badges are on the school page and list.
@@ -35,7 +36,6 @@ The WLYL team's console: create schools, set plans, switch features per plan and
 - Billing (Usage, Bills) and Traffic (By school, School Health, a school's users) show 50 rows per page with the shared `app/components/Pagination.tsx` pager. Paging is in the browser over the rows already loaded; changing a search, filter, month or period goes back to page 1. (#400)
 - Billing → Usage shows each school's **Our cost** for the month (every meter with a cost set, e.g. AI tutor tokens). The AI tutor's monthly question limit (`tutor.question`) and token cost (`tutor.tokens`) are ordinary meters in Plans & Pricing and the Billing drawer. (#441)
 - A newer plan decision replaces older ones: renewing or saving a plan cancels a downgrade still waiting to start (the school page shows it, with **Cancel this change**), and the monthly run stops charging a monthly plan fee once a newer term has replaced it (#497, #498).
-- **Known security gap:** several `/api/platform/*` routes and `/api/schools/{id}/subscription` have no auth guard (see `docs/KNOWN_ISSUES.md`).
 
 ## Related
 

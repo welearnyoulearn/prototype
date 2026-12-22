@@ -9,7 +9,8 @@ import { useConfirm } from '@/components/ui/use-confirm'
 import { overLimitMessage } from '@/lib/planChangeMessage'
 import { planStatus } from '@/lib/planExpiry'
 import { PLAN_STATUS_STYLE, planStatusLabel } from '@/lib/planStatusUi'
-import { RefreshCw, Users } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
+import { useStaff } from './components/StaffContext'
 
 type School = {
   id: number
@@ -72,6 +73,7 @@ function isNewThisWeek(dateStr: string) {
 
 export default function PlatformAdmin() {
   const { confirm, ConfirmDialog } = useConfirm()
+  const { can } = useStaff()
   const [tab, setTab]                     = useState<Tab>('active')
   const [schools, setSchools]             = useState<School[]>([])
   const [stats, setStats]                 = useState<PlatformStats | null>(null)
@@ -85,15 +87,6 @@ export default function PlatformAdmin() {
   const [copiedCode, setCopiedCode]       = useState<number | null>(null)
   const [changingPlanFor, setChangingPlanFor] = useState<number | null>(null)
   const [sort, setSort] = useState<{ col: SortCol; dir: 'asc' | 'desc' }>({ col: 'joined', dir: 'desc' })
-
-  // Admin team modal
-  const [showAdminModal, setShowAdminModal]   = useState(false)
-  const [adminList, setAdminList]             = useState<{ id: number; full_name: string; email: string; status: string; created_at: string }[]>([])
-  const [adminForm, setAdminForm]             = useState({ full_name: '', email: '' })
-  const [adminSubmitting, setAdminSubmitting] = useState(false)
-  const [adminError, setAdminError]           = useState('')
-  const [resetResult, setResetResult]         = useState<{ name: string; email: string; emailSent: boolean } | null>(null)
-  const [resettingId, setResettingId]         = useState<number | null>(null)
 
   const scopeForTab: Record<Tab, string> = { active: 'active', inactive: 'inactive', deleted: 'deleted' }
 
@@ -172,40 +165,6 @@ export default function PlatformAdmin() {
       fetchStats()
     } catch { setError('Failed to update plan') }
     finally   { setChangingPlanFor(null) }
-  }
-
-  async function openAdminModal() {
-    setShowAdminModal(true); setAdminError(''); setResetResult(null)
-    const res = await fetch('/api/platform/admins')
-    if (res.ok) setAdminList(await res.json())
-  }
-
-  async function handleAddAdmin(e: React.FormEvent) {
-    e.preventDefault()
-    if (!adminForm.full_name.trim() || !adminForm.email.trim()) { setAdminError('Name and email required'); return }
-    setAdminSubmitting(true); setAdminError('')
-    const res  = await fetch('/api/platform/admins', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(adminForm),
-    })
-    const data = await res.json()
-    if (!res.ok) { setAdminError(data.error || 'Failed'); setAdminSubmitting(false); return }
-    setAdminList(prev => [...prev, data])
-    setAdminForm({ full_name: '', email: '' })
-    setAdminSubmitting(false)
-  }
-
-  async function handleResetAdmin(adminId: number) {
-    const ok = await confirm('Reset credentials for this admin? A new password will be generated and emailed to them.', { title: 'Reset credentials?', confirmText: 'Reset', destructive: true })
-    if (!ok) return
-    setResettingId(adminId); setResetResult(null)
-    try {
-      const res  = await fetch(`/api/platform/admins/${adminId}/reset`, { method: 'POST' })
-      const data = await res.json()
-      if (!res.ok) { setAdminError(data.error || 'Reset failed'); return }
-      setResetResult({ name: data.name, email: data.email, emailSent: data.emailSent })
-    } catch { setAdminError('Reset failed') }
-    finally   { setResettingId(null) }
   }
 
   function handleCredentialsDismiss() {
@@ -324,10 +283,6 @@ export default function PlatformAdmin() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-start justify-between gap-4 px-4 pt-6 sm:px-7 sm:pt-8">
         <div><p className="mb-1 text-xs font-medium text-[#67736b]">Platform workspace</p><h1 className="portal-section-heading">Schools</h1><p className="mt-1.5 text-sm text-[#67736b]">Manage school access, plans and account activity.</p></div>
         <div className="flex items-center gap-2">
-          <button onClick={openAdminModal}
-            className="flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-medium text-[#465449] transition-colors hover:bg-[#eef2eb]">
-            <Users size={16} aria-hidden="true" /> Admin team
-          </button>
           <button
             onClick={() => { fetchSchools(tab); fetchStats() }}
             className="flex min-h-10 items-center gap-2 rounded-md border border-[#dce2db] bg-white px-3 text-sm text-[#465449] transition-colors hover:bg-[#eef2eb]"
@@ -467,7 +422,7 @@ export default function PlatformAdmin() {
                     onClick={() => { setFilterTier('none'); switchTab('active') }}
                     className="mt-2 text-xs text-amber-700 font-semibold underline hover:no-underline"
                   >
-                    View & assign plans →
+                    View these schools →
                   </button>
                 )}
               </div>
@@ -504,7 +459,7 @@ export default function PlatformAdmin() {
                 : `${schools.length} school${schools.length !== 1 ? 's' : ''}`}
             </p>
           </div>
-          <button
+          {can('schools.onboard') && <button
             onClick={() => setShowModal(true)}
             className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
           >
@@ -512,7 +467,7 @@ export default function PlatformAdmin() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
             Add School
-          </button>
+          </button>}
         </div>
 
         {/* ── Tabs ── */}
@@ -657,10 +612,10 @@ export default function PlatformAdmin() {
                           className="text-xs px-2.5 py-1 rounded border border-gray-200 hover:bg-gray-50 text-gray-500 transition-colors">
                           View Data
                         </Link>
-                        <button onClick={() => handleRestore(school.id, school.name)}
+                        {can('schools.delete') && <button onClick={() => handleRestore(school.id, school.name)}
                           className="text-xs px-2.5 py-1 rounded border border-green-200 hover:bg-green-50 text-green-600 font-medium transition-colors">
                           Restore
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>
@@ -754,7 +709,7 @@ export default function PlatformAdmin() {
                               aria-label={`Plan for ${school.name}`}
                               value={school.tier || 'none'}
                               onChange={e => handlePlanChange(school.id, e.target.value)}
-                              disabled={isChanging}
+                              disabled={isChanging || !can('schools.plan')}
                               className={`text-xs font-medium pl-2.5 pr-6 py-1 rounded-full border cursor-pointer appearance-none
                                 focus:outline-none focus:ring-2 focus:ring-purple-300 transition-all
                                 disabled:opacity-60 disabled:cursor-not-allowed
@@ -835,18 +790,18 @@ export default function PlatformAdmin() {
                               className="text-xs px-2.5 py-1 rounded border border-purple-200 hover:bg-purple-50 text-purple-600 transition-colors whitespace-nowrap">
                               Manage
                             </Link>
-                            <button onClick={() => toggleStatus(school)}
+                            {can('schools.delete') && <button onClick={() => toggleStatus(school)}
                               className={`text-xs px-2.5 py-1 rounded border transition-colors whitespace-nowrap ${
                                 school.status === 'active'
                                   ? 'border-gray-200 hover:bg-gray-50 text-gray-500'
                                   : 'border-green-200 hover:bg-green-50 text-green-600 font-medium'
                               }`}>
                               {school.status === 'active' ? 'Deactivate' : 'Activate'}
-                            </button>
-                            <button onClick={() => handleDelete(school.id, school.name)}
+                            </button>}
+                            {can('schools.delete') && <button onClick={() => handleDelete(school.id, school.name)}
                               className="text-xs px-2.5 py-1 rounded border border-red-200 hover:bg-red-50 text-red-500 transition-colors">
                               Delete
-                            </button>
+                            </button>}
                           </div>
                         </td>
                       </tr>
@@ -929,82 +884,6 @@ export default function PlatformAdmin() {
         </div>
       )}
 
-      {/* ── Admin Team Modal ── */}
-      {showAdminModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <div>
-                <h2 className="font-bold text-gray-900 text-lg">Platform Admin Team</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Credentials are sent to their email automatically</p>
-              </div>
-              <button onClick={() => setShowAdminModal(false)} className="text-muted-foreground hover:text-gray-600 text-xl leading-none">✕</button>
-            </div>
-            <div className="flex-1 overflow-y-auto px-6 py-4">
-              {/* Reset result banner */}
-              {resetResult && (
-                <div className={`mb-4 rounded-md border p-4 ${resetResult.emailSent ? 'bg-green-50 border-green-200' : 'bg-amber-50 border-amber-200'}`}>
-                  <p className={`text-xs font-bold uppercase tracking-wide mb-2 ${resetResult.emailSent ? 'text-green-700' : 'text-amber-700'}`}>
-                    {resetResult.emailSent ? '✓ Secure reset link emailed' : '⚠ Reset link email failed — retry the reset'}
-                  </p>
-                  <p className="text-xs text-gray-600 mb-1"><span className="font-medium">Name:</span> {resetResult.name}</p>
-                  <p className="text-xs text-gray-600 mb-2"><span className="font-medium">Email:</span> {resetResult.email}</p>
-                  <button onClick={() => setResetResult(null)} className="mt-2 text-xs text-muted-foreground hover:text-gray-600">dismiss ✕</button>
-                </div>
-              )}
-
-              {adminList.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">No admins yet</p>
-              ) : (
-                <div className="space-y-2 mb-4">
-                  {adminList.map(a => (
-                    <div key={a.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-md">
-                      <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
-                        <span className="text-purple-600 text-sm font-bold">{(a.full_name || a.email).charAt(0).toUpperCase()}</span>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-gray-900 truncate">{a.full_name || '—'}</p>
-                        <p className="text-xs text-muted-foreground truncate">{a.email}</p>
-                      </div>
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${a.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-muted-foreground'}`}>
-                        {a.status}
-                      </span>
-                      <button
-                        onClick={() => handleResetAdmin(a.id)}
-                        disabled={resettingId === a.id}
-                        className="text-xs text-muted-foreground hover:text-purple-600 hover:bg-purple-50 border border-gray-200 hover:border-purple-200 px-2 py-1 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap"
-                        title="Reset & resend credentials"
-                      >
-                        {resettingId === a.id ? '…' : '↺ Reset'}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="border-t border-gray-100 pt-4">
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Invite New Admin</p>
-                {adminError && (
-                  <div className="mb-3 bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-lg text-sm">{adminError}</div>
-                )}
-                <form onSubmit={handleAddAdmin} className="space-y-3">
-                  <input type="text" placeholder="Full name" value={adminForm.full_name}
-                    onChange={e => setAdminForm(f => ({ ...f, full_name: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
-                    required />
-                  <input type="email" placeholder="Email address" value={adminForm.email}
-                    onChange={e => setAdminForm(f => ({ ...f, email: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
-                    required />
-                  <button type="submit" disabled={adminSubmitting}
-                    className="w-full bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-md text-sm transition-colors">
-                    {adminSubmitting ? 'Sending invite…' : 'Send Invite Email'}
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

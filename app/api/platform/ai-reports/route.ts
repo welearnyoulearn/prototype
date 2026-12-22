@@ -10,7 +10,7 @@ const TABLE = { help: 'help_ai_reports', student: 'ai_content_reports' } as cons
 // GET /api/platform/ai-reports — open reports, newest first. Platform admins only.
 export async function GET() {
   try {
-    if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!await requirePlatformAdmin(['tickets.all', 'content'])) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     await ensureDB()
     const { rows } = await pool.query(
       `SELECT * FROM (
@@ -32,7 +32,7 @@ const body = z.object({ kind: z.enum(['help', 'student']), id: z.number().int().
 // PATCH /api/platform/ai-reports { kind, id } — mark a report as reviewed.
 export async function PATCH(req: NextRequest) {
   try {
-    if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!await requirePlatformAdmin(['tickets.all', 'content'])) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const b = body.safeParse(await req.json().catch(() => null))
     if (!b.success) return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
     const { rowCount } = await pool.query(`UPDATE ${TABLE[b.data.kind]} SET status = 'reviewed' WHERE id = $1`, [b.data.id])

@@ -13,7 +13,7 @@ const LEGACY_ACADEMIC_START_MONTH = 4
 import { todayIST } from '@/lib/istDate'
 
 export async function GET(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin(['schools.view', 'logs'])
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   await ensureDB()
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('schools.onboard')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const client = await pool.connect()

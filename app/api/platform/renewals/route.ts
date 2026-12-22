@@ -8,7 +8,7 @@ import { planStatus } from '@/lib/planExpiry'
 // Also returns open_count, which drives the badge on the navigation item.
 export async function GET(req: NextRequest) {
   try {
-    const session = await requirePlatformAdmin()
+    const session = await requirePlatformAdmin('renewals')
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const filter = req.nextUrl.searchParams.get('status') ?? 'active'

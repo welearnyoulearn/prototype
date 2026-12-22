@@ -5,7 +5,8 @@ import { getParentSession, getSession, getStudentSession, getTeacherSession } fr
 import { dispatchPendingPushes } from '@/lib/push'
 import { escapeHtml, sendMail } from '@/lib/email'
 import { legalInfo } from '@/lib/legalInfo'
-import { AUTO_CLOSE_DAYS, TICKET_CATEGORY_LABEL, ticketNo, type NewTicket, type SupportRole, type TicketMessage, type TicketStatus, type TicketSummary, type TicketView } from './rules'
+import { can, type StaffRole } from '@/lib/staff/roles'
+import { AUTO_CLOSE_DAYS, TICKET_CATEGORY_LABEL, teamForCategory, ticketNo, type NewTicket, type SupportRole, type TicketMessage, type TicketStatus, type TicketSummary, type TicketView } from './rules'
 
 export type SupportActor = { role: SupportRole; id: number; schoolId: number; name: string }
 
@@ -73,11 +74,12 @@ export async function getMyTicket(a: SupportActor, id: number): Promise<TicketVi
 export async function createTicket(a: SupportActor, t: NewTicket): Promise<TicketSummary> {
   // A child is never asked for a phone number: the team uses the contact the school already has.
   const phone = a.role === 'student' ? null : t.phone || null
+  const category = t.category === 'billing' && a.role !== 'school-admin' ? 'other' : t.category
   const { rows: [row] } = await pool.query<Row>(
-    `INSERT INTO support_tickets AS t (school_id, role, ${COLUMN[a.role]}, raised_by, phone, source, category, priority, subject, description, asked)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ${SUMMARY}`,
-    [a.schoolId, a.role, a.id, a.name.slice(0, 200), phone, t.source, t.category === 'billing' && a.role !== 'school-admin' ? 'other' : t.category,
-      t.urgent && a.role === 'school-admin' ? 'urgent' : 'normal', t.subject, t.description, t.asked?.length ? JSON.stringify(t.asked) : null])
+    `INSERT INTO support_tickets AS t (school_id, role, ${COLUMN[a.role]}, raised_by, phone, source, category, priority, subject, description, asked, team)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING ${SUMMARY}`,
+    [a.schoolId, a.role, a.id, a.name.slice(0, 200), phone, t.source, category,
+      t.urgent && a.role === 'school-admin' ? 'urgent' : 'normal', t.subject, t.description, t.asked?.length ? JSON.stringify(t.asked) : null, teamForCategory(category)])
   const made = summary(row)
   after(() => mailTeam(a, made).catch(err => console.error('[support] team email failed', err)))
   return made
@@ -123,6 +125,17 @@ export function closeMyTicket(a: SupportActor, id: number): Promise<'ok' | null>
     if (status !== 'closed') await db.query(`UPDATE support_tickets SET status = 'closed', closed_at = NOW(), updated_at = NOW() WHERE id = $1`, [id])
     return 'ok' as const
   })
+}
+
+/** Which tickets a staff member may open: all of them, or their team's and the ones given to them. `$1` is null for
+ *  everything, else their role (the team has the same name); `$2` is their user id. */
+export const DESK_SCOPE = `($1::text IS NULL OR t.team = $1 OR t.assigned_to = $2)`
+export const deskScope = (s: { userId: number; platformRole?: StaffRole }): [string | null, number] => [can(s.platformRole, 'tickets.all') ? null : s.platformRole ?? '', s.userId]
+
+/** Tells a staff member a ticket is now theirs. The problem itself stays out of the email. */
+export async function mailAssignee(userId: number, id: number, from: string): Promise<void> {
+  const { rows: [u] } = await pool.query<{ email: string }>(`SELECT email FROM users WHERE id = $1`, [userId])
+  if (u?.email) await sendMail(u.email, `Ticket ${ticketNo(id)} is yours`, `<p>${escapeHtml(from)} gave you ticket <b>${ticketNo(id)}</b>.</p><p>Open Platform Admin → Support Tickets → Mine.</p>`, { schoolId: null, source: 'email.support_ticket' })
 }
 
 export type TicketOwner = { id: number; school_id: number; role: SupportRole; user_id: number | null; teacher_id: number | null; parent_id: number | null; student_id: number | null }

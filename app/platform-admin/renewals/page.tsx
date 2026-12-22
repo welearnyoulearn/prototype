@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useConfirm } from '@/components/ui/use-confirm'
+import { useStaff } from '../components/StaffContext'
 import { overLimitMessage } from '@/lib/planChangeMessage'
 import { addYears, renewedEnd, type PlanStatus } from '@/lib/planExpiry'
 import { PLAN_STATUS_STYLE, planStatusLabel } from '@/lib/planStatusUi'
@@ -33,6 +34,7 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kol
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export default function RenewalsPage() {
+  const { can } = useStaff()
   const { confirm, ConfirmDialog } = useConfirm()
   const [tab, setTab] = useState<Tab>('active')
   const [reqs, setReqs] = useState<Req[]>([])
@@ -165,8 +167,8 @@ export default function RenewalsPage() {
 
                   {waitingReq && form?.id !== r.id && (
                     <div className="flex flex-wrap gap-2 mt-4">
-                      <button data-testid={`renewal-renew-${r.id}`} onClick={() => openForm(r)} disabled={busy === r.id}
-                        className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">Set next plan…</button>
+                      {can('schools.plan') && <button data-testid={`renewal-renew-${r.id}`} onClick={() => openForm(r)} disabled={busy === r.id}
+                        className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">Set next plan…</button>}
                       {r.status === 'open' && (
                         <button data-testid={`renewal-contacted-${r.id}`} onClick={() => patch(r, { status: 'contacted' }, 'Marked as contacted.')} disabled={busy === r.id}
                           className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-60">Mark contacted</button>

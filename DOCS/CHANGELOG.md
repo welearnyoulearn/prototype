@@ -2,6 +2,24 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - WLYL teams: roles and workspaces (#594)
+
+### Added
+- Nine WLYL staff roles (founder, senior manager, manager, sales, onboarding, support, finance, content, technical). Every platform API checks a named permission; each role has its own menu and first page. Plan: `DOCS/WLYL-TEAMS-PLAN.md`.
+- **Platform Admin → Team**: add a person with a role, change role, switch off or on, send a new sign-in link. Replaces the "Admin team" window on Schools. API: `PATCH /api/platform/admins/{id}`, `GET /api/platform/me`; `POST /api/platform/admins` now needs `platform_role`.
+- Support tickets have a team, an owner and pass-up (manager, senior manager, founder); filters for mine, nobody's and escalated.
+- Schema 87: `users.platform_role`; `support_tickets.team`, `assigned_to`, `escalated_to`. Existing platform admins become founders.
+
+### Changed
+- Opening a school's own records (students, teachers, fees, exams) as WLYL staff needs the `schools.data` permission. Plan renewal emails go only to staff who work on renewals.
+- Deleting a school records who did it in the audit log.
+
+### Fixed
+- Restoring a school that does not exist returns 404 instead of 500.
+
+### Tests
+- `lib/staff/roles.test.ts`; `e2e/staff-roles.spec.ts` (every role against 30 API calls, menus, Team, ticket hand-over).
+
 ## [Unreleased] - Help Centre (#590)
 
 ### Added

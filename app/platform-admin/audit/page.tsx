@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { ROLES, isStaffRole } from '@/lib/staff/roles'
 
 type AuditLog = {
   id: number
@@ -13,6 +14,8 @@ type AuditLog = {
   actor_email: string | null
 }
 
+const staffRole = (r: unknown) => (isStaffRole(r) ? ROLES[r].label : 'No role')
+
 const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   create_school:       { label: 'Created School',       color: 'bg-green-100 text-green-700' },
   update_school:       { label: 'Updated School',       color: 'bg-blue-100 text-blue-700' },
@@ -21,6 +24,9 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   reset_password:      { label: 'Reset Password',       color: 'bg-amber-100 text-amber-700' },
   plan_renewal_request: { label: 'Renewal Requested',   color: 'bg-amber-100 text-amber-700' },
   school_data_export:  { label: 'School Data Export',   color: 'bg-gray-100 text-gray-700' },
+  add_staff:           { label: 'Added Staff',          color: 'bg-green-100 text-green-700' },
+  change_staff:        { label: 'Changed Staff Access', color: 'bg-amber-100 text-amber-700' },
+  reset_staff_login:   { label: 'Reset Staff Sign-in',  color: 'bg-amber-100 text-amber-700' },
   backfill_portal_access: { label: 'Activated Portal Access', color: 'bg-teal-100 text-teal-700' },
 }
 
@@ -30,6 +36,11 @@ function formatDetails(action: string, details: Record<string, unknown>): string
   }
   if (action === 'plan_renewal_request') {
     return `${details.tier ?? '?'} · ${details.plan_status ?? ''}${details.plan_end_date ? ` · ends ${details.plan_end_date}` : ''}`
+  }
+  if (action === 'add_staff') return staffRole(details.role)
+  if (action === 'change_staff') {
+    const [role, status] = [details.role, details.status].map(v => Array.isArray(v) ? v : null)
+    return [role && `${staffRole(role[0])} → ${staffRole(role[1])}`, status && (status[1] === 'active' ? 'Switched on' : 'Switched off')].filter(Boolean).join(' · ')
   }
   if (action === 'school_data_export') return `${details.dataset ?? ''}`
   if (action === 'update_school' && Array.isArray(details.updated_fields)) {

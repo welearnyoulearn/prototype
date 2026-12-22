@@ -8,7 +8,7 @@ const body = z.object({ published: z.boolean() })
 // POST /api/platform/quiz-bank/subjects/[id]/publish { published } — after the spot-check, make the subject's
 // questions available to the daily quiz (or take them back out).
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const admin = await requirePlatformAdmin()
+  const admin = await requirePlatformAdmin('content')
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const id = positiveId((await params).id)
   const parsed = body.safeParse(await req.json().catch(() => null))
