@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await requirePlatformAdmin('schools.onboard')
+  const session = await requirePlatformAdmin('schools.add')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const client = await pool.connect()

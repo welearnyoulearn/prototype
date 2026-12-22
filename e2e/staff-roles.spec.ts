@@ -61,7 +61,8 @@ test('each role reaches only its own APIs', async ({ browser, baseURL }) => {
   const none = 2147483000
   const checks: [method: string, url: string, need: Permission | Permission[], data?: object][] = [
     ['GET', '/api/schools?scope=active', ['schools.view', 'logs']], ['GET', `/api/schools/${school}`, 'schools.view'],
-    ['POST', '/api/schools', 'schools.onboard', {}], ['PUT', `/api/schools/${none}`, 'schools.onboard', { name: 'x' }],
+    ['POST', '/api/schools', 'schools.add', {}], ['GET', '/api/platform/overview', 'overview'],
+    ['GET', '/api/platform/demo', 'demo'], ['PUT', '/api/platform/demo', 'demo.edit', {}], ['PUT', `/api/schools/${none}`, 'schools.onboard', { name: 'x' }],
     ['PUT', `/api/schools/${none}`, 'schools.delete', { status: 'inactive' }], ['PUT', `/api/schools/${none}`, 'schools.delete', { restore: true }],
     ['DELETE', `/api/schools/${none}`, 'schools.delete'], ['PUT', `/api/schools/${none}/subscription`, 'schools.plan', {}],
     ['GET', `/api/platform/schools/${school}/details`, 'schools.view'], ['PUT', `/api/platform/schools/${none}/details`, 'schools.onboard', {}],
@@ -91,10 +92,10 @@ test('each role reaches only its own APIs', async ({ browser, baseURL }) => {
 
 test('each team opens its own workspace', async ({ browser, baseURL }) => {
   const menu: Partial<Record<StaffRole, [sees: string[], not: string[]]>> = {
-    founder: [['Schools', 'Billing', 'Plans & Pricing', 'Audit Log', 'Team'], []],
-    sales: [['Schools', 'Renewals', 'Support Tickets'], ['Billing', 'Team', 'Plans & Pricing', 'Audit Log', 'Master Syllabus']],
+    founder: [['Home', 'Demo School', 'Schools', 'Billing', 'Plans & Pricing', 'Audit Log', 'Team'], []],
+    sales: [['Demo School', 'Schools', 'Renewals', 'Support Tickets'], ['Billing', 'Team', 'Plans & Pricing', 'Audit Log', 'Master Syllabus']],
     support: [['Support Tickets', 'Help Centre'], ['Renewals', 'Billing', 'Team']],
-    content: [['Master Syllabus', 'Newspaper'], ['Schools', 'Renewals', 'Team']],
+    content: [['Master Syllabus', 'Newspaper'], ['Home', 'Demo School', 'Schools', 'Renewals', 'Team']],
   }
   for (const [role, [sees, not]] of Object.entries(menu) as [StaffRole, [string[], string[]]][]) {
     const page = await (await browser.newContext({ baseURL: baseURL! })).newPage()
@@ -113,6 +114,8 @@ test('each team opens its own workspace', async ({ browser, baseURL }) => {
       await expect(page.getByTestId('no-access')).toBeVisible()
     }
     if (role === 'sales') {
+      await page.goto('/platform-admin')
+      await expect(page.getByRole('button', { name: 'Add School' })).toBeVisible()
       await page.goto(`/platform-admin/schools/${school}`)
       await expect(page.getByTestId('plan-read-only')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Delete School' })).toHaveCount(0)
@@ -176,6 +179,64 @@ test('team: add, change role, switch off; nobody goes above their level', async 
   expect((await pool.query(`SELECT assigned_to FROM support_tickets WHERE id = $1`, [t])).rows[0].assigned_to).toBeNull()
   expect((await pool.query(`SELECT action FROM platform_audit_log WHERE actor_id = $1 ORDER BY id`, [ids.founder])).rows.map(r => r.action)).toEqual(['add_staff', 'change_staff', 'change_staff'])
   await Promise.all([founder, manager, sales].map(c => c.close()))
+})
+
+test('home: a decision reaches the founder; late work and unready schools are counted', async ({ browser, baseURL }) => {
+  const [senior, manager, founder] = await Promise.all((['senior_manager', 'manager', 'founder'] as const).map(r => signIn(browser, baseURL!, r)))
+  type Overview = { decisions: { id: number; note: string }[]; teams: { team: string; open: number; late: number }[]; setup: { id: number }[] }
+  const overview = async (c: BrowserContext) => await (await c.request.get('/api/platform/overview')).json() as Overview
+  const technical = async () => (await overview(founder)).teams.find(t => t.team === 'technical')!
+  const before = await technical()
+  const id = await ticket('technical', 'late')
+  await pool.query(`UPDATE support_tickets SET updated_at = NOW() - INTERVAL '3 days' WHERE id = $1`, [id])
+  expect(await technical()).toMatchObject({ open: before.open + 1, late: before.late + 1 })
+  expect((await overview(founder)).setup.some(s => s.id === school)).toBe(true)
+
+  expect((await senior.request.patch(`/api/platform/tickets/${id}`, { data: { escalated_to: 'founder', message: 'Please decide this', internal: true } })).status()).toBe(200)
+  expect((await overview(manager)).decisions.some(d => d.id === id)).toBe(false)
+  const forMe = async (c: BrowserContext) => ((await (await c.request.get('/api/platform/tickets?view=for_me')).json()) as { tickets: { id: number }[] }).tickets.some(t => t.id === id)
+  expect([await forMe(founder), await forMe(manager)]).toEqual([true, false])
+  const page = await founder.newPage()
+  await page.goto('/platform-admin/home')
+  await expect(page.getByTestId(`home-decision-${id}`)).toContainText('Please decide this')
+  await page.getByTestId(`home-decision-${id}`).click()
+  await expect(page.getByTestId('desk-detail')).toContainText(`Problem ${tag} late`)
+  await Promise.all([senior, manager, founder].map(c => c.close()))
+})
+
+test('demo school: a manager adds it, support opens it from a ticket, the live site is refused', async ({ browser, baseURL }) => {
+  const [manager, support] = await Promise.all((['manager', 'support'] as const).map(r => signIn(browser, baseURL!, r)))
+  const { rows: kept } = await pool.query(`SELECT * FROM support_demo_school`)
+  await pool.query(`DELETE FROM support_demo_school`)
+  try {
+    const page = await manager.newPage()
+    await page.goto('/platform-admin/demo')
+    await page.getByTestId('demo-edit').click()
+    await page.getByTestId('demo-site').fill('https://www.welearnyoulearn.com')
+    await page.getByTestId('demo-name').fill('E2E Demo School')
+    await page.getByTestId('demo-school-admin-login').fill('office@demo.test'); await page.getByTestId('demo-school-admin-password').fill('made-up-1')
+    await page.getByTestId('demo-parent-login').fill('parent@demo.test'); await page.getByTestId('demo-parent-password').fill('made-up-2')
+    await page.getByTestId('demo-save').click()
+    await expect(page.getByTestId('demo-error')).toContainText('live website')
+    await page.getByTestId('demo-site').fill('https://demo.example.test/some/page')
+    await page.getByTestId('demo-save').click()
+    await expect(page.getByTestId('demo-login-parent')).toBeVisible()
+
+    const id = await ticket('support', 'demo')
+    const s = await support.newPage()
+    await s.goto(`/platform-admin/support?ticket=${id}`)
+    await s.getByTestId('desk-demo').click()
+    await expect(s.getByTestId('demo-login-school-admin')).toHaveClass(/border-purple-500/)
+    await expect(s.getByTestId('demo-edit')).toHaveCount(0)
+    await expect(s.getByTestId('demo-login-parent')).not.toContainText('made-up-2')
+    await s.getByTestId('demo-show-parent').click()
+    await expect(s.getByTestId('demo-login-parent')).toContainText('made-up-2')
+    await expect(s.getByTestId('demo-open-parent')).toHaveAttribute('href', 'https://demo.example.test/parent/login')
+  } finally {
+    await pool.query(`DELETE FROM support_demo_school`)
+    for (const k of kept) await pool.query(`INSERT INTO support_demo_school (id, site_url, school_name, note, logins) VALUES (1, $1, $2, $3, $4)`, [k.site_url, k.school_name, k.note, JSON.stringify(k.logins)])
+  }
+  await Promise.all([manager, support].map(c => c.close()))
 })
 
 test('tickets: a team sees its own, hands over, and passes up', async ({ browser, baseURL }) => {

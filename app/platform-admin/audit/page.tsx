@@ -26,6 +26,7 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   school_data_export:  { label: 'School Data Export',   color: 'bg-gray-100 text-gray-700' },
   add_staff:           { label: 'Added Staff',          color: 'bg-green-100 text-green-700' },
   change_staff:        { label: 'Changed Staff Access', color: 'bg-amber-100 text-amber-700' },
+  change_demo_school:  { label: 'Changed Demo School',  color: 'bg-gray-100 text-gray-700' },
   reset_staff_login:   { label: 'Reset Staff Sign-in',  color: 'bg-amber-100 text-amber-700' },
   backfill_portal_access: { label: 'Activated Portal Access', color: 'bg-teal-100 text-teal-700' },
 }

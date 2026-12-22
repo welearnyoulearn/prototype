@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
       open_count: c.n,
       requests: rows.map(r => {
         const st = planStatus(r.tier, r.plan_end_date)
-        return { ...r, plan_status: st.status, days_left: st.days_left }
+        return { ...r, plan_status: st.status, days_left: st.days_left, grace_ends: st.grace_ends }
       }),
     })
   } catch (err) {

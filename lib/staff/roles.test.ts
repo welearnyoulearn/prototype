@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { ALL_PERMISSIONS, ROLES, STAFF_ROLES, can, canManage, canOpenPage, manageableRoles, pagePermission } from './roles'
+import { demoSchema } from './demo'
 import { TICKET_TEAMS, deskUpdateProblem, nextLevel, teamForCategory } from '../support/rules'
 
 test('founders can do everything; no role can do nothing', () => {
@@ -42,6 +43,16 @@ test('every platform API is guarded by a named permission', () => {
   const routes = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('route.ts')).map(f => f.replaceAll('\\', '/'))
   assert.ok(routes.length > 50)
   for (const f of routes.filter(f => f !== 'me/route.ts')) assert.match(readFileSync(join(root, f), 'utf8'), /requirePlatformAdmin\((\[?'|need\b)/, f)
+})
+
+test('the demo school may never be the live website', () => {
+  const demo = (site_url: string) => demoSchema.safeParse({ site_url, school_name: 'Demo', logins: [{ role: 'parent', login: 'a', password: 'b' }] })
+  for (const bad of ['https://welearnyoulearn.com', 'https://WWW.welearnyoulearn.com/login', 'https://admin.welearnyoulearn.com.', 'http://test.example.com', 'javascript:alert(1)', 'x']) assert.ok(!demo(bad).success, bad)
+  assert.equal(demo('https://test.example.com/a?b=1').data?.site_url, 'https://test.example.com')
+})
+
+test('sales adds schools but cannot edit them or open their records', () => {
+  assert.ok(can('sales', 'schools.add') && !can('sales', 'schools.onboard') && !can('sales', 'schools.data') && !can('sales', 'schools.plan'))
 })
 
 test('ticket teams are staff roles that can work on tickets', () => {

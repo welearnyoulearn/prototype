@@ -42,6 +42,8 @@ export const nextLevel = (now: EscalationLevel | null): EscalationLevel | null =
 
 /** A resolved ticket nobody answers closes itself after this many days. */
 export const AUTO_CLOSE_DAYS = 7
+/** Hours without progress before a ticket we still have to work on counts as late. */
+export const LATE_HOURS: Record<TicketPriority, number> = { urgent: 24, normal: 48 }
 /** New tickets one person may raise in a day. */
 export const TICKETS_PER_DAY = 10
 

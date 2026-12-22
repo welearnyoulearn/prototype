@@ -1,12 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ROLES, can as roleCan, type StaffRole } from '@/lib/staff/roles'
 import { useStaff } from '../components/StaffContext'
-import { DESK_STATUS_LABEL, ESCALATION_LABEL, SUPPORT_ROLES, TICKET_CATEGORY_LABEL, TICKET_TEAMS, TICKET_TEAM_LABEL, nextLevel, type EscalationLevel, type TicketTeam, type SupportRole, type TicketCategory, type TicketMessage, type TicketPriority, type TicketStatus } from '@/lib/support/rules'
+import { DESK_STATUS_LABEL, ESCALATION_LABEL, ESCALATION_LEVELS, SUPPORT_ROLES, TICKET_CATEGORY_LABEL, TICKET_TEAMS, TICKET_TEAM_LABEL, nextLevel, type EscalationLevel, type TicketTeam, type SupportRole, type TicketCategory, type TicketMessage, type TicketPriority, type TicketStatus } from '@/lib/support/rules'
 
 // Platform Admin → Support Tickets: the queue, one ticket with who to contact, and reported AI answers.
 
@@ -38,11 +40,18 @@ const text = (e: unknown) => (e instanceof Error ? e.message : 'Something went w
 
 const SELECT = 'h-9 rounded-md border border-input bg-white px-3 text-sm'
 
+// useSearchParams needs a Suspense boundary for the production build.
 export default function SupportDesk() {
-  const { can } = useStaff()
+  return <Suspense><Desk /></Suspense>
+}
+
+function Desk() {
+  const { can, role: myRole } = useStaff()
+  // Links from Home open a ticket or a team directly.
+  const link = useSearchParams()
   const seesAll = can('tickets.all')
   const [view, setView] = useState('')
-  const [team, setTeam] = useState('')
+  const [team, setTeam] = useState(link.get('team') ?? '')
   const [people, setPeople] = useState<Person[]>([])
   const [tab, setTab] = useState<Tab>('active')
   const [role, setRole] = useState('')
@@ -50,7 +59,7 @@ export default function SupportDesk() {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [counts, setCounts] = useState<Partial<Record<TicketStatus, number>>>({})
   const [reports, setReports] = useState<AiReport[] | null>(null)
-  const [openId, setOpenId] = useState<number | null>(null)
+  const [openId, setOpenId] = useState<number | null>(Number(link.get('ticket')) || null)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -102,7 +111,7 @@ export default function SupportDesk() {
               <option value="">Everyone</option>{SUPPORT_ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
             </select>
             <select value={view} onChange={e => setView(e.target.value)} aria-label="Whose tickets" data-testid="desk-view" className={SELECT}>
-              <option value="">Any owner</option><option value="mine">Mine</option><option value="unassigned">Nobody’s yet</option><option value="escalated">Escalated</option>
+              <option value="">Any owner</option><option value="mine">Mine</option><option value="unassigned">Nobody’s yet</option><option value="escalated">All passed up</option>{myRole && ESCALATION_LEVELS.some(l => l === myRole) && <option value="for_me">Passed up to me</option>}
             </select>
             {seesAll && <select value={team} onChange={e => setTeam(e.target.value)} aria-label="Team" data-testid="desk-team-filter" className={SELECT}>
               <option value="">All teams</option>{TICKET_TEAMS.map(t => <option key={t} value={t}>{TICKET_TEAM_LABEL[t]}</option>)}
@@ -192,6 +201,7 @@ function TicketPanel({ id, people, onClose, onChanged }: { id: number; people: P
           {t.assigned_to && !people.some(p => p.id === t.assigned_to) && <option value={t.assigned_to}>{t.assigned_name}</option>}
           {people.map(p => <option key={p.id} value={p.id}>{p.full_name ?? 'WLYL team'}{p.platform_role ? ` – ${ROLES[p.platform_role].label}` : ''}</option>)}</select></label>
         {t.assigned_to !== me.id && t.status !== 'closed' && <Button size="sm" variant="outline" disabled={busy} onClick={() => void save({ assigned_to: me.id }, false)} data-testid="desk-take">Take it</Button>}
+        {me.can('demo') && <Link href={`/platform-admin/demo?role=${t.role}`} className="py-2 text-purple-700 hover:underline" data-testid="desk-demo">Try it in the demo school</Link>}
       </div>
       <ol className="mt-4 space-y-3 text-sm">
         <Message name={t.raised_by} at={t.created_at} body={t.description} />

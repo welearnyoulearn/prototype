@@ -3,8 +3,8 @@ import { z } from 'zod'
 import pool, { ensureDB } from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { can, type StaffRole } from '@/lib/staff/roles'
-import { deskUpdateProblem, deskUpdateSchema, statusAfterDeskReply, ticketNo, type TicketStatus } from '@/lib/support/rules'
-import { DESK_SCOPE, deskScope, loadMessages, mailAssignee, notifyOwner, type TicketOwner } from '@/lib/support/service'
+import { deskUpdateProblem, deskUpdateSchema, statusAfterDeskReply, ticketNo, type EscalationLevel, type TicketStatus } from '@/lib/support/rules'
+import { DESK_SCOPE, deskScope, loadMessages, mailAssignee, mailLevel, notifyOwner, staffedLevel, type TicketOwner } from '@/lib/support/service'
 
 type Ctx = { params: Promise<{ id: string }> }
 const idSchema = z.coerce.number().int().positive().max(2147483647)
@@ -55,7 +55,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const scope = deskScope(session)
   const db = await pool.connect().catch(() => null)
   if (!db) return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
-  let owner: TicketOwner, next: TicketStatus, before: TicketStatus, newAssignee: number | null = null
+  let owner: TicketOwner, next: TicketStatus, before: TicketStatus, newAssignee: number | null = null, level: EscalationLevel | null = null
   try {
     await db.query('BEGIN')
     const { rows: [t] } = await db.query<TicketOwner & { status: TicketStatus; team: string; assigned_to: number | null }>(
@@ -77,6 +77,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
         return NextResponse.json({ error: 'Choose an active team member' }, { status: 400 })
       }
     }
+    if (u.escalated_to) level = await staffedLevel(db, u.escalated_to)
+    if (u.escalated_to && !level) {
+      await db.query('ROLLBACK')
+      return NextResponse.json({ error: 'Nobody works at that level yet. Ask a founder to add someone in Team.' }, { status: 400 })
+    }
     // A new team means a new owner, unless one was named. Whoever first answers an unowned ticket takes it.
     const assignee = u.assigned_to !== undefined ? u.assigned_to
       : u.team && u.team !== t.team ? null
@@ -89,7 +94,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
               team = COALESCE($5, team), assigned_to = $6, escalated_to = CASE WHEN $7::boolean THEN $8 WHEN $2::varchar = 'closed' THEN NULL ELSE escalated_to END,
               resolved_at = CASE WHEN $2::varchar = 'resolved' THEN COALESCE(resolved_at, NOW()) WHEN $2::varchar = 'closed' THEN resolved_at END,
               closed_at = CASE WHEN $2::varchar = 'closed' THEN COALESCE(closed_at, NOW()) END
-        WHERE id = $1`, [t.id, next, u.priority ?? null, who, u.team ?? null, assignee, u.escalated_to !== undefined, u.escalated_to ?? null])
+        WHERE id = $1`, [t.id, next, u.priority ?? null, who, u.team ?? null, assignee, u.escalated_to !== undefined, level])
     await db.query('COMMIT')
   } catch (err) {
     await db.query('ROLLBACK').catch(() => {})
@@ -99,6 +104,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     db.release()
   }
   if (newAssignee) after(() => mailAssignee(newAssignee!, owner.id, who).catch(err => console.error('[support] assignee email failed', err)))
+  if (level) after(() => mailLevel(level!, owner.id, who).catch(err => console.error('[support] pass-up email failed', err)))
   // The change is saved; a failed notification must not report it as lost.
   const no = ticketNo(owner.id)
   const told = next === 'resolved' && before !== 'resolved' ? [`${no}: solved`, 'We think this is fixed. Please check and confirm.']

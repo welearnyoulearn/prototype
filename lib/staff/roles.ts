@@ -2,8 +2,10 @@
 // the menu and the tests read the same table. Schools' own staff (school_admin, principal…) are not in here.
 
 export const PERMISSIONS = {
+  overview: 'Home page with every team’s work',
   'schools.view': 'See schools and their plan',
-  'schools.onboard': 'Add schools and edit their details',
+  'schools.add': 'Add a new school',
+  'schools.onboard': 'Edit a school’s details',
   'schools.reset': 'Send a school a new sign-in link',
   'schools.data': 'Open a school’s own records (students, fees, exams)',
   'schools.plan': 'Change a school’s plan, features and limits',
@@ -12,6 +14,8 @@ export const PERMISSIONS = {
   billing: 'See and manage bills',
   tickets: 'Answer tickets given to their team or to them',
   'tickets.all': 'See every ticket',
+  demo: 'Use the demo school sign-ins',
+  'demo.edit': 'Change the demo school sign-ins',
   content: 'Syllabus, library, question bank, newspaper and quiz settings',
   help: 'Write help guides',
   pricing: 'Change plans, prices and plan features',
@@ -29,21 +33,21 @@ export const isStaffRole = (v: unknown): v is StaffRole => STAFF_ROLES.includes(
 
 type RoleInfo = { label: string; about: string; rank: number; home: string; can: readonly Permission[] }
 export const ROLES: Record<StaffRole, RoleInfo> = {
-  founder: { label: 'Founder', about: 'Everything, including prices, deleting schools and managing managers.', rank: 4, home: '/platform-admin', can: ALL_PERMISSIONS },
+  founder: { label: 'Founder', about: 'Everything, including prices, deleting schools and managing managers.', rank: 4, home: '/platform-admin/home', can: ALL_PERMISSIONS },
   senior_manager: {
-    label: 'Senior manager', about: 'Runs all teams. Cannot change prices or delete schools.', rank: 3, home: '/platform-admin',
+    label: 'Senior manager', about: 'Runs all teams. Cannot change prices or delete schools.', rank: 3, home: '/platform-admin/home',
     can: ALL_PERMISSIONS.filter(p => p !== 'pricing' && p !== 'schools.delete'),
   },
   manager: {
-    label: 'Manager', about: 'Runs the sales, onboarding and support teams day to day.', rank: 2, home: '/platform-admin',
-    can: ['schools.view', 'schools.onboard', 'schools.reset', 'schools.data', 'renewals', 'tickets', 'tickets.all', 'help', 'usage', 'team'],
+    label: 'Manager', about: 'Runs the sales, onboarding and support teams day to day.', rank: 2, home: '/platform-admin/home',
+    can: ['overview', 'schools.view', 'schools.add', 'schools.onboard', 'schools.reset', 'schools.data', 'renewals', 'demo', 'demo.edit', 'tickets', 'tickets.all', 'help', 'usage', 'team'],
   },
-  sales: { label: 'Sales', about: 'Schools and renewals to follow up.', rank: 1, home: '/platform-admin/renewals', can: ['schools.view', 'renewals', 'tickets'] },
-  onboarding: { label: 'Onboarding', about: 'Adds new schools and gets them ready.', rank: 1, home: '/platform-admin', can: ['schools.view', 'schools.onboard', 'schools.reset', 'schools.data', 'tickets'] },
-  support: { label: 'Support', about: 'Answers tickets and keeps the help guides right.', rank: 1, home: '/platform-admin/support', can: ['schools.view', 'schools.reset', 'tickets', 'tickets.all', 'help'] },
+  sales: { label: 'Sales', about: 'Adds the schools they win and follows up renewals.', rank: 1, home: '/platform-admin/renewals', can: ['schools.view', 'schools.add', 'renewals', 'demo', 'tickets'] },
+  onboarding: { label: 'Onboarding', about: 'Adds new schools and gets them ready.', rank: 1, home: '/platform-admin', can: ['schools.view', 'schools.add', 'schools.onboard', 'schools.reset', 'schools.data', 'demo', 'tickets'] },
+  support: { label: 'Support', about: 'Answers tickets and keeps the help guides right.', rank: 1, home: '/platform-admin/support', can: ['schools.view', 'schools.reset', 'demo', 'tickets', 'tickets.all', 'help'] },
   finance: { label: 'Finance', about: 'Bills, renewals and plan dates.', rank: 1, home: '/platform-admin/billing', can: ['schools.view', 'schools.plan', 'renewals', 'billing', 'tickets'] },
   content: { label: 'Content', about: 'Syllabus, library, question bank, newspaper and guides.', rank: 1, home: '/platform-admin/curriculum', can: ['content', 'help', 'tickets'] },
-  technical: { label: 'Technical', about: 'System errors, traffic and technical tickets.', rank: 1, home: '/platform-admin/logs', can: ['schools.view', 'usage', 'logs', 'tickets'] },
+  technical: { label: 'Technical', about: 'System errors, traffic and technical tickets.', rank: 1, home: '/platform-admin/logs', can: ['schools.view', 'usage', 'logs', 'demo', 'tickets'] },
 }
 
 /** Any one of `need` is enough. An unknown or missing role may do nothing. */
@@ -64,6 +68,7 @@ export const manageableRoles = (actor: StaffRole | null | undefined): StaffRole[
 
 // Which permission opens each Platform Admin page. The longest matching path wins; a page that is not listed is closed.
 const PAGES: [path: string, need: Permission][] = [
+  ['/platform-admin/home', 'overview'], ['/platform-admin/demo', 'demo'],
   ['/platform-admin', 'schools.view'], ['/platform-admin/schools', 'schools.view'], ['/platform-admin/renewals', 'renewals'],
   ['/platform-admin/billing', 'billing'], ['/platform-admin/support', 'tickets'], ['/platform-admin/curriculum', 'content'],
   ['/platform-admin/library', 'content'], ['/platform-admin/question-bank', 'content'], ['/platform-admin/newspaper', 'content'],

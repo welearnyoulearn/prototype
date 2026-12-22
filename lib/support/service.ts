@@ -6,7 +6,7 @@ import { dispatchPendingPushes } from '@/lib/push'
 import { escapeHtml, sendMail } from '@/lib/email'
 import { legalInfo } from '@/lib/legalInfo'
 import { can, type StaffRole } from '@/lib/staff/roles'
-import { AUTO_CLOSE_DAYS, TICKET_CATEGORY_LABEL, teamForCategory, ticketNo, type NewTicket, type SupportRole, type TicketMessage, type TicketStatus, type TicketSummary, type TicketView } from './rules'
+import { AUTO_CLOSE_DAYS, ESCALATION_LEVELS, TICKET_CATEGORY_LABEL, teamForCategory, ticketNo, type EscalationLevel, type NewTicket, type SupportRole, type TicketMessage, type TicketStatus, type TicketSummary, type TicketView } from './rules'
 
 export type SupportActor = { role: SupportRole; id: number; schoolId: number; name: string }
 
@@ -136,6 +136,19 @@ export const deskScope = (s: { userId: number; platformRole?: StaffRole }): [str
 export async function mailAssignee(userId: number, id: number, from: string): Promise<void> {
   const { rows: [u] } = await pool.query<{ email: string }>(`SELECT email FROM users WHERE id = $1`, [userId])
   if (u?.email) await sendMail(u.email, `Ticket ${ticketNo(id)} is yours`, `<p>${escapeHtml(from)} gave you ticket <b>${ticketNo(id)}</b>.</p><p>Open Platform Admin → Support Tickets → Mine.</p>`, { schoolId: null, source: 'email.support_ticket' })
+}
+
+/** The first level from `from` upwards where somebody works: a ticket must never be passed up to nobody. */
+export async function staffedLevel(db: Pick<typeof pool, 'query'>, from: EscalationLevel): Promise<EscalationLevel | null> {
+  const { rows } = await db.query<{ r: string }>(`SELECT DISTINCT platform_role AS r FROM users WHERE role = 'platform_admin' AND COALESCE(status, 'active') = 'active' AND platform_role = ANY($1)`, [[...ESCALATION_LEVELS]])
+  return ESCALATION_LEVELS.slice(ESCALATION_LEVELS.indexOf(from)).find(l => rows.some(x => x.r === l)) ?? null
+}
+
+/** Tells everyone at that level that a ticket waits for their decision. The problem itself stays out of the email. */
+export async function mailLevel(level: EscalationLevel, id: number, from: string): Promise<void> {
+  const { rows } = await pool.query<{ email: string }>(`SELECT email FROM users WHERE role = 'platform_admin' AND COALESCE(status, 'active') = 'active' AND platform_role = $1`, [level])
+  await Promise.allSettled(rows.map(u => sendMail(u.email, `Ticket ${ticketNo(id)} needs your decision`,
+    `<p>${escapeHtml(from)} passed ticket <b>${ticketNo(id)}</b> up to you.</p><p>Open Platform Admin → Home. It is under “Waiting for your decision”.</p>`, { schoolId: null, source: 'email.support_ticket' })))
 }
 
 export type TicketOwner = { id: number; school_id: number; role: SupportRole; user_id: number | null; teacher_id: number | null; parent_id: number | null; student_id: number | null }

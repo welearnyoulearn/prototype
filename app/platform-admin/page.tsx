@@ -459,7 +459,7 @@ export default function PlatformAdmin() {
                 : `${schools.length} school${schools.length !== 1 ? 's' : ''}`}
             </p>
           </div>
-          {can('schools.onboard') && <button
+          {can('schools.add') && <button
             onClick={() => setShowModal(true)}
             className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
           >

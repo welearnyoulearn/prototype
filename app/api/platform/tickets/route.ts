@@ -9,7 +9,7 @@ const query = z.object({
   status: z.enum(['active', 'all', ...TICKET_STATUSES]).default('active'),
   role: z.enum(SUPPORT_ROLES).optional(),
   team: z.enum(TICKET_TEAMS).optional(),
-  view: z.enum(['mine', 'unassigned', 'escalated']).optional(),
+  view: z.enum(['mine', 'unassigned', 'escalated', 'for_me']).optional(),
   q: z.string().trim().max(100).default(''),
 })
 
@@ -38,9 +38,9 @@ export async function GET(req: NextRequest) {
                  AND ($5::text IS NULL OR t.role = $5)
                  AND ($6 = '' OR t.subject ILIKE '%' || $6 || '%' OR s.name ILIKE '%' || $6 || '%' OR t.raised_by ILIKE '%' || $6 || '%')
                  AND ($7::text IS NULL OR t.team = $7)
-                 AND ($8::text IS NULL OR ($8 = 'mine' AND t.assigned_to = $2) OR ($8 = 'unassigned' AND t.assigned_to IS NULL) OR ($8 = 'escalated' AND t.escalated_to IS NOT NULL))))
+                 AND ($8::text IS NULL OR ($8 = 'mine' AND t.assigned_to = $2) OR ($8 = 'unassigned' AND t.assigned_to IS NULL) OR ($8 = 'escalated' AND t.escalated_to IS NOT NULL) OR ($8 = 'for_me' AND t.escalated_to = $9))))
           ORDER BY (t.escalated_to IS NOT NULL AND t.status <> 'closed') DESC, (t.status = 'open') DESC, (t.priority = 'urgent') DESC, t.updated_at DESC LIMIT 200`,
-        [...scope, id, status, role ?? null, q.replace(/[\\%_]/g, '\\$&'), team ?? null, view ?? null]),
+        [...scope, id, status, role ?? null, q.replace(/[\\%_]/g, '\\$&'), team ?? null, view ?? null, session.platformRole ?? '']),
       pool.query<{ status: string; n: number }>(`SELECT t.status, COUNT(*)::int AS n FROM support_tickets t WHERE ${DESK_SCOPE} GROUP BY t.status`, scope),
     ])
     return NextResponse.json({ tickets: rows.map(r => ({ ...r, no: ticketNo(r.id) })), counts: Object.fromEntries(counts.map(c => [c.status, c.n])) })

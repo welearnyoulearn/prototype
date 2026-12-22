@@ -27,5 +27,15 @@ export async function ensureStaffSchema(db: Pick<Pool, 'query'>): Promise<void> 
     ALTER TABLE support_tickets ADD CONSTRAINT support_tickets_team_check CHECK (team IN (${list(TICKET_TEAMS)}) AND (escalated_to IS NULL OR escalated_to IN (${list(ESCALATION_LEVELS)})));
     CREATE INDEX IF NOT EXISTS idx_support_tickets_team ON support_tickets(team, status);
     CREATE INDEX IF NOT EXISTS idx_support_tickets_assigned ON support_tickets(assigned_to) WHERE assigned_to IS NOT NULL;
+
+    -- One row: a school with invented data on the test website. Its passwords are meant to be read by staff.
+    CREATE TABLE IF NOT EXISTS support_demo_school (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      site_url VARCHAR(200) NOT NULL,
+      school_name VARCHAR(120) NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      logins JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `)
 }

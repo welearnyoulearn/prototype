@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users } from 'lucide-react'
+import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users, House, FlaskConical } from 'lucide-react'
 import PortalSidebar from '@/components/portal/PortalSidebar'
 import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
 import { ROLES, can, canOpenPage } from '@/lib/staff/roles'
@@ -11,10 +11,12 @@ import { StaffContext, type Staff } from './StaffContext'
 
 const NAV_SECTIONS = [
   { label: 'Workspace', items: [
+    { key: 'home', label: 'Home', href: '/platform-admin/home', icon: House },
     { key: 'schools', label: 'Schools', href: '/platform-admin', icon: School },
     { key: 'renewals', label: 'Renewals', href: '/platform-admin/renewals', icon: RefreshCw },
     { key: 'billing', label: 'Billing', href: '/platform-admin/billing', icon: Receipt },
     { key: 'support', label: 'Support Tickets', href: '/platform-admin/support', icon: Ticket },
+    { key: 'demo', label: 'Demo School', href: '/platform-admin/demo', icon: FlaskConical },
   ] },
   { label: 'Company', items: [
     { key: 'team', label: 'Team', href: '/platform-admin/team', icon: Users },

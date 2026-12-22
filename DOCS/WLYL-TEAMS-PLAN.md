@@ -9,10 +9,10 @@ Teams work on the same schools: sales wins one, onboarding sets it up, finance b
 
 | Role | Starts on | Can do | Cannot do |
 |---|---|---|---|
-| **Founder** | Schools | Everything | – |
-| **Senior manager** | Schools | Everything except the next column; manages every role below | Change prices and plan features; deactivate, delete or restore schools; manage founders or other senior managers |
-| **Manager** | Schools | Schools, renewals, all tickets, help guides, traffic; manages Sales, Onboarding and Support | Billing, plan changes, prices, content, system logs, audit log |
-| **Sales** | Renewals | See schools, work on renewals, own tickets | Open a school's students, fees or exams; change a plan |
+| **Founder** | Home | Everything | – |
+| **Senior manager** | Home | Everything except the next column; manages every role below | Change prices and plan features; deactivate, delete or restore schools; manage founders or other senior managers |
+| **Manager** | Home | Schools, renewals, all tickets, help guides, traffic; manages Sales, Onboarding and Support | Billing, plan changes, prices, content, system logs, audit log |
+| **Sales** | Renewals | Add new schools, see schools, work on renewals, own tickets | Edit schools; open a school's students, fees or exams; change a plan |
 | **Onboarding** | Schools | Add schools, edit details, open school records, send sign-in links, own tickets | Plans, bills, deleting schools |
 | **Support** | Support Tickets | All tickets, help guides, see schools, send sign-in links | Open a school's students, fees or exams; plans; bills |
 | **Finance** | Billing | Bills, renewals, plan and end date, own tickets | School records, prices, adding schools |
@@ -35,7 +35,13 @@ Finance, Content and Technical were added to the teams first asked for, because 
 ## Tickets between teams
 - A plan or billing question goes to **Finance**; everything else starts at **Support**.
 - A ticket has a team and an owner. The first person to answer an unowned ticket owns it; handing it to another team clears the owner.
-- **Pass up**: manager → senior manager → founder, always with a private note. Passed-up tickets are first in the list.
+- **Pass up**: manager → senior manager → founder, always with a private note. Passed-up tickets are first in the list, and everyone at that level gets an email. If nobody works at that level, it goes to the next one.
+
+## The founder's five minutes
+**Home** shows only what needs a founder: tickets waiting for their decision with the team's note, late work per team, plans ending in 30 days and schools not set up. Managers have the same page for what is passed up to them.
+
+## Demo School
+Support, sales, onboarding and technical can sign in to a school with invented data on the test website and repeat what the customer did. A manager enters the address and sign-ins once in **Demo School** (`scripts/setup-test-school.js` can create such a school in a test database). Every ticket links to it. The live website is refused, and a real school's sign-in must never be entered.
 
 ## Adding a feature later
 Add a permission, give it to roles, add the page and menu item, and use `requirePlatformAdmin('<permission>')` in the API. A page or API without a permission stays closed, and the tests fail.
@@ -44,9 +50,9 @@ Add a permission, give it to roles, add the page and menu item, and use `require
 
 | Phase | What | Status |
 |---|---|---|
-| 1 | Roles, permissions, workspaces, Team screen, ticket teams, owners and pass-up | Built in #594 |
+| 1 | Roles, permissions, workspaces, Team screen, ticket teams, owners and pass-up, Home, Demo School | Built in #594 |
 | 2 | Sales leads pipeline (#592) under the Sales role; a won lead becomes an onboarding job with an owner and checklist | Planned; #592 is separate work |
-| 3 | A home page per manager (each team's open work, overdue items), ticket time limits with automatic pass-up, approval for discounts and deletions | Planned |
+| 3 | Automatic pass-up of late tickets, a daily summary email, approval for discounts and deletions | Planned |
 | 4 | Schools assigned to a person or region, two-step sign-in for staff, a web address per team, role changes from the screen instead of code | Planned; useful once teams have several people |
 
 ## Decide before phase 3

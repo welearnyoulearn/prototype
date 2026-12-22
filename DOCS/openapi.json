@@ -3943,6 +3943,176 @@
         ]
       }
     },
+    "/api/platform/overview": {
+      "get": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Home for founders and managers",
+        "description": "Tickets passed up to the caller, open and late tickets per team, plans ending in 30 days and schools not set up.\n\n**Who can call:** Platform admin.\n\n**Checks:** `overview` permission.",
+        "operationId": "getPlatformOverview",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/overview/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/demo": {
+      "get": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Demo school sign-ins",
+        "description": "Address and sign-ins of the demo school on the test website, or null.\n\n**Who can call:** Platform admin.\n\n**Checks:** `demo` permission.",
+        "operationId": "getPlatformDemo",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/demo/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Change the demo school",
+        "description": "Replaces the demo school. Recorded in the audit log without the passwords.\n\n**Who can call:** Platform admin.\n\n**Checks:** `demo.edit` permission; the live website is refused; each role once.",
+        "operationId": "putPlatformDemo",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site_url",
+                  "school_name",
+                  "logins"
+                ],
+                "properties": {
+                  "site_url": {
+                    "type": "string"
+                  },
+                  "school_name": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "logins": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "school-admin",
+                            "teacher",
+                            "parent",
+                            "student"
+                          ]
+                        },
+                        "login": {
+                          "type": "string"
+                        },
+                        "password": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "Invalid, or the live website"
+          }
+        },
+        "x-source-file": "app/api/platform/demo/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
     "/api/platform/admins/{id}/reset": {
       "post": {
         "tags": [
@@ -57471,7 +57641,8 @@
               "enum": [
                 "mine",
                 "unassigned",
-                "escalated"
+                "escalated",
+                "for_me"
               ]
             }
           },
