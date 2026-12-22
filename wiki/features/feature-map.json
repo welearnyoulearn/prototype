@@ -226,7 +226,9 @@
       "doc": "wiki/features/help-centre.md",
       "ui": [
         "app/help",
-        "app/platform-admin/help"
+        "app/platform-admin/help",
+        "app/platform-admin/support",
+        "app/components/help"
       ]
     }
   }

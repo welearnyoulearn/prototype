@@ -37,11 +37,17 @@ export async function ensureHelpSchema(db: Db): Promise<void> {
     );
     CREATE INDEX IF NOT EXISTS idx_help_searches_created ON help_searches(created_at);
   `)
+  // Remembers which starter guides were already added, so one the team deletes does not come back with the next update.
+  await db.query(`CREATE TABLE IF NOT EXISTS help_seeded_guides (slug VARCHAR(80) PRIMARY KEY)`)
+  const { rows } = await db.query<{ slug: string }>(`SELECT slug FROM help_seeded_guides`)
+  const seeded = new Set(rows.map(r => r.slug))
   for (const g of SEED_GUIDES) {
+    if (seeded.has(g.slug)) continue
     await db.query(
       `INSERT INTO help_guides (slug, title, summary, audience, app, category, keywords, steps, video_url, published)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (slug) DO NOTHING`,
       [g.slug, g.title, g.summary, g.audience, g.app, g.category, g.keywords, JSON.stringify(g.steps), g.video_url ?? null, g.published],
     )
+    await db.query(`INSERT INTO help_seeded_guides (slug) VALUES ($1) ON CONFLICT DO NOTHING`, [g.slug])
   }
 }

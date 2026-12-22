@@ -24,6 +24,7 @@ function examIdOf(data: unknown): number | null {
 /** App path to open for a push, or null when the recipient's portal has no deep links. */
 export function pushLinkFor(role: PushRole, type: string, data: unknown): string | null {
   if (role !== 'parent') return null
+  if (type === 'support_ticket') return '/help'
   if (EXAM_DETAIL_TYPES.has(type)) {
     const id = examIdOf(data)
     return id ? `/exams/${id}` : '/exams'
@@ -57,6 +58,7 @@ export function teacherAppLink(type: string, data: unknown): string {
   if (TEACHER_SCHEDULE_TYPES.has(type)) return '/exam-schedule'
   if (TEACHER_DOUBT_TYPES.has(type)) return '/doubts'
   if (type === 'syllabus_behind_nudge') return '/syllabus'
+  if (type === 'support_ticket') return '/help'
   if (TEACHER_CLASS_TYPES.has(type)) {
     const classId = positiveId(data, 'class_id')
     if (!classId) return '/classes'
@@ -80,6 +82,7 @@ export function studentAppLink(type: string, data: unknown): string {
   if (type.startsWith('daily_quiz')) return '/quiz'
   if (type === 'daily_newspaper') return '/newspaper'
   if (type === 'birthday') return '/class-circle'
+  if (type === 'support_ticket') return '/help'
   // Teacher Chat (#558): a teacher's reply opens that chat; anything else about chat opens the teacher list.
   if (type.startsWith('chat_')) {
     const threadId = positiveId(data, 'thread_id')

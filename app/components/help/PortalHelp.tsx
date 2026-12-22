@@ -2,16 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, ArrowRight, ExternalLink, LifeBuoy, Mail, Phone, Search, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, ExternalLink, LifeBuoy, Mail, MessageCircle, Phone, Search, Sparkles, Ticket } from 'lucide-react'
 import { CATEGORY_LABEL, HELP_CATEGORIES, searchGuides } from '@/lib/help/guides'
 import type { HelpGuide, HelpListGuide } from '@/lib/help/load'
 import { CATEGORY_ICON, type PUBLIC_ROLES } from '@/app/help/icons'
 import GuideBody from '@/app/help/GuideBody'
 import HelpFeedback from '@/app/help/[slug]/HelpFeedback'
+import HelpChat, { type ChatTurn } from './HelpChat'
+import HelpTickets from './HelpTickets'
 
 type Role = (typeof PUBLIC_ROLES)[number]
 type Home = { guides: HelpListGuide[]; contact: { email: string; phone: string } }
-type Answer = { q: string; text: string | null; loading: boolean }
+type View = 'guides' | 'chat' | 'tickets'
+const VIEWS: { key: View; label: string; icon: typeof BookOpen }[] = [
+  { key: 'guides', label: 'Guides', icon: BookOpen }, { key: 'chat', label: 'Ask WLYL', icon: MessageCircle }, { key: 'tickets', label: 'My tickets', icon: Ticket },
+]
 
 const SUGGESTIONS: Record<Role, string[]> = {
   'school-admin': ['add students from Excel', 'set up fees', 'release exam results'],
@@ -22,18 +27,20 @@ const SUGGESTIONS: Record<Role, string[]> = {
 
 const card = 'rounded-xl border border-[#e3e8e3] bg-white'
 
-/** The "WLYL Help" tab in each portal (#590): that role's guides, search and Ask, without leaving the portal.
- *  The open guide lives in the URL (`guide`), so the browser/phone Back button returns to the list. */
+/** The "WLYL Help" tab in each portal (#590): that role's guides, a help chat that answers from them, and
+ *  support tickets to the WLYL team. The view and open guide live in the URL (`view`, `guide`), so Back works. */
 export default function PortalHelp({ role }: { role: Role }) {
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
   const slug = params.get('tab') === 'help' ? params.get('guide') : null
+  const view = VIEWS.find(v => v.key === params.get('view'))?.key ?? 'guides'
 
   const [home, setHome] = useState<Home | null>(null)
   const [failed, setFailed] = useState(false)
   const [q, setQ] = useState('')
-  const [answer, setAnswer] = useState<Answer | null>(null)
+  // The chat lives here so it survives a look at a guide, and goes with the ticket when it did not help.
+  const [chat, setChat] = useState<ChatTurn[]>([])
   const top = useRef<HTMLDivElement>(null)
 
   const load = useCallback(() => {
@@ -47,7 +54,6 @@ export default function PortalHelp({ role }: { role: Role }) {
   const guides = useMemo(() => home?.guides ?? [], [home])
   const query = q.trim()
   const results = useMemo(() => searchGuides(guides, query, 12), [guides, query])
-  const shownAnswer = answer && answer.q === query ? answer : null
 
   // Same report as /help: a search the person paused on, so the team sees what is missing.
   useEffect(() => {
@@ -60,40 +66,63 @@ export default function PortalHelp({ role }: { role: Role }) {
 
   useEffect(() => { if (slug) top.current?.scrollIntoView({ block: 'start' }) }, [slug])
 
-  function go(next: string | null) {
+  function nav(to: { guide?: string; view?: View; ticket?: string }) {
     const p = new URLSearchParams(Array.from(params.entries()))
     p.set('tab', 'help')
-    if (next) p.set('guide', next)
-    else p.delete('guide')
+    for (const k of ['guide', 'view', 'ticket'] as const) {
+      const v = to[k]
+      if (v) p.set(k, v)
+      else p.delete(k)
+    }
     router.push(`${pathname}?${p.toString()}`, { scroll: false })
   }
+  // Back from a guide returns to where it was opened, the list or the chat.
+  const go = (next: string | null) => nav({ guide: next ?? undefined, view: view === 'guides' ? undefined : view })
 
-  async function ask(e: React.FormEvent) {
+  const ask = useCallback(async (question: string) => {
+    const id = Date.now()
+    const previous = chat.at(-1)?.q
+    setChat(c => [...c, { id, q: question, loading: true, answer: null, steps: null, support: null, guides: [], failed: false }])
+    const d = await fetch('/api/help/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: question, role, previous }) })
+      .then(r => (r.ok ? r.json() as Promise<Partial<ChatTurn>> : null)).catch(() => null)
+    setChat(c => c.map(t => t.id === id ? { ...t, loading: false, failed: !d, answer: d?.answer ?? null, steps: d?.steps ?? null, support: d?.support ?? null, guides: d?.guides ?? [] } : t))
+  }, [chat, role])
+
+  function submit(e: React.FormEvent) {
     e.preventDefault()
     if (query.length < 3) return
-    setAnswer({ q: query, text: null, loading: true })
-    const text = await fetch('/api/help/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: query, role }) })
-      .then(r => (r.ok ? r.json() : null))
-      .then((d: { answer?: string | null } | null) => d?.answer ?? null)
-      .catch(() => null)
-    setAnswer({ q: query, text, loading: false })
+    void ask(query)
+    nav({ view: 'chat' })
   }
 
   return (
     <div ref={top} className="mx-auto w-full max-w-4xl scroll-mt-24 text-[#1b2620]" data-testid={`portal-help-${role}`}>
-      {slug ? <Guide key={slug} slug={slug} onBack={() => go(null)} /> : (
+      {!slug && (
+        <div role="tablist" aria-label="Help" className="mb-5 grid grid-cols-3 gap-1 rounded-xl border border-[#e3e8e3] bg-white p-1">
+          {VIEWS.map(v => (
+            <button key={v.key} type="button" role="tab" aria-selected={view === v.key} onClick={() => nav({ view: v.key === 'guides' ? undefined : v.key })} data-testid={`portal-help-view-${v.key}`}
+              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold ${view === v.key ? 'bg-[#245b46] text-white' : 'text-[#34443b] hover:bg-[#eef4f0]'}`}>
+              <v.icon className="size-4 shrink-0" aria-hidden />{v.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {slug ? <Guide key={slug} slug={slug} onBack={() => go(null)} />
+        : view === 'chat' ? <HelpChat role={role} turns={chat} onAsk={ask} onOpenGuide={go} onTicket={() => nav({ view: 'tickets', ticket: 'new' })} suggestions={SUGGESTIONS[role]} />
+        : view === 'tickets' ? <HelpTickets role={role} open={params.get('ticket')} onOpen={t => nav({ view: 'tickets', ticket: t ?? undefined })} chat={chat} />
+        : (
         <>
           <section className="rounded-2xl bg-[#1d4a39] px-5 py-7 text-white sm:px-8">
             <p className="flex items-center gap-2 text-sm font-semibold text-[#a9d8c0]"><LifeBuoy className="size-4" aria-hidden />WLYL Help</p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight !text-white sm:text-3xl">How can we help you?</h1>
-            <form onSubmit={ask} role="search" className="mt-5 flex gap-2 rounded-xl bg-white p-1.5">
+            <form onSubmit={submit} role="search" className="mt-5 flex gap-2 rounded-xl bg-white p-1.5">
               <label className="relative min-w-0 flex-1">
                 <span className="sr-only">Search help</span>
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-[#6b7a71]" aria-hidden />
                 <input type="search" value={q} onChange={e => setQ(e.target.value)} maxLength={120} placeholder="What do you want to do?" data-testid="portal-help-search"
                   className="h-11 w-full rounded-lg !border-0 !bg-transparent !shadow-none pl-10 pr-2 text-base text-[#1b2620] outline-none placeholder:text-[#6b7a71]" />
               </label>
-              <button type="submit" disabled={query.length < 3 || shownAnswer?.loading} data-testid="portal-help-ask"
+              <button type="submit" disabled={query.length < 3} data-testid="portal-help-ask"
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#245b46] px-4 text-sm font-semibold text-white hover:bg-[#1d4a39] disabled:opacity-60">
                 <Sparkles className="size-4" aria-hidden />Ask AI
               </button>
@@ -107,15 +136,6 @@ export default function PortalHelp({ role }: { role: Role }) {
             </div>
           </section>
 
-          {shownAnswer && (
-            <section className={`${card} mt-5 p-5`} aria-live="polite" data-testid="portal-help-answer">
-              <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#245b46]"><Sparkles className="size-4" aria-hidden />AI answer from our guides</p>
-              {shownAnswer.loading ? <p className="animate-pulse text-[#5d6b63]">Looking in our guides…</p>
-                : shownAnswer.text ? <><p className="whitespace-pre-line leading-7">{shownAnswer.text}</p><p className="mt-3 text-sm text-[#5d6b63]">AI answers can be wrong. The guides below have the exact steps.</p></>
-                : <p>We could not write a short answer for that. {results.length ? 'These guides are the closest match.' : 'Try other words, or contact us below.'}</p>}
-            </section>
-          )}
-
           {failed ? (
             <div className={`${card} mt-6 p-5`} role="alert">
               <p>Help could not load right now.</p>
@@ -127,7 +147,7 @@ export default function PortalHelp({ role }: { role: Role }) {
             <section className="mt-6" aria-live="polite">
               <h2 className="text-lg font-semibold">{results.length ? `${results.length} guide${results.length > 1 ? 's' : ''} found` : 'No guides found'}</h2>
               {results.length ? <Cards guides={results} onOpen={go} testId="portal-help-results" />
-                : <p className={`${card} mt-3 p-5`} data-testid="portal-help-no-results">No guide matches that yet. Try other words, or contact us below.</p>}
+                : <p className={`${card} mt-3 p-5`} data-testid="portal-help-no-results">No guide matches that yet. Try other words, press Ask AI, or raise a ticket.</p>}
             </section>
           ) : HELP_CATEGORIES.map(c => {
             const list = guides.filter(g => g.category === c)
@@ -143,7 +163,8 @@ export default function PortalHelp({ role }: { role: Role }) {
 
       {home && (
         <footer className={`${card} mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 p-5 text-sm`} data-testid="portal-help-contact">
-          <p className="mr-auto"><b className="block text-base">Still stuck?</b>Contact the WLYL team.</p>
+          <p className="mr-auto"><b className="block text-base">Still stuck?</b>Raise a ticket and the WLYL team will help you.</p>
+          <button type="button" onClick={() => nav({ view: 'tickets', ticket: 'new' })} data-testid="portal-help-raise-ticket" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#245b46] px-4 font-semibold text-white hover:bg-[#1d4a39]"><Ticket className="size-4" aria-hidden />Raise a ticket</button>
           <a href={`mailto:${home.contact.email}`} className="inline-flex items-center gap-1.5 text-[#245b46] hover:underline" data-testid="portal-help-email"><Mail className="size-4" aria-hidden />{home.contact.email}</a>
           <a href={`tel:${home.contact.phone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-1.5 text-[#245b46] hover:underline" data-testid="portal-help-phone"><Phone className="size-4" aria-hidden />{home.contact.phone}</a>
           <a href="/help" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-[#245b46] hover:underline" data-testid="portal-help-full"><ExternalLink className="size-4" aria-hidden />All WLYL guides</a>

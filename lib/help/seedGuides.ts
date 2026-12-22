@@ -1,6 +1,7 @@
 // Help Centre (#590): the first how-to guides, written from the wiki and checked against the portal code.
 // Screenshots are added later by the team in the admin editor, so every image_url starts null.
 import type { HelpGuideInput } from './guides'
+import { MORE_GUIDES } from './moreGuides'
 
 const step = (text: string) => ({ text, image_url: null })
 
@@ -540,4 +541,5 @@ export const SEED_GUIDES: HelpGuideInput[] = [
     video_url: null,
     published: true,
   },
+  ...MORE_GUIDES,
 ]

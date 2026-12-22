@@ -77,6 +77,7 @@ const TYPE_COLORS: Record<string, string> = {
   exam_reminder_1day: 'text-amber-700 bg-amber-50',
   exam_reminder_today: 'text-red-700 bg-red-50',
   teacher_broadcast: 'text-teal-700 bg-teal-50',
+  support_ticket: 'text-green-700 bg-green-50',
 }
 
 const TYPE_NAV: Record<string, string> = {
@@ -114,6 +115,7 @@ const TYPE_NAV: Record<string, string> = {
   chat_repeated_subject: 'teacher-chat', // teacher: several students asking about one subject
   chat_parent_reply: 'teacher-chat',    // parent: a teacher replied to the child
   chat_parent_summary: 'teacher-chat',  // parent: the day's chats
+  support_ticket: 'help',               // everyone: the WLYL team answered a support ticket
 }
 
 export type NotificationPortal = 'teacher' | 'admin' | 'student' | 'parent'
