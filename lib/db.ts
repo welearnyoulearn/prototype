@@ -4,6 +4,8 @@ import { buildFeedbackCategoryBackfillAllQuery } from './feedback-defaults'
 import { ensureNewspaperSchema } from './newspaperSchema'
 import { ensureStudentSearchSchema } from './studentSearch/schema'
 import { ensureTeacherChatSchema } from './teacherChat/schema'
+import { ensureHelpSchema } from './help/schema'
+import { ensureSupportSchema } from './support/schema'
 
 // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date objects.
 // Without this, pg serialises dates as UTC midnight which JSON-stringifies to
@@ -90,7 +92,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 84
+const SCHEMA_VERSION = 86
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4558,4 +4560,10 @@ async function runIncrementalMigrations() {
     VALUES ('student-games', 'basic', false), ('student-games', 'standard', false), ('student-games', 'premium', false)
     ON CONFLICT (feature_key, tier) DO NOTHING;
   `)
+
+  // Help Centre (#590): guides and the search log, with the first guides seeded.
+  await ensureHelpSchema(pool)
+
+  // Support tickets and reported help answers (#590).
+  await ensureSupportSchema(pool)
 }

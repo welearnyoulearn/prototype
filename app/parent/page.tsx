@@ -30,6 +30,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { unregisterPushDevice } from '@/lib/pushClient'
 import ParentDailyReport, { ParentDailyReportCard } from './components/ParentDailyReport'
 import ParentSearch from './components/ParentSearch'
+import PortalHelp from '@/app/components/help/PortalHelp'
 import TeacherChat from '@/components/teacherChat/TeacherChat'
 
 // Used by printParentReceipt below — fee category names (admin-set),
@@ -139,6 +140,7 @@ const NAV = [
   { key: 'library',    label: 'Digital Library',    icon: 'M12 6.253C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253m0-13v13' },
   { key: 'search',     label: 'Search',             icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z' },
   { key: 'profile',    label: 'Profile',            icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
+  { key: 'help',       label: 'WLYL Help',          icon: 'M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z' },
 ]
 
 // Only nav keys that map to a plan-gated ALL_FEATURES entry get checked
@@ -620,7 +622,7 @@ function ParentDashboard() {
     { id: 'home', label: T.navGroups.home, icon: <Home className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['overview'] },
     { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['attendance', 'results', 'exams', 'syllabus', 'library', 'search'] },
     { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['calendar', 'fees'] },
-    { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile'] },
+    { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile', 'help'] },
   ] as const)
     .map(section => ({ id: section.id, label: section.label, icon: section.icon, items: section.keys.flatMap(launcherItem) }))
     .filter(section => section.items.length > 0)
@@ -720,7 +722,7 @@ function ParentDashboard() {
           </div>
           {NAV.filter(item => isNavItemVisible(item.key)).map((item, nIdx) => { const hue = HUES[nIdx % HUES.length]; return (
             <button key={item.key} onClick={() => navigateTo(item.key)} aria-current={activeNav === item.key ? 'page' : undefined}
-              className="portal-nav-item">
+              className="portal-nav-item" data-testid={`parent-nav-${item.key}`}>
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${activeNav === item.key ? hue.solid : hue.icon}`}>
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={item.icon} />
@@ -960,6 +962,12 @@ function ParentDashboard() {
           {visited.has('search') && isNavItemVisible('search') && (
           <div hidden={activeNav !== 'search'}>
             <ParentSearch key={student.id} studentId={student.id} studentName={student.name} />
+          </div>
+          )}
+
+          {visited.has('help') && (
+          <div hidden={activeNav !== 'help'}>
+            <PortalHelp role="parent" />
           </div>
           )}
 

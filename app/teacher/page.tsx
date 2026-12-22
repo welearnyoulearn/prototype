@@ -15,7 +15,7 @@ import PortalSidebar from '@/components/portal/PortalSidebar'
 import FeatureLauncher, { type LauncherSection } from '@/components/portal/FeatureLauncher'
 import FeatureLauncherButton from '@/components/portal/FeatureLauncherButton'
 import { hueForSection } from '@/components/portal/sectionHues'
-import { CalendarDays, Eye, Home, LayoutGrid, ListChecks, LogOut, Megaphone, Menu, MessageCircleQuestion, MessagesSquare, School, UserRound } from 'lucide-react'
+import { CalendarDays, Eye, Home, LayoutGrid, LifeBuoy, ListChecks, LogOut, Megaphone, Menu, MessageCircleQuestion, MessagesSquare, School, UserRound } from 'lucide-react'
 import NoticeCenter from '@/components/announcements/NoticeCenter'
 import AnnouncementPopup from '@/components/announcements/AnnouncementPopup'
 import { useUnreadAnnouncements } from '@/components/announcements/useUnreadAnnouncements'
@@ -40,6 +40,7 @@ function ModuleSkeleton() {
   )
 }
 // Turbopack requires inline object literals for next/dynamic options
+const PortalHelp = dynamic(() => import('@/app/components/help/PortalHelp'), { loading: () => <ModuleSkeleton /> })
 const ClassView      = dynamic(() => import('./components/ClassView'),      { loading: () => <ModuleSkeleton /> })
 const TeacherProfile = dynamic(() => import('./components/TeacherProfile'), { loading: () => <ModuleSkeleton /> })
 const Attendance     = dynamic(() => import('./components/Attendance'),     { loading: () => <ModuleSkeleton /> })
@@ -98,6 +99,7 @@ const SECTION_ICONS: Record<string, React.ReactNode> = {
   'MAIN': <Home className="w-3.5 h-3.5" aria-hidden="true" />,
   'MY CLASSES': <School className="w-3.5 h-3.5" aria-hidden="true" />,
   'MY ACCOUNT': <UserRound className="w-3.5 h-3.5" aria-hidden="true" />,
+  'HELP': <LifeBuoy className="w-3.5 h-3.5" aria-hidden="true" />,
 }
 
 const NAV_SECTIONS: NavSection[] = [
@@ -127,6 +129,12 @@ const NAV_SECTIONS: NavSection[] = [
     label: 'MY ACCOUNT',
     items: [
       { key: 'profile', label: 'My Profile', icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg> },
+    ],
+  },
+  {
+    label: 'HELP',
+    items: [
+      { key: 'help', label: 'WLYL Help', icon: <LifeBuoy className="w-4 h-4" aria-hidden="true" /> },
     ],
   },
 ]
@@ -364,7 +372,7 @@ function TeacherPortal() {
                 <div key={section.label} className="mb-4">
                   <p className={`portal-nav-label ${hue.head}`}>{section.label}</p>
                   {visibleItems.map(item => (
-                    <button key={item.key} onClick={() => { if (!item.comingSoon) navigateTo(item.key) }} className="portal-nav-item" aria-current={activeNav === item.key ? 'page' : undefined} disabled={item.comingSoon}>
+                    <button key={item.key} onClick={() => { if (!item.comingSoon) navigateTo(item.key) }} className="portal-nav-item" aria-current={activeNav === item.key ? 'page' : undefined} disabled={item.comingSoon} data-testid={`teacher-nav-${item.key}`}>
                       <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${activeNav === item.key ? hue.solid : hue.icon}`} aria-hidden="true">{item.icon}</span>
                       <span className="flex-1">{item.label}</span>
                       <NavBadge count={navCounts[item.key]} navKey={item.key} />
@@ -406,6 +414,7 @@ function TeacherPortal() {
           {visitedNav.has('doubts')         && <div hidden={activeNav !== 'doubts'}><TeacherDoubts /></div>}
           {visitedNav.has('teacher-chat') && enabledFeatures?.has('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><TeacherChat role="teacher" active={activeNav === 'teacher-chat'} /></div>}
           {visitedNav.has('library')        && <div hidden={activeNav !== 'library'}><TeacherLibrary teacher={{ id: teacher.id, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} /></div>}
+          {visitedNav.has('help')           && <div hidden={activeNav !== 'help'}><PortalHelp role="teacher" /></div>}
           {visitedNav.has('exam-schedule')  && <div hidden={activeNav !== 'exam-schedule'}><TeacherExamSchedule teacherId={teacher.id} schoolId={teacher.school_id} /></div>}
           </div>
         </main>

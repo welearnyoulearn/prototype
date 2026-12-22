@@ -64,6 +64,7 @@ const StudentClassCircle = dynamic(() => import('./components/StudentClassCircle
 const StudentNewspaper  = dynamic(() => import('./components/StudentNewspaper'),  { loading: () => <ModuleSkeleton /> })
 const TeacherChat       = dynamic(() => import('@/components/teacherChat/TeacherChat'), { loading: () => <ModuleSkeleton /> })
 const StudentSearch     = dynamic(() => import('./components/StudentSearch'),     { loading: () => <ModuleSkeleton /> })
+const PortalHelp        = dynamic(() => import('@/app/components/help/PortalHelp'), { loading: () => <ModuleSkeleton /> })
 const StudentGames      = dynamic(() => import('./components/StudentGames'),      { loading: () => <ModuleSkeleton /> })
 
 type Student = {
@@ -108,6 +109,7 @@ const NAV_SECTIONS: NavSection[] = [
     label: 'ACCOUNT',
     items: [
       { key: 'profile', label: 'My profile', sticker: 'bust-in-silhouette' },
+      { key: 'help', label: 'WLYL Help', sticker: 'light-bulb' },
     ],
   },
   {
@@ -417,6 +419,7 @@ function StudentPortal() {
             {visitedNav.has('syllabus') && isNavItemVisible('syllabus') && <div hidden={activeNav !== 'syllabus'}><StudentSyllabus schoolId={student.school_id} classId={classId} grade={student.grade} /></div>}
             {visitedNav.has('library') && isNavItemVisible('library') && <div hidden={activeNav !== 'library'}><DigitalLibrary apiUrl={`/api/school/library?school_id=${student.school_id}`} experience="student" /></div>}
             {visitedNav.has('profile')     && <div hidden={activeNav !== 'profile'}><StudentProfile student={student} /></div>}
+            {visitedNav.has('help')        && <div hidden={activeNav !== 'help'}><PortalHelp role="student" /></div>}
             {visitedNav.has('ai-hub') && isNavItemVisible('ai-hub') && <div hidden={activeNav !== 'ai-hub'}><StudentAiHub tier={aiAccessTier} onCannotAnswer={isNavItemVisible('search') ? searchInstead : undefined} /></div>}
           </div>
         </main>

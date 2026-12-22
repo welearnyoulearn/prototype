@@ -44,6 +44,7 @@ const en = {
     'ai-chats':   'AI Chat History',
     search:       'Search',
     profile:      'Profile',
+    help:         'WLYL Help',
   },
 
   // Language
@@ -206,6 +207,7 @@ const te: typeof en = {
     'ai-chats':   'AI చాట్ చరిత్ర',
     search:       'శోధన',
     profile:      'ప్రొఫైల్',
+    help:         'WLYL సహాయం',
   },
 
   // Language
