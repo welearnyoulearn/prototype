@@ -10,7 +10,7 @@ All notable changes to the WLYL School prototype are documented here.
 - Support tickets have a team, an owner and pass-up (manager, senior manager, founder); filters for mine, nobody's and escalated.
 - **Home** for founders and managers: tickets waiting for their decision, open and late tickets per team, plans ending soon, schools not set up. API: `GET /api/platform/overview`. Passing a ticket up emails the people at that level.
 - **Demo School**: address and sign-ins of a school with invented data on the test website, so staff can see a problem themselves; linked from every ticket. Managers edit it; the live website is refused. API: `GET/PUT /api/platform/demo`.
-- Sales can add new schools.
+- Sales can add new schools. Sales and onboarding add them without a plan; finance or a senior manager sets it.
 - Schema 88: `users.platform_role`; `support_demo_school`; `support_tickets.team`, `assigned_to`, `escalated_to`. Existing platform admins become founders.
 
 ### Changed

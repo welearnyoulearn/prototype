@@ -137,6 +137,20 @@ test('onboarding edits a school’s details but cannot switch it off', async ({ 
   await onboarding.close()
 })
 
+test('sales adds a school, but only without a plan', async ({ browser, baseURL }) => {
+  const sales = await signIn(browser, baseURL!, 'sales')
+  const add = (tier: string) => sales.request.post('/api/schools', { data: { name: `Sold School ${tag}`, email: `sold-${tag}@test.invalid`, tier } })
+  try {
+    expect((await add('premium')).status()).toBe(403)
+    expect((await add('none')).status()).toBe(201)
+    const { rows } = await pool.query(`SELECT ss.tier FROM schools s JOIN school_subscriptions ss ON ss.school_id = s.id WHERE s.name = $1`, [`Sold School ${tag}`])
+    expect(rows).toEqual([{ tier: 'none' }])
+  } finally {
+    await pool.query(`DELETE FROM schools WHERE name = $1`, [`Sold School ${tag}`])
+  }
+  await sales.close()
+})
+
 test('team: add, change role, switch off; nobody goes above their level', async ({ browser, baseURL }) => {
   const [founder, manager, sales] = await Promise.all((['founder', 'manager', 'sales'] as const).map(r => signIn(browser, baseURL!, r)))
   const page = await founder.newPage()

@@ -11,6 +11,7 @@ import { schoolDetailsSchema, type SchoolDetails } from '@/lib/schoolDetails'
 // The Add School wizard sends the school's own start month (default June → 1 June – 31 May).
 const LEGACY_ACADEMIC_START_MONTH = 4
 import { todayIST } from '@/lib/istDate'
+import { can } from '@/lib/staff/roles'
 
 export async function GET(req: NextRequest) {
   const session = await requirePlatformAdmin(['schools.view', 'logs'])
@@ -96,6 +97,9 @@ export async function POST(req: NextRequest) {
     }
     if (tier !== undefined && !['none', 'basic', 'standard', 'premium'].includes(tier)) {
       return NextResponse.json({ error: 'Invalid plan' }, { status: 400 })
+    }
+    if (tier && tier !== 'none' && !can(session.platformRole, 'schools.plan')) {
+      return NextResponse.json({ error: 'Add the school without a plan. Finance or a senior manager sets the plan.' }, { status: 403 })
     }
     // Required: the school's first admin logs in with this email (the School ID is not a login).
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
