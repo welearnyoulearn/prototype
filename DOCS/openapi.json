@@ -56629,12 +56629,110 @@
                 "properties": {
                   "q": {
                     "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "school-admin",
+                      "teacher",
+                      "parent",
+                      "student",
+                      "platform-admin"
+                    ],
+                    "description": "Answer only from this role's guides"
                   }
                 }
               }
             }
           }
         }
+      }
+    },
+    "/api/help/guides": {
+      "get": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Guides for one role",
+        "description": "Published guides for one role and the support contact, for a portal's WLYL Help tab.\n\n**Who can call:** anyone, no sign-in check.\n\n**Checks:** `role` must be a known role.",
+        "operationId": "getHelpGuides",
+        "security": [],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "school-admin",
+                "teacher",
+                "parent",
+                "student",
+                "platform-admin"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "role missing or unknown"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/help/guides/route.ts"
+      }
+    },
+    "/api/help/guides/{slug}": {
+      "get": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "One guide",
+        "description": "One published guide with its steps. Each read counts one view.\n\n**Who can call:** anyone, no sign-in check.",
+        "operationId": "getHelpGuide",
+        "security": [],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Guide not found or not published"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/help/guides/[slug]/route.ts"
       }
     }
   },

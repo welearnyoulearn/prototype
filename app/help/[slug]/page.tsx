@@ -1,26 +1,14 @@
 import type { Metadata } from 'next'
-import { cache } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowRight, Clock, Globe, ListOrdered, PlayCircle, Smartphone } from 'lucide-react'
-import pool, { ensureDB } from '@/lib/db'
-import { APP_LABEL, AUDIENCE_LABEL, CATEGORY_LABEL, youtubeEmbedUrl, type HelpApp, type HelpAudience, type HelpCategory, type HelpStep } from '@/lib/help/guides'
-import { loadGuides } from '@/lib/help/load'
+import { ArrowLeft, ArrowRight, Clock, Globe, ListOrdered, Smartphone } from 'lucide-react'
+import { APP_LABEL, AUDIENCE_LABEL, CATEGORY_LABEL, youtubeEmbedUrl } from '@/lib/help/guides'
+import { loadGuide, loadGuides } from '@/lib/help/load'
 import Breadcrumbs from '../Breadcrumbs'
+import GuideBody from '../GuideBody'
 import GuideCard from '../GuideCard'
 import { AUDIENCE_ICON } from '../icons'
 import HelpFeedback from './HelpFeedback'
-
-type Guide = { slug: string; title: string; summary: string; audience: HelpAudience; app: HelpApp; category: HelpCategory; steps: HelpStep[]; video_url: string | null; updated_at: Date }
-
-// One read per request (metadata and page share it), and that read counts the view.
-const loadGuide = cache(async (slug: string): Promise<Guide | null> => {
-  await ensureDB()
-  const { rows } = await pool.query<Guide>(
-    `UPDATE help_guides SET views = views + 1 WHERE slug = $1 AND published
-     RETURNING slug, title, summary, audience, app, category, steps, video_url, updated_at`, [slug])
-  return rows[0] ?? null
-})
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const g = await loadGuide((await params).slug)
@@ -53,34 +41,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e3e8e3] bg-white px-2.5 py-1"><Clock className="size-3.5 text-[#245b46]" aria-hidden />About {minutes} min</span>
         </div>
 
-        <div className="mt-6 rounded-xl border-l-4 border-[#245b46] bg-[#eef4f0] px-5 py-4" data-testid="help-summary">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#245b46]">In short</p>
-          <p className="mt-1 leading-7 text-[#1b2620]">{g.summary}</p>
-        </div>
-
-        {video && (
-          <section id="video" className="mt-8 scroll-mt-24">
-            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold"><PlayCircle className="size-5 text-[#245b46]" aria-hidden />Watch the video</h2>
-            <div className="aspect-video overflow-hidden rounded-2xl border border-[#e3e8e3] bg-black shadow-sm">
-              <iframe src={video} title={`Video: ${g.title}`} className="size-full" loading="lazy" allow="encrypted-media; picture-in-picture" allowFullScreen data-testid="help-video" />
-            </div>
-          </section>
-        )}
-
-        <h2 className="mt-10 text-lg font-semibold">Step by step</h2>
-        <ol className="relative mt-5" data-testid="help-steps">
-          {g.steps.map((s, n) => (
-            <li key={n} id={`step-${n + 1}`} className="relative scroll-mt-24 pb-8 pl-12 last:pb-0">
-              {n < g.steps.length - 1 && <span aria-hidden className="absolute left-[15px] top-9 bottom-0 w-0.5 bg-[#dbe6df]" />}
-              <span aria-hidden className="absolute left-0 top-0 grid size-8 place-items-center rounded-full bg-[#245b46] text-sm font-semibold text-white ring-4 ring-[#fbfaf7]">{n + 1}</span>
-              <p className="pt-1 leading-7 whitespace-pre-line text-[#1b2620]"><span className="sr-only">Step {n + 1}: </span>{s.text}</p>
-              {s.image_url && (
-                // eslint-disable-next-line @next/next/no-img-element -- screenshots are on Cloudinary, already sized there
-                <img src={s.image_url} alt={`Screenshot for step ${n + 1}`} loading="lazy" className="mt-4 w-full rounded-xl border border-[#e3e8e3] shadow-sm" />
-              )}
-            </li>
-          ))}
-        </ol>
+        <GuideBody guide={g} />
 
         <HelpFeedback slug={g.slug} />
 

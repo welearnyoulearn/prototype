@@ -6,6 +6,7 @@ All notable changes to the WLYL School prototype are documented here.
 
 ### Added
 - Public Help Centre at `/help` (no login), laid out like a wiki: topic sidebar, header search, role pages at `/help/for/<role>`, breadcrumbs, "On this page" contents, next/previous and related guides. Home: search as you type in plain words, popular guides, sections per role; `/help/<slug>` shows numbered steps with optional screenshots, an optional YouTube video and "Was this helpful?".
+- **WLYL Help** tab in the School Admin, Teacher, Student and Parent portals: that role's guides, search, Ask AI and support contact, opened without leaving the portal. API: `GET /api/help/guides?role=`, `GET /api/help/guides/{slug}`; `POST /api/help/ask` takes an optional `role`.
 - Ask box on `/help`: a short AI answer written only from the best-matching guides, with links to them; falls back to the search results when AI is off, unsure, rate-limited or the question is flagged.
 - Platform Admin → Help Centre: add, edit, publish/unpublish and delete guides, upload a screenshot per step, top searches and searches with no result.
 - Tables `help_guides` and `help_searches`; first guides seeded from `lib/help/seedGuides.ts`. API: `POST /api/help/ask`, `POST /api/help/feedback`, `POST /api/help/search-log`, `GET/POST /api/platform/help`, `PUT/DELETE /api/platform/help/{id}`.
