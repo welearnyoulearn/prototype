@@ -17,6 +17,7 @@
 // Schedule: daily via vercel.json cron, same time as exam-status-sweep.
 // Protected: requires Authorization: Bearer <CRON_SECRET> header.
 
+import { bearerMatches } from '@/lib/cronAuth'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { drainPendingPushes } from '@/lib/push'
 import pool from '@/lib/db'
@@ -42,7 +43,7 @@ async function run(req: NextRequest) {
     return NextResponse.json({ error: 'Cron is not configured' }, { status: 503 })
   }
   const auth = req.headers.get('authorization') ?? ''
-  if (auth !== `Bearer ${cronSecret}`) {
+  if (!bearerMatches(auth, cronSecret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
