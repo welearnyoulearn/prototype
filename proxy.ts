@@ -3,6 +3,7 @@ import { jwtVerify } from 'jose'
 import { JWT_SECRET as JWT_SECRET_RAW, INGEST_SECRET, COOKIE_ADMIN, COOKIE_PLATFORM, COOKIE_TEACHER, COOKIE_STUDENT, COOKIE_PARENT } from '@/lib/auth-constants'
 import { featureRequirementForApiPath } from '@/lib/featureRoutes'
 import { isCrossSiteAuthMutation, parseTrustedOrigins } from '@/lib/crossSite'
+import { isPlatformAdminHost, platformAdminHost } from '@/lib/platformHost'
 
 // Combined middleware: auth routing (formerly proxy.ts) + Watchline observability logging.
 // Edge runtime only — cannot use pg, jsonwebtoken, or lib/auth / lib/db.
@@ -291,6 +292,20 @@ export async function proxy(req: NextRequest) {
     origin: req.headers.get('origin'), host: req.headers.get('host'), trustedOrigins: TRUSTED_APP_ORIGINS,
   })) {
     return NextResponse.json({ error: 'Cross-site request rejected' }, { status: 403 })
+  }
+
+  // ── Platform Admin only on its own host (#605) ───────────────────────────
+  // With PLATFORM_ADMIN_HOST set, every other host refuses the Platform API and sends
+  // Platform Admin pages to the admin address. lib/auth.ts also ignores a platform
+  // session cookie on any other host, so an old cookie on www can't be used.
+  if (!isPlatformAdminHost(host)) {
+    if (pathname.startsWith('/api/platform/')) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
+    const platformLogin = pathname === '/login' && req.nextUrl.searchParams.get('role') === 'platform'
+    if (platformLogin || pathname.startsWith('/platform-admin') || pathname === '/admin' || pathname.startsWith('/admin/')) {
+      return NextResponse.redirect(`https://${platformAdminHost()}/login?role=platform`)
+    }
   }
 
   // ── admin.welearnyoulearn.com — Platform Admin only ──────────────────────

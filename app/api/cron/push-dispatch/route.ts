@@ -7,6 +7,7 @@
 // having. Point an external scheduler (or a Pro-plan cron, "* * * * *") at it if you want one.
 // Protected: requires Authorization: Bearer <CRON_SECRET> header.
 
+import { bearerMatches } from '@/lib/cronAuth'
 import { NextRequest, NextResponse } from 'next/server'
 import { drainPendingPushes, isPushConfigured } from '@/lib/push'
 
@@ -24,7 +25,7 @@ async function run(req: NextRequest) {
     console.error('[cron/push-dispatch] CRON_SECRET is not configured')
     return NextResponse.json({ error: 'Cron is not configured' }, { status: 503 })
   }
-  if ((req.headers.get('authorization') ?? '') !== `Bearer ${cronSecret}`) {
+  if (!bearerMatches(req.headers.get('authorization'), cronSecret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
