@@ -1,19 +1,10 @@
-import type { NextRequest } from 'next/server'
 import type { Pool, PoolClient } from 'pg'
 import pool from '@/lib/db'
 
 // Shared helpers for the R2 backup + restore routes.
 
-// Vercel Cron sends `Authorization: Bearer <CRON_SECRET>` automatically.
-// Manual restore calls use the same header. Returns null if authorised,
-// otherwise the HTTP status to reply with (503 = misconfigured, 401 = bad token).
-export function checkCronAuth(req: NextRequest): 401 | 503 | null {
-  const secret = process.env.CRON_SECRET
-  if (!secret) return 503
-  const header = req.headers.get('authorization')
-  if (header !== `Bearer ${secret}`) return 401
-  return null
-}
+// Cron auth moved to lib/cronAuth.ts (#603); re-exported so existing imports still work.
+export { checkCronAuth } from '@/lib/cronAuth'
 
 export interface TableMeta {
   name: string
