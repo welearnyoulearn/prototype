@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
       passwordChanged: teacher.password_changed,
       name: teacher.name,
       email: teacher.email,
-      // The teacher mobile app stays signed in until logout; the web portal keeps its short session.
+      // The teacher mobile app stays signed in until logout or 90 days unused (#610); the web portal keeps its short session.
       ...(isMobileClient(req.headers.get(MOBILE_CLIENT_HEADER)) ? { mobile: true } : {}),
     }
 

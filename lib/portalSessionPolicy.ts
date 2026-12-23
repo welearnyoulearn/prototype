@@ -4,12 +4,16 @@
 export const SESSION_IDLE_MINUTES = 20   // no authenticated activity for this long → logged out
 export const SESSION_MAX_HOURS    = 12   // hard cap, however active the user is
 
-// The parent, teacher and student mobile apps (login sent with `x-wlyl-client: mobile`) stay signed in for life,
-// like a chat app: only logout, a password change or reset, or the school removing / deactivating the
+// The parent, teacher and student mobile apps (login sent with `x-wlyl-client: mobile`) stay signed in while used,
+// like a chat app: only 90 days without opening the app (MOBILE_IDLE_DAYS), logout, a password change or reset, or the school removing / deactivating the
 // account (all revoke it server-side) end it.
 // 50 years rather than "never" so every expiry stays a real date; it also keeps the cookie
 // max-age under 2^31 seconds, which phone cookie stores handle safely.
 export const MOBILE_SESSION_DAYS  = 50 * 365
+// …but a phone left unused this long signs out (#610): a lost, sold or handed-down phone doesn't
+// keep a child's or a teacher's data open for ever. Every app request pushes it forward, so anyone
+// who opens the app at least once in 90 days never notices.
+export const MOBILE_IDLE_DAYS     = 90
 
 export const MOBILE_CLIENT_HEADER = 'x-wlyl-client'
 
@@ -25,7 +29,7 @@ export type SessionLimits = {
 export function mobileAwareSessionLimits(mobile: boolean | undefined): SessionLimits {
   if (!mobile) return { idleMinutes: SESSION_IDLE_MINUTES, maxHours: SESSION_MAX_HOURS, cookieMaxAgeSeconds: null }
   const minutes = MOBILE_SESSION_DAYS * 24 * 60
-  return { idleMinutes: minutes, maxHours: MOBILE_SESSION_DAYS * 24, cookieMaxAgeSeconds: minutes * 60 }
+  return { idleMinutes: MOBILE_IDLE_DAYS * 24 * 60, maxHours: MOBILE_SESSION_DAYS * 24, cookieMaxAgeSeconds: minutes * 60 }
 }
 
 export const parentSessionLimits = mobileAwareSessionLimits
