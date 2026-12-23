@@ -11,6 +11,16 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-23 — Phones sign out after 90 unused days; login limits per device, network and account (#610)
+
+**Context:** Mobile sessions had no idle limit (50 years), so a lost or handed-down phone kept a child's or teacher's data open indefinitely. The login limiter counted 8 attempts per address and per account: a school on one connection was locked out by 8 typos, anyone could lock an account with 8 wrong tries, and a success cleared the address counter (a reset an attacker with one valid account could use).
+
+**Decision:** Mobile idle limit 90 days, sliding (each request moves it), cap still 50 years; a family that opens the app once a quarter never sees it. Limiter: a device+account counter at the old limit, plus looser per-address (100) and per-account (30) counters; success clears device+account only. `STRICT_LIMIT` keeps the old rule for the one-off setup secret.
+
+**Alternatives considered:** A hard 90-day cap (rejected: logs out daily users, which the "stay signed in like a chat app" decision for #424/#552 rules out); CAPTCHA after N failures (needs a third-party widget in three apps; later).
+
+**Consequences:** Supersedes the "stays signed in for life" trade-off in the #424 and teacher-app entries. A "sign out of all my devices" button for parents, teachers and students is still to come.
+
 ## 2026-12-23 — Browser security headers on every response (#608)
 
 **Context:** No response set framing, sniffing, referrer or permissions headers, so any site could frame the portals and ids in URLs leaked through the Referer.
