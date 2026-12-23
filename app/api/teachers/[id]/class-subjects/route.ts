@@ -25,7 +25,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     if (!isSelf) {
       // Authenticate before looking up the target so anonymous callers cannot
       // enumerate valid teacher IDs from the 403/404 distinction.
-      const platform = await getPlatformSession()
+      const platform = await getPlatformSession('schools.data')
       const staff = platform ? null : await getSession()
       if (!platform && !staff) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
       const ownerRes = await pool.query('SELECT school_id FROM teachers WHERE id = $1', [teacherId])

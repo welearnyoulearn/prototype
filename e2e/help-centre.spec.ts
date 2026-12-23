@@ -28,8 +28,8 @@ let pool: Pool
 test.beforeAll(async () => {
   pool = new Pool({ connectionString: DB_URL, ssl: false, max: 2 })
   await pool.query(
-    `INSERT INTO users (email, school_code, password_hash, role, first_login, profile_completed, status, full_name)
-     VALUES ($1, $2, $3, 'platform_admin', FALSE, TRUE, 'active', 'E2E help')`,
+    `INSERT INTO users (email, school_code, password_hash, role, platform_role, first_login, profile_completed, status, full_name)
+     VALUES ($1, $2, $3, 'platform_admin', 'founder', FALSE, TRUE, 'active', 'E2E help')`,
     [email, `E2E-help-${RUN}`, await bcrypt.hash(PASSWORD, 10)])
 })
 

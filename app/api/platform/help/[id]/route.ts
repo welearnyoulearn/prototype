@@ -13,7 +13,7 @@ async function guideId(ctx: Ctx): Promise<number | null> {
 // PUT /api/platform/help/:id — replace a guide's content. Who can call: platform admins only.
 export async function PUT(req: Request, ctx: Ctx) {
   try {
-    if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!await requirePlatformAdmin('help')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const id = await guideId(ctx)
     if (!id) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
     const body = helpGuideInputSchema.safeParse(await req.json().catch(() => null))
@@ -35,7 +35,7 @@ export async function PUT(req: Request, ctx: Ctx) {
 // DELETE /api/platform/help/:id. Who can call: platform admins only.
 export async function DELETE(_req: Request, ctx: Ctx) {
   try {
-    if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!await requirePlatformAdmin('help')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const id = await guideId(ctx)
     if (!id) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
     const { rowCount } = await pool.query(`DELETE FROM help_guides WHERE id = $1`, [id])

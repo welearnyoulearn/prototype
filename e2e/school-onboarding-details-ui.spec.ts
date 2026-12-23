@@ -16,6 +16,7 @@ async function platformAdmin(page: Page) {
   const token = jwt.sign({ userId: 1, role: 'platform_admin', firstLogin: false, profileCompleted: true, sid: 'e2e' }, SECRET, { expiresIn: '1h' })
   await page.context().addCookies([{ name: 'wlyl-platform', value: token, url: 'http://localhost:3000' }])
   await page.route('**/api/**', r => r.fulfill({ json: {} }))
+  await page.route('**/api/platform/me', r => r.fulfill({ json: { id: 1, name: 'E2E founder', role: 'founder' } }))
   await page.route('**/api/schools?**', r => r.fulfill({ json: [] }))
   await page.route('**/api/platform/plans', r => r.fulfill({ json: plans }))
   await page.route('**/api/platform/stats', r => r.fulfill({ json: stats }))

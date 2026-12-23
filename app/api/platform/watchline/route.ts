@@ -14,7 +14,7 @@ const PAGE_SIZE = 50
 //   page        number                          (default 0)
 //   export      'csv' | 'json'                 (streams file download when set)
 export async function GET(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('logs')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const p         = req.nextUrl.searchParams
@@ -167,7 +167,7 @@ export async function GET(req: NextRequest) {
 // Optional body: { before?: ISO string } — only deletes rows older than that date.
 // Without `before`, deletes everything.
 export async function DELETE(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('logs')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {

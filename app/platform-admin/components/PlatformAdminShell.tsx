@@ -3,16 +3,23 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket } from 'lucide-react'
+import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users, House, FlaskConical } from 'lucide-react'
 import PortalSidebar from '@/components/portal/PortalSidebar'
 import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
+import { ROLES, can, canOpenPage } from '@/lib/staff/roles'
+import { StaffContext, type Staff } from './StaffContext'
 
 const NAV_SECTIONS = [
   { label: 'Workspace', items: [
+    { key: 'home', label: 'Home', href: '/platform-admin/home', icon: House },
     { key: 'schools', label: 'Schools', href: '/platform-admin', icon: School },
     { key: 'renewals', label: 'Renewals', href: '/platform-admin/renewals', icon: RefreshCw },
     { key: 'billing', label: 'Billing', href: '/platform-admin/billing', icon: Receipt },
     { key: 'support', label: 'Support Tickets', href: '/platform-admin/support', icon: Ticket },
+    { key: 'demo', label: 'Demo School', href: '/platform-admin/demo', icon: FlaskConical },
+  ] },
+  { label: 'Company', items: [
+    { key: 'team', label: 'Team', href: '/platform-admin/team', icon: Users },
   ] },
   { label: 'Content', items: [
     { key: 'curriculum', label: 'Master Syllabus', href: '/platform-admin/curriculum', icon: BookOpen },
@@ -38,18 +45,36 @@ export default function PlatformAdminShell({ children }: { children: React.React
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [newRenewals, setNewRenewals] = useState(0)
   const [newTickets, setNewTickets] = useState(0)
+  const [staff, setStaff] = useState<Staff | null>(null)
+  const [staffError, setStaffError] = useState('')
+  const role = staff?.role ?? null
+
+  // Read again on every navigation: a changed role or a switched-off account shows straight away.
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/platform/me', { cache: 'no-store' }).then(async r => {
+      if (cancelled) return
+      if (r.status === 401) return router.replace('/login')
+      if (!r.ok) throw new Error()
+      const s = await r.json() as Staff
+      setStaff(s); setStaffError('')
+      // A team without the Schools screen starts on its own page instead.
+      if (pathname === '/platform-admin' && s.role && !canOpenPage(s.role, pathname)) router.replace(ROLES[s.role].home)
+    }).catch(() => { if (!cancelled) setStaffError('Could not load your account. Refresh the page.') })
+    return () => { cancelled = true }
+  }, [pathname, router])
 
   // Badges on "Renewals" and "Support Tickets": how many nobody has looked at yet. Refreshed on every navigation.
   useEffect(() => {
     let cancelled = false
-    fetch('/api/platform/renewals?status=active').then(r => r.ok ? r.json() : null).then(d => {
+    if (can(role, 'renewals')) fetch('/api/platform/renewals?status=active').then(r => r.ok ? r.json() : null).then(d => {
       if (!cancelled && d) setNewRenewals(d.open_count ?? 0)
     }).catch(() => {})
-    fetch('/api/platform/tickets?status=open').then(r => r.ok ? r.json() : null).then(d => {
+    if (can(role, 'tickets')) fetch('/api/platform/tickets?status=open').then(r => r.ok ? r.json() : null).then(d => {
       if (!cancelled && d) setNewTickets(d.counts?.open ?? 0)
     }).catch(() => {})
     return () => { cancelled = true }
-  }, [pathname])
+  }, [pathname, role])
 
   async function handleLogout() {
     const usageSessionId = getUsageSessionId()
@@ -68,6 +93,8 @@ export default function PlatformAdminShell({ children }: { children: React.React
     if (href === '/platform-admin/plans' && pathname?.startsWith('/platform-admin/features')) return true
     return pathname?.startsWith(href) ?? false
   }
+
+  const sections = NAV_SECTIONS.map(s => ({ ...s, items: s.items.filter(i => canOpenPage(role, i.href)) })).filter(s => s.items.length)
 
   return (
     <div className="portal-root" data-portal="platform-admin">
@@ -88,10 +115,10 @@ export default function PlatformAdminShell({ children }: { children: React.React
         <PortalSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} label="Platform navigation" portal="platform-admin">
           <div className="portal-identity flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[#235b46] font-semibold text-white" aria-hidden="true">W</div>
-            <div className="min-w-0"><p className="text-sm font-semibold">Platform admin</p><p className="mt-0.5 text-xs text-[#67736b]">School operations</p></div>
+            <div className="min-w-0"><p className="truncate text-sm font-semibold" data-testid="staff-name">{staff?.name ?? 'WLYL team'}</p><p className="mt-0.5 text-xs text-[#67736b]" data-testid="staff-role">{role ? ROLES[role].label : '\u00a0'}</p></div>
           </div>
           <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-3" aria-label="Platform sections">
-            {NAV_SECTIONS.map(section => (
+            {sections.map(section => (
               <div key={section.label} className="mb-4">
                 <p className="portal-nav-label">{section.label}</p>
                 {section.items.map(item => {
@@ -111,7 +138,11 @@ export default function PlatformAdminShell({ children }: { children: React.React
           </nav>
           <div className="portal-account"><p className="text-xs text-[#67736b]">WeLearnYouLearn</p></div>
         </PortalSidebar>
-        <main id="portal-main" className="portal-main !p-0" tabIndex={-1}>{children}</main>
+        <main id="portal-main" className="portal-main !p-0" tabIndex={-1}>
+          {!staff ? <p className="p-6 text-sm text-[#67736b]" role={staffError ? 'alert' : 'status'}>{staffError || 'Loading…'}</p>
+            : canOpenPage(role, pathname ?? '') ? <StaffContext.Provider value={staff}>{children}</StaffContext.Provider>
+            : <div className="p-6" data-testid="no-access"><h1 className="text-xl font-bold">This page is not part of your role</h1><p className="mt-1 text-sm text-[#67736b]">{role ? 'Use the menu to open your work. If you need this page, ask your manager.' : 'Your account has no role yet. Ask a founder to choose one in Team.'}</p></div>}
+        </main>
       </div>
     </div>
   )

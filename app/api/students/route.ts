@@ -36,7 +36,7 @@ function parseCount(raw: string | null, fallback: number): number {
 // its cost matters just as much for diagnosing slow fee-tab loads as theirs.
 async function handleGET(req: NextRequest) {
   try {
-    const platform = await getPlatformSession()
+    const platform = await getPlatformSession('schools.data')
     const admin = platform ? null : await getSession()
     const teacher = platform || admin ? null : await getTeacherSession()
     if (!platform && !admin && !teacher) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

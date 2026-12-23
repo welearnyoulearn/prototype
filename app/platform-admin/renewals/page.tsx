@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useConfirm } from '@/components/ui/use-confirm'
+import { useStaff } from '../components/StaffContext'
 import { overLimitMessage } from '@/lib/planChangeMessage'
 import { addYears, renewedEnd, type PlanStatus } from '@/lib/planExpiry'
 import { PLAN_STATUS_STYLE, planStatusLabel } from '@/lib/planStatusUi'
@@ -16,7 +17,7 @@ type Req = {
   note: string | null; created_at: string; handled_at: string | null; handled_by_email: string | null
   requested_by_name: string | null; requested_by_email: string | null
   school_name: string; school_code: string | null; city: string | null; school_phone: string | null; school_email: string | null
-  tier: string; plan_end_date: string | null; plan_status: PlanStatus; days_left: number | null
+  tier: string; plan_end_date: string | null; plan_status: PlanStatus; days_left: number | null; grace_ends: string | null
   next_tier: string | null; next_end_date: string | null
 }
 type Tab = 'active' | 'renewed' | 'dismissed' | 'all'
@@ -33,6 +34,7 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kol
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export default function RenewalsPage() {
+  const { can } = useStaff()
   const { confirm, ConfirmDialog } = useConfirm()
   const [tab, setTab] = useState<Tab>('active')
   const [reqs, setReqs] = useState<Req[]>([])
@@ -104,7 +106,7 @@ export default function RenewalsPage() {
     <div className="p-6 max-w-5xl">
       {ConfirmDialog}
       <h1 className="text-xl font-bold text-gray-900">Renewals</h1>
-      <p className="text-sm text-gray-500 mt-1">Schools that asked to renew. Contact them, then set the next plan and end date here — applying it gives the school full access again.</p>
+      <p className="text-sm text-gray-500 mt-1">Schools that asked to renew. {can('schools.plan') ? 'Contact them, then set the next plan and end date here. Applying it gives the school full access again.' : 'Contact them, write down what you agreed and mark them contacted. Finance or a senior manager then sets the plan.'}</p>
 
       <div className="flex gap-2 mt-5" role="tablist">
         {TABS.map(t => (
@@ -140,7 +142,7 @@ export default function RenewalsPage() {
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-1 mt-3 text-sm text-gray-700">
                     <span>Plan: <strong className="capitalize">{r.tier === 'none' ? 'No plan' : r.tier}</strong></span>
                     <span className={`text-xs px-2 py-0.5 rounded-full border ${PLAN_STATUS_STYLE[r.plan_status]}`}>
-                      {planStatusLabel(r.plan_status, r.days_left, null, r.plan_end_date) || 'No plan'}
+                      {planStatusLabel(r.plan_status, r.days_left, r.grace_ends, r.plan_end_date) || 'No plan'}
                     </span>
                     {r.school_phone && <span>Phone: <a className="text-purple-700" href={`tel:${r.school_phone}`}>{r.school_phone}</a></span>}
                     {(r.requested_by_email || r.school_email) && <span>Email: <a className="text-purple-700" href={`mailto:${r.requested_by_email || r.school_email}`}>{r.requested_by_email || r.school_email}</a></span>}
@@ -165,8 +167,8 @@ export default function RenewalsPage() {
 
                   {waitingReq && form?.id !== r.id && (
                     <div className="flex flex-wrap gap-2 mt-4">
-                      <button data-testid={`renewal-renew-${r.id}`} onClick={() => openForm(r)} disabled={busy === r.id}
-                        className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">Set next plan…</button>
+                      {can('schools.plan') && <button data-testid={`renewal-renew-${r.id}`} onClick={() => openForm(r)} disabled={busy === r.id}
+                        className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">Set next plan…</button>}
                       {r.status === 'open' && (
                         <button data-testid={`renewal-contacted-${r.id}`} onClick={() => patch(r, { status: 'contacted' }, 'Marked as contacted.')} disabled={busy === r.id}
                           className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-60">Mark contacted</button>
