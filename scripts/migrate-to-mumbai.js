@@ -1,6 +1,6 @@
 /**
  * Database migration: Tokyo → Mumbai
- * Usage: node scripts/migrate-to-mumbai.js <MUMBAI_DATABASE_URL>
+ * Usage: DATABASE_URL=<source> node scripts/migrate-to-mumbai.js <MUMBAI_DATABASE_URL>
  *
  * Copies all data from the source DB to the target DB.
  * Tables are inserted in FK-dependency order.
@@ -9,13 +9,13 @@
 
 const { Pool } = require('pg')
 
-const SOURCE_URL = process.env.DATABASE_URL ||
-  'postgresql://postgres.kqumkvdreyxwlrpqhfph:ILvuIndia111%23%23%23@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres'
+// Source DB comes from the environment only. Never put a connection string with a password in this file.
+const SOURCE_URL = process.env.DATABASE_URL
 
 const TARGET_URL = process.argv[2]
 
-if (!TARGET_URL) {
-  console.error('\nUsage: node scripts/migrate-to-mumbai.js <MUMBAI_DATABASE_URL>\n')
+if (!SOURCE_URL || !TARGET_URL) {
+  console.error('\nUsage: DATABASE_URL=<source> node scripts/migrate-to-mumbai.js <MUMBAI_DATABASE_URL>\n')
   process.exit(1)
 }
 
