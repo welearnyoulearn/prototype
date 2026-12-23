@@ -2,6 +2,14 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Platform Admin on its own address (#605)
+
+### Security
+- New `PLATFORM_ADMIN_HOST`: when set, Platform Admin sign-in, pages, `/api/platform/*` and the platform session work only on that host (`lib/platformHost.ts`, `proxy.ts`, `app/api/auth/login`, `getPlatformSession`). Unset = no change.
+
+### Tests
+- `lib/platformHost.test.ts`.
+
 ## [Unreleased] - Scheduled jobs and restore require their secret (#603)
 
 ### Security
