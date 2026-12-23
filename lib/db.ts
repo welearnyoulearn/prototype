@@ -7,6 +7,7 @@ import { ensureTeacherChatSchema } from './teacherChat/schema'
 import { ensureHelpSchema } from './help/schema'
 import { ensureSupportSchema } from './support/schema'
 import { ensureStaffSchema } from './staff/schema'
+import { ensureSalesSchema } from './sales/schema'
 
 // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date objects.
 // Without this, pg serialises dates as UTC midnight which JSON-stringifies to
@@ -93,7 +94,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 88
+const SCHEMA_VERSION = 89
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4570,4 +4571,7 @@ async function runIncrementalMigrations() {
 
   // WLYL staff roles, ticket teams, owners and escalation (#594).
   await ensureStaffSchema(pool)
+
+  // Sales section: quotes, quote settings and the sales kit (#597).
+  await ensureSalesSchema(pool)
 }
