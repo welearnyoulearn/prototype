@@ -111,10 +111,61 @@ async function recordSchemaVersion(): Promise<void> {
   `, [BOOTSTRAP_MARKER_KEY, SCHEMA_VERSION])
 }
 
+// ── Lock Supabase's public API roles out of every table ─────────────────────
+// WLYL talks to Postgres only through this pool (server side). Nothing uses
+// Supabase's Data API, yet Supabase grants its public `anon` and `authenticated`
+// roles full rights on every table in `public` by default, so anyone holding the
+// project's publishable key could read and change every row over /rest/v1.
+// This revokes those grants on every table and sequence this connection owns, and
+// stops future tables getting them. It runs once per database (marker row below),
+// is idempotent, and does nothing on a plain Postgres where those roles don't exist.
+// It never touches the app's own role, `service_role` or Supabase-owned objects.
+// A failure is logged, not thrown, so it can never block the app from starting.
+const SECURITY_LOCKDOWN_KEY = 'security_lockdown_v1'
+
+async function ensureSecurityLockdown(alreadyDone: boolean): Promise<void> {
+  if (alreadyDone) return
+  try {
+    await pool.query(`
+      DO $lockdown$
+      DECLARE r record;
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')
+           OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+          RETURN;
+        END IF;
+        FOR r IN
+          SELECT c.relname, c.relkind
+          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public'
+            AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+            AND pg_get_userbyid(c.relowner) = current_user
+        LOOP
+          IF r.relkind = 'S' THEN
+            EXECUTE format('REVOKE ALL ON SEQUENCE public.%I FROM anon, authenticated', r.relname);
+          ELSE
+            EXECUTE format('REVOKE ALL ON TABLE public.%I FROM anon, authenticated', r.relname);
+          END IF;
+        END LOOP;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+      END
+      $lockdown$;
+    `)
+    await pool.query(
+      `INSERT INTO app_bootstrap_state (key) VALUES ($1) ON CONFLICT (key) DO NOTHING`,
+      [SECURITY_LOCKDOWN_KEY],
+    )
+  } catch (err) {
+    console.warn('[db] security lockdown skipped:', err instanceof Error ? err.message : err)
+  }
+}
+
 type BootstrapState = {
   tables_exist: boolean
   bootstrapped: boolean
   schema_version: number | null
+  lockdown_done: boolean
 }
 
 export async function initDB() {
@@ -137,8 +188,9 @@ export async function initDB() {
       EXISTS (SELECT 1 FROM information_schema.tables
               WHERE table_schema = 'public' AND table_name = 'schools') AS tables_exist,
       EXISTS (SELECT 1 FROM app_bootstrap_state WHERE key = $1)         AS bootstrapped,
-      (SELECT schema_version FROM app_bootstrap_state WHERE key = $1)   AS schema_version
-  `, [BOOTSTRAP_MARKER_KEY])).rows[0]
+      (SELECT schema_version FROM app_bootstrap_state WHERE key = $1)   AS schema_version,
+      EXISTS (SELECT 1 FROM app_bootstrap_state WHERE key = $2)         AS lockdown_done
+  `, [BOOTSTRAP_MARKER_KEY, SECURITY_LOCKDOWN_KEY])).rows[0]
 
   const isFreshDB = !state.tables_exist
 
@@ -150,9 +202,13 @@ export async function initDB() {
     // takes a cold start from ~115 round-trips to the 2 already spent above.
     // schema_version IS NULL = an existing production DB that predates versioning:
     // it must migrate once, then record the version and take the fast path after.
-    if ((state.schema_version ?? 0) >= SCHEMA_VERSION) return
+    if ((state.schema_version ?? 0) >= SCHEMA_VERSION) {
+      await ensureSecurityLockdown(state.lockdown_done)
+      return
+    }
     await runIncrementalMigrations()
     await recordSchemaVersion()
+    await ensureSecurityLockdown(state.lockdown_done)
     return
   }
 
@@ -168,6 +224,7 @@ export async function initDB() {
     if (rows.length > 0) {
       await runIncrementalMigrations()
       await recordSchemaVersion()
+      await ensureSecurityLockdown(state.lockdown_done)
       return
     }
   }
@@ -1464,6 +1521,7 @@ export async function initDB() {
   // Writes the bootstrap marker AND the schema level in one statement, so a
   // freshly created database takes the fast path from its very next cold start.
   await recordSchemaVersion()
+  await ensureSecurityLockdown(state.lockdown_done)
 }
 
 // ── Syllabus system: master curriculum library + per-school overlay ──────────

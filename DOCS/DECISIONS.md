@@ -19,6 +19,16 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 
 **Consequences.** Rotating `JWT_SECRET` means everyone sets it up again. Someone who loses both phone and recovery codes needs a manager to send a new sign-in link from Team, which clears it. School portals and the apps are not covered yet.
 
+## 2026-12-23 — Supabase's public API roles get no table access (#599)
+
+**Context:** Supabase grants `anon` and `authenticated` full rights on every `public` table by default, and RLS was off everywhere, so the publishable key could read and write every row through `/rest/v1`. WLYL never uses the Data API: the web app talks to Postgres through `lib/db.ts`, and the apps call the website.
+
+**Decision:** `ensureSecurityLockdown()` in `lib/db.ts` revokes every `anon`/`authenticated` privilege on the tables and sequences the app's role owns, and removes them from the schema's default privileges, once per database (marker `security_lockdown_v1` in `app_bootstrap_state`). It is separate from `SCHEMA_VERSION`, so open PRs that bump the version can't skip it, and it logs instead of throwing.
+
+**Alternatives considered:** Enabling RLS with no policies on every table (also blocks the API, but depends on the app's role owning every table to keep bypassing RLS; can be added later); changing grants by hand in the Supabase dashboard (not repeatable across dev, qa and prod).
+
+**Consequences:** Any future feature that wants the Supabase Data API or Realtime must add explicit grants and RLS policies for that table. Supabase's advisor will still list "RLS disabled" until RLS is turned on.
+
 ## 2026-12-22 — One Platform Admin with staff roles, not a website per team (#594)
 
 **Context:** Every WLYL login could do everything. The company is adding sales, onboarding, support, finance and content teams with managers above them.
@@ -28,7 +38,6 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Alternatives considered:** a separate app or address per team now (rejected: the teams share the same schools, and every copy needs its own sign-in and switch-off); permissions editable on a screen (deferred: nine fixed roles are easier to check and test); new values in `users.role` (rejected: 'platform_admin' is checked in the Edge proxy and in many queries).
 
 **Consequences:** Changing what a role may do is a code change. Staff are not yet limited to their own schools. An admin row written without `platform_role` can do nothing until a founder gives it a role.
-
 
 ## 2026-12-19 — Help Centre: guides in the database, searched in the browser (#590)
 

@@ -50,3 +50,7 @@ backup_*.sql
 
 # Personal Claude Code settings: saved commands can contain secrets
 .claude/settings.local.json
+
+# Local scratch files and logs (never commit: they have held passwords)
+scratch/
+*.log
