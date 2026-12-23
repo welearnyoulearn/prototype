@@ -11,6 +11,14 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-23 — Every Platform Admin change is audited by one wrapper (#618)
+
+**Context.** Only about a third of the Platform write routes wrote to `platform_audit_log`, each by hand. With nine staff roles, changes to the syllabus, quiz bank, help guides, tickets, renewals and feature overrides could not be traced to a person, and sign-ins were not recorded.
+
+**Decision.** `audited(handler)` wraps POST/PUT/PATCH/DELETE on every Platform route that does not already write its own line. After a response under 400 it records the staff member, `<method> <path with :id>`, the first numeric id and the status. Hand-written lines stay where they exist, so nothing is logged twice. Platform sign-ins write `sign_in` with the IP and browser.
+
+**Consequences.** New Platform write routes must use `audited()` or call `auditStaff()` themselves. The generic lines say what was touched, not the before and after values; routes that need that keep a detailed line. The audit write never changes the response.
+
 ## 2026-12-22 — One Platform Admin with staff roles, not a website per team (#594)
 
 **Context:** Every WLYL login could do everything. The company is adding sales, onboarding, support, finance and content teams with managers above them.

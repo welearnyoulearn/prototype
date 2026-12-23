@@ -3,6 +3,7 @@ import { DeleteObjectCommand } from '@aws-sdk/client-s3'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { r2Config } from '@/lib/r2'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // DELETE /api/platform/materials/[id]
 //
@@ -14,7 +15,7 @@ import { r2Config } from '@/lib/r2'
 // delete runs first: if it fails, the DB row (and therefore the file_url
 // pointing at the object) is left intact rather than silently losing the
 // only reference to a file that's still sitting in the bucket.
-export async function DELETE(
+async function handleDELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -46,3 +47,6 @@ export async function DELETE(
     return NextResponse.json({ error: 'Failed to delete material' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const DELETE = audited(handleDELETE)

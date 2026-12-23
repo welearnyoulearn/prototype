@@ -3,6 +3,7 @@ import { DeleteObjectsCommand } from '@aws-sdk/client-s3'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { r2Config } from '@/lib/r2'
+import { audited } from '@/lib/staff/auditedRoute'
 
 function r2KeyFromFileUrl(fileUrl: string): string | null {
   try {
@@ -20,7 +21,7 @@ function r2KeyFromFileUrl(fileUrl: string): string | null {
 // only had per-subject delete before, which was slow when cleaning up
 // duplicates. Cascades to chapters/topics/resources/tasks same as the
 // existing single-delete routes.
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const { ids } = await req.json()
@@ -62,3 +63,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to delete master subjects' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)

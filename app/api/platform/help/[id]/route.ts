@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { helpGuideInputSchema } from '@/lib/help/guides'
+import { audited } from '@/lib/staff/auditedRoute'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -11,7 +12,7 @@ async function guideId(ctx: Ctx): Promise<number | null> {
 }
 
 // PUT /api/platform/help/:id — replace a guide's content. Who can call: platform admins only.
-export async function PUT(req: Request, ctx: Ctx) {
+async function handlePUT(req: Request, ctx: Ctx) {
   try {
     if (!await requirePlatformAdmin('help')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const id = await guideId(ctx)
@@ -33,7 +34,7 @@ export async function PUT(req: Request, ctx: Ctx) {
 }
 
 // DELETE /api/platform/help/:id. Who can call: platform admins only.
-export async function DELETE(_req: Request, ctx: Ctx) {
+async function handleDELETE(_req: Request, ctx: Ctx) {
   try {
     if (!await requirePlatformAdmin('help')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const id = await guideId(ctx)
@@ -46,3 +47,7 @@ export async function DELETE(_req: Request, ctx: Ctx) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const PUT = audited(handlePUT)
+export const DELETE = audited(handleDELETE)

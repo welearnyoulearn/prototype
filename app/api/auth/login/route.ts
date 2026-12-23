@@ -6,6 +6,7 @@ import {
   createStaffSession, getSessionIdFromCookie, revokeSession,
 } from '@/lib/auth'
 import { recordSessionStart } from '@/lib/usageTracking'
+import { auditStaff } from '@/lib/staff/audit'
 import { checkAuthRateLimit, clearAuthRateLimit, LOGIN_LIMIT } from '@/lib/authRateLimit'
 
 export async function POST(req: NextRequest) {
@@ -66,6 +67,11 @@ export async function POST(req: NextRequest) {
     if (user.role === 'platform_admin') {
       payload.sid = await createStaffSession(user.id)
       await setPlatformAuthCookie(payload)
+      // Every WLYL staff sign-in shows in Platform Admin → Audit Log (#618).
+      await auditStaff(payload, 'sign_in', 'user', user.id, user.email, {
+        ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
+        userAgent: req.headers.get('user-agent')?.slice(0, 200) || null,
+      })
     } else {
       // One school-staff session per browser: logging in as someone else ends the
       // previous person's session on the server, not just in the cookie.

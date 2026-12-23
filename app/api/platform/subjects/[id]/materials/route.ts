@@ -4,6 +4,7 @@ import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { r2Config } from '@/lib/r2'
 import { recordUsage } from '@/lib/usage'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // GET /api/platform/subjects/[id]/materials
 export async function GET(
@@ -25,7 +26,7 @@ export async function GET(
 }
 
 // POST /api/platform/subjects/[id]/materials
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -64,3 +65,6 @@ export async function POST(
     return NextResponse.json({ error: 'Failed to save material' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)

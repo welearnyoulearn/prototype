@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { normalizeBookType, normalizeAudience, normalizeBookName, defaultAudienceForBookType } from '@/lib/syllabus/bulk-import-schema'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // GET /api/platform/subjects/[id]/chapters
 export async function GET(
@@ -23,7 +24,7 @@ export async function GET(
 }
 
 // POST /api/platform/subjects/[id]/chapters
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -79,7 +80,7 @@ export async function POST(
 // same-type book ("Second Language Telugu") on the same subject. book_name
 // is compared case/whitespace-insensitively via IS NOT DISTINCT FROM so the
 // unnamed-book bucket (NULL) matches correctly too.
-export async function DELETE(
+async function handleDELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -102,3 +103,7 @@ export async function DELETE(
     return NextResponse.json({ error: 'Failed to delete book' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)
+export const DELETE = audited(handleDELETE)
