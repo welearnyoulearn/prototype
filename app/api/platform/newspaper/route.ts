@@ -11,7 +11,7 @@ export const maxDuration = 300
 // answered each. Who can call: platform admins only.
 export async function GET() {
   try {
-    const session = await requirePlatformAdmin()
+    const session = await requirePlatformAdmin('content')
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const editions = (await pool.query(
@@ -36,7 +36,7 @@ const bodySchema = z.object({ action: z.literal('build') })
 // run the overnight job does). An edition that exists is never replaced; pull it instead.
 export async function POST(req: Request) {
   try {
-    const session = await requirePlatformAdmin()
+    const session = await requirePlatformAdmin('content')
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     if (!bodySchema.safeParse(await req.json().catch(() => null)).success) {
       return NextResponse.json({ error: 'action must be "build"' }, { status: 400 })

@@ -43,8 +43,8 @@ test.beforeAll(async () => {
   }
   await pool.query(`INSERT INTO classes (school_id, grade, section) VALUES ($1, '6', 'A')`, [ids.school])
   await pool.query(
-    `INSERT INTO users (email, school_code, password_hash, role, first_login, profile_completed, status, full_name)
-     VALUES ($1, $2, $3, 'platform_admin', FALSE, TRUE, 'active', 'E2E platform')`,
+    `INSERT INTO users (email, school_code, password_hash, role, platform_role, first_login, profile_completed, status, full_name)
+     VALUES ($1, $2, $3, 'platform_admin', 'founder', FALSE, TRUE, 'active', 'E2E platform')`,
     [who.platform, `E2E-platform_admin-${RUN}`, hash])
   ids.student = (await pool.query<{ id: number }>(
     `INSERT INTO students (school_id, name, grade, section, roll_number, school_roll_number, password_hash, password_changed, date_of_birth, status)

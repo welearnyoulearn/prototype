@@ -38,8 +38,8 @@ export async function POST(req: NextRequest) {
 
     const hash = await hashPassword(password)
     const result = await pool.query(
-      `INSERT INTO users (email, password_hash, role, first_login, profile_completed)
-       VALUES ($1, $2, 'platform_admin', FALSE, FALSE) RETURNING id, email, role`,
+      `INSERT INTO users (email, password_hash, role, platform_role, first_login, profile_completed)
+       VALUES ($1, $2, 'platform_admin', 'founder', FALSE, FALSE) RETURNING id, email, role`,
       [email.toLowerCase(), hash]
     )
 

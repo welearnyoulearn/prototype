@@ -1,3 +1,4 @@
+import { ROLES, isStaffRole, type StaffRole } from '@/lib/staff/roles'
 import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import {
@@ -84,6 +85,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       role: user.role,
+      // Where this person's work starts: each WLYL team has its own first screen.
+      ...(user.role === 'platform_admin' && { home: isStaffRole(user.platform_role) ? ROLES[user.platform_role as StaffRole].home : '/platform-admin' }),
       firstLogin: user.first_login,
       profileCompleted: user.profile_completed,
       schoolId: user.school_id,

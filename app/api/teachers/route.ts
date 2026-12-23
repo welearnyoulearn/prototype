@@ -21,7 +21,7 @@ function parseCount(raw: string | null, fallback: number): number {
 
 export async function GET(req: NextRequest) {
   try {
-    const platform = await getPlatformSession()
+    const platform = await getPlatformSession('schools.data')
     const admin = platform ? null : await requireSchoolAdmin()
     if (!platform && !admin?.schoolId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 

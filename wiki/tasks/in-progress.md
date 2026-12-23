@@ -4,6 +4,17 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### WLYL teams: roles and workspaces (#594)
+**Type:** Feature
+**Portals:** Platform Admin
+**Branch:** `feature/594-wlyl-teams`
+**Started:** 2026-12-22
+**Summary:** A role for every WLYL staff member, checked by every platform API; a workspace per team; Team screen; ticket teams, owners and pass-up. Plan and later phases: `DOCS/WLYL-TEAMS-PLAN.md`.
+**Progress:**
+- [x] Roles, permission checks, Team screen, ticket ownership, tests, docs
+- [ ] Review, PR, merge
+- [ ] Founders give each existing admin the right role
+
 ### Help Centre (#590)
 **Type:** Feature
 **Portals:** Public (`/help`), School Admin, Teacher, Student, Parent, Platform Admin, three mobile apps
