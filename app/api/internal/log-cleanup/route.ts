@@ -1,3 +1,4 @@
+import { bearerMatches } from '@/lib/cronAuth'
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { sendMail } from '@/lib/email'
@@ -131,8 +132,8 @@ async function runCleanup() {
 
 // GET — called by Vercel Cron (sends Authorization: Bearer <CRON_SECRET>)
 export async function GET(req: NextRequest) {
-  const auth = req.headers.get('authorization')
-  if (!process.env.CRON_SECRET || auth !== `Bearer ${process.env.CRON_SECRET}`) {
+  const cronSecret = process.env.CRON_SECRET
+  if (!cronSecret || !bearerMatches(req.headers.get('authorization'), cronSecret)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
   try {
@@ -148,8 +149,8 @@ export async function GET(req: NextRequest) {
 
 // POST — for manual triggering (e.g. from a script or test)
 export async function POST(req: NextRequest) {
-  const secret = req.headers.get('x-cron-secret')
-  if (!secret || secret !== process.env.CRON_SECRET) {
+  const cronSecret = process.env.CRON_SECRET
+  if (!cronSecret || !bearerMatches(`Bearer ${req.headers.get('x-cron-secret') ?? ''}`, cronSecret)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
   try {

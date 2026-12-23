@@ -11,6 +11,16 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-23 — Every scheduled job fails closed; restore has its own secret (#603)
+
+**Context:** Some cron routes skipped their check when `CRON_SECRET` was unset ("open in local dev"), so a deploy that lost the variable left billing, notification purges and digests callable by anyone. Restore writes to the live database but shared the daily jobs' secret and read any key in the backup bucket.
+
+**Decision:** All jobs use `lib/cronAuth.ts`: no secret means 503, a wrong header means 401, and the header is compared with `timingSafeEqual`. Restore uses `RESTORE_SECRET`, falling back to `CRON_SECRET` with a logged warning until it is set, and accepts only keys matching `db/supabase-<time>.jsonl.gz` (also checked on the `latest.json` pointer).
+
+**Alternatives considered:** Requiring `RESTORE_SECRET` at once (rejected: restore would stop working on deploy until someone sets it, and it's the tool you need in an emergency); leaving local dev open (rejected: the same code runs in preview and production).
+
+**Consequences:** Running a job locally now needs `CRON_SECRET` in `.env.local`. Once `RESTORE_SECRET` is set in Vercel the fallback can be removed.
+
 ## 2026-12-19 — Help Centre: guides in the database, searched in the browser (#590)
 
 **Context:** Schools, teachers and parents keep asking how to do routine things; a new hire must be able to own the answers.
