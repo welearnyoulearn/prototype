@@ -21,6 +21,36 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 
 **Consequences:** New screens get this without doing anything, but must still check `res.ok` on a save (`saveFailed()` shows the reason) and use `readJson` for loads. The portals still need internet to open. Bars pinned to the bottom use `bottom: var(--connection-bar, 0px)`.
 
+## 2026-12-23 — Backups encrypted in the app with AES-256-GCM, key opt-in (#616)
+
+**Context:** Daily backups hold every table, personal data and password hashes, as plain gzip in R2. R2's own at-rest encryption does not help if the R2 keys or a file leak.
+
+**Decision:** `lib/backupCrypto.ts` wraps the gzip stream as `WLYLENC1 | IV | AES-256-GCM ciphertext | tag` when `BACKUP_ENCRYPTION_KEY` (32 bytes) is set. Restore checks the marker, so plain and encrypted files both work. A malformed key fails the backup instead of writing it plain. The object name stays `.jsonl.gz` so the key check, `latest.json` and pruning are unchanged.
+
+**Alternatives considered:** Age or GPG public-key encryption (stronger split: the server could not read old backups; rejected for now, it needs a tool to restore outside the app); R2 server-side encryption with a customer key (rejected: the key travels with every request from the same server, so a leak of the server leaks both); key required from day one (rejected: would stop backups on deploy until the key is set).
+
+**Consequences:** Losing the key makes the encrypted backups unreadable, so it must be kept outside Vercel. Rotating the key means old backups need the old key until they age out of the 14 kept.
+
+## 2026-12-23 — Expense bills as authenticated Cloudinary files behind a checked route (#614)
+
+**Context:** Bills were public Cloudinary uploads. Anyone with a link could open a school's bills, which can show vendor bank details and GST numbers.
+
+**Decision:** `/api/upload/sign` signs `type: authenticated` for the `expense-bills` purpose. The expense screen opens a bill through `GET /api/expenses/attachments/{id}`, which runs `requireFeeAccess` for the expense's school and redirects to `cloudinary.utils.private_download_url` with a 10-minute `expires_at`. The stored `file_url` keeps the secure URL Cloudinary returned; `lib/expenseBills.ts` turns it back into public id and format.
+
+**Alternatives considered:** Signed delivery URLs (`sign_url`) with no expiry (rejected: a leaked link works forever); Cloudinary token-based access (rejected: a paid add-on); converting old bills now (deferred: needs the Admin API per file and a check that nothing else links to them).
+
+**Consequences:** Bills uploaded before this change stay public until converted. A new place that shows bills must link to the route, not to `file_url`.
+
+## 2026-12-23 — Verify the database certificate when configured; reset tokens digest-only (#612)
+
+**Context:** The pool connected with `rejectUnauthorized: false` (encrypted, but anyone in the network path could pose as the database), and reset-token lookups still matched a plaintext token from before tokens were hashed.
+
+**Decision:** Opt-in `PG_CA_CERT`: when set, TLS uses that CA with `rejectUnauthorized: true`; unset keeps today's behaviour so a deploy can't break the database connection. Reset-token lookups match only the SHA-256 digest; every insert already stores the digest, and plaintext rows expired long ago.
+
+**Alternatives considered:** Verifying always with a bundled Supabase CA (rejected: a wrong or rotated CA would take every portal down on deploy; set it per environment and check first).
+
+**Consequences:** Set `PG_CA_CERT` on wlyl-dev first, confirm the app connects, then on production.
+
 ## 2026-12-23 — Phones sign out after 90 unused days; login limits per device, network and account (#610)
 
 **Context:** Mobile sessions had no idle limit (50 years), so a lost or handed-down phone kept a child's or teacher's data open indefinitely. The login limiter counted 8 attempts per address and per account: a school on one connection was locked out by 8 typos, anyone could lock an account with 8 wrong tries, and a success cleared the address counter (a reset an attacker with one valid account could use).

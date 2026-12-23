@@ -3,6 +3,7 @@ import { z } from 'zod'
 import pool from '@/lib/db'
 import { requireFeeAccess } from '@/lib/auth'
 import { recordUsage } from '@/lib/usage'
+import { expenseBillUrlPattern } from '@/lib/expenseBills'
 
 const bodySchema = z.object({
   file_url: z.string().min(1),
@@ -28,10 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // Only a file this school uploaded through /api/upload/sign (folder expense-bills/school-{id}),
     // never an arbitrary URL that would later be shown to staff as "the bill".
     const cloud = process.env.CLOUDINARY_CLOUD_NAME
-    const allowedPrefix = new RegExp(
-      `^https://res\\.cloudinary\\.com/${cloud}/(image|raw|video)/upload/(v\\d+/)?expense-bills/school-${Number(expense.school_id)}/[^/?#]+$`
-    )
-    if (!cloud || !allowedPrefix.test(file_url)) {
+    if (!cloud || !expenseBillUrlPattern(cloud, Number(expense.school_id)).test(file_url)) {
       return NextResponse.json({ error: 'file_url must be an expense bill uploaded for this school' }, { status: 400 })
     }
 

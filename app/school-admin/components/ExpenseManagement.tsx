@@ -624,7 +624,7 @@ function ExpenseFormModal({ schoolId, categories, adminName, adminId, editing, o
     })
     const signData = await signRes.json()
     if (!signRes.ok) throw new Error(signData?.error || 'Failed to get upload signature')
-    const { signature, timestamp, cloud_name, api_key, folder } = signData
+    const { signature, timestamp, cloud_name, api_key, folder, type } = signData
 
     const formData = new FormData()
     formData.append('file', file)
@@ -632,6 +632,7 @@ function ExpenseFormModal({ schoolId, categories, adminName, adminId, editing, o
     formData.append('timestamp', String(timestamp))
     formData.append('signature', signature)
     formData.append('folder', folder)
+    if (type) formData.append('type', type) // signed with the request; bills are private (#614)
 
     const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${cloud_name}/auto/upload`, { method: 'POST', body: formData })
     const uploadData = await uploadRes.json()
@@ -840,7 +841,7 @@ ${expense.notes ? `<div class="val" style="margin-top:8px"><span class="lbl">Not
                 <div className="space-y-1.5">
                   {expense.attachments.map(a => (
                     <div key={a.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-1.5">
-                      <a href={a.file_url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 text-xs truncate">{a.file_name || 'View file'}</a>
+                      <a href={`/api/expenses/attachments/${a.id}`} target="_blank" rel="noopener noreferrer" className="text-indigo-600 text-xs truncate">{a.file_name || 'View file'}</a>
                       <button onClick={() => removeAttachment(a.id)} className="text-red-400 hover:text-red-600 text-xs flex-shrink-0 ml-2">Remove</button>
                     </div>
                   ))}

@@ -141,10 +141,14 @@ test('parent: fees that fail to load never look like "nothing to pay"', async ({
 })
 
 test('slow internet: the person is told while they wait', async ({ page }) => {
-  await open(page, 'teacher', (route, path) => (path === '/api/slow' ? new Promise(r => setTimeout(r, 10_000)).then(() => json(route, [])) : undefined))
+  // The reply is held until the notice has been seen, so a busy machine cannot miss it.
+  let answer = () => {}
+  const held = new Promise<void>(resolve => { answer = resolve })
+  await open(page, 'teacher', (route, path) => (path === '/api/slow' ? held.then(() => json(route, [])) : undefined))
   await expect(page.locator('#teacher-content')).toBeVisible({ timeout: 60_000 })
   void page.evaluate(() => { void fetch('/api/slow') })
-  await expect(page.getByTestId('connection-slow')).toBeVisible({ timeout: 9_500 })
+  await expect(page.getByTestId('connection-slow')).toBeVisible({ timeout: 20_000 })
+  answer()
   await expect(page.getByTestId('connection-slow')).toBeHidden({ timeout: 5_000 })
 })
 
