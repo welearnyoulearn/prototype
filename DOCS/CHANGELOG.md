@@ -2,6 +2,14 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Browser security headers (#608)
+
+### Security
+- Every response sets `X-Frame-Options`, a `frame-ancestors`/`object-src`/`base-uri` CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS; `X-Powered-By` is no longer sent (`next.config.mjs`).
+
+### Tests
+- `e2e/security-headers.spec.ts`.
+
 ## [Unreleased] - Platform Admin on its own address (#605)
 
 ### Security
