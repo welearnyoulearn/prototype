@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { AuthError, AuthInput, AuthButton } from '@/app/components/AuthShell'
 
-export type SignedIn = { role: string; home?: string; firstLogin?: boolean; usageSessionId?: string; recoveryCodesLeft?: number }
+export type SignedIn = { role: string; home?: string; firstLogin?: boolean; usageSessionId?: number | null; recoveryCodesLeft?: number }
 
 /** The second step of a WLYL staff sign-in (#620): the 6-digit code from their authenticator app, or a recovery code. */
 export default function TwoStepCodeStep({ ticket, ring, gradient, onSignedIn, onRestart }: {
