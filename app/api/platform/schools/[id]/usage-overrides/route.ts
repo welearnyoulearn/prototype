@@ -34,7 +34,7 @@ const serialize = (o: SchoolOverride): SchoolOverride => ({ ...o, updatedAt: new
 
 // GET /api/platform/schools/[id]/usage-overrides
 export async function GET(_req: NextRequest, { params }: Ctx) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('schools.view')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const p = paramsSchema.safeParse(await params)
   if (!p.success) return NextResponse.json({ error: 'Invalid school id' }, { status: 400 })
@@ -50,7 +50,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
 
 // PUT /api/platform/schools/[id]/usage-overrides — body { meterKey, included?, unitPrice?, cap?, atCap?, note }
 export async function PUT(req: NextRequest, { params }: Ctx) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('schools.plan')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const p = paramsSchema.safeParse(await params)
   if (!p.success) return NextResponse.json({ error: 'Invalid school id' }, { status: 400 })
@@ -92,7 +92,7 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
 
 // DELETE /api/platform/schools/[id]/usage-overrides?meter=<key> — back to the plan's price.
 export async function DELETE(req: NextRequest, { params }: Ctx) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('schools.plan')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const p = paramsSchema.safeParse(await params)
   if (!p.success) return NextResponse.json({ error: 'Invalid school id' }, { status: 400 })

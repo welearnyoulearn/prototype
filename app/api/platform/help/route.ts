@@ -7,7 +7,7 @@ import { helpGuideInputSchema } from '@/lib/help/guides'
 // Who can call: platform admins only.
 export async function GET() {
   try {
-    if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!await requirePlatformAdmin('help')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const [guides, top, empty] = await Promise.all([
       pool.query(`SELECT id, slug, title, summary, audience, app, category, keywords, steps, video_url, published, views, helpful_yes, helpful_no, updated_at
                     FROM help_guides ORDER BY category, title`),
@@ -26,7 +26,7 @@ export async function GET() {
 // POST /api/platform/help — create a guide. Who can call: platform admins only.
 export async function POST(req: Request) {
   try {
-    if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!await requirePlatformAdmin('help')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const body = helpGuideInputSchema.safeParse(await req.json().catch(() => null))
     if (!body.success) return NextResponse.json({ error: body.error.issues[0]?.message ?? 'Invalid guide' }, { status: 400 })
     const g = body.data

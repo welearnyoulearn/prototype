@@ -156,8 +156,8 @@ test.describe.serial('Plan entitlements are backend authorization', () => {
 
     const platformUser = await pool.query<{ id: number }>(
       `INSERT INTO users
-         (email, school_code, password_hash, role, first_login, profile_completed, status)
-       VALUES ($1, $2, $3, 'platform_admin', FALSE, TRUE, 'active')
+         (email, school_code, password_hash, role, platform_role, first_login, profile_completed, status)
+       VALUES ($1, $2, $3, 'platform_admin', 'founder', FALSE, TRUE, 'active')
        RETURNING id`,
       [`platform-${suffix}@test.invalid`, `PLATFORM-${suffix}`, 'not-used'],
     )

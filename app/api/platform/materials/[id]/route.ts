@@ -19,7 +19,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const { rows } = await pool.query('SELECT file_url FROM master_subject_materials WHERE id = $1', [id])
     if (rows.length === 0) return NextResponse.json({ error: 'Material not found' }, { status: 404 })

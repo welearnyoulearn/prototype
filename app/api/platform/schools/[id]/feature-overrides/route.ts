@@ -25,7 +25,7 @@ function maybeAutoBackfill(schoolId: number, featureKey: string, isNowEnabled: b
 // GET /api/platform/schools/[id]/feature-overrides
 // Returns currently configured per-school overrides (only for OVERRIDABLE_FEATURE_KEYS).
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('schools.view')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 // POST /api/platform/schools/[id]/feature-overrides
 // Body: { feature_key, enabled }
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('schools.plan')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 // DELETE /api/platform/schools/[id]/feature-overrides
 // Body: { feature_key } — removes the override, falling back to the tier default.
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('schools.plan')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params

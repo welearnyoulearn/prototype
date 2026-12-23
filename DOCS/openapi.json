@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "WLYL School Management API",
-    "version": "2026-12-19",
+    "version": "2026-12-22",
     "description": "Every API route in the WLYL platform, generated from the route handlers on the `dev` branch.\n\n## How to read this\n\n- **Sections and subcategories.** The sidebar groups routes by area, such as Fees & finance, then by topic, such as Waivers.\n- **Who can call.** The coloured badges on each route show which signed-in users it accepts. A red **Public** badge means the route has no sign-in check in code.\n- **Checks.** Extra rules inside the route, such as \"parent must own this student\", are listed under Checks.\n- **Feature flag.** Routes that are switched off unless the school's plan includes a feature say which one.\n\n## Signing in\n\nEach portal has its own session cookie: `wlyl-platform`, `wlyl-auth` (school admin), `wlyl-teacher`, `wlyl-student` and `wlyl-parent`. Sign in to the app in this browser, then use **Test Request** on any route. Scheduled jobs take `Authorization: Bearer $CRON_SECRET`."
   },
   "servers": [
@@ -3565,8 +3565,8 @@
         "tags": [
           "Schools & admins"
         ],
-        "summary": "List platform admins",
-        "description": "Returns every user with role platform_admin, oldest first.\n\n**Who can call:** Platform admin.\n\n**Checks:** Reads the wlyl-auth cookie via getSession() and requires role 'platform_admin'. Login issues platform_admin tokens on the wlyl-platform cookie instead, so a normal platform-admin session is rejected with 401 unless a wlyl-auth token carrying role platform_admin is present.",
+        "summary": "List WLYL staff",
+        "description": "Every WLYL staff account, oldest first. Without the `team` permission only id, name, status and role are returned.\n\n**Who can call:** Platform admin.\n\n**Checks:** one of `team`, `schools.view`, `tickets`.",
         "operationId": "getPlatformAdmins",
         "security": [
           {
@@ -3602,6 +3602,29 @@
                         "type": "string",
                         "format": "date-time",
                         "nullable": true
+                      },
+                      "platform_role": {
+                        "type": "string",
+                        "enum": [
+                          "founder",
+                          "senior_manager",
+                          "manager",
+                          "sales",
+                          "onboarding",
+                          "support",
+                          "finance",
+                          "content",
+                          "technical"
+                        ],
+                        "nullable": true
+                      },
+                      "last_login_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                      },
+                      "first_login": {
+                        "type": "boolean"
                       }
                     }
                   }
@@ -3628,8 +3651,8 @@
         "tags": [
           "Schools & admins"
         ],
-        "summary": "Create a platform admin",
-        "description": "Creates a platform_admin user with a generated 12-char temp password (first_login=TRUE, status 'active', email lowercased). Sends a welcome email with the credentials fire-and-forget.\n\n**Who can call:** Platform admin.\n\n**Checks:** Reads the wlyl-auth cookie via getSession() and requires role 'platform_admin'. Login issues platform_admin tokens on the wlyl-platform cookie instead, so a normal platform-admin session is rejected with 401 unless a wlyl-auth token carrying role platform_admin is present.",
+        "summary": "Add a WLYL staff member",
+        "description": "Creates the account with a role and emails a one-time link to set a password.\n\n**Who can call:** Platform admin.\n\n**Checks:** `team` permission; the role must be one the caller may manage. Recorded in the audit log.",
         "operationId": "postPlatformAdmins",
         "security": [
           {
@@ -3657,6 +3680,23 @@
                     "created_at": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "platform_role": {
+                      "type": "string",
+                      "enum": [
+                        "founder",
+                        "senior_manager",
+                        "manager",
+                        "sales",
+                        "onboarding",
+                        "support",
+                        "finance",
+                        "content",
+                        "technical"
+                      ]
+                    },
+                    "emailSent": {
+                      "type": "boolean"
                     }
                   }
                 }
@@ -3664,7 +3704,7 @@
             }
           },
           "400": {
-            "description": "Name and email are required"
+            "description": "Name, email or role missing or invalid"
           },
           "401": {
             "description": "Not signed in / not platform_admin"
@@ -3674,6 +3714,9 @@
           },
           "500": {
             "description": "Failed to create admin"
+          },
+          "403": {
+            "description": "The caller's role cannot add this role"
           }
         },
         "x-badges": [
@@ -3696,11 +3739,26 @@
                   "email": {
                     "type": "string",
                     "format": "email"
+                  },
+                  "platform_role": {
+                    "type": "string",
+                    "enum": [
+                      "founder",
+                      "senior_manager",
+                      "manager",
+                      "sales",
+                      "onboarding",
+                      "support",
+                      "finance",
+                      "content",
+                      "technical"
+                    ]
                   }
                 },
                 "required": [
                   "full_name",
-                  "email"
+                  "email",
+                  "platform_role"
                 ]
               }
             }
@@ -3708,13 +3766,360 @@
         }
       }
     },
+    "/api/platform/admins/{id}": {
+      "patch": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Change a staff member's role or switch them off",
+        "description": "Works from the person's next request. Switching off ends their sessions and returns their open tickets to the team.\n\n**Who can call:** Platform admin.\n\n**Checks:** `team` permission; both the old and the new role must be ones the caller may manage; nobody can change themselves. Recorded in the audit log.",
+        "operationId": "patchPlatformAdminsId",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "platform_role": {
+                    "type": "string",
+                    "enum": [
+                      "founder",
+                      "senior_manager",
+                      "manager",
+                      "sales",
+                      "onboarding",
+                      "support",
+                      "finance",
+                      "content",
+                      "technical"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "inactive"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "platform_role": {
+                      "type": "string",
+                      "enum": [
+                        "founder",
+                        "senior_manager",
+                        "manager",
+                        "sales",
+                        "onboarding",
+                        "support",
+                        "finance",
+                        "content",
+                        "technical"
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nothing to change, or the caller's own account"
+          },
+          "403": {
+            "description": "The caller's role cannot make this change"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/admins/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/me": {
+      "get": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Who is signed in",
+        "description": "The signed-in WLYL staff member and their role.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session.",
+        "operationId": "getPlatformMe",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "founder",
+                        "senior_manager",
+                        "manager",
+                        "sales",
+                        "onboarding",
+                        "support",
+                        "finance",
+                        "content",
+                        "technical"
+                      ],
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/me/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/overview": {
+      "get": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Home for founders and managers",
+        "description": "Tickets passed up to the caller, open and late tickets per team, plans ending in 30 days and schools not set up.\n\n**Who can call:** Platform admin.\n\n**Checks:** `overview` permission.",
+        "operationId": "getPlatformOverview",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/overview/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/demo": {
+      "get": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Demo school sign-ins",
+        "description": "Address and sign-ins of the demo school on the test website, or null.\n\n**Who can call:** Platform admin.\n\n**Checks:** `demo` permission.",
+        "operationId": "getPlatformDemo",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/demo/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Change the demo school",
+        "description": "Replaces the demo school. Recorded in the audit log without the passwords.\n\n**Who can call:** Platform admin.\n\n**Checks:** `demo.edit` permission; the live website is refused; each role once.",
+        "operationId": "putPlatformDemo",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site_url",
+                  "school_name",
+                  "logins"
+                ],
+                "properties": {
+                  "site_url": {
+                    "type": "string"
+                  },
+                  "school_name": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "logins": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "school-admin",
+                            "teacher",
+                            "parent",
+                            "student"
+                          ]
+                        },
+                        "login": {
+                          "type": "string"
+                        },
+                        "password": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "Invalid, or the live website"
+          }
+        },
+        "x-source-file": "app/api/platform/demo/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
     "/api/platform/admins/{id}/reset": {
       "post": {
         "tags": [
           "Schools & admins"
         ],
-        "summary": "Reset a platform admin's credentials",
-        "description": "Generates a new 12-char temp password for the platform_admin user, sets first_login=TRUE and status='active', and emails the new credentials (awaited; failure is reported in the response, not as an error). Returns the temp password in plain text.\n\n**Who can call:** Platform admin.\n\n**Checks:** Reads the wlyl-auth cookie via getSession() and requires role 'platform_admin'. Login issues platform_admin tokens on the wlyl-platform cookie instead, so a normal platform-admin session is rejected with 401 unless a wlyl-auth token carrying role platform_admin is present.",
+        "summary": "Send a staff member a new sign-in link",
+        "description": "Signs the person out everywhere and emails a one-time link to set a new password.\n\n**Who can call:** Platform admin.\n\n**Checks:** `team` permission and a role the caller may manage (or themselves); the account must be active. Recorded in the audit log.",
         "operationId": "postPlatformAdminsIdReset",
         "security": [
           {
@@ -3723,28 +4128,24 @@
         ],
         "responses": {
           "200": {
-            "description": "New credentials",
+            "description": "Done",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "tempPassword": {
-                      "type": "string"
+                    "success": {
+                      "type": "boolean"
                     },
                     "emailSent": {
                       "type": "boolean"
                     },
-                    "emailError": {
-                      "type": "string",
-                      "description": "Empty string when emailSent is true"
-                    },
                     "email": {
-                      "type": "string",
-                      "format": "email"
+                      "type": "string"
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "nullable": true
                     }
                   }
                 }
@@ -3759,6 +4160,12 @@
           },
           "500": {
             "description": "Failed to reset credentials"
+          },
+          "400": {
+            "description": "Invalid id, or the account is switched off"
+          },
+          "403": {
+            "description": "The caller's role cannot do this for them"
           }
         },
         "x-badges": [
@@ -57189,7 +57596,7 @@
           "Support Tickets"
         ],
         "summary": "Ticket queue",
-        "description": "Tickets from every school with counts per status.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session.",
+        "description": "Tickets from every school with counts per status, passed-up tickets first. Staff without `tickets.all` get only their team's tickets and those given to them.\n\n**Who can call:** Platform admin.\n\n**Checks:** `tickets` permission.",
         "operationId": "getPlatformTickets",
         "security": [
           {
@@ -57222,6 +57629,37 @@
             "description": "ticket number, school, name or title",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "description": "whose tickets",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine",
+                "unassigned",
+                "escalated",
+                "for_me"
+              ]
+            }
+          },
+          {
+            "name": "team",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "support",
+                "finance",
+                "onboarding",
+                "sales",
+                "content",
+                "technical"
+              ]
             }
           }
         ],
@@ -57261,7 +57699,7 @@
           "Support Tickets"
         ],
         "summary": "One ticket",
-        "description": "The ticket with contact details (for a student: the parent and the school), the chat sent along, messages and private notes.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session.",
+        "description": "The ticket with contact details (for a student: the parent and the school), the chat sent along, messages and private notes.\n\n**Who can call:** Platform admin.\n\n**Checks:** `tickets` permission; 404 for a ticket the caller may not see.",
         "operationId": "getPlatformTicket",
         "security": [
           {
@@ -57315,7 +57753,7 @@
           "Support Tickets"
         ],
         "summary": "Answer or change a ticket",
-        "description": "Adds a reply or a private note and changes status or priority. The person is notified of replies, solved and closed.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session; `resolved` and `waiting` need a public message; a closed ticket must be reopened before a reply.",
+        "description": "Adds a reply or a private note, changes status or priority, gives the ticket to a team or person, or passes it up. The person who raised it is notified of replies, solved and closed. `ticket` is null when the caller may no longer see it.\n\n**Who can call:** Platform admin.\n\n**Checks:** `tickets` permission; `resolved` and `waiting` need a public message; `escalated_to` needs a private note; giving a passed-up ticket back needs `tickets.all`; a closed ticket must be reopened before a reply.",
         "operationId": "patchPlatformTicket",
         "security": [
           {
@@ -57362,6 +57800,30 @@
                       "normal",
                       "urgent"
                     ]
+                  },
+                  "team": {
+                    "type": "string",
+                    "enum": [
+                      "support",
+                      "finance",
+                      "onboarding",
+                      "sales",
+                      "content",
+                      "technical"
+                    ]
+                  },
+                  "assigned_to": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "escalated_to": {
+                    "type": "string",
+                    "enum": [
+                      "manager",
+                      "senior_manager",
+                      "founder"
+                    ],
+                    "nullable": true
                   }
                 }
               }
@@ -57390,6 +57852,9 @@
           },
           "500": {
             "description": "Internal server error"
+          },
+          "403": {
+            "description": "Only a manager can give a passed-up ticket back"
           }
         },
         "x-source-file": "app/api/platform/tickets/[id]/route.ts",

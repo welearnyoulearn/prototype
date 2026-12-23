@@ -21,7 +21,7 @@ function r2KeyFromFileUrl(fileUrl: string): string | null {
 // duplicates. Cascades to chapters/topics/resources/tasks same as the
 // existing single-delete routes.
 export async function POST(req: NextRequest) {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const { ids } = await req.json()
     if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => !Number.isFinite(Number(id)))) {

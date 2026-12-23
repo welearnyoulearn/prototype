@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { rolesWith } from '@/lib/staff/roles'
 import pool from '@/lib/db'
 import { getSession } from '@/lib/auth'
 import { sendMail } from '@/lib/email'
@@ -48,7 +49,7 @@ export async function POST() {
     ).catch(err => console.error('[plan/renewal-request audit]', err))
 
     const { rows: admins } = await pool.query<{ email: string }>(
-      `SELECT email FROM users WHERE role = 'platform_admin' AND status = 'active'`)
+      `SELECT email FROM users WHERE role = 'platform_admin' AND status = 'active' AND platform_role = ANY($1)`, [rolesWith('renewals')])
     const recipients = admins.length > 0 ? admins.map(a => a.email) : [process.env.SUPPORT_EMAIL || 'support@welearnyoulearn.com']
     const html = `<div style="font-family:sans-serif;max-width:520px;padding:24px">
       <h2 style="color:#7c3aed">Plan renewal request</h2>

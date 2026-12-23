@@ -11,7 +11,7 @@ import { requirePlatformAdmin } from '@/lib/auth'
 // the stored duration_seconds — so today's numbers show up immediately
 // instead of waiting for tomorrow's cron run.
 export async function GET(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('usage')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
