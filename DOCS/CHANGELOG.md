@@ -2,6 +2,14 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Encrypted backups (#616)
+
+### Security
+- With `BACKUP_ENCRYPTION_KEY` set, the daily R2 backup is encrypted with AES-256-GCM before upload; restore decrypts it and refuses a wrong key or a changed file. Older plain backups still restore. Unset key: no change, a warning in the log.
+
+### Tests
+- `lib/backupCrypto.test.ts`.
+
 ## [Unreleased] - WLYL teams: roles and workspaces (#594)
 
 ### Added
