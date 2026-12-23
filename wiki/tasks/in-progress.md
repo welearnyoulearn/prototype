@@ -4,6 +4,18 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Sales portal (#597)
+**Type:** Feature
+**Portals:** Platform Admin
+**Branch:** `feature/597-sales-portal` (on top of `feature/594-wlyl-teams`)
+**Started:** 2026-12-23
+**Summary:** Quotes, discount approval, onboarding from a won quote, sales kit and quote settings in Platform Admin; new sales manager role. Replaces wlyl-quotes. Doc: `wiki/features/sales-portal.md`.
+**Progress:**
+- [x] Roles, price rules, APIs, screens, tests, docs
+- [ ] Review, PR, merge after #595
+- [ ] Add the deck, leaflet, posters, playbook and videos to the kit
+- [ ] Move saved quotes from wlyl-quotes, then retire it
+
 ### WLYL teams: roles and workspaces (#594)
 **Type:** Feature
 **Portals:** Platform Admin
