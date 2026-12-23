@@ -24,6 +24,12 @@ const isLocalDb = dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1')
 // hold a real pool instead of contending for 1 connection across every request.
 const isVercel = process.env.VERCEL === '1'
 
+// TLS to the database (#612). With PG_CA_CERT set (the PEM from Supabase → Database settings →
+// SSL certificate; `\n` escapes allowed) the server's certificate is verified, so a machine in the
+// middle can't pose as the database. Unset = encrypted but unverified, as before.
+const pgCa = process.env.PG_CA_CERT?.replace(/\\n/g, '\n').trim()
+const remoteSsl = pgCa ? { ca: pgCa, rejectUnauthorized: true } : { rejectUnauthorized: false }
+
 // If individual params are set (avoids special-char URL encoding issues on Vercel),
 // use them directly. Otherwise fall back to the connection string URL.
 const poolConfig = (process.env.PGHOST)
@@ -33,7 +39,7 @@ const poolConfig = (process.env.PGHOST)
       database: process.env.PGDATABASE ?? 'postgres',
       user:     process.env.PGUSER,
       password: process.env.PGPASSWORD,
-      ssl: { rejectUnauthorized: false },
+      ssl: remoteSsl,
       options: '-c timezone=Asia/Kolkata',
       max: isVercel ? 1 : 10,
       idleTimeoutMillis: 10000,
@@ -44,7 +50,7 @@ const poolConfig = (process.env.PGHOST)
       max: isVercel ? 1 : 10,
       idleTimeoutMillis: isVercel ? 10000 : 30000,
       connectionTimeoutMillis: isVercel ? 10000 : 5000,
-      ssl: isLocalDb ? false : { rejectUnauthorized: false },
+      ssl: isLocalDb ? false : remoteSsl,
       options: '-c timezone=Asia/Kolkata',
     }
 

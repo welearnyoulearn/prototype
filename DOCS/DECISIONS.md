@@ -11,6 +11,16 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-23 — Verify the database certificate when configured; reset tokens digest-only (#612)
+
+**Context:** The pool connected with `rejectUnauthorized: false` (encrypted, but anyone in the network path could pose as the database), and reset-token lookups still matched a plaintext token from before tokens were hashed.
+
+**Decision:** Opt-in `PG_CA_CERT`: when set, TLS uses that CA with `rejectUnauthorized: true`; unset keeps today's behaviour so a deploy can't break the database connection. Reset-token lookups match only the SHA-256 digest; every insert already stores the digest, and plaintext rows expired long ago.
+
+**Alternatives considered:** Verifying always with a bundled Supabase CA (rejected: a wrong or rotated CA would take every portal down on deploy; set it per environment and check first).
+
+**Consequences:** Set `PG_CA_CERT` on wlyl-dev first, confirm the app connects, then on production.
+
 ## 2026-12-19 — Help Centre: guides in the database, searched in the browser (#590)
 
 **Context:** Schools, teachers and parents keep asking how to do routine things; a new hire must be able to own the answers.
