@@ -11,6 +11,16 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-23 — Browser security headers on every response (#608)
+
+**Context:** No response set framing, sniffing, referrer or permissions headers, so any site could frame the portals and ids in URLs leaked through the Referer.
+
+**Decision:** `next.config.mjs` `headers()` adds `X-Frame-Options: SAMEORIGIN`, a CSP of only `frame-ancestors 'self'; object-src 'none'; base-uri 'self'`, `nosniff`, `strict-origin-when-cross-origin`, a Permissions-Policy that keeps camera, microphone (feedback voice notes), location and payment for our own pages and turns off USB, serial, Bluetooth and ad topics, and HSTS; `X-Powered-By` is off. Framing is `self`, not `none`, because the textbook viewer frames our own PDFs.
+
+**Alternatives considered:** A full script/style/connect CSP now (rejected: it needs an inventory of every third-party script, Cloudinary, YouTube and fonts, and a wrong list blanks pages; do it later in report-only mode first).
+
+**Consequences:** Another site can no longer show WLYL in a frame. A future feature that needs a new browser permission must be added to the Permissions-Policy.
+
 ## 2026-12-19 — Help Centre: guides in the database, searched in the browser (#590)
 
 **Context:** Schools, teachers and parents keep asking how to do routine things; a new hire must be able to own the answers.
