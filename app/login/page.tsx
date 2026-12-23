@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo, useSyncExternalStore, Suspense } from 'react'
+import { isSchoolRole } from '@/lib/school/roles'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import AuthShell, { THEMES, AuthError, AuthInput, AuthButton, PasswordField } from '@/app/components/AuthShell'
@@ -85,7 +86,7 @@ function LoginForm() {
 
       if (data.role === 'platform_admin') {
         window.location.href = data.firstLogin ? '/change-password?first=1&portal=platform' : data.home ?? '/platform-admin'
-      } else if (['school_admin', 'principal', 'vice_principal'].includes(data.role)) {
+      } else if (isSchoolRole(data.role)) {
         if (data.account) writeLastAccount(data.account)
         if (data.firstLogin) router.push('/change-password?first=1')
         else if (!data.profileCompleted) router.push('/profile-setup')

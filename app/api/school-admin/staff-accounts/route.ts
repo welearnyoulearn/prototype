@@ -12,6 +12,9 @@ const ROLE_LABELS: Record<string, string> = {
   school_admin:    'School Administrator',
   principal:       'Principal',
   vice_principal:  'Vice Principal',
+  accountant:      'Accountant',
+  receptionist:    'Receptionist',
+  academic_coordinator: 'Academic Coordinator',
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

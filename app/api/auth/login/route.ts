@@ -1,4 +1,5 @@
 import { ROLES, isStaffRole, type StaffRole } from '@/lib/staff/roles'
+import { SCHOOL_ROLES as SCHOOL_STAFF_ROLES } from '@/lib/school/roles'
 import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import {
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
     const user = result.rows[0]
 
     // This endpoint is for school portal only — reject other roles
-    const SCHOOL_ROLES = ['school_admin', 'principal', 'vice_principal', 'platform_admin']
+    const SCHOOL_ROLES: string[] = [...SCHOOL_STAFF_ROLES, 'platform_admin']
     const valid = await verifyPasswordForLogin(password, user.password_hash)
     if (!valid || !SCHOOL_ROLES.includes(user.role) || user.status === 'inactive') {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })

@@ -11,6 +11,14 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-23 — Accountant, receptionist and academic coordinator, enforced by area (#626)
+
+**Context:** Schools wanted logins for the fee desk, the front office and the academic coordinator without handing them the whole portal. Kowsik approved the three roles as drafted.
+
+**Decision:** The permission table gains day-to-day areas (`students.edit`, `teachers.edit`, `academics`, `fees.collect`, `fees.manage`, `fees.waive`, `fees.reports`, `expenses`, `notices`, `export`). The school admin, principal and vice principal have all of them, so nothing changes for them. Accountant: fee collection, fee reports, expenses. Receptionist: students, fee collection, notices. Academic coordinator: academics. `lib/school/apiAccess.ts` maps each API path and method to an area. Looking is open to every school role unless a rule says otherwise (expenses and reports are closed); a change with no rule needs `portal`, which the new roles don't have, so an unlisted route stays closed to them. `proxy.ts` answers 403 from the cookie's role, and the staff session check repeats it with the database role using a path that the proxy stamps on every request (overwriting any browser value; the matcher now covers every `/api` path). A role change signs the person out, so the two always agree.
+
+**Consequences:** A new school route is closed to the newer roles until it is added to the list. Buttons inside a screen are not yet hidden per role; the server refuses them with a clear message. Vice principals keep waivers, as they had them before.
+
 ## 2026-12-23 — School audit trail as a wrapper on named routes (#624)
 
 **Context:** Schools could not see who edited a student, changed marks after results went out, corrected attendance or reset a login.

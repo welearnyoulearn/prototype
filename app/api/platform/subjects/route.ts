@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getAnySession, requirePlatformAdmin } from '@/lib/auth'
+import { isSchoolRole } from '@/lib/school/roles'
 
 // GET /api/platform/subjects?board=&grade=&category=&include_details=
 // Read-only master catalog shared across every school — not tenant-scoped
@@ -9,8 +10,7 @@ import { getAnySession, requirePlatformAdmin } from '@/lib/auth'
 export async function GET(req: NextRequest) {
   const platformSession = await requirePlatformAdmin('content')
   const anySession = platformSession ? null : await getAnySession()
-  const allowedSchoolRoles = ['school_admin', 'principal', 'vice_principal']
-  if (!platformSession && (!anySession || !allowedSchoolRoles.includes(anySession.role))) {
+  if (!platformSession && (!anySession || !isSchoolRole(anySession.role))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 

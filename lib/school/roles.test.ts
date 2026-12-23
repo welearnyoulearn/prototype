@@ -1,12 +1,36 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SCHOOL_ROLES, schoolCan, schoolPermissionsFor, isSchoolRole, schoolRoleLabel } from './roles'
+import { SCHOOL_ROLES, schoolCan, schoolPermissionsFor, isSchoolRole, schoolRoleLabel, schoolNavAllowed } from './roles'
 
-test('today\'s three roles keep what they could do before; the activity log is new for admin and principal', () => {
-  assert.deepEqual(schoolPermissionsFor('school_admin'),
-    ['portal', 'settings', 'staff.manage', 'fees.year_end', 'plan', 'traffic', 'setup', 'children.chats', 'audit'])
-  assert.deepEqual(schoolPermissionsFor('principal'), ['portal', 'plan', 'traffic', 'setup', 'children.chats', 'audit'])
-  assert.deepEqual(schoolPermissionsFor('vice_principal'), ['portal'])
+const DAY = ['portal', 'students.edit', 'teachers.edit', 'academics', 'fees.collect', 'fees.manage', 'fees.waive',
+  'fees.reports', 'expenses', 'notices', 'export']
+
+test('the first three roles keep the whole day-to-day portal; admin and principal keep their extras', () => {
+  const extras = (r: string) => schoolPermissionsFor(r).filter(p => !DAY.includes(p))
+  for (const r of ['school_admin', 'principal', 'vice_principal']) assert.ok(DAY.every(p => schoolCan(r, p as never)), r)
+  assert.deepEqual(extras('school_admin'), ['settings', 'staff.manage', 'fees.year_end', 'plan', 'traffic', 'setup', 'children.chats', 'audit'])
+  assert.deepEqual(extras('principal'), ['plan', 'traffic', 'setup', 'children.chats', 'audit'])
+  assert.deepEqual(extras('vice_principal'), [])
+})
+
+test('the three new roles get only their own area', () => {
+  assert.deepEqual(schoolPermissionsFor('accountant'), ['fees.collect', 'fees.reports', 'expenses'])
+  assert.deepEqual(schoolPermissionsFor('receptionist'), ['students.edit', 'fees.collect', 'notices'])
+  assert.deepEqual(schoolPermissionsFor('academic_coordinator'), ['academics'])
+})
+
+test('only the school admin and principal export all data; nobody new waives fees', () => {
+  assert.deepEqual(SCHOOL_ROLES.filter(r => schoolCan(r, 'plan')), ['school_admin', 'principal'])
+  assert.deepEqual(SCHOOL_ROLES.filter(r => schoolCan(r, 'fees.waive')), ['school_admin', 'principal', 'vice_principal'])
+})
+
+test('menu items follow the same table', () => {
+  assert.equal(schoolNavAllowed(schoolPermissionsFor('accountant'), 'expenses'), true)
+  assert.equal(schoolNavAllowed(schoolPermissionsFor('accountant'), 'students'), false)
+  assert.equal(schoolNavAllowed(schoolPermissionsFor('receptionist'), 'students'), true)
+  assert.equal(schoolNavAllowed(schoolPermissionsFor('academic_coordinator'), 'exam-schedule'), true)
+  assert.equal(schoolNavAllowed(schoolPermissionsFor('academic_coordinator'), 'fee-management'), true)
+  assert.equal(schoolNavAllowed(schoolPermissionsFor('academic_coordinator'), 'expenses'), false)
 })
 
 test('only the school admin manages staff, settings and year-end fees', () => {
@@ -30,5 +54,6 @@ test('any one permission in a list is enough', () => {
 
 test('labels', () => {
   assert.equal(schoolRoleLabel('vice_principal'), 'Vice Principal')
+  assert.equal(schoolRoleLabel('academic_coordinator'), 'Academic Coordinator')
   assert.equal(schoolRoleLabel('nobody'), 'School Admin')
 })
