@@ -92,6 +92,7 @@ const NAV_KEY_TO_FEATURE: Record<string, string> = {
   'quiz-bank': 'daily-quiz',
   doubts: 'student-doubts',
   'teacher-chat': 'teacher-chat',
+  announcements: 'announcements',
 }
 
 // Section icons for the "All features" window (the sidebar itself shows section labels only).
@@ -292,14 +293,14 @@ function TeacherPortal() {
       icon: SECTION_ICONS[section.label] ?? <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />,
       items: section.items.filter(item => {
         const featureKey = NAV_KEY_TO_FEATURE[item.key]
-        return !item.comingSoon && (!featureKey || enabledFeatures === null || enabledFeatures.has(featureKey))
+        return !item.comingSoon && (!featureKey || (enabledFeatures?.has(featureKey) ?? false))
       }),
     }))
     .filter(section => section.items.length > 0)
   const totalUnread = launcherSections.flatMap(s => s.items).reduce((n, i) => n + (navCounts[i.key] ?? 0), 0)
 
   return (
-    <FeaturesProvider value={enabledFeatures ?? new Set()}>
+    <FeaturesProvider value={enabledFeatures}>
     <div className="portal-root" data-portal="teacher">
       <a href="#teacher-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
       <header className="portal-topbar">
@@ -365,7 +366,8 @@ function TeacherPortal() {
               const hue = hueForSection(section.label, sIdx)
               const visibleItems = section.items.filter(item => {
                 const featureKey = NAV_KEY_TO_FEATURE[item.key]
-                return !featureKey || enabledFeatures === null || enabledFeatures.has(featureKey)
+                // Fail closed: a plan-gated item stays hidden until the school's plan confirms it.
+                return !featureKey || (enabledFeatures?.has(featureKey) ?? false)
               })
               if (visibleItems.length === 0) return null
               return (

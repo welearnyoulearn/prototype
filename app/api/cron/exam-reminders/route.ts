@@ -20,6 +20,7 @@
 import { NextRequest, NextResponse, after } from 'next/server'
 import { drainPendingPushes } from '@/lib/push'
 import pool from '@/lib/db'
+import { schoolHasFeature } from '@/lib/auth'
 
 export async function GET(req: NextRequest) {
   return run(req)
@@ -49,6 +50,13 @@ async function run(req: NextRequest) {
   try {
     let remindersSent = 0
     let examsProcessed = 0
+    // Schools whose plan doesn't include Exams get no reminders. Checked before the claim, so a school that
+    // switches Exams back on still gets the next reminder.
+    const examsOn = new Map<number, boolean>()
+    const hasExams = async (schoolId: number) => {
+      if (!examsOn.has(schoolId)) examsOn.set(schoolId, await schoolHasFeature(schoolId, 'exam-marks'))
+      return examsOn.get(schoolId) === true
+    }
 
     for (const reminder of REMINDERS) {
       const { rows: exams } = await pool.query(`
@@ -65,6 +73,7 @@ async function run(req: NextRequest) {
       `, [reminder.offsetDays, reminder.type])
 
       for (const exam of exams) {
+        if (!(await hasExams(exam.school_id))) continue
         examsProcessed++
         // Claim this (exam, reminder_type) before sending — if two cron runs
         // race, only one wins the INSERT and sends.

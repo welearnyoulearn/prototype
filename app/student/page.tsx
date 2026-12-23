@@ -137,7 +137,7 @@ const SECTION_STICKERS: Record<string, StickerName> = {
 // 'attendance' has no dedicated nav item — it only gates the Dashboard's
 // engagement-score ring, so isNavItemVisible('attendance') is read directly
 // by StudentDashboard, not used for a sidebar entry.
-const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'my-marks', 'attendance', 'calendar', 'newspaper'])
+const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'my-marks', 'attendance', 'calendar', 'newspaper', 'announcements'])
 
 const BOTTOM_NAV: { key: string; label: string; sticker: StickerName }[] = [
   { key: 'dashboard', label: 'Home', sticker: 'house' },
@@ -197,8 +197,8 @@ function StudentPortal() {
     if (key === 'games') return enabledFeatures?.has(PORTAL_NAV_KEY_ALIASES.games) ?? false
     if (key === 'search') return searchEnabled && searchAllowed
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
-    if (enabledFeatures === null) return true
-    return enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[key] ?? key)
+    // Fail closed: hidden until the school's plan confirms it, so a feature the plan leaves out never flashes.
+    return enabledFeatures?.has(PORTAL_NAV_KEY_ALIASES[key] ?? key) ?? false
   }
 
   const trackOpen = useFeatureTracking('student')
