@@ -16,7 +16,7 @@ const body = z.object({
 // PATCH /api/platform/quiz-bank/questions/[id] — fix a question's wording, options, answer or explanation,
 // or retire / restore it. The shared bank is edited by Platform Admin only (teachers view it in the pilot).
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const admin = await requirePlatformAdmin()
+  const admin = await requirePlatformAdmin('content')
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const id = positiveId((await params).id)
   const parsed = body.safeParse(await req.json().catch(() => null))

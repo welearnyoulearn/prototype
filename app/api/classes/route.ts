@@ -12,7 +12,7 @@ import { normalizeClassIdentity, parseOptionalTeacherId } from '@/lib/classValid
 
 export async function GET(req: NextRequest) {
   try {
-    const platform = await getPlatformSession()
+    const platform = await getPlatformSession('schools.data')
     const admin = platform ? null : await getSession()
     const teacher = platform || admin ? null : await getTeacherSession()
     const student = platform || admin || teacher ? null : await getStudentSession()

@@ -51,7 +51,7 @@ test.beforeAll(async () => {
   const id = async (sql: string, args: unknown[]) => (await pool.query<{ id: number }>(`${sql} RETURNING id`, args)).rows[0].id
   const hash = await bcrypt.hash(password, 10)
   const user = (email: string, role: string, school: number | null) =>
-    pool.query(`INSERT INTO users (email, password_hash, role, school_id, first_login, profile_completed, status, full_name) VALUES ($1, $2, $3, $4, FALSE, TRUE, 'active', $5)`, [email, hash, role, school, `${role} ${tag}`])
+    pool.query(`INSERT INTO users (email, password_hash, role, school_id, first_login, profile_completed, status, full_name, platform_role) VALUES ($1, $2, $3, $4, FALSE, TRUE, 'active', $5, $6)`, [email, hash, role, school, `${role} ${tag}`, role === 'platform_admin' ? 'support' : null])
   for (const n of ['a', 'b']) {
     const s = await id(`INSERT INTO schools (name, school_code) VALUES ($1, $2)`, [`Ticket School ${n} ${tag}`, `ticket-${n}-${tag}`])
     schools.push(s)

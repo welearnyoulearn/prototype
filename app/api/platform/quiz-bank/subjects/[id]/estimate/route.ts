@@ -12,7 +12,7 @@ const body = z.object({ material_id: z.number().int().positive().nullable() })
 // and its maximum cost, shown before the admin starts. Imports questions typed into Master Syllabus and, when a
 // textbook is chosen, uploads it once to Anthropic (free token count) so Start can reuse it.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const id = positiveId((await params).id)
   const parsed = body.safeParse(await req.json().catch(() => null))
   if (!id || !parsed.success) return NextResponse.json({ error: 'Invalid request' }, { status: 400 })

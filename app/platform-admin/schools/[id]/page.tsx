@@ -1,6 +1,7 @@
 'use client'
 
 import SchoolDetailsPanel from '../../components/SchoolDetailsPanel'
+import { useStaff } from '../../components/StaffContext'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -97,6 +98,8 @@ export default function SchoolDetailPage() {
   const [termMsg, setTermMsg]           = useState('')
   const [tierPopup, setTierPopup]       = useState<{ tier: string; from: string } | null>(null)
   // Plan price (#358): list prices, the agreed price in force today, and this save's choices (null = default).
+  const { can }                         = useStaff()
+  const canPlan                         = can('schools.plan')
   const [plans, setPlans]               = useState<PlanRow[]>([])
   const [term, setTerm]                 = useState<PlanTerm | null>(null)
   const [scheduled, setScheduled]       = useState<PlanTerm | null>(null)
@@ -127,6 +130,7 @@ export default function SchoolDetailPage() {
   const [backfillResult, setBackfillResult] = useState<{ backfilled: number; credentials: { students: unknown[]; parents: unknown[] } } | null>(null)
 
   async function fetchPortalPending() {
+    if (!can('schools.data')) return
     try {
       const res = await fetch(`/api/school-admin/students/backfill-portal?school_id=${schoolId}`)
       if (res.ok) setPortalPending(await res.json())
@@ -317,7 +321,8 @@ export default function SchoolDetailPage() {
       const res = await fetch(`/api/schools/${schoolId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editForm),
+        // Status is a separate permission: leave it out unless this person may change it.
+        body: JSON.stringify(can('schools.delete') ? editForm : { ...editForm, status: undefined }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
@@ -447,7 +452,7 @@ export default function SchoolDetailPage() {
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
             <h2 className="font-semibold text-gray-900">School Info</h2>
             <div className="flex gap-2">
-              {!editing ? (
+              {!can('schools.onboard') ? null : !editing ? (
                 <button onClick={() => setEditing(true)}
                   className="text-xs px-3 py-1.5 rounded-lg border border-purple-200 text-purple-600 hover:bg-purple-50 transition-colors">
                   Edit
@@ -481,7 +486,7 @@ export default function SchoolDetailPage() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-500 mb-1">Status</label>
-                <select value={editForm.status} onChange={e => setEditForm(f => ({ ...f, status: e.target.value }))} className={inputCls}>
+                <select value={editForm.status} disabled={!can('schools.delete')} onChange={e => setEditForm(f => ({ ...f, status: e.target.value }))} className={inputCls}>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                 </select>
@@ -566,10 +571,10 @@ export default function SchoolDetailPage() {
               <h2 className="font-semibold text-gray-900">School Admin Account</h2>
               <p className="text-xs text-gray-400 mt-0.5">Login credentials and access control</p>
             </div>
-            <button onClick={handleResetPassword} disabled={resetting}
+            {can('schools.reset') && <button onClick={handleResetPassword} disabled={resetting}
               className="text-xs px-3 py-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 transition-colors disabled:opacity-50 font-medium">
               {resetting ? 'Resetting…' : 'Reset Password'}
-            </button>
+            </button>}
           </div>
           <div className="px-6 py-5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
@@ -596,7 +601,8 @@ export default function SchoolDetailPage() {
         </div>
 
         {/* ── Subscription Plan ────────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        {!canPlan && <p className="text-sm text-gray-600" data-testid="plan-read-only">Your role can see the plan and access settings but not change them.</p>}
+        <fieldset disabled={!canPlan} className="min-w-0 bg-white rounded-xl border border-gray-200 overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
             <div>
               <h2 className="font-semibold text-gray-900">Subscription Plan</h2>
@@ -775,13 +781,13 @@ export default function SchoolDetailPage() {
               )
             })()}
           </div>
-        </div>
+        </fieldset>
 
         {/* ── School details (onboarding info, setup checklist) ── */}
         <SchoolDetailsPanel schoolId={Number(schoolId)} />
 
         {/* ── Portal Access ────────────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <fieldset disabled={!canPlan} className="min-w-0 bg-white rounded-xl border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-100">
             <h2 className="font-semibold text-gray-900">Portal Access</h2>
             <p className="text-xs text-gray-500 mt-0.5">
@@ -830,17 +836,17 @@ export default function SchoolDetailPage() {
               </div>
             )}
           </div>
-        </div>
+        </fieldset>
 
         {/* ── AI Access ────────────────────────────────────────────────────── */}
-        <AiAccessCard schoolId={schoolId}
-          studentPortalEnabled={'student-portal' in portalOverrides ? portalOverrides['student-portal'] : planGrantsFeature(matrix, school?.tier, 'student-portal')} />
+        <fieldset disabled={!canPlan} className="min-w-0"><AiAccessCard schoolId={schoolId}
+          studentPortalEnabled={'student-portal' in portalOverrides ? portalOverrides['student-portal'] : planGrantsFeature(matrix, school?.tier, 'student-portal')} /></fieldset>
 
         {/* ── Watchline ────────────────────────────────────────────────────── */}
-        <WatchlineCard schoolId={schoolId} schoolName={school?.name ?? ''} portalOverrides={portalOverrides} />
+        {can('logs') && <fieldset disabled={!canPlan} className="min-w-0"><WatchlineCard schoolId={schoolId} schoolName={school?.name ?? ''} portalOverrides={portalOverrides} /></fieldset>}
 
         {/* ── Danger Zone ──────────────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-red-200 overflow-hidden">
+        {can('schools.delete') && <div className="bg-white rounded-xl border border-red-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-red-100 bg-red-50">
             <h2 className="font-semibold text-red-800">Danger Zone</h2>
             <p className="text-xs text-red-600 mt-0.5">Permanent — cannot be undone.</p>
@@ -855,7 +861,7 @@ export default function SchoolDetailPage() {
               Delete School
             </button>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Reset Password Credentials Modal */}

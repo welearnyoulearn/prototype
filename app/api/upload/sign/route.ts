@@ -24,7 +24,7 @@ const PLATFORM_FOLDERS = new Set(['curriculum-resources', 'textbooks', 'attachme
 export async function POST(req: NextRequest) {
   try {
     // A platform admin is checked first, so a browser holding both logins signs for the platform.
-    const platform = await requirePlatformAdmin()
+    const platform = await requirePlatformAdmin(['content', 'help', 'schools.onboard'])
     const school   = platform ? null : await requireSchoolAdmin()
     if (!platform && !school?.schoolId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 

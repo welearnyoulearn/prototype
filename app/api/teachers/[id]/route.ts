@@ -29,7 +29,7 @@ type TeacherRecord = {
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    if (!await getPlatformSession() && !await requireSchoolAdmin()) {
+    if (!await getPlatformSession('schools.data') && !await requireSchoolAdmin()) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     const { id } = await params
@@ -80,7 +80,7 @@ async function removalConsequences(id: string) {
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!await getPlatformSession() && !await requireSchoolAdmin()) {
+  if (!await getPlatformSession('schools.data') && !await requireSchoolAdmin()) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   const { id: rawId } = await params
@@ -281,7 +281,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 // GET /api/teachers/[id]?consequences=true  → preview impact before removal
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    if (!await getPlatformSession() && !await requireSchoolAdmin()) {
+    if (!await getPlatformSession('schools.data') && !await requireSchoolAdmin()) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     const { id } = await params
