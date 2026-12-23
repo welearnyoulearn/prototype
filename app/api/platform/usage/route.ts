@@ -14,7 +14,7 @@ const METERS_SQL = `${METERS_SELECT} ORDER BY sort_order, key`
 
 // GET /api/platform/usage?month=YYYY-MM — every school's usage and extra charges for one IST month.
 export async function GET(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin(['usage', 'billing', 'schools.plan'])
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const parsed = monthSchema.safeParse(req.nextUrl.searchParams.get('month') ?? undefined)

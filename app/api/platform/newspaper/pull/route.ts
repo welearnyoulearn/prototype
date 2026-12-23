@@ -14,7 +14,7 @@ const bodySchema = z.object({
 // Points already paid stay paid. Who can call: platform admins only.
 export async function POST(req: Request) {
   try {
-    const session = await requirePlatformAdmin()
+    const session = await requirePlatformAdmin('content')
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const body = bodySchema.safeParse(await req.json().catch(() => null))
     if (!body.success) return NextResponse.json({ error: 'type must be "item" or "edition" and id a number' }, { status: 400 })

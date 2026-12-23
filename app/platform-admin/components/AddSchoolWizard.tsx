@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile, sanitizeMobileTyping } from '@/lib/phone'
 import { stateName } from '@/lib/gst'
+import { useStaff } from './StaffContext'
 import type { PlanRow } from '@/lib/billingTypes'
 import SchoolDetailsFields, { EMPTY_DETAILS, sectionProblem, toInput, type DetailsForm, type Section } from '@/components/school/SchoolDetailsFields'
 
@@ -25,6 +26,7 @@ const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDi
 export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (s: Created) => void }) {
   const [step, setStep] = useState(0)
   const [f, setF] = useState<Form>(EMPTY)
+  const canPlan = useStaff().can('schools.plan')
   const [d, setD] = useState<DetailsForm>(EMPTY_DETAILS)
   const [plans, setPlans] = useState<PlanRow[] | null>(null)
   const [owners, setOwners] = useState<{ id: number; name: string }[]>([])
@@ -123,7 +125,7 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
             <div><span className={label}>Plan *</span>
               {!plans ? <p className="text-sm text-muted-foreground">Loading plans…</p> : (
                 <div className="grid sm:grid-cols-2 gap-2" role="radiogroup">
-                  {plans.filter(p => !p.retired).map(p => (
+                  {plans.filter(p => canPlan && !p.retired).map(p => (
                     <button key={p.tier} type="button" role="radio" aria-checked={f.tier === p.tier} data-testid={`wizard-plan-${p.tier}`} onClick={() => set('tier', p.tier as Form['tier'])}
                       className={`text-left rounded-lg border p-3 ${f.tier === p.tier ? 'border-purple-600 ring-2 ring-purple-200' : 'border-gray-200 hover:border-gray-300'}`}>
                       <span className="font-semibold text-gray-900">{p.name}</span>
@@ -133,7 +135,7 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
                   <button type="button" role="radio" aria-checked={f.tier === 'none'} data-testid="wizard-plan-none" onClick={() => set('tier', 'none')}
                     className={`text-left rounded-lg border p-3 ${f.tier === 'none' ? 'border-purple-600 ring-2 ring-purple-200' : 'border-gray-200 hover:border-gray-300'}`}>
                     <span className="font-semibold text-gray-900">No plan yet</span>
-                    <span className="block text-xs text-muted-foreground">Set the plan later on the school’s page</span>
+                    <span className="block text-xs text-muted-foreground">{canPlan ? 'Set the plan later on the school’s page' : 'Finance or a senior manager sets the plan'}</span>
                   </button>
                 </div>
               )}</div>

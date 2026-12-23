@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import SchoolDetailsFields, { fromSaved, sectionProblem, toInput, type DetailsForm, type Section } from '@/components/school/SchoolDetailsFields'
+import { useStaff } from './StaffContext'
 import type { Checklist } from '@/lib/setupChecklist'
 
 // Platform Admin → a school → "School details": everything collected at onboarding (DOCS/SCHOOL-ONBOARDING.md),
@@ -11,6 +12,7 @@ const ALL: Section[] = ['school', 'tax', 'profile', 'contacts', 'size', 'needs']
 type Data = { details: Parameters<typeof fromSaved>[0]; checklist: Checklist }
 
 export default function SchoolDetailsPanel({ schoolId }: { schoolId: number }) {
+  const { can } = useStaff()
   const [data, setData] = useState<Data | null>(null)
   const [form, setForm] = useState<DetailsForm | null>(null)
   const [owners, setOwners] = useState<{ id: number; name: string }[]>([])
@@ -49,7 +51,7 @@ export default function SchoolDetailsPanel({ schoolId }: { schoolId: number }) {
     <section className="rounded-xl border border-gray-200 bg-white p-5 space-y-4" data-testid="school-details-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-gray-900">School details</h2>
-        {!editing && <button data-testid="school-details-edit" onClick={() => setEditing(true)} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">Edit</button>}
+        {!editing && can('schools.onboard') && <button data-testid="school-details-edit" onClick={() => setEditing(true)} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">Edit</button>}
       </div>
       {missingState && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-testid="school-details-missing-state">
         State not set: invoices show one “GST 18%” line instead of CGST + SGST or IGST. Add the legal name, address, State and PIN.</p>}

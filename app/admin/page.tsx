@@ -34,7 +34,7 @@ export default function AdminLoginPage() {
 
       setUsageSessionId(data.usageSessionId)
 
-      router.push('/platform-admin')
+      router.push(data.home ?? '/platform-admin')
     } catch {
       setError('Connection error. Please try again.')
     } finally {

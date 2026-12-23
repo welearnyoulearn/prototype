@@ -20,7 +20,7 @@ function sanitizeSegment(seg: string): string {
 // so there's no Vercel function body-size limit either), plus the object
 // key to store and later serve via /api/materials/file.
 export async function POST(req: NextRequest) {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const { filename, content_type, subject_id, material_type } = await req.json()
     if (typeof filename !== 'string' || !filename.trim()) {

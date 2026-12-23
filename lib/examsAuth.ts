@@ -32,7 +32,7 @@ const SCHOOL_STAFF_ROLES = ['school_admin', 'principal', 'vice_principal']
 // by whichever other portal's cookie happens to be inspected first.
 async function resolveAdminActor(requestedSchoolId: string | number | null | undefined):
   Promise<Extract<ExamActor, { kind: 'admin' }> | null> {
-  const platform = await getPlatformSession()
+  const platform = await getPlatformSession('schools.data')
   if (platform?.role === 'platform_admin') {
     const sid = requestedSchoolId != null ? Number(requestedSchoolId) : (platform.schoolId ?? 0)
     if (!sid) return null
