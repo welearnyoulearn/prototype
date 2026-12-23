@@ -21,6 +21,46 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 
 **Consequences:** Losing the key makes the encrypted backups unreadable, so it must be kept outside Vercel. Rotating the key means old backups need the old key until they age out of the 14 kept.
 
+## 2026-12-23 — Expense bills as authenticated Cloudinary files behind a checked route (#614)
+
+**Context:** Bills were public Cloudinary uploads. Anyone with a link could open a school's bills, which can show vendor bank details and GST numbers.
+
+**Decision:** `/api/upload/sign` signs `type: authenticated` for the `expense-bills` purpose. The expense screen opens a bill through `GET /api/expenses/attachments/{id}`, which runs `requireFeeAccess` for the expense's school and redirects to `cloudinary.utils.private_download_url` with a 10-minute `expires_at`. The stored `file_url` keeps the secure URL Cloudinary returned; `lib/expenseBills.ts` turns it back into public id and format.
+
+**Alternatives considered:** Signed delivery URLs (`sign_url`) with no expiry (rejected: a leaked link works forever); Cloudinary token-based access (rejected: a paid add-on); converting old bills now (deferred: needs the Admin API per file and a check that nothing else links to them).
+
+**Consequences:** Bills uploaded before this change stay public until converted. A new place that shows bills must link to the route, not to `file_url`.
+
+## 2026-12-23 — Verify the database certificate when configured; reset tokens digest-only (#612)
+
+**Context:** The pool connected with `rejectUnauthorized: false` (encrypted, but anyone in the network path could pose as the database), and reset-token lookups still matched a plaintext token from before tokens were hashed.
+
+**Decision:** Opt-in `PG_CA_CERT`: when set, TLS uses that CA with `rejectUnauthorized: true`; unset keeps today's behaviour so a deploy can't break the database connection. Reset-token lookups match only the SHA-256 digest; every insert already stores the digest, and plaintext rows expired long ago.
+
+**Alternatives considered:** Verifying always with a bundled Supabase CA (rejected: a wrong or rotated CA would take every portal down on deploy; set it per environment and check first).
+
+**Consequences:** Set `PG_CA_CERT` on wlyl-dev first, confirm the app connects, then on production.
+
+## 2026-12-23 — Phones sign out after 90 unused days; login limits per device, network and account (#610)
+
+**Context:** Mobile sessions had no idle limit (50 years), so a lost or handed-down phone kept a child's or teacher's data open indefinitely. The login limiter counted 8 attempts per address and per account: a school on one connection was locked out by 8 typos, anyone could lock an account with 8 wrong tries, and a success cleared the address counter (a reset an attacker with one valid account could use).
+
+**Decision:** Mobile idle limit 90 days, sliding (each request moves it), cap still 50 years; a family that opens the app once a quarter never sees it. Limiter: a device+account counter at the old limit, plus looser per-address (100) and per-account (30) counters; success clears device+account only. `STRICT_LIMIT` keeps the old rule for the one-off setup secret.
+
+**Alternatives considered:** A hard 90-day cap (rejected: logs out daily users, which the "stay signed in like a chat app" decision for #424/#552 rules out); CAPTCHA after N failures (needs a third-party widget in three apps; later).
+
+**Consequences:** Supersedes the "stays signed in for life" trade-off in the #424 and teacher-app entries. A "sign out of all my devices" button for parents, teachers and students is still to come.
+
+## 2026-12-23 — Browser security headers on every response (#608)
+
+**Context:** No response set framing, sniffing, referrer or permissions headers, so any site could frame the portals and ids in URLs leaked through the Referer.
+
+**Decision:** `next.config.mjs` `headers()` adds `X-Frame-Options: SAMEORIGIN`, a CSP of only `frame-ancestors 'self'; object-src 'none'; base-uri 'self'`, `nosniff`, `strict-origin-when-cross-origin`, a Permissions-Policy that keeps camera, microphone (feedback voice notes), location and payment for our own pages and turns off USB, serial, Bluetooth and ad topics, and HSTS; `X-Powered-By` is off. Framing is `self`, not `none`, because the textbook viewer frames our own PDFs.
+
+**Alternatives considered:** A full script/style/connect CSP now (rejected: it needs an inventory of every third-party script, Cloudinary, YouTube and fonts, and a wrong list blanks pages; do it later in report-only mode first).
+
+**Consequences:** Another site can no longer show WLYL in a frame. A future feature that needs a new browser permission must be added to the Permissions-Policy.
+
 ## 2026-12-23 — Platform Admin only on its own host (#605)
 
 **Context:** Platform Admin can act on every school, but it signed in and worked on www, admin and every Vercel preview URL alike; the admin subdomain was only a redirect.
