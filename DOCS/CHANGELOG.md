@@ -2,6 +2,12 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Database certificate check; digest-only reset tokens (#612)
+
+### Security
+- New `PG_CA_CERT`: when set, the database connection verifies the server certificate (`lib/db.ts`).
+- Password reset and invite links are looked up only by their SHA-256 digest; plaintext tokens from before hashing are no longer accepted (`lib/passwordReset.ts`).
+
 ## [Unreleased] - Unused phones sign out; fairer login limits (#610)
 
 ### Security
