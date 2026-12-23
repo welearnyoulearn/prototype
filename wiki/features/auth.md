@@ -11,7 +11,7 @@ Each portal has its own login and its own cookie. Schools are never selected by 
 
 | Portal | Cookie | Login identifier | Session |
 |---|---|---|---|
-| Platform Admin | `wlyl-platform` | email + password | JWT 7 days; admin subdomain only |
+| Platform Admin | `wlyl-platform` | email + password | JWT 7 days; only on `PLATFORM_ADMIN_HOST` when set (#605) |
 | School Admin / Principal / VP | `wlyl-auth` | **own email** + password (School ID is not a login) | JWT (12 h cap) + revocable `user_sessions` row: **20 min idle / 12 h max**, browser-session cookie |
 | Teacher | `wlyl-teacher` | email + password | Web: 20 min idle, 12 h cap. Teacher mobile app (`x-wlyl-client: mobile` at login): until logout, password change or reset, deactivation, removal or a login-email change; 50-year safety net |
 | Student | `wlyl-student` | system student id (`wlyl-stu-…`) + password | Web: 20 min idle, 12 h cap. Student mobile app (`x-wlyl-client: mobile` at login): until logout, password change or reset, a credentials reset by the school, deactivation, or Student Portal Access switched off; 50-year safety net (#552) |

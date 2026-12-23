@@ -8,7 +8,8 @@
 // every day.
 // Both are also safe to run again: an edition that exists is never rebuilt and an edition is only notified once.
 //
-// Protected: requires Authorization: Bearer <CRON_SECRET>. In production a missing CRON_SECRET refuses the call.
+// Protected: requires Authorization: Bearer <CRON_SECRET>. A missing CRON_SECRET refuses the call (#603).
+import { cronAuthResponse } from '@/lib/cronAuth'
 import { NextRequest, NextResponse, after } from 'next/server'
 import pool from '@/lib/db'
 import { schoolHasFeature } from '@/lib/auth'
@@ -24,14 +25,8 @@ export async function GET(req: NextRequest) { return run(req) }
 export async function POST(req: NextRequest) { return run(req) }
 
 async function run(req: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET
-  if (cronSecret) {
-    if ((req.headers.get('authorization') ?? '').replace('Bearer ', '') !== cronSecret) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-  } else if (process.env.NODE_ENV === 'production') {
-    return NextResponse.json({ error: 'CRON_SECRET is not configured' }, { status: 401 })
-  }
+  const denied = cronAuthResponse(req, 'cron/newspaper')
+  if (denied) return denied
 
   const mode = req.nextUrl.searchParams.get('run')
   if (mode !== 'build' && mode !== 'notify') {
