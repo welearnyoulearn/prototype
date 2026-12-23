@@ -13,12 +13,13 @@ cloudinary.config({
 // the server decides the actual folder and public_id, so a signature can never be used to
 // write into another school's folder or to overwrite an arbitrary existing asset.
 // Nothing else is signable — teachers, students and parents have no upload flow that uses this.
-type Target = { folder: string; public_id?: string }
+type Target = { folder: string; public_id?: string; type?: 'authenticated' }
 const SCHOOL_TARGETS: Record<string, (schoolId: number) => Target> = {
   // Settings → school logo: one fixed asset per school, overwritten on re-upload
   'school-logos':  schoolId => ({ folder: 'school-logos', public_id: `school-${schoolId}` }),
-  // Expenses → bill attachments, kept per school
-  'expense-bills': schoolId => ({ folder: `expense-bills/school-${schoolId}` }),
+  // Expenses → bill attachments, kept per school. `authenticated`: Cloudinary shows them only through a
+  // signed link, which GET /api/expenses/attachments/{id} hands out after a fee-access check (#614).
+  'expense-bills': schoolId => ({ folder: `expense-bills/school-${schoolId}`, type: 'authenticated' }),
 }
 // Platform folders and who may upload to each. The sales kit (#597) is for the sales manager and above.
 const CONTENT_UPLOADERS: Permission[] = ['content', 'help', 'schools.onboard']
@@ -55,6 +56,7 @@ export async function POST(req: NextRequest) {
     const timestamp = Math.round(Date.now() / 1000)
     const params: Record<string, string | number> = { timestamp, folder: target.folder }
     if (target.public_id) params.public_id = target.public_id
+    if (target.type) params.type = target.type
 
     const signature = cloudinary.utils.api_sign_request(params, process.env.CLOUDINARY_API_SECRET)
 
@@ -65,6 +67,7 @@ export async function POST(req: NextRequest) {
       api_key: process.env.CLOUDINARY_API_KEY,
       folder: target.folder,
       ...(target.public_id ? { public_id: target.public_id } : {}),
+      ...(target.type ? { type: target.type } : {}),
     })
   } catch (err: unknown) {
     console.error('[API]', err)
