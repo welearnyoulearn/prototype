@@ -8,6 +8,7 @@ import PortalSidebar from '@/components/portal/PortalSidebar'
 import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
 import { ROLES, can, canOpenPage } from '@/lib/staff/roles'
 import { StaffContext, type Staff } from './StaffContext'
+import { toast } from 'sonner'
 
 const NAV_SECTIONS = [
   { label: 'Workspace', items: [
@@ -78,11 +79,12 @@ export default function PlatformAdminShell({ children }: { children: React.React
 
   async function handleLogout() {
     const usageSessionId = getUsageSessionId()
-    await fetch('/api/auth/logout', {
+    const res = await fetch('/api/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ usageSessionId }),
     })
+    if (!res.ok) { toast.error('You are still signed in. Please check your internet and sign out again.'); return }
     clearUsageSessionId()
     router.push('/login')
   }

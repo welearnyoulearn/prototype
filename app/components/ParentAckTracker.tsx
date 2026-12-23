@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { toast } from 'sonner'
 
 // Which parents have acknowledged a released exam's result for their child, and a Nudge button for
 // the ones who haven't. Shared by the class teacher (Teacher portal) and the school admin; the API
@@ -43,10 +44,11 @@ export default function ParentAckTracker({ examId, schoolId }: { examId: number;
   async function nudge(studentId: number) {
     setNudging(studentId)
     try {
-      await fetch(`/api/exams/${examId}/nudge-parent`, {
+      const res = await fetch(`/api/exams/${examId}/nudge-parent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ school_id: schoolId, student_id: studentId }),
       })
+      if (!res.ok) { toast.error('The reminder was not sent. Please try again.'); return }
       await load()
     } finally { setNudging(null) }
   }

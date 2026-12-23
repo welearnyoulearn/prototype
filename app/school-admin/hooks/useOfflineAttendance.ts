@@ -68,28 +68,17 @@ export function useOfflineAttendance() {
 
   useEffect(() => { loadQueue() }, [loadQueue])
 
+  // Works in every browser; Background Sync alone would leave out Safari and Firefox.
   async function triggerSync() {
     if (!('serviceWorker' in navigator)) return
     try {
       const reg = await navigator.serviceWorker.ready
-      if ('sync' in reg) {
-        await (reg as ServiceWorkerRegistration & { sync: { register(tag: string): Promise<void> } }).sync.register('attendance-sync')
-      }
-    } catch { /* Background Sync not supported, SW will sync on next fetch */ }
+      reg.active?.postMessage({ type: 'SYNC' })
+    } catch { /* the next page load syncs instead */ }
   }
 
   async function retryFailed() {
-    const failed = queue.filter(q => q.status === 'failed' && !q.terminal)
-    for (const entry of failed) {
-      try {
-        await fetch('/api/attendance', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(entry.body),
-        })
-      } catch { /* still offline */ }
-    }
-    await loadQueue()
+    await triggerSync()
   }
 
   // Clears submissions the server refused, once the user has read why.

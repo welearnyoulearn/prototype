@@ -233,7 +233,7 @@ export default function NotificationBell({ teacherId, schoolId, studentId, paren
 
   async function markAllRead() {
     try {
-      await fetch('/api/notifications', {
+      const res = await fetch('/api/notifications', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
@@ -243,6 +243,7 @@ export default function NotificationBell({ teacherId, schoolId, studentId, paren
           : { school_id: schoolId }
         ),
       })
+      if (!res.ok) return // still unread: they stay in the list
       setNotifications([])
       window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
     } catch { /* silent */ }
@@ -251,11 +252,12 @@ export default function NotificationBell({ teacherId, schoolId, studentId, paren
   async function markIdsRead(ids: number[]) {
     if (ids.length === 0) return
     try {
-      await fetch('/api/notifications', {
+      const res = await fetch('/api/notifications', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notification_ids: ids.slice(0, 200) }),
       })
+      if (!res.ok) return // still unread: they stay in the list
       const done = new Set(ids)
       setNotifications(prev => prev.filter(n => !done.has(n.id)))
       window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
@@ -264,11 +266,12 @@ export default function NotificationBell({ teacherId, schoolId, studentId, paren
 
   async function markOneRead(id: number) {
     try {
-      await fetch('/api/notifications', {
+      const res = await fetch('/api/notifications', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notification_id: id }),
       })
+      if (!res.ok) return // still unread: they stay in the list
       setNotifications(prev => prev.filter(n => n.id !== id))
       window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
     } catch { /* silent */ }

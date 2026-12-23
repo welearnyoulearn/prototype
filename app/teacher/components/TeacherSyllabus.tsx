@@ -6,6 +6,7 @@ import { INK, GOLD, BORDER, CREAM } from '@/app/components/ulearn/theme'
 import { Pills, UlearnCard } from '@/app/components/ulearn/primitives'
 import { Skeleton } from '@/components/ui/skeleton'
 import NotificationBell from '../../components/NotificationBell'
+import { readJson } from '@/lib/network/readJson'
 
 type ClassOption = {
   id: number
@@ -42,8 +43,8 @@ export default function TeacherSyllabus({
     // via class_subjects — replacing an older heuristic,
     // which let a teacher see subjects that weren't actually theirs.
     Promise.all([
-      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(r => r.json()).catch(() => []),
-      fetch(`/api/classes?school_id=${schoolId}`).then(r => r.json()).catch(() => []),
+      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(readJson).catch(() => []),
+      fetch(`/api/classes?school_id=${schoolId}`).then(readJson).catch(() => []),
     ]).then(([classSubjects, allClasses]: [ClassSubjectAssignment[], ClassOption[]]) => {
       const list = Array.isArray(allClasses) ? allClasses : []
       const picked = new Map<number, ClassOption>()

@@ -72,3 +72,4 @@ API routes these screens call (all exist):
 |------|--------|-------|
 | 2026-09-21 | Doc created from the code; status checked with `scripts/product-docs.mjs` | #162 |
 | 2026-10-29 | Daily Report: the child's day in one place (replaces the parent Daily Quiz screen) | #450 |
+| 2026-12-24 | Failed payment and failed fee load are shown; page for an account with no child; retry when the portal cannot start | #628 |

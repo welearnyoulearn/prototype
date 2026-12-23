@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requireFeeAccess } from '@/lib/auth'
+import { isTechnical } from '@/lib/network/messages'
 
 // POST /api/school/subjects/copy-from-year
 // Body: { school_id, source_school_subject_id, target_academic_year }
@@ -107,6 +108,8 @@ export async function POST(req: NextRequest) {
     }
   } catch (err: unknown) {
     console.error('[API] copy-from-year', err)
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Failed to copy subject' }, { status: 500 })
+    // Our own checks throw text meant for the screen; database text stays in the log.
+    const reason = err instanceof Error ? err.message : ''
+    return NextResponse.json({ error: isTechnical(reason) ? 'The subject could not be copied. Please try again.' : reason }, { status: 500 })
   }
 }

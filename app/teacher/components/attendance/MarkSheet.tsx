@@ -360,7 +360,7 @@ export default function MarkSheet({ classId, date, session: initialSession, onBa
 
       {/* ── Sticky action bar ── */}
       {sheet && (phase === 'mark' || phase === 'review') && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-gray-200 px-4 py-3 md:left-64">
+        <div className="fixed bottom-[var(--connection-bar,0px)] left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-gray-200 px-4 py-3 md:left-64">
           <div className="max-w-3xl mx-auto flex items-center gap-3">
             {phase === 'review' ? (
               <>

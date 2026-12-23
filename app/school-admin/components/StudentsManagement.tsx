@@ -7,6 +7,7 @@ import { isValidName, NAME_INVALID_MESSAGE } from '@/lib/nameValidation'
 import { EMAIL_RE, INDIAN_MOBILE_RE, parsePositiveInteger } from '@/lib/studentValidation'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useConfirm } from '@/components/ui/use-confirm'
+import { readJson } from '@/lib/network/readJson'
 
 type Props = { schoolId: number; refreshKey?: number }
 
@@ -324,7 +325,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
 
   // Counts and grade/section options come from a small summary, not the roster.
   useEffect(() => {
-    fetch(`/api/students?school_id=${schoolId}&summary=1`).then(r => r.json())
+    fetch(`/api/students?school_id=${schoolId}&summary=1`).then(readJson)
       .then((d: Summary) => { if (d?.counts) setSummary(d) })
       .catch(() => { /* non-critical: counts and filter options stay as they were */ })
   }, [schoolId, refreshKey, reloadTick])
@@ -340,7 +341,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
     const timer = setTimeout(() => {
       const id = ++requestId.current
       setLoading(true)
-      fetch(`/api/students?${params}`).then(r => r.json()).then(res => {
+      fetch(`/api/students?${params}`).then(readJson).then(res => {
         if (id !== requestId.current) return   // a newer request superseded this one
         if (!Array.isArray(res?.data)) throw new Error('bad response')
         // Normalise section to uppercase so "a" and "A" are the same class

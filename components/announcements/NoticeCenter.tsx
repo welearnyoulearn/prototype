@@ -7,6 +7,7 @@ import NoticeModal from './NoticeModal'
 import { localised, type Lang, type NoticeItem } from './types'
 import { AlertTriangle, ArrowUpRight, CalendarDays, FileText, Megaphone, Pin, Search } from 'lucide-react'
 import { Sticker, type Tone } from '@/app/student/components/stickers'
+import { toast } from 'sonner'
 
 const TX = {
   en: { title: 'School notices', newCount: (n: number) => `${n} new`, viewAll: 'View all notices', search: 'Search notices…', all: 'All', unread: 'Unread', pinned: 'Pinned', action: 'Action needed', past: 'Past', none: 'No notices found', new: 'NEW', actionTag: 'Action needed', urgent: 'Urgent', back: 'Close', of: (a: number, b: number) => `Showing ${a} of ${b}` },
@@ -97,7 +98,9 @@ export default function NoticeCenter({
 
   async function acknowledge(id: number) {
     patch(id, { acked: true, seen: true })
-    fetch(withReader(`/api/announcements/${id}/ack`), { method: 'POST' }).then(() => announceChange()).catch(() => {})
+    const res = await fetch(withReader(`/api/announcements/${id}/ack`), { method: 'POST' })
+    if (!res.ok) { patch(id, { acked: false }); toast.error('Your confirmation was not sent. Please try again.'); return }
+    announceChange()
   }
 
   function closeModal() {
