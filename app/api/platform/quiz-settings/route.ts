@@ -7,7 +7,7 @@ import { quizErrorResponse } from '@/lib/dailyQuizRoutes'
 // GET /api/platform/quiz-settings — the global Daily Quiz settings (season, open/close time, grades) and every
 // school's override. Schools never see or change these; only Platform Admin does.
 export async function GET() {
-  const admin = await requirePlatformAdmin()
+  const admin = await requirePlatformAdmin('content')
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const [global, schools] = await Promise.all([globalSettings(), listSchoolOverrides()])
@@ -18,7 +18,7 @@ export async function GET() {
 // PUT /api/platform/quiz-settings { seasonStart, seasonEnd, openTime, closeTime, grades } — change the global
 // settings. Quizzes already posted keep their own times.
 export async function PUT(req: NextRequest) {
-  const admin = await requirePlatformAdmin()
+  const admin = await requirePlatformAdmin('content')
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const parsed = quizSettingsSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Invalid settings' }, { status: 400 })

@@ -8,7 +8,7 @@ import { requirePlatformAdmin } from '@/lib/auth'
 // (PUT /api/schools/{id}/subscription closes the school's waiting request and records what was agreed).
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const session = await requirePlatformAdmin()
+    const session = await requirePlatformAdmin('renewals')
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const { id } = await params
     if (!/^\d+$/.test(id)) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })

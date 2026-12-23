@@ -20,7 +20,7 @@ async function hasAiPro(schoolId: number): Promise<boolean> {
 }
 
 export async function GET(req: NextRequest) {
-  const platform = await requirePlatformAdmin()
+  const platform = await requirePlatformAdmin('content')
   if (!platform) {
     const session = await getAnySession()
     if (!session || !(await schoolHasFeature(session.schoolId, 'library') || (session.role === 'student' && await hasAiPro(session.schoolId)))) {

@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
   // Same tenant guard pattern as requireSyllabusAccess — any authenticated
   // school-scoped session (school_admin/principal/teacher/student/parent) may
   // read this for its OWN school; platform_admin may read any school's.
-  const platformSession = await getPlatformSession()
+  const platformSession = await getPlatformSession('schools.view')
   if (platformSession?.role !== 'platform_admin') {
     const session = await getAnySession()
     if (!session || Number(session.schoolId) !== schoolId) {

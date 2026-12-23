@@ -8,7 +8,7 @@ import { planStatus } from '@/lib/planExpiry'
 // Also returns open_count, which drives the badge on the navigation item.
 export async function GET(req: NextRequest) {
   try {
-    const session = await requirePlatformAdmin()
+    const session = await requirePlatformAdmin('renewals')
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const filter = req.nextUrl.searchParams.get('status') ?? 'active'
@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
       open_count: c.n,
       requests: rows.map(r => {
         const st = planStatus(r.tier, r.plan_end_date)
-        return { ...r, plan_status: st.status, days_left: st.days_left }
+        return { ...r, plan_status: st.status, days_left: st.days_left, grace_ends: st.grace_ends }
       }),
     })
   } catch (err) {

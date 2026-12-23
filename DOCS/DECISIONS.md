@@ -21,6 +21,16 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 
 **Consequences:** Running a job locally now needs `CRON_SECRET` in `.env.local`. Once `RESTORE_SECRET` is set in Vercel the fallback can be removed.
 
+## 2026-12-22 — One Platform Admin with staff roles, not a website per team (#594)
+
+**Context:** Every WLYL login could do everything. The company is adding sales, onboarding, support, finance and content teams with managers above them.
+
+**Decision:** Keep one system. `users.role` stays `platform_admin` for all WLYL staff and `users.platform_role` says which team; `lib/staff/roles.ts` maps each role to permissions. `requirePlatformAdmin(permission)` makes the permission a required argument, so a new route cannot forget it, and the role is read from the database on every request rather than from the sign-in token. Existing admins became founders, so nobody lost access.
+
+**Alternatives considered:** a separate app or address per team now (rejected: the teams share the same schools, and every copy needs its own sign-in and switch-off); permissions editable on a screen (deferred: nine fixed roles are easier to check and test); new values in `users.role` (rejected: 'platform_admin' is checked in the Edge proxy and in many queries).
+
+**Consequences:** Changing what a role may do is a code change. Staff are not yet limited to their own schools. An admin row written without `platform_role` can do nothing until a founder gives it a role.
+
 ## 2026-12-19 — Help Centre: guides in the database, searched in the browser (#590)
 
 **Context:** Schools, teachers and parents keep asking how to do routine things; a new hire must be able to own the answers.
