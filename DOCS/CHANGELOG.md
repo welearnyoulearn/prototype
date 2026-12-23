@@ -13,6 +13,7 @@ All notable changes to the WLYL School prototype are documented here.
 ### Changed
 - Team → Send a new sign-in link also clears the person's two-step sign-in.
 - The end of a staff sign-in moved to `lib/staff/platformSignIn.ts`, shared by both steps. The `/admin` page now sends a first sign-in to set a password, as `/login` already did.
+- Schema 89: `users.two_step_secret`, `two_step_pending`, `two_step_enabled_at`, `two_step_recovery`, `two_step_last_step`.
 
 ## [Unreleased] - WLYL teams: roles and workspaces (#594)
 
