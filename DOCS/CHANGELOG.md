@@ -2,6 +2,14 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Private expense bills (#614)
+
+### Security
+- New expense bills are uploaded to Cloudinary as `authenticated` files, so a copied link no longer opens them. `GET /api/expenses/attachments/{id}` checks fee access and redirects to a download link that expires after 10 minutes; the expense screen links there. Bills uploaded earlier stay public files and still open.
+
+### Tests
+- `lib/expenseBills.test.ts`; `e2e/security-authz.spec.ts` (bills refused without fee access).
+
 ## [Unreleased] - WLYL teams: roles and workspaces (#594)
 
 ### Added
