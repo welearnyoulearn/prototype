@@ -6,6 +6,7 @@ import { NextRequest } from 'next/server'
 import type { Pool as PgPool, PoolClient } from 'pg'
 import pool, { ensureDB } from './db'
 import { can, type Permission, type StaffRole } from './staff/roles'
+import { isSchoolRole, schoolCan, schoolRoleLabel, type SchoolPermission } from './school/roles'
 import { JWT_SECRET, COOKIE_ADMIN, COOKIE_PLATFORM, COOKIE_TEACHER, COOKIE_STUDENT, COOKIE_PARENT } from './auth-constants'
 import { PASSWORD_RULES } from './passwordPolicy'
 
@@ -284,8 +285,8 @@ async function validateStaffSession(touch: boolean, db: PgPool | PoolClient = po
   const payload = verifyToken(token)
   if (!payload?.sid) return null
 
-  const { rows: [row] } = await db.query<{ stale: boolean; full_name: string | null; email: string | null }>(
-    `SELECT (s.last_seen_at < NOW() - INTERVAL '30 seconds') AS stale, u.full_name, u.email
+  const { rows: [row] } = await db.query<{ stale: boolean; full_name: string | null; email: string | null; role: string; school_id: number | null }>(
+    `SELECT (s.last_seen_at < NOW() - INTERVAL '30 seconds') AS stale, u.full_name, u.email, u.role, u.school_id
      FROM user_sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.id = $1 AND s.user_id = $2
@@ -295,12 +296,14 @@ async function validateStaffSession(touch: boolean, db: PgPool | PoolClient = po
        AND COALESCE(u.status, 'active') <> 'inactive'`,
     [payload.sid, payload.userId, SESSION_IDLE_MINUTES]
   )
-  if (!row) return null
+  // The role and school come from the database on every request, not from the cookie, so a role change made by the
+  // school admin applies at once. Anyone who is no longer school staff is signed out here.
+  if (!row || !isSchoolRole(row.role)) return null
 
   if (touch && row.stale) {
     await db.query(`UPDATE user_sessions SET last_seen_at = NOW() WHERE id = $1`, [payload.sid])
   }
-  return { ...payload, displayName: row.full_name?.trim() || row.email || undefined }
+  return { ...payload, role: row.role, schoolId: row.school_id ?? payload.schoolId, displayName: row.full_name?.trim() || row.email || undefined }
 }
 
 // Validates the school-staff session: signed cookie, session row live (not revoked,
@@ -351,11 +354,17 @@ export async function requirePlatformAdmin(need: Permission | readonly Permissio
   return session
 }
 
+// Any school staff member (school admin, principal, vice principal). Use requireSchoolPermission when a route needs more.
 export async function requireSchoolAdmin(): Promise<JWTPayload | null> {
   const session = await getSession()
-  if (!session) return null
-  const SCHOOL_ROLES = ['school_admin', 'principal', 'vice_principal']
-  if (!SCHOOL_ROLES.includes(session.role)) return null
+  if (!session || !isSchoolRole(session.role)) return null
+  return session
+}
+
+// School staff whose role has `need` (lib/school/roles.ts), signed in to a school.
+export async function requireSchoolPermission(need: SchoolPermission | readonly SchoolPermission[], opts: { db?: PgPool | PoolClient } = {}): Promise<JWTPayload | null> {
+  const session = await getSession({ db: opts.db })
+  if (!session?.schoolId || !schoolCan(session.role, need)) return null
   return session
 }
 
@@ -546,7 +555,6 @@ export function getParentSessionFromRequest(req: NextRequest): ParentJWTPayload 
 // connection while the caller is still holding the only one.
 // Audit-trail identity: the person's name (or email) plus their role, so a trail shows WHICH
 // staff member acted, not just that "an admin" did. Falls back to the role alone.
-const ROLE_LABEL: Record<string, string> = { school_admin: 'School Admin', principal: 'Principal', vice_principal: 'Vice Principal' }
 function auditActor(displayName: string | undefined, roleLabel: string): string {
   // Capped at 100: fee_waivers.granted_by_name and fee_payments.collected_by_name are VARCHAR(100).
   return (displayName ? `${displayName} (${roleLabel})` : roleLabel).slice(0, 100)
@@ -566,12 +574,11 @@ export async function requireFeeAccess(requestedSchoolId: string | number | null
   const session = await getSession({ db })
   if (!session) return null
 
-  const SCHOOL_ROLES = ['school_admin', 'principal', 'vice_principal']
-  if (SCHOOL_ROLES.includes(session.role) && session.schoolId) {
+  if (isSchoolRole(session.role) && session.schoolId) {
     if (requestedSchoolId != null && Number(requestedSchoolId) !== Number(session.schoolId)) {
       return null   // cross-tenant attempt
     }
-    return { schoolId: session.schoolId, role: session.role, userId: session.userId, actor: auditActor(session.displayName, ROLE_LABEL[session.role] ?? 'School Admin') }
+    return { schoolId: session.schoolId, role: session.role, userId: session.userId, actor: auditActor(session.displayName, schoolRoleLabel(session.role)) }
   }
 
   return null
@@ -758,7 +765,7 @@ export async function canAccessSyllabusClass(
   )
   if (!classRow) return false
 
-  if (['platform_admin', 'school_admin', 'principal', 'vice_principal'].includes(session.role)) return true
+  if (session.role === 'platform_admin' || isSchoolRole(session.role)) return true
   if (!session.actorId) return false
 
   if (session.role === 'teacher') {

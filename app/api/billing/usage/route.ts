@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getSession } from '@/lib/auth'
+import { schoolCan } from '@/lib/school/roles'
 import { METERS_SELECT, getEffectivePrice, getMonthUsage, meterUsage, monthBoundsIST, nextMonth } from '@/lib/usage'
 import type { Meter, MyUsageResponse, TierPrice } from '@/lib/billingTypes'
 
@@ -14,7 +15,7 @@ const pickPrice = (p: TierPrice): TierPrice => ({ included: p.included, unitPric
 export async function GET() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!['school_admin', 'principal'].includes(session.role) || !session.schoolId) {
+  if (!schoolCan(session.role, 'plan') || !session.schoolId) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
   const schoolId = session.schoolId // from the session only, never the query

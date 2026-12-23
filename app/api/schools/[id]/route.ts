@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requireFeeAccess, requirePlatformAdmin } from '@/lib/auth'
 import { auditStaff } from '@/lib/staff/audit'
+import { schoolCan } from '@/lib/school/roles'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -40,6 +41,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params
     const access = await requireFeeAccess(id, undefined, 'schools.onboard')
     if (!access) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    // Inside a school only the school admin changes its details (Settings is hidden from the other roles).
+    if (access.role !== 'platform_admin' && !schoolCan(access.role, 'settings')) {
+      return NextResponse.json({ error: 'Only a school administrator can change the school’s details' }, { status: 403 })
+    }
     try {
       const body = await req.json()
       const { name, type, city, country, status, phone, email, address, logo_url, logo_align, grading_scheme, board, upi_id, restore, receipt_header_blocks } = body

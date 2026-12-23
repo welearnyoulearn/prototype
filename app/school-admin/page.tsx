@@ -26,6 +26,7 @@ import { Brain, BookOpen, Building2, CalendarDays, ChevronDown, ClipboardCheck, 
 import Overview from './components/Overview'
 import StaffProfile from './components/StaffProfile'
 import { unregisterPushDevice } from '@/lib/pushClient'
+import { isSchoolRole, schoolRoleLabel, type SchoolPermission } from '@/lib/school/roles'
 
 // Lazy-loaded — only downloaded when first opened
 function ModuleSkeleton() {
@@ -360,6 +361,9 @@ function SchoolAdmin() {
     saveNavOrder({ ...navOrder, items: { ...navOrder.items, [sectionLabel]: moveInList(visible, key, dir) } })
 
   const [myRole, setMyRole] = useState<string>('school_admin')
+  // What this staff member may do, from lib/school/roles.ts via /api/auth/me — the same table the server checks.
+  const [myPermissions, setMyPermissions] = useState<string[]>([])
+  const mayDo = (p: SchoolPermission) => myPermissions.includes(p)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [staffSubTab, setStaffSubTab] = useState<'directory' | 'onboard'>('directory')
@@ -369,9 +373,9 @@ function SchoolAdmin() {
 
   const requestedFeatureKey = PORTAL_NAV_KEY_ALIASES[requestedNav] ?? requestedNav
   const requestedFeature = ALL_FEATURES.find(feature => feature.key === requestedFeatureKey)
-  const canSeeTraffic = myRole === 'school_admin' || myRole === 'principal'
+  const canSeeTraffic = mayDo('traffic')
   const requestedAllowed = requestedNav === 'profile'
-    ? myRole === 'principal' || myRole === 'vice_principal'
+    ? !mayDo('settings')
     : requestedNav === 'help' ? true
     : requestedNav === 'traffic' ? canSeeTraffic
     : enabledFeatures.has(requestedFeatureKey) && (!requestedFeature || requestedFeature.portals.includes('school-admin'))
@@ -432,9 +436,9 @@ function SchoolAdmin() {
         const meRes = await fetch('/api/auth/me')
         if (!meRes.ok) { router.replace('/login?role=school'); return }
         const me = await meRes.json()
-        const schoolRoles = ['school_admin', 'principal', 'vice_principal']
-        if (!schoolRoles.includes(me.role) || !me.school_id) { router.replace('/login?role=school'); return }
+        if (!isSchoolRole(me.role) || !me.school_id) { router.replace('/login?role=school'); return }
         setMyRole(me.role)
+        setMyPermissions(Array.isArray(me.permissions) ? me.permissions : [])
 
         // School and subscription both depend only on me.school_id, not on each
         // other — fire them together so the dashboard waits one round-trip
@@ -487,7 +491,8 @@ function SchoolAdmin() {
     init()
   }, [router])
 
-  const isStaffAccount = myRole === 'principal' || myRole === 'vice_principal'
+  // Staff without the Settings permission get a Profile page in its place.
+  const isStaffAccount = !mayDo('settings')
 
   // Only show nav items that are enabled in platform feature config for this tier
   // Staff accounts (principal/vice_principal) don't see Settings — they get a Profile page instead.
@@ -517,7 +522,7 @@ function SchoolAdmin() {
     isSchoolAdminScoped(item.key) &&
     !(isStaffAccount && item.key === 'settings') &&
     // Children's chats are for the school admin and principal only.
-    !(myRole === 'vice_principal' && item.key === 'teacher-chat')
+    !(item.key === 'teacher-chat' && !mayDo('children.chats'))
   )
 
   // Same grouping and saved order as the sidebar, flattened for the "All features" window.
@@ -596,7 +601,7 @@ function SchoolAdmin() {
             <kbd className="text-[10px] bg-gray-100 px-1 rounded font-mono">Ctrl K</kbd>
           </motion.button>
           <span className="hidden xl:inline-flex text-xs font-medium px-3 text-[#67736b]">
-            {myRole === 'principal' ? 'Principal' : myRole === 'vice_principal' ? 'Vice Principal' : 'School Admin'}
+            {schoolRoleLabel(myRole)}
           </span>
           <motion.button
             whileHover={{ y: -1 }}
@@ -1006,7 +1011,7 @@ function SchoolAdmin() {
                 {visited.has('syllabus-tracking') && <div hidden={activeNav !== 'syllabus-tracking'}><AcademicAnalytics schoolId={selectedSchool.id} /></div>}
                 {visited.has('daily-quiz') && navEnabled('daily-quiz') && <div hidden={activeNav !== 'daily-quiz'}><SchoolDailyQuiz extra={navEnabled('student-doubts') ? <SchoolDoubts /> : null} /></div>}
                 {visited.has('exam-schedule')    && <div hidden={activeNav !== 'exam-schedule'}><ExamSchedule schoolId={selectedSchool.id} /></div>}
-                {visited.has('teacher-chat') && navEnabled('teacher-chat') && myRole !== 'vice_principal' && <div hidden={activeNav !== 'teacher-chat'}><SchoolTeacherChat active={activeNav === 'teacher-chat'} /></div>}
+                {visited.has('teacher-chat') && navEnabled('teacher-chat') && mayDo('children.chats') && <div hidden={activeNav !== 'teacher-chat'}><SchoolTeacherChat active={activeNav === 'teacher-chat'} /></div>}
                 {visited.has('announcements')    && <div hidden={activeNav !== 'announcements'}><AnnouncementBoard schoolId={selectedSchool.id} schoolName={selectedSchool.name} /></div>}
                 {visited.has('feedback-management') && <div hidden={activeNav !== 'feedback-management'}><FeedbackManagement schoolId={selectedSchool.id} /></div>}
                 {visited.has('export')           && <div hidden={activeNav !== 'export'}><ExportCenter schoolId={selectedSchool.id} /></div>}
