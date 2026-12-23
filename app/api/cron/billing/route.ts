@@ -2,17 +2,13 @@
 // usage bills (safe to repeat: days 2–3 retry any school that failed); every day it starts plan terms
 // saved for later (downgrades at renewal) and sends overdue reminders.
 // Same auth as cron/usage-digest: Vercel Cron sends Authorization: Bearer <CRON_SECRET>; POST for manual runs.
+import { cronAuthResponse } from '@/lib/cronAuth'
 import { NextRequest, NextResponse } from 'next/server'
 import { applyStartingTerms, runMonthlyBills, sendOverdueReminders, todayIST } from '@/lib/bills'
 
 export async function GET(req: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET
-  if (cronSecret) {
-    const auth = req.headers.get('authorization') ?? ''
-    if (auth.replace('Bearer ', '') !== cronSecret) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-  }
+  const denied = cronAuthResponse(req, 'cron/billing')
+  if (denied) return denied
   try {
     const today = todayIST()
     const [y, m, d] = today.split('-').map(Number)

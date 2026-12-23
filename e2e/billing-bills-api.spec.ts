@@ -20,10 +20,10 @@ test.describe('Bill routes refuse callers without a session', () => {
   }
 
   test('cron without the secret', async ({ request }) => {
-    test.skip(!process.env.CRON_SECRET, 'CRON_SECRET not set: the cron is open, as in local dev')
+    // #603: refused whether or not CRON_SECRET is set (503 when it isn't configured).
     for (const method of ['GET', 'POST']) {
       const res = await request.fetch('/api/cron/billing', { method })
-      expect(res.status()).toBe(401)
+      expect([401, 503]).toContain(res.status())
     }
   })
 })
