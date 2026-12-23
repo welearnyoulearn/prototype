@@ -18,6 +18,23 @@ All notable changes to the WLYL School prototype are documented here.
 
 ### Tests
 - `lib/sales/calc.test.ts`, `lib/sales/quotes.test.ts`; `lib/staff/roles.test.ts` covers who sees Sales.
+## [Unreleased] - Unused phones sign out; fairer login limits (#610)
+
+### Security
+- Parent, teacher and student apps sign out after 90 days without being opened (`MOBILE_IDLE_DAYS`); active users stay signed in.
+- Login and password-reset limits are counted per device+account, per internet address (looser, so a school on one connection isn't locked out) and per account (so one person can't lock someone out with a few wrong tries). A successful login no longer resets the address counter.
+
+### Tests
+- `lib/portalSessionPolicy.test.ts` updated.
+
+## [Unreleased] - Browser security headers (#608)
+
+### Security
+- Every response sets `X-Frame-Options`, a `frame-ancestors`/`object-src`/`base-uri` CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS; `X-Powered-By` is no longer sent (`next.config.mjs`).
+
+### Tests
+- `e2e/security-headers.spec.ts`.
+
 ## [Unreleased] - Platform Admin on its own address (#605)
 
 ### Security

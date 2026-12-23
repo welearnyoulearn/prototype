@@ -49,6 +49,11 @@ each API route re-checks the session in Node (lib/auth.ts)
 - The login page keeps `wlyl_last_staff_account` (name, email, role) in `localStorage` — never a password or session.
 - Platform "Reset Password" for a school resets only the owner (the account with a `school_code`).
 
+## Mobile sessions and login limits (#610)
+
+- Parent, teacher and student apps (`x-wlyl-client: mobile`) stay signed in while used; a phone not opened for 90 days (`MOBILE_IDLE_DAYS`) is signed out. Logout, password change/reset, deactivation and credential resets still end it at once.
+- Login limiter (`lib/authRateLimit.ts`, `LOGIN_LIMIT`): 8 tries per device and account, 100 per internet address (schools share one), 30 per account from anywhere, in 15 minutes. Password reset (`RECOVERY_LIMIT`): 4 / 40 / 10 an hour. A successful login clears the device and account counters, never the address counter.
+
 ## Known gaps
 
 - Every protected API checks the session on the server and plan features are enforced in `proxy.ts` (#253) — see the architecture dossier §12.1 and `docs/KNOWN_ISSUES.md` for what remains.
