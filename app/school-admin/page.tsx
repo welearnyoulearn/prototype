@@ -22,7 +22,7 @@ import { hueForSection } from '@/components/portal/sectionHues'
 import { Skeleton } from '@/components/ui/skeleton'
 
 // Always-loaded (small, needed immediately)
-import { Brain, BookOpen, Building2, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, LayoutDashboard, Library, GripVertical, LayoutGrid, LifeBuoy, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench } from 'lucide-react'
+import { Brain, BookOpen, Building2, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, LayoutDashboard, Library, GripVertical, LayoutGrid, LifeBuoy, History, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench } from 'lucide-react'
 import Overview from './components/Overview'
 import StaffProfile from './components/StaffProfile'
 import { unregisterPushDevice } from '@/lib/pushClient'
@@ -64,6 +64,7 @@ const ExpenseManagement     = dynamic(() => import('./components/ExpenseManageme
 const YearRollover          = dynamic(() => import('./components/YearRollover'),           { loading: () => <ModuleSkeleton /> })
 const PortalHelp            = dynamic(() => import('@/app/components/help/PortalHelp'),   { loading: () => <ModuleSkeleton /> })
 const SchoolTraffic         = dynamic(() => import('./components/SchoolTraffic'),          { loading: () => <ModuleSkeleton /> })
+const SchoolActivity        = dynamic(() => import('./components/SchoolActivity'),         { loading: () => <ModuleSkeleton /> })
 
 type School = {
   id: number
@@ -97,7 +98,7 @@ const NAV_SECTIONS: { label: string; shortLabel?: string; keys: string[]; icon: 
   { label: 'SCHEDULING',    keys: ['attendance', 'academic-calendar', 'exam-schedule'], icon: <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'ACADEMICS',     keys: ['curriculum', 'syllabus-tracking', 'daily-quiz', 'library'], icon: <BookOpen className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'COMMUNICATION', keys: ['announcements', 'teacher-chat', 'feedback-management'], icon: <Megaphone className="w-3.5 h-3.5" aria-hidden="true" /> },
-  { label: 'TOOLS',         keys: ['settings', 'export', 'traffic', 'year-rollover'], icon: <Wrench className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { label: 'TOOLS',         keys: ['settings', 'export', 'traffic', 'activity', 'year-rollover'], icon: <Wrench className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'HELP',          keys: ['help'], icon: <LifeBuoy className="w-3.5 h-3.5" aria-hidden="true" /> },
 ]
 
@@ -266,6 +267,12 @@ const NAV_ITEMS: NavItem[] = [
     icon: (<LineChart className="w-4 h-4" aria-hidden="true" />),
   },
   {
+    // Not a plan feature: the school's audit trail, for roles with the 'audit' permission (#624).
+    key: 'activity',
+    label: 'Activity log',
+    icon: (<History className="w-4 h-4" aria-hidden="true" />),
+  },
+  {
     // Not a plan feature: help is always on, for every staff role.
     key: 'help',
     label: 'WLYL Help',
@@ -378,6 +385,7 @@ function SchoolAdmin() {
     ? !mayDo('settings')
     : requestedNav === 'help' ? true
     : requestedNav === 'traffic' ? canSeeTraffic
+    : requestedNav === 'activity' ? mayDo('audit')
     : enabledFeatures.has(requestedFeatureKey) && (!requestedFeature || requestedFeature.portals.includes('school-admin'))
   const fallbackNav = NAV_ITEMS.find(item => {
     const key = PORTAL_NAV_KEY_ALIASES[item.key] ?? item.key
@@ -509,12 +517,13 @@ function SchoolAdmin() {
   // so nothing existing silently disappears.
   const isSchoolAdminScoped = (key: string) => {
     if (key === 'traffic') return canSeeTraffic
+    if (key === 'activity') return mayDo('audit')
     const featureKey = PORTAL_NAV_KEY_ALIASES[key] ?? key
     const feature = ALL_FEATURES.find(f => f.key === featureKey)
     return !feature || feature.portals.includes('school-admin')
   }
 
-  const navEnabled = (key: string) => key === 'traffic' || key === 'help' || enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[key] ?? key)
+  const navEnabled = (key: string) => key === 'traffic' || key === 'activity' || key === 'help' || enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[key] ?? key)
 
   const enabledNavItems = NAV_ITEMS.filter(item =>
     tier !== 'none' &&
@@ -1021,6 +1030,7 @@ function SchoolAdmin() {
                 {visited.has('expenses')         && <div hidden={activeNav !== 'expenses'}><ExpenseManagement schoolId={selectedSchool.id} /></div>}
                 {visited.has('help')             && <div hidden={activeNav !== 'help'}><PortalHelp role="school-admin" /></div>}
                 {visited.has('traffic')          && <div hidden={activeNav !== 'traffic'}><SchoolTraffic /></div>}
+                {visited.has('activity') && mayDo('audit') && <div hidden={activeNav !== 'activity'}><SchoolActivity /></div>}
                 {visited.has('year-rollover')    && <div hidden={activeNav !== 'year-rollover'}><YearRollover schoolId={selectedSchool.id} onGoToFeeYearEnd={() => navigateTo('fee-management')} /></div>}
               </FeaturesProvider>
             )}

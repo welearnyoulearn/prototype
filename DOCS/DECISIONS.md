@@ -11,6 +11,14 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-23 — School audit trail as a wrapper on named routes (#624)
+
+**Context:** Schools could not see who edited a student, changed marks after results went out, corrected attendance or reset a login.
+
+**Decision:** `school_audit_log` holds one line per successful change. Routes opt in with `auditedSchool(handler)`; `lib/school/auditPath.ts` lists which method and path is which action, so a route that is not listed is never recorded by accident. The actor is the school staff member, teacher or WLYL staff member whose session made the change (the page decides when a browser holds several logins). Marks saved on a released exam are flagged. The school admin and the principal read it under Tools → Activity log (`audit` permission).
+
+**Consequences:** Adding a route to the trail is one line in the list and one wrapper. Fee waivers and payments keep their own records. Retention is not set yet; it belongs with the retention jobs in phase 5.
+
 ## 2026-12-23 — One permission table for school staff, role read on every request (#622)
 
 **Context:** The school portal checked roles with copied lists in about 20 places, and took the role from the sign-in cookie, so a change of role waited for the next sign-in. Settings and re-sending staff invites were hidden in the menu but allowed by the server.

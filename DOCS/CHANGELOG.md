@@ -2,6 +2,16 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - School audit trail (#624)
+
+### Added
+- **School portal → Tools → Activity log** for the school admin and the principal: who added, edited, removed, promoted or merged students, reset their logins; edited or removed teachers; saved marks (flagged after release) or released results; marked or corrected attendance; added, switched off, switched on or re-invited staff logins. Filters by area, newest first. API: `GET /api/school-admin/activity`.
+- `audit` school permission (school admin, principal).
+- Schema 90: `school_audit_log`.
+
+### Tests
+- `lib/school/auditPath.test.ts`; `lib/school/roles.test.ts` updated.
+
 ## [Unreleased] - School roles: one permission table (#622)
 
 ### Changed

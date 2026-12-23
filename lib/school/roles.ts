@@ -11,6 +11,7 @@ export const SCHOOL_PERMISSIONS = {
   traffic: 'See who is using the portal',
   setup: 'See the setup checklist',
   'children.chats': 'Read children’s chats with teachers',
+  audit: 'See the activity log: who changed students, marks, attendance and staff logins',
 } as const
 export type SchoolPermission = keyof typeof SCHOOL_PERMISSIONS
 export const ALL_SCHOOL_PERMISSIONS = Object.keys(SCHOOL_PERMISSIONS) as SchoolPermission[]
@@ -25,7 +26,7 @@ export const SCHOOL_ROLE_INFO: Record<SchoolRole, RoleInfo> = {
   school_admin: { label: 'School Admin', about: 'Everything, including settings and staff logins.', can: ALL_SCHOOL_PERMISSIONS },
   principal: {
     label: 'Principal', about: 'Everything except settings and staff logins.',
-    can: ['portal', 'plan', 'traffic', 'setup', 'children.chats'],
+    can: ['portal', 'plan', 'traffic', 'setup', 'children.chats', 'audit'],
   },
   vice_principal: { label: 'Vice Principal', about: 'The day-to-day portal.', can: ['portal'] },
 }

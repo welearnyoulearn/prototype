@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server'
+import { auditedSchool } from '@/lib/school/audit'
 import { z } from 'zod'
 import pool, { ensureDB } from '@/lib/db'
 import { gradeOrderSql } from '@/lib/grades'
@@ -334,5 +335,5 @@ async function handleSave(req: NextRequest, mode: 'mark' | 'edit') {
   }
 }
 
-export async function POST(req: NextRequest) { return handleSave(req, 'mark') }
-export async function PUT(req: NextRequest)  { return handleSave(req, 'edit') }
+export const POST = auditedSchool((req: NextRequest) => handleSave(req, 'mark'))
+export const PUT  = auditedSchool((req: NextRequest) => handleSave(req, 'edit'))

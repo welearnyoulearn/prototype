@@ -7,6 +7,7 @@ import { ensureTeacherChatSchema } from './teacherChat/schema'
 import { ensureHelpSchema } from './help/schema'
 import { ensureSupportSchema } from './support/schema'
 import { ensureStaffSchema } from './staff/schema'
+import { ensureSchoolSchema } from './school/schema'
 
 // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date objects.
 // Without this, pg serialises dates as UTC midnight which JSON-stringifies to
@@ -93,7 +94,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 88
+const SCHEMA_VERSION = 90  // 90: school_audit_log (#624). #621 uses 89: whichever merges second must be higher than dev.
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4570,4 +4571,7 @@ async function runIncrementalMigrations() {
 
   // WLYL staff roles, ticket teams, owners and escalation (#594).
   await ensureStaffSchema(pool)
+
+  // School audit trail: who changed students, marks, attendance and staff logins (#624).
+  await ensureSchoolSchema(pool)
 }

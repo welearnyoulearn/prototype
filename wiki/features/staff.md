@@ -25,6 +25,7 @@ School admin.
 
 ## Rules and limits
 
+- The school admin and principal see who changed students, teachers, marks, attendance and staff logins under Tools → Activity log (`school_audit_log`, routes listed in `lib/school/auditPath.ts`).
 - Who inside a school may do what comes from one table, `lib/school/roles.ts`: school admin (everything), principal (everything except settings, staff logins and year-end fee settings), vice principal (the day-to-day portal). The server and the menu read the same table, and the role is read from the database on every request.
 
 - Plan limits (staff_limit) are enforced when school-level accounts are created **and when they are reactivated** (No plan 1 · Basic 2 · Standard 5 · Premium unlimited) — see settings.md.
