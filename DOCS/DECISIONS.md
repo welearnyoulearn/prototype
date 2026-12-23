@@ -11,6 +11,14 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-23 — Two-step sign-in for WLYL staff with authenticator apps (#620)
+
+**Context.** Platform Admin can change every school's plan, data and staff and was protected by a password alone.
+
+**Decision.** Standard time-based codes (RFC 6238, 6 digits, 30 seconds), so any authenticator app works and nothing is sent by SMS or email. The code is written in `lib/staff/totp.ts` with `node:crypto` instead of adding a package. Secrets are stored AES-256-GCM encrypted with a key derived from `JWT_SECRET`; recovery codes as SHA-256 hashes. A code's time step is saved when it is used, and a recovery code is removed, in the same UPDATE, so neither works twice. The password step returns a 5-minute ticket for the code step instead of a session. It is opt-in per person, and `PLATFORM_REQUIRE_TWO_STEP=true` makes it compulsory by refusing the session in `getPlatformSession()` except for the setup screen.
+
+**Consequences.** Rotating `JWT_SECRET` means everyone sets it up again. Someone who loses both phone and recovery codes needs a manager to send a new sign-in link from Team, which clears it. School portals and the apps are not covered yet.
+
 ## 2026-12-22 — One Platform Admin with staff roles, not a website per team (#594)
 
 **Context:** Every WLYL login could do everything. The company is adding sales, onboarding, support, finance and content teams with managers above them.

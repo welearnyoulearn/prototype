@@ -19,7 +19,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: 'Your role cannot do this for them' }, { status: 403 })
     }
     if (user.status !== 'active') return NextResponse.json({ error: 'This account is switched off. Switch it on first.' }, { status: 400 })
-    await pool.query(`UPDATE users SET first_login = TRUE WHERE id = $1`, [id])
+    // Also clears two-step sign-in (#620): this is how someone who lost their phone and recovery codes gets back in.
+    await pool.query(
+      `UPDATE users SET first_login = TRUE, two_step_secret = NULL, two_step_pending = NULL, two_step_enabled_at = NULL,
+         two_step_recovery = NULL, two_step_last_step = NULL WHERE id = $1`, [id])
     await revokeUserSessions(id)
     const emailSent = await sendStaffLink(user)
     await auditStaff(session, 'reset_staff_login', 'staff', id, user.full_name || user.email)

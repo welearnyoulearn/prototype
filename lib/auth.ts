@@ -29,6 +29,7 @@ export type JWTPayload = {
   sid?: string  // user_sessions.id — required for school-staff cookies, absent for platform admin
   platformRole?: StaffRole  // runtime-only: a WLYL staff member's role, read from users.platform_role on every request
   displayName?: string  // runtime-only (not stored in the JWT): users.full_name, else email — for audit trails
+  twoStepOn?: boolean  // runtime-only: a WLYL staff member has two-step sign-in turned on (#620)
 }
 
 export type TeacherJWTPayload = {
@@ -323,15 +324,18 @@ export async function touchSession(): Promise<JWTPayload | null> {
 
 // WLYL staff. `need` names the permission this caller is about to use (lib/staff/roles.ts); without it any signed-in
 // staff member passes, so leave it out only where nothing is read or changed for them.
-export async function getPlatformSession(need?: Permission | readonly Permission[]): Promise<JWTPayload | null> {
+// PLATFORM_REQUIRE_TWO_STEP=true: staff without two-step sign-in can only reach its setup (#620).
+export const platformTwoStepRequired = () => process.env.PLATFORM_REQUIRE_TWO_STEP === 'true'
+
+export async function getPlatformSession(need?: Permission | readonly Permission[], opts?: { forTwoStepSetup?: boolean }): Promise<JWTPayload | null> {
   const cookieStore = await cookies()
   const token = cookieStore.get(COOKIE_PLATFORM)?.value
   if (!token) return null
   const payload = verifyToken(token)
   if (!payload?.sid || payload.role !== 'platform_admin') return null
   await ensureDB()
-  const { rows } = await pool.query<{ full_name: string | null; email: string | null; platform_role: StaffRole | null }>(
-    `SELECT u.full_name, u.email, u.platform_role FROM user_sessions s
+  const { rows } = await pool.query<{ full_name: string | null; email: string | null; platform_role: StaffRole | null; two_step_on: boolean }>(
+    `SELECT u.full_name, u.email, u.platform_role, (u.two_step_enabled_at IS NOT NULL) AS two_step_on FROM user_sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.id = $1 AND s.user_id = $2
        AND s.revoked_at IS NULL AND s.expires_at > NOW()
@@ -340,8 +344,9 @@ export async function getPlatformSession(need?: Permission | readonly Permission
     [payload.sid, payload.userId, SESSION_IDLE_MINUTES],
   )
   if (!rows.length || (need && !can(rows[0].platform_role, need))) return null
+  if (platformTwoStepRequired() && !rows[0].two_step_on && !opts?.forTwoStepSetup) return null
   await pool.query(`UPDATE user_sessions SET last_seen_at = NOW() WHERE id = $1 AND last_seen_at < NOW() - INTERVAL '30 seconds'`, [payload.sid])
-  return { ...payload, platformRole: rows[0].platform_role ?? undefined, displayName: rows[0].full_name?.trim() || rows[0].email || undefined }
+  return { ...payload, platformRole: rows[0].platform_role ?? undefined, displayName: rows[0].full_name?.trim() || rows[0].email || undefined, twoStepOn: rows[0].two_step_on }
 }
 
 // The guard for every Platform Admin API. The permission is required, so a new route cannot forget to choose one.
