@@ -15,7 +15,7 @@ Automatically backs up the Supabase Postgres database to Cloudflare R2 once a da
 - **Backup (automatic):** A Vercel Cron job hits `POST /api/cron/backup` daily at 02:30 UTC. The route streams every public table row-by-row (via `pg-query-stream`) through gzip into an R2 multipart upload at `db/supabase-<timestamp>.jsonl.gz` — memory stays flat regardless of DB size — updates a `db/latest.json` pointer, and prunes to the newest 14 backups.
 - **Restore (manual, non-destructive):** Call `POST /api/restore`. It reads a backup (the latest by default, or a specific `key`), compares each table's live primary-key set against the backup, and re-inserts only the missing rows with `INSERT ... ON CONFLICT DO NOTHING`. Pass `{"dryRun":true}` to see what *would* be inserted without writing. It never runs `UPDATE`, `DELETE` or `TRUNCATE`, so an edited row (same PK) is left untouched.
 
-Both routes require `Authorization: Bearer $CRON_SECRET`.
+The backup job requires `Authorization: Bearer $CRON_SECRET`. Restore requires `Authorization: Bearer $RESTORE_SECRET` (it still accepts `CRON_SECRET` until `RESTORE_SECRET` is set) and only reads backup files named `db/supabase-<timestamp>.jsonl.gz`; any other `key` is refused with 400 (#603).
 
 ## Key files
 
@@ -36,7 +36,7 @@ Both routes require `Authorization: Bearer $CRON_SECRET`.
 
 ## Environment
 
-Set in Vercel: `CRON_SECRET`, `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`. DB creds reuse existing `PG*` vars.
+Set in Vercel: `CRON_SECRET`, `RESTORE_SECRET`, `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`. DB creds reuse existing `PG*` vars.
 
 ## Status history
 
