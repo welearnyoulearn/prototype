@@ -11,6 +11,16 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-23 — Backups encrypted in the app with AES-256-GCM, key opt-in (#616)
+
+**Context:** Daily backups hold every table, personal data and password hashes, as plain gzip in R2. R2's own at-rest encryption does not help if the R2 keys or a file leak.
+
+**Decision:** `lib/backupCrypto.ts` wraps the gzip stream as `WLYLENC1 | IV | AES-256-GCM ciphertext | tag` when `BACKUP_ENCRYPTION_KEY` (32 bytes) is set. Restore checks the marker, so plain and encrypted files both work. A malformed key fails the backup instead of writing it plain. The object name stays `.jsonl.gz` so the key check, `latest.json` and pruning are unchanged.
+
+**Alternatives considered:** Age or GPG public-key encryption (stronger split: the server could not read old backups; rejected for now, it needs a tool to restore outside the app); R2 server-side encryption with a customer key (rejected: the key travels with every request from the same server, so a leak of the server leaks both); key required from day one (rejected: would stop backups on deploy until the key is set).
+
+**Consequences:** Losing the key makes the encrypted backups unreadable, so it must be kept outside Vercel. Rotating the key means old backups need the old key until they age out of the 14 kept.
+
 ## 2026-12-23 — Expense bills as authenticated Cloudinary files behind a checked route (#614)
 
 **Context:** Bills were public Cloudinary uploads. Anyone with a link could open a school's bills, which can show vendor bank details and GST numbers.
