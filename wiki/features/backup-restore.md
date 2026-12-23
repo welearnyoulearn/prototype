@@ -19,6 +19,8 @@ Automatically backs up the Supabase Postgres database to Cloudflare R2 once a da
 
 Both routes require `Authorization: Bearer $CRON_SECRET`.
 
+The backup job requires `Authorization: Bearer $CRON_SECRET`. Restore requires `Authorization: Bearer $RESTORE_SECRET` (it still accepts `CRON_SECRET` until `RESTORE_SECRET` is set) and only reads backup files named `db/supabase-<timestamp>.jsonl.gz`; any other `key` is refused with 400 (#603).
+
 ## Key files
 
 | File | Purpose |
@@ -40,6 +42,8 @@ Both routes require `Authorization: Bearer $CRON_SECRET`.
 ## Environment
 
 Set in Vercel: `CRON_SECRET`, `BACKUP_ENCRYPTION_KEY` (keep a copy outside Vercel), `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`. DB creds reuse existing `PG*` vars.
+
+Set in Vercel: `CRON_SECRET`, `RESTORE_SECRET`, `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`. DB creds reuse existing `PG*` vars.
 
 ## Status history
 

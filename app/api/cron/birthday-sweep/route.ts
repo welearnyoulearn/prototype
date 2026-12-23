@@ -20,6 +20,7 @@
 //
 // Protected: requires Authorization: Bearer <CRON_SECRET> header.
 
+import { cronAuthResponse } from '@/lib/cronAuth'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { drainPendingPushes } from '@/lib/push'
 import pool from '@/lib/db'
@@ -35,13 +36,8 @@ export async function POST(req: NextRequest) {
 }
 
 async function run(req: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET
-  if (cronSecret) {
-    const auth = req.headers.get('authorization') ?? ''
-    if (auth.replace('Bearer ', '') !== cronSecret) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-  }
+  const denied = cronAuthResponse(req, 'cron/birthday-sweep')
+  if (denied) return denied
 
   const { month, day, dateStr } = getISTDateParts()
 

@@ -3,6 +3,7 @@
 // Daily (vercel.json cron). escalate: doubts unanswered for two school days. summary: the parents' daily note.
 // Protected: requires Authorization: Bearer <CRON_SECRET>; refused when no secret is configured.
 
+import { bearerMatches } from '@/lib/cronAuth'
 import { NextRequest, NextResponse, after } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import { schoolHasFeature } from '@/lib/auth'
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
 
 async function run(req: NextRequest) {
   const secret = process.env.CRON_SECRET
-  if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
+  if (!secret || !bearerMatches(req.headers.get('authorization'), secret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   const job = req.nextUrl.searchParams.get('run')
