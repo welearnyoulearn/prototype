@@ -8,6 +8,7 @@ import { recordSessionStart } from '@/lib/usageTracking'
 import { completePlatformSignIn } from '@/lib/staff/platformSignIn'
 import { signTwoStepTicket } from '@/lib/staff/twoStep'
 import { checkAuthRateLimit, clearAuthRateLimit, LOGIN_LIMIT } from '@/lib/authRateLimit'
+import { isPlatformAdminHost, platformAdminHost } from '@/lib/platformHost'
 
 export async function POST(req: NextRequest) {
 
@@ -49,6 +50,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
     }
     await clearAuthRateLimit(req, 'staff-login', normalizedEmail)
+    // Platform Admin signs in only on its own address (#605). Checked after the password,
+    // so the message never tells a stranger which emails are Platform Admin accounts.
+    if (user.role === 'platform_admin' && !isPlatformAdminHost(req.headers.get('host'))) {
+      return NextResponse.json({ error: `Platform Admin signs in at ${platformAdminHost()}`, code: 'WRONG_HOST' }, { status: 403 })
+    }
 
     // WLYL staff: a second step when two-step sign-in is on (#620), then the shared ending.
     if (user.role === 'platform_admin') {

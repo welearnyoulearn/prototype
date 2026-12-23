@@ -19,6 +19,26 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 
 **Consequences.** Rotating `JWT_SECRET` means everyone sets it up again. Someone who loses both phone and recovery codes needs a manager to send a new sign-in link from Team, which clears it. School portals and the apps are not covered yet.
 
+## 2026-12-23 — Platform Admin only on its own host (#605)
+
+**Context:** Platform Admin can act on every school, but it signed in and worked on www, admin and every Vercel preview URL alike; the admin subdomain was only a redirect.
+
+**Decision:** An opt-in `PLATFORM_ADMIN_HOST`. When set, the login route refuses a platform account on any other host (after the password check, so it doesn't reveal which emails are platform accounts), `proxy.ts` returns 404 for `/api/platform/*` and redirects Platform Admin pages to that host, and `getPlatformSession()` returns null elsewhere. The platform cookie is host-only, so it is never sent to www in the first place; the session check covers cookies issued before the change.
+
+**Alternatives considered:** Hard-coding `admin.` in the host check (breaks dev and preview, and `admin.` is a prefix anyone can put on a look-alike domain); a separate deployment for Platform Admin (more to run for the same result).
+
+**Consequences:** Dev keeps working with the variable unset. Production needs `PLATFORM_ADMIN_HOST=admin.welearnyoulearn.com` in the `prototype` Vercel project; until then nothing changes.
+
+## 2026-12-23 — Every scheduled job fails closed; restore has its own secret (#603)
+
+**Context:** Some cron routes skipped their check when `CRON_SECRET` was unset ("open in local dev"), so a deploy that lost the variable left billing, notification purges and digests callable by anyone. Restore writes to the live database but shared the daily jobs' secret and read any key in the backup bucket.
+
+**Decision:** All jobs use `lib/cronAuth.ts`: no secret means 503, a wrong header means 401, and the header is compared with `timingSafeEqual`. Restore uses `RESTORE_SECRET`, falling back to `CRON_SECRET` with a logged warning until it is set, and accepts only keys matching `db/supabase-<time>.jsonl.gz` (also checked on the `latest.json` pointer).
+
+**Alternatives considered:** Requiring `RESTORE_SECRET` at once (rejected: restore would stop working on deploy until someone sets it, and it's the tool you need in an emergency); leaving local dev open (rejected: the same code runs in preview and production).
+
+**Consequences:** Running a job locally now needs `CRON_SECRET` in `.env.local`. Once `RESTORE_SECRET` is set in Vercel the fallback can be removed.
+
 ## 2026-12-23 — Supabase's public API roles get no table access (#599)
 
 **Context:** Supabase grants `anon` and `authenticated` full rights on every `public` table by default, and RLS was off everywhere, so the publishable key could read and write every row through `/rest/v1`. WLYL never uses the Data API: the web app talks to Postgres through `lib/db.ts`, and the apps call the website.
