@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
       passwordChanged: parent.password_changed,
       name: parent.name || trimmed,
       email: parent.email,
-      // The mobile app stays signed in until the parent logs out; the web portal keeps its short session.
+      // The mobile app stays signed in until the parent logs out or leaves it unused for 90 days (#610); the web portal keeps its short session.
       ...(isMobileClient(req.headers.get(MOBILE_CLIENT_HEADER)) ? { mobile: true } : {}),
     }
 
