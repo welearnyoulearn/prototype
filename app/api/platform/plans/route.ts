@@ -23,7 +23,7 @@ const updateSchema = z.object({
 
 // GET /api/platform/plans — every paid plan with its prices and how many schools are on it.
 export async function GET() {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin(['pricing', 'schools.view'])
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const { rows } = await pool.query<PlanRow>(`${PLAN_SQL} ORDER BY pp.sort_order, pp.tier`)
@@ -37,7 +37,7 @@ export async function GET() {
 // PUT /api/platform/plans — prices, website text and visibility of one plan. Schools already on it
 // keep their agreed price (school_plan_terms) until they renew.
 export async function PUT(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('pricing')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const parsed = updateSchema.safeParse(await req.json().catch(() => null))

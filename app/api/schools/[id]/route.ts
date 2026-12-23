@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requireFeeAccess, requirePlatformAdmin } from '@/lib/auth'
+import { auditStaff } from '@/lib/staff/audit'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    if (!await requireFeeAccess(id)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    if (!await requireFeeAccess(id, undefined, 'schools.view')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     try {
       const result = await pool.query(`
         SELECT
@@ -37,16 +38,23 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    if (!await requireFeeAccess(id)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    const access = await requireFeeAccess(id, undefined, 'schools.onboard')
+    if (!access) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     try {
       const body = await req.json()
       const { name, type, city, country, status, phone, email, address, logo_url, logo_align, grading_scheme, board, upi_id, restore, receipt_header_blocks } = body
+
+      // Switching a school off or bringing one back is a separate permission for WLYL staff.
+      if ((restore || status !== undefined) && access.role === 'platform_admin' && !await requirePlatformAdmin('schools.delete')) {
+        return NextResponse.json({ error: 'Your role cannot deactivate or restore a school' }, { status: 403 })
+      }
 
       // Restore a soft-deleted school
       if (restore) {
         const r = await pool.query(
           `UPDATE schools SET deleted_at = NULL, status = 'active' WHERE id = $1 RETURNING *`, [id]
         )
+        if (!r.rowCount) return NextResponse.json({ error: 'School not found' }, { status: 404 })
         return NextResponse.json(r.rows[0])
       }
 
@@ -109,7 +117,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 // Soft delete — preserves all data, sets deleted_at timestamp
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    const session = await requirePlatformAdmin('schools.delete')
+    if (!session) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     const { id } = await params
     try {
       const result = await pool.query(
@@ -119,11 +128,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       if (result.rowCount === 0) return NextResponse.json({ error: 'School not found' }, { status: 404 })
 
       // Log to audit trail
-      await pool.query(
-        `INSERT INTO platform_audit_log (action, entity_type, entity_id, entity_name, details)
-         VALUES ('delete_school', 'school', $1, $2, '{}')`,
-        [id, result.rows[0].name]
-      ).catch(() => {})
+      await auditStaff(session, 'delete_school', 'school', result.rows[0].id, result.rows[0].name)
 
       return NextResponse.json({ message: 'School deleted', school: result.rows[0] })
     } catch (error) {

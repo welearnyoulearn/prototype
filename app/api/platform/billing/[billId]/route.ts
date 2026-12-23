@@ -26,7 +26,7 @@ const actionSchema = z.discriminatedUnion('action', [
 
 // POST /api/platform/billing/[billId] — body BillAction: record a payment, add an adjustment for the next bill, or resend the email.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ billId: string }> }) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('billing')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const p = paramsSchema.safeParse(await params)
   if (!p.success) return NextResponse.json({ error: 'Invalid bill id' }, { status: 400 })

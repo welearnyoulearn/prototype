@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
 
     // Full matrix for platform admin config page — platform-admin only,
     // this is the whole platform's tier configuration, not scoped to a school.
-    if (!(await requirePlatformAdmin())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!(await requirePlatformAdmin(['pricing', 'schools.view']))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const result = await pool.query(`SELECT feature_key, tier, enabled FROM plan_features`)
     const matrix: Record<string, Record<string, boolean>> = {}
@@ -100,7 +100,7 @@ export async function GET(req: NextRequest) {
 // POST /api/platform/features
 // Body: { assignments: { feature_key, tier, enabled }[], staffLimits?: { basic, standard, premium, none } }
 export async function POST(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('pricing')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const { assignments, staffLimits, confirmOverLimit } = await req.json()

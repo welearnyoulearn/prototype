@@ -4,11 +4,12 @@ import { requirePlatformAdmin } from '@/lib/auth'
 import { loadSchoolDetails, saveSchoolDetails } from '@/lib/schoolProfile'
 import { schoolDetailsSchema } from '@/lib/schoolDetails'
 import { setupChecklist } from '@/lib/setupChecklist'
+import type { Permission } from '@/lib/staff/roles'
 
 // GET/PUT /api/platform/schools/<id>/details — what WLYL keeps about a school (DOCS/SCHOOL-ONBOARDING.md §1)
 // and its setup checklist progress. Platform Admin only. Bills already made keep their own "bill to".
-async function guard(params: Promise<{ id: string }>) {
-  const session = await requirePlatformAdmin()
+async function guard(params: Promise<{ id: string }>, need: Permission) {
+  const session = await requirePlatformAdmin(need)
   if (!session) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
   const { id } = await params
   if (!/^\d+$/.test(id)) return { error: NextResponse.json({ error: 'Invalid school id' }, { status: 400 }) }
@@ -16,7 +17,7 @@ async function guard(params: Promise<{ id: string }>) {
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guard(params)
+  const g = await guard(params, 'schools.view')
   if ('error' in g) return g.error
   try {
     const [details, checklist] = await Promise.all([loadSchoolDetails(g.schoolId), setupChecklist(g.schoolId)])
@@ -28,7 +29,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guard(params)
+  const g = await guard(params, 'schools.onboard')
   if ('error' in g) return g.error
   const parsed = schoolDetailsSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Check the details' }, { status: 400 })

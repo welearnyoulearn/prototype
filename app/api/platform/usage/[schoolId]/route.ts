@@ -11,7 +11,7 @@ const METERS_SQL = `${METERS_SELECT} WHERE is_active ORDER BY sort_order, key`
 
 // GET /api/platform/usage/[schoolId]?month=YYYY-MM — one school's month: daily counts, charges, overrides.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ schoolId: string }> }) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin(['usage', 'billing', 'schools.view'])
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const p = paramsSchema.safeParse(await params)

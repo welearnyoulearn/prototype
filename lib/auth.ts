@@ -4,7 +4,8 @@ import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallbac
 import { cookies, headers } from 'next/headers'
 import { NextRequest } from 'next/server'
 import type { Pool as PgPool, PoolClient } from 'pg'
-import pool from './db'
+import pool, { ensureDB } from './db'
+import { can, type Permission, type StaffRole } from './staff/roles'
 import { JWT_SECRET, COOKIE_ADMIN, COOKIE_PLATFORM, COOKIE_TEACHER, COOKIE_STUDENT, COOKIE_PARENT } from './auth-constants'
 import { PASSWORD_RULES } from './passwordPolicy'
 
@@ -26,6 +27,7 @@ export type JWTPayload = {
   firstLogin: boolean
   profileCompleted: boolean
   sid?: string  // user_sessions.id — required for school-staff cookies, absent for platform admin
+  platformRole?: StaffRole  // runtime-only: a WLYL staff member's role, read from users.platform_role on every request
   displayName?: string  // runtime-only (not stored in the JWT): users.full_name, else email — for audit trails
 }
 
@@ -319,14 +321,17 @@ export async function touchSession(): Promise<JWTPayload | null> {
   return validateStaffSession(true)
 }
 
-export async function getPlatformSession(): Promise<JWTPayload | null> {
+// WLYL staff. `need` names the permission this caller is about to use (lib/staff/roles.ts); without it any signed-in
+// staff member passes, so leave it out only where nothing is read or changed for them.
+export async function getPlatformSession(need?: Permission | readonly Permission[]): Promise<JWTPayload | null> {
   const cookieStore = await cookies()
   const token = cookieStore.get(COOKIE_PLATFORM)?.value
   if (!token) return null
   const payload = verifyToken(token)
   if (!payload?.sid || payload.role !== 'platform_admin') return null
-  const { rows } = await pool.query<{ full_name: string | null; email: string | null }>(
-    `SELECT u.full_name, u.email FROM user_sessions s
+  await ensureDB()
+  const { rows } = await pool.query<{ full_name: string | null; email: string | null; platform_role: StaffRole | null }>(
+    `SELECT u.full_name, u.email, u.platform_role FROM user_sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.id = $1 AND s.user_id = $2
        AND s.revoked_at IS NULL AND s.expires_at > NOW()
@@ -334,13 +339,14 @@ export async function getPlatformSession(): Promise<JWTPayload | null> {
        AND u.role = 'platform_admin' AND COALESCE(u.status, 'active') = 'active'`,
     [payload.sid, payload.userId, SESSION_IDLE_MINUTES],
   )
-  if (!rows.length) return null
+  if (!rows.length || (need && !can(rows[0].platform_role, need))) return null
   await pool.query(`UPDATE user_sessions SET last_seen_at = NOW() WHERE id = $1 AND last_seen_at < NOW() - INTERVAL '30 seconds'`, [payload.sid])
-  return { ...payload, displayName: rows[0].full_name?.trim() || rows[0].email || undefined }
+  return { ...payload, platformRole: rows[0].platform_role ?? undefined, displayName: rows[0].full_name?.trim() || rows[0].email || undefined }
 }
 
-export async function requirePlatformAdmin(): Promise<JWTPayload | null> {
-  const session = await getPlatformSession()
+// The guard for every Platform Admin API. The permission is required, so a new route cannot forget to choose one.
+export async function requirePlatformAdmin(need: Permission | readonly Permission[]): Promise<JWTPayload | null> {
+  const session = await getPlatformSession(need)
   if (!session || session.role !== 'platform_admin' || session.firstLogin) return null
   return session
 }
@@ -546,11 +552,10 @@ function auditActor(displayName: string | undefined, roleLabel: string): string 
   return (displayName ? `${displayName} (${roleLabel})` : roleLabel).slice(0, 100)
 }
 
-export async function requireFeeAccess(requestedSchoolId: string | number | null | undefined, db?: PgPool | PoolClient):
+export async function requireFeeAccess(requestedSchoolId: string | number | null | undefined, db?: PgPool | PoolClient, staffNeed: Permission = 'schools.data'):
   Promise<{ schoolId: number; role: string; userId: number; actor: string } | null> {
-  // Platform admin: full access to any school (own cookie — see COOKIE_PLATFORM).
-  // No pool access at all — just cookie verification — so `db` isn't needed here.
-  const platformSession = await getPlatformSession()
+  // WLYL staff whose role may open schools' records: any school (own cookie — see COOKIE_PLATFORM).
+  const platformSession = await getPlatformSession(staffNeed)
   if (platformSession?.role === 'platform_admin') {
     const sid = requestedSchoolId != null ? Number(requestedSchoolId) : (platformSession.schoolId ?? 0)
     if (!sid) return null
@@ -709,7 +714,7 @@ export async function getAnySession(): Promise<SyllabusSession | null> {
 // and written by teachers, not just school-admin staff.
 export async function requireSyllabusAccess(requestedSchoolId: string | number | null | undefined):
   Promise<SyllabusSession | null> {
-  const platformSession = await getPlatformSession()
+  const platformSession = await getPlatformSession(['schools.data', 'content'])
   if (platformSession?.role === 'platform_admin') {
     const sid = requestedSchoolId != null ? Number(requestedSchoolId) : (platformSession.schoolId ?? 0)
     if (!sid) return null

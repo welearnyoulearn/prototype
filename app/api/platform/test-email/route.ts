@@ -3,7 +3,7 @@ import { requirePlatformAdmin } from '@/lib/auth'
 import { sendMail } from '@/lib/email'
 
 export async function POST(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('logs')
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }

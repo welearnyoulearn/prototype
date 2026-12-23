@@ -11,7 +11,7 @@ const body = z.object({ material_id: z.number().int().positive().nullable() })
 // writes questions for every topic below the target. Results are collected by /advance (open screen) or the
 // daily cron.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const admin = await requirePlatformAdmin()
+  const admin = await requirePlatformAdmin('content')
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const id = positiveId((await params).id)
   const parsed = body.safeParse(await req.json().catch(() => null))
