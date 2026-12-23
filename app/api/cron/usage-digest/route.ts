@@ -9,6 +9,7 @@
 // own API routes over HTTP — this runs server-side already, so an internal
 // self-fetch would just add latency and a pointless auth round-trip for no
 // benefit.
+import { cronAuthResponse } from '@/lib/cronAuth'
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { sendMail } from '@/lib/email'
@@ -174,13 +175,8 @@ async function run() {
 }
 
 export async function GET(req: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET
-  if (cronSecret) {
-    const auth = req.headers.get('authorization') ?? ''
-    if (auth.replace('Bearer ', '') !== cronSecret) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-  }
+  const denied = cronAuthResponse(req, 'cron/usage-digest')
+  if (denied) return denied
   try {
     const digest = await run()
     return NextResponse.json({ ok: true, sent_at: new Date().toISOString(), summary: digest })

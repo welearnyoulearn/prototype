@@ -8,6 +8,7 @@ import {
 import { recordSessionStart } from '@/lib/usageTracking'
 import { auditStaff } from '@/lib/staff/audit'
 import { checkAuthRateLimit, clearAuthRateLimit, LOGIN_LIMIT } from '@/lib/authRateLimit'
+import { isPlatformAdminHost, platformAdminHost } from '@/lib/platformHost'
 
 export async function POST(req: NextRequest) {
 
@@ -49,6 +50,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
     }
     await clearAuthRateLimit(req, 'staff-login', normalizedEmail)
+    // Platform Admin signs in only on its own address (#605). Checked after the password,
+    // so the message never tells a stranger which emails are Platform Admin accounts.
+    if (user.role === 'platform_admin' && !isPlatformAdminHost(req.headers.get('host'))) {
+      return NextResponse.json({ error: `Platform Admin signs in at ${platformAdminHost()}`, code: 'WRONG_HOST' }, { status: 403 })
+    }
 
     // Track last login timestamp
     pool.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]).catch(() => {})

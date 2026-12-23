@@ -8,6 +8,7 @@ import pool, { ensureDB } from './db'
 import { can, type Permission, type StaffRole } from './staff/roles'
 import { JWT_SECRET, COOKIE_ADMIN, COOKIE_PLATFORM, COOKIE_TEACHER, COOKIE_STUDENT, COOKIE_PARENT } from './auth-constants'
 import { PASSWORD_RULES } from './passwordPolicy'
+import { isPlatformAdminHost } from './platformHost'
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7 // 7 days — teacher/student/parent/platform cookies
 
@@ -324,6 +325,8 @@ export async function touchSession(): Promise<JWTPayload | null> {
 // WLYL staff. `need` names the permission this caller is about to use (lib/staff/roles.ts); without it any signed-in
 // staff member passes, so leave it out only where nothing is read or changed for them.
 export async function getPlatformSession(need?: Permission | readonly Permission[]): Promise<JWTPayload | null> {
+  // Platform Admin works only on PLATFORM_ADMIN_HOST when that is set (#605).
+  if (!isPlatformAdminHost((await headers()).get('host'))) return null
   const cookieStore = await cookies()
   const token = cookieStore.get(COOKIE_PLATFORM)?.value
   if (!token) return null

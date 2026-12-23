@@ -12,6 +12,23 @@ All notable changes to the WLYL School prototype are documented here.
 - 29 Platform write routes (syllabus, quiz bank, help, tickets, renewals, feature overrides, quiz settings, newspaper, tasks and others) now write an audit line.
 - The Audit Log screen labels these lines ("Added · subjects › chapters") and the API caps a page at 200 rows.
 
+## [Unreleased] - Platform Admin on its own address (#605)
+
+### Security
+- New `PLATFORM_ADMIN_HOST`: when set, Platform Admin sign-in, pages, `/api/platform/*` and the platform session work only on that host (`lib/platformHost.ts`, `proxy.ts`, `app/api/auth/login`, `getPlatformSession`). Unset = no change.
+
+### Tests
+- `lib/platformHost.test.ts`.
+
+## [Unreleased] - Scheduled jobs and restore require their secret (#603)
+
+### Security
+- `billing`, `birthday-sweep`, `notification-retention`, `usage-digest`, `newspaper` and `syllabus-coverage-snapshot` crons refuse calls when `CRON_SECRET` is unset (503) instead of running open. Every job and log cleanup compares the secret in constant time (`lib/cronAuth.ts`).
+- `POST /api/restore` takes its own `RESTORE_SECRET` (falls back to `CRON_SECRET` until set) and reads only `db/supabase-<time>.jsonl.gz` backup files.
+
+### Tests
+- `e2e/cron-auth.spec.ts`; `e2e/billing-bills-api.spec.ts` no longer skips when the secret is unset.
+
 ## [Unreleased] - WLYL teams: roles and workspaces (#594)
 
 ### Added
