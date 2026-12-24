@@ -11,6 +11,16 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-24 — Network failures are handled once, around fetch (#628)
+
+**Context:** About 240 saves and many more loads each handled failures their own way, or not at all: endless spinners, empty screens, database text, people sent to the login page.
+
+**Decision:** Wrap `window.fetch` for our own `/api/` calls before the app starts. Loads (GET) are retried twice and wait while offline. Saves are never repeated automatically, because a payment or message could go twice; a lost save comes back as a normal failed reply (503, `code: 'NETWORK'`) so each screen's existing failure path runs, plus one toast. Only 401 or 404 on "who am I" leads to sign-in.
+
+**Alternatives considered:** A new client function used by every screen (hundreds of edits, and new code would forget it); a data library such as TanStack Query (rewrites every screen); queueing all saves offline (conflicts and double payments; only attendance is queued).
+
+**Consequences:** New screens get this without doing anything, but must still check `res.ok` on a save (`saveFailed()` shows the reason) and use `readJson` for loads. The portals still need internet to open. Bars pinned to the bottom use `bottom: var(--connection-bar, 0px)`.
+
 ## 2026-12-23 — Accountant, receptionist and academic coordinator, enforced by area (#626)
 
 **Context:** Schools wanted logins for the fee desk, the front office and the academic coordinator without handing them the whole portal. Kowsik approved the three roles as drafted.

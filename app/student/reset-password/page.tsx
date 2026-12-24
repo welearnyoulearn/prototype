@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import AuthShell, { THEMES, AuthError, PasswordField } from '@/app/components/AuthShell'
 import { ButtonLoader } from '@/components/loaders'
+import { readJson } from '@/lib/network/readJson'
 
 function ResetForm() {
   const router = useRouter()
@@ -22,7 +23,7 @@ function ResetForm() {
   useEffect(() => {
     if (!token) return
     fetch(`/api/student/auth/reset-password?token=${token}`)
-      .then(r => r.json()).then(d => setValid(d.valid)).catch(() => setValid(false))
+      .then(readJson).then(d => setValid(d.valid)).catch(() => setValid(false))
   }, [token])
 
   async function handleSubmit(e: React.FormEvent) {

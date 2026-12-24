@@ -183,7 +183,7 @@ export async function POST(req: NextRequest) {
       if (msg.includes('email')) return NextResponse.json({ error: 'A school with this email already exists' }, { status: 409 })
       if (msg.includes('school_code')) return NextResponse.json({ error: 'School code conflict — please try again' }, { status: 409 })
     }
-    return NextResponse.json({ error: msg || 'Failed to create school' }, { status: 500 })
+    return NextResponse.json({ error: 'The school could not be created. Please try again.' }, { status: 500 })
   } finally {
     client.release()
   }

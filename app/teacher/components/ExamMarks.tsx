@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { BarChart3, CheckCircle2, Eye } from 'lucide-react'
 import NotificationBell from '../../components/NotificationBell'
 import ParentAckTracker from '@/app/components/ParentAckTracker'
+import { readJson } from '@/lib/network/readJson'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Teacher = { id: number; name: string; subject: string; department: string }
@@ -131,7 +132,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
 
   const loadExams = useCallback(async () => {
     setLoading(true)
-    const res = await fetch(`/api/exams?school_id=${schoolId}&class_id=${classId}`).then(r => r.json()).catch(() => [])
+    const res = await fetch(`/api/exams?school_id=${schoolId}&class_id=${classId}`).then(readJson).catch(() => [])
     const examList = Array.isArray(res) ? res : []
     setExams(examList)
     setLoading(false)
@@ -147,9 +148,10 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
   }, [loadExams])
 
   async function loadExamDetail(examId: number) {
-    const data = await fetch(`/api/exams/${examId}?school_id=${schoolId}`).then(r => r.json())
-    setSelectedExam(data)
-    setView('detail')
+    try {
+      setSelectedExam(await fetch(`/api/exams/${examId}?school_id=${schoolId}`).then(readJson))
+      setView('detail')
+    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Could not load this exam.') }
   }
 
   // A subject with no teacher_id (class_subjects never had one assigned)
@@ -268,19 +270,21 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
         }).then(r => r.json())
         if (res.error) { setConfigError(res.error); setConfigSaving(false); return }
       }
-      const fresh = await fetch(`/api/exams/${selectedExam.id}?school_id=${schoolId}`).then(r => r.json())
+      const fresh = await fetch(`/api/exams/${selectedExam.id}?school_id=${schoolId}`).then(readJson)
       setSelectedExam(fresh)
       const configuredId = configSubjects[0].id
       const freshSub = fresh.subjects.find((s: ExamSubject) => s.id === configuredId)
       await loadMarksGrid(fresh, freshSub ? [freshSub] : configSubjects)
-    } finally { setConfigSaving(false) }
+    } catch (e) { setConfigError(e instanceof Error ? e.message : 'Could not load the marks sheet.') }
+    finally { setConfigSaving(false) }
   }
 
   async function openReview() {
     if (!selectedExam) return
-    const data = await fetch(`/api/exams/${selectedExam.id}/marks?school_id=${schoolId}`).then(r => r.json())
-    setReviewData(data)
-    setView('review')
+    try {
+      setReviewData(await fetch(`/api/exams/${selectedExam.id}/marks?school_id=${schoolId}`).then(readJson))
+      setView('review')
+    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Could not load the marks.') }
   }
 
   const saveMarks = useCallback(async (submitIds?: number[]) => {
@@ -390,10 +394,16 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
 
   async function reopenSubject(subjectId: number) {
     if (!selectedExam) return
-    await fetch(`/api/exams/${selectedExam.id}/subjects/${subjectId}/reopen`, {
+    setErrMsg('')
+    const res = await fetch(`/api/exams/${selectedExam.id}/subjects/${subjectId}/reopen`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ school_id: schoolId }),
     })
+    if (!res.ok) {
+      const body = await res.json().catch(() => null) as { error?: string } | null
+      setErrMsg(body?.error ?? 'Could not reopen this subject.')
+      return
+    }
     await loadExamDetail(selectedExam.id)
   }
 

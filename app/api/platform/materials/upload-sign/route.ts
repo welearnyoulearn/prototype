@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error('materials upload-sign POST error:', err)
     const message = err instanceof Error && err.message.startsWith('R2 not configured')
-      ? err.message
+      ? 'File storage is not set up on the server yet'
       : 'Failed to prepare upload'
     return NextResponse.json({ error: message }, { status: 500 })
   }

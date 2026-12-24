@@ -15,6 +15,7 @@ import { syllabusPrompt, SYLLABUS_EXAMPLE } from '@/lib/syllabus/chatgpt-prompt'
 import StudentDetail from './StudentDetail'
 import { attendancePercent, attendanceBand, todayIST } from '@/lib/attendanceRules'
 import { examInsights, dailyAttendance, type ExamInsights, type ReleasedExamMarks } from '@/lib/classInsights'
+import { readJson } from '@/lib/network/readJson'
 
 type Subject = {
   id: number
@@ -132,7 +133,7 @@ function SubjectTeacherOverview({
   useEffect(() => {
     // Exams where this teacher has a subject in this class
     fetch(`/api/exams?school_id=${schoolId}&class_id=${classId}&teacher_id=${teacher.id}`)
-      .then(r => r.json()).catch(() => [])
+      .then(readJson).catch(() => [])
       .then((examsData) => {
         setMyExams(Array.isArray(examsData) ? examsData : [])
         setLoading(false)
@@ -677,7 +678,7 @@ export function SyllabusTracking({
     if (!selectedSubject) { setMaterials([]); return }
     const params = new URLSearchParams({ school_id: String(schoolId), grade, subject_name: selectedSubject })
     fetch(`/api/school/subjects/materials?${params}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(data => setMaterials(Array.isArray(data) ? data : []))
       .catch(() => setMaterials([]))
   }, [schoolId, grade, selectedSubject])
@@ -2219,9 +2220,9 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
     setLoading(true)
     const todayStr = todayIST()
     Promise.all([
-      fetch(`/api/classes/${classId}`).then(r => r.json()),
-      fetch(`/api/students?school_id=${schoolId}&grade=${encodeURIComponent(grade)}&section=${encodeURIComponent(section)}`).then(r => r.json()),
-      fetch(`/api/attendance?class_id=${classId}&date=${todayStr}&school_id=${schoolId}`).then(r => r.json()),
+      fetch(`/api/classes/${classId}`).then(readJson),
+      fetch(`/api/students?school_id=${schoolId}&grade=${encodeURIComponent(grade)}&section=${encodeURIComponent(section)}`).then(readJson),
+      fetch(`/api/attendance?class_id=${classId}&date=${todayStr}&school_id=${schoolId}`).then(readJson),
     ]).then(([cls, studs, att]) => {
       setClassDetail(cls)
       setStudents(Array.isArray(studs) ? studs.filter((s: Student) => !s.status || s.status === 'active') : [])
@@ -2234,8 +2235,8 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
     if (activeTab !== 'Attendance' || attView !== 'day') return
     setAttDayLoading(true)
     Promise.all([
-      fetch(`/api/attendance?class_id=${classId}&date=${attDate}&school_id=${schoolId}`).then(r => r.json()),
-      fetch(`/api/attendance?class_id=${classId}&school_id=${schoolId}&date=${attDate}&summary=true`).then(r => r.json()),
+      fetch(`/api/attendance?class_id=${classId}&date=${attDate}&school_id=${schoolId}`).then(readJson),
+      fetch(`/api/attendance?class_id=${classId}&school_id=${schoolId}&date=${attDate}&summary=true`).then(readJson),
     ]).then(([att, summary]) => {
       setAttDayData(Array.isArray(att) ? att : [])
       setAttDaySummary(summary && typeof summary === 'object' && !Array.isArray(summary) ? summary : {})
@@ -2247,13 +2248,13 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
     if (activeTab !== 'Attendance' || attView !== 'monthly') return
     setMonthlyLoading(true)
     fetch(`/api/attendance?class_id=${classId}&month=${attMonth}&school_id=${schoolId}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(data => setMonthlyData(Array.isArray(data) ? data : []))
       .finally(() => setMonthlyLoading(false))
     // The percentages come from the shared rules (holidays excluded, late = attended) so they match
     // what the admin, the parent and the student see.
     fetch(`/api/attendance?view=class-month&class_id=${classId}&month=${attMonth}&school_id=${schoolId}`)
-      .then(r => r.json())
+      .then(readJson)
       .then((d: { students?: { id: number; pct: number | null }[] }) => {
         const m: Record<number, number | null> = {}
         for (const s of d.students ?? []) m[s.id] = s.pct
@@ -2340,7 +2341,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
   async function loadAnalytics() {
     setAnalyticsLoading(true)
     try {
-      const examList = await fetch(`/api/exams?school_id=${schoolId}&class_id=${classId}`).then(r => r.json()).catch(() => [])
+      const examList = await fetch(`/api/exams?school_id=${schoolId}&class_id=${classId}`).then(readJson).catch(() => [])
       const released = (Array.isArray(examList) ? examList : []).filter((e: { status: string }) => e.status === 'released')
 
       const perExam: ClassAnalytics['perExam'] = []
@@ -2348,7 +2349,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
       let classPctSum = 0, classPctCount = 0, overallPass = 0, overallFail = 0
 
       for (const exam of released) {
-        const data = await fetch(`/api/exams/${exam.id}/marks?school_id=${schoolId}`).then(r => r.json()).catch(() => null)
+        const data = await fetch(`/api/exams/${exam.id}/marks?school_id=${schoolId}`).then(readJson).catch(() => null)
         if (!data?.students) continue
         const pcts = data.students.filter((s: { percentage: number | null }) => s.percentage !== null).map((s: { percentage: number }) => s.percentage)
         const examAvg = pcts.length > 0 ? pcts.reduce((a: number, b: number) => a + b, 0) / pcts.length : null

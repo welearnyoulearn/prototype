@@ -94,7 +94,8 @@ async function run(req: NextRequest) {
         schoolsProcessed++
       } catch (err) {
         errors++
-        errorLog.push(`school ${school.id}: ${err instanceof Error ? err.message : String(err)}`)
+        console.error('[cron/syllabus-coverage-snapshot] school', school.id, err)
+        errorLog.push(`school ${school.id}: failed`)
       }
     }
 

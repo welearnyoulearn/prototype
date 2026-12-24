@@ -5,6 +5,7 @@ import NoticeModal from './NoticeModal'
 import { announceChange, withReader } from './announcementEvents'
 import { pickPopupNotices } from '@/lib/announcementPopup'
 import type { Lang, NoticeItem } from './types'
+import { toast } from 'sonner'
 
 // A new announcement pops up once per person. The server remembers "seen" per account, so it never comes
 // back on this or any other device (rules in lib/announcementPopup.ts).
@@ -43,7 +44,8 @@ export default function AnnouncementPopup({
   // "I have read this" closes the popup (on to the next one, if any); the notice stays in the Announcements tab
   async function acknowledge(id: number) {
     setQueue(q => q.filter(n => n.id !== id))
-    await fetch(withReader(`/api/announcements/${id}/ack`), { method: 'POST' }).catch(() => null)
+    const res = await fetch(withReader(`/api/announcements/${id}/ack`), { method: 'POST' })
+    if (!res.ok) toast.error('Your confirmation was not sent. Please confirm again in Announcements.')
     announceChange()
   }
 

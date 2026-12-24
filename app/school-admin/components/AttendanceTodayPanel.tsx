@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { saveFailed } from '@/lib/network/saveFailed'
 
 // The school admin's "how is the day going?" panel at the top of the Attendance page:
 //  • a clear banner when the chosen date is a holiday / weekly off (nothing to mark),
@@ -54,6 +55,7 @@ export default function AttendanceTodayPanel({ overview, onNavigate, onOpenClass
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }),
       })
       if (res.ok) setReload(r => r + 1)
+      else await saveFailed(res, 'The report was not closed. Please try again.')
     } finally { setResolving(null) }
   }
 

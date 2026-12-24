@@ -7,6 +7,7 @@ import TopicContentViewer from '@/app/components/TopicContentViewer'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StudentEmptyState, StudentPageIntro, StudentProgressTrack } from './StudentExperience'
 import { Sticker, subjectSticker, subjectTone } from './stickers'
+import { readJson } from '@/lib/network/readJson'
 
 type Resource = { id: number; title: string; url: string; resource_type: string }
 
@@ -97,7 +98,7 @@ export default function StudentSyllabus({ schoolId, classId, grade }: Props) {
 
   useEffect(() => {
     fetch('/api/student/subjects')
-      .then(r => r.json())
+      .then(readJson)
       .then(d => {
         const rows: { subject_name: string; teacher_name: string | null }[] = Array.isArray(d.subjects) ? d.subjects : []
         setTeacherOf(Object.fromEntries(rows.filter(r => r.teacher_name).map(r => [r.subject_name, r.teacher_name as string])))
@@ -111,7 +112,7 @@ export default function StudentSyllabus({ schoolId, classId, grade }: Props) {
     if (!grade || !activeSubject) { setMaterials([]); return }
     const params = new URLSearchParams({ school_id: String(schoolId), grade, subject_name: activeSubject })
     fetch(`/api/school/subjects/materials?${params}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(data => setMaterials(Array.isArray(data) ? data : []))
       .catch(() => setMaterials([]))
   }, [schoolId, grade, activeSubject])

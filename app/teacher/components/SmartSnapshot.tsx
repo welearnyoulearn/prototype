@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import NoticeCenter from '@/components/announcements/NoticeCenter'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ArrowRight } from 'lucide-react'
+import { readJson } from '@/lib/network/readJson'
 
 type Teacher = {
   id: number
@@ -64,8 +65,8 @@ export default function SmartSnapshot({ teacher, schoolId, onNavigate, onViewCla
 
   useEffect(() => {
     Promise.all([
-      fetch(`/api/classes?school_id=${schoolId}`).then(r => r.json()).catch(() => []),
-      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(r => r.json()).catch(() => []),
+      fetch(`/api/classes?school_id=${schoolId}`).then(readJson).catch(() => []),
+      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(readJson).catch(() => []),
     ]).then(([cls, classSubs]) => {
       setClasses(Array.isArray(cls) ? cls : [])
       setClassSubjects(Array.isArray(classSubs) ? classSubs : [])

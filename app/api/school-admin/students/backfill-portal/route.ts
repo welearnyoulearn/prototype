@@ -90,7 +90,6 @@ export async function POST(req: NextRequest) {
     }, { status: 200 })
   } catch (error) {
     console.error('[backfill-portal]', error)
-    const msg = error instanceof Error ? error.message : String(error)
-    return NextResponse.json({ error: 'Backfill failed', detail: msg }, { status: 500 })
+    return NextResponse.json({ error: 'The logins could not be created. Please try again.' }, { status: 500 })
   }
 }

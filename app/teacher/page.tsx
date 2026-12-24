@@ -25,6 +25,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import SmartSnapshot from './components/SmartSnapshot'
 import TeacherSyllabus from './components/TeacherSyllabus'
 import { unregisterPushDevice } from '@/lib/pushClient'
+import { readJson } from '@/lib/network/readJson'
+import SectionBoundary from '@/components/SectionBoundary'
+import { toast } from 'sonner'
+import ErrorScreen from '@/components/ErrorScreen'
 
 // Lazy-loaded — only downloaded when first opened
 function ModuleSkeleton() {
@@ -143,6 +147,8 @@ function TeacherPortal() {
   const router = useRouter()
   const [teacher, setTeacher]     = useState<Teacher | null>(null)
   const [loading, setLoading]     = useState(true)
+  // The account could not be loaded. Not the same as signed out (401) or a removed account (404), which go to the sign-in page.
+  const [startError, setStartError] = useState<unknown>(null)
   // Sidebar section nav lives in the URL's `tab` param — real navigation, so
   // the browser/phone Back button moves through the portal's own screens.
   const { current: activeNav, navigate: navigateSection } = useSectionNav<string>('snapshot')
@@ -173,7 +179,7 @@ function TeacherPortal() {
   function handleNavigate(key: string, payload?: { examId?: number; classId?: number; tab?: string }) {
     if (key === 'class-view' && payload?.classId && teacher) {
       fetch(`/api/classes/${payload.classId}?school_id=${teacher.school_id}`)
-        .then(r => r.json())
+        .then(readJson)
         .then(data => {
           if (data?.id) {
             setSelectedClass({ id: data.id, grade: data.grade, section: data.section, class_teacher_name: null })
@@ -195,11 +201,12 @@ function TeacherPortal() {
   const handleLogout = useCallback(async () => {
     const usageSessionId = getUsageSessionId()
     await unregisterPushDevice()
-    await fetch('/api/teacher/auth/logout', {
+    const res = await fetch('/api/teacher/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ usageSessionId }),
     })
+    if (!res.ok) { toast.error('You are still signed in. Please check your internet and sign out again.'); return }
     clearUsageSessionId()
     router.replace('/teacher/login')
   }, [router])
@@ -227,14 +234,14 @@ function TeacherPortal() {
   useEffect(() => {
     fetch('/api/teacher/auth/me')
       .then(async r => {
-        if (r.status === 401) { router.replace('/teacher/login'); return null }
-        return r.json()
+        if (r.status === 401 || r.status === 404) { router.replace('/teacher/login'); return null }
+        return readJson(r)
       })
       .then(data => {
         if (!data) return
         setTeacher(data)
       })
-      .catch(() => router.replace('/teacher/login'))
+      .catch(setStartError)
       .finally(() => setLoading(false))
   }, [router])
 
@@ -282,6 +289,7 @@ function TeacherPortal() {
   }, [teacher?.school_id])
 
   if (loading) return <FullPageLoader portal="teacher" sub="Getting your classes and schedule ready…" />
+  if (startError) return <ErrorScreen error={startError} onRetry={() => window.location.reload()} />
 
   if (!teacher) return null
 
@@ -400,22 +408,22 @@ function TeacherPortal() {
 
         <main id="teacher-content" tabIndex={-1} className="portal-main">
           <div className="mx-auto w-full max-w-7xl">
-          {visitedNav.has('snapshot')       && <div hidden={activeNav !== 'snapshot'}><SmartSnapshot teacher={teacher} schoolId={teacher.school_id} onNavigate={navigateTo} onViewClass={cls => { setSelectedClass(cls); navigateTo('class-view') }} /></div>}
-          {visitedNav.has('class-view') && selectedClass && <div hidden={activeNav !== 'class-view'}><ClassView key={selectedClass.id} classId={selectedClass.id} grade={selectedClass.grade} section={selectedClass.section} schoolId={teacher.school_id} teacherName={teacher.name} teacherId={teacher.id} isClassTeacher={selectedClass.class_teacher_id === teacher.id || teacher.class_teacher_assignments?.some(c => c.id === selectedClass.id)} teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} onBack={() => navigateTo('snapshot')} initialTab={classViewInitialTab} openExamId={classViewOpenExamId} /></div>}
-          {visitedNav.has('attendance')     && <div hidden={activeNav !== 'attendance'}><Attendance teacherId={teacher.id} schoolId={teacher.school_id} /></div>}
-          {visitedNav.has('calendar')       && <div hidden={activeNav !== 'calendar'}><SchoolCalendarView /></div>}
+          {visitedNav.has('snapshot')       && <div hidden={activeNav !== 'snapshot'}><SectionBoundary><SmartSnapshot teacher={teacher} schoolId={teacher.school_id} onNavigate={navigateTo} onViewClass={cls => { setSelectedClass(cls); navigateTo('class-view') }} /></SectionBoundary></div>}
+          {visitedNav.has('class-view') && selectedClass && <div hidden={activeNav !== 'class-view'}><SectionBoundary><ClassView key={selectedClass.id} classId={selectedClass.id} grade={selectedClass.grade} section={selectedClass.section} schoolId={teacher.school_id} teacherName={teacher.name} teacherId={teacher.id} isClassTeacher={selectedClass.class_teacher_id === teacher.id || teacher.class_teacher_assignments?.some(c => c.id === selectedClass.id)} teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} onBack={() => navigateTo('snapshot')} initialTab={classViewInitialTab} openExamId={classViewOpenExamId} /></SectionBoundary></div>}
+          {visitedNav.has('attendance')     && <div hidden={activeNav !== 'attendance'}><SectionBoundary><Attendance teacherId={teacher.id} schoolId={teacher.school_id} /></SectionBoundary></div>}
+          {visitedNav.has('calendar')       && <div hidden={activeNav !== 'calendar'}><SectionBoundary><SchoolCalendarView /></SectionBoundary></div>}
           {teacher && <AnnouncementPopup schoolId={teacher.school_id} />}
-          {visitedNav.has('announcements')  && <div hidden={activeNav !== 'announcements'}><NoticeCenter schoolId={teacher.school_id} mode="page" /></div>}
-          {visitedNav.has('profile')        && <div hidden={activeNav !== 'profile'}><TeacherProfile teacher={teacher} onUpdate={setTeacher as (t: unknown) => void} availableYears={availableYears} selectedAcademicYear={selectedAcademicYear} schoolCurrentYear={schoolCurrentYear} onSelectYear={setSelectedAcademicYear} /></div>}
-          {visitedNav.has('my-classes')     && <div hidden={activeNav !== 'my-classes'}><MyClasses teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} onViewClass={cls => { setSelectedClass(cls); navigateTo('class-view') }} onGoToSyllabus={cls => handleNavigate('class-view', { classId: cls.id, tab: 'Syllabus' })} /></div>}
-          {visitedNav.has('my-students')    && <div hidden={activeNav !== 'my-students'}><MyStudents teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} /></div>}
-          {visitedNav.has('syllabus')       && <div hidden={activeNav !== 'syllabus'}><TeacherSyllabus teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} academicYear={selectedAcademicYear} readOnly={isViewingPastYear} /></div>}
-          {visitedNav.has('quiz-bank')      && <div hidden={activeNav !== 'quiz-bank'}><TeacherQuizBank /></div>}
-          {visitedNav.has('doubts')         && <div hidden={activeNav !== 'doubts'}><TeacherDoubts /></div>}
-          {visitedNav.has('teacher-chat') && enabledFeatures?.has('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><TeacherChat role="teacher" active={activeNav === 'teacher-chat'} /></div>}
-          {visitedNav.has('library')        && <div hidden={activeNav !== 'library'}><TeacherLibrary teacher={{ id: teacher.id, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} /></div>}
-          {visitedNav.has('help')           && <div hidden={activeNav !== 'help'}><PortalHelp role="teacher" /></div>}
-          {visitedNav.has('exam-schedule')  && <div hidden={activeNav !== 'exam-schedule'}><TeacherExamSchedule teacherId={teacher.id} schoolId={teacher.school_id} /></div>}
+          {visitedNav.has('announcements')  && <div hidden={activeNav !== 'announcements'}><SectionBoundary><NoticeCenter schoolId={teacher.school_id} mode="page" /></SectionBoundary></div>}
+          {visitedNav.has('profile')        && <div hidden={activeNav !== 'profile'}><SectionBoundary><TeacherProfile teacher={teacher} onUpdate={setTeacher as (t: unknown) => void} availableYears={availableYears} selectedAcademicYear={selectedAcademicYear} schoolCurrentYear={schoolCurrentYear} onSelectYear={setSelectedAcademicYear} /></SectionBoundary></div>}
+          {visitedNav.has('my-classes')     && <div hidden={activeNav !== 'my-classes'}><SectionBoundary><MyClasses teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} onViewClass={cls => { setSelectedClass(cls); navigateTo('class-view') }} onGoToSyllabus={cls => handleNavigate('class-view', { classId: cls.id, tab: 'Syllabus' })} /></SectionBoundary></div>}
+          {visitedNav.has('my-students')    && <div hidden={activeNav !== 'my-students'}><SectionBoundary><MyStudents teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} /></SectionBoundary></div>}
+          {visitedNav.has('syllabus')       && <div hidden={activeNav !== 'syllabus'}><SectionBoundary><TeacherSyllabus teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} academicYear={selectedAcademicYear} readOnly={isViewingPastYear} /></SectionBoundary></div>}
+          {visitedNav.has('quiz-bank')      && <div hidden={activeNav !== 'quiz-bank'}><SectionBoundary><TeacherQuizBank /></SectionBoundary></div>}
+          {visitedNav.has('doubts')         && <div hidden={activeNav !== 'doubts'}><SectionBoundary><TeacherDoubts /></SectionBoundary></div>}
+          {visitedNav.has('teacher-chat') && enabledFeatures?.has('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><SectionBoundary><TeacherChat role="teacher" active={activeNav === 'teacher-chat'} /></SectionBoundary></div>}
+          {visitedNav.has('library')        && <div hidden={activeNav !== 'library'}><SectionBoundary><TeacherLibrary teacher={{ id: teacher.id, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} /></SectionBoundary></div>}
+          {visitedNav.has('help')           && <div hidden={activeNav !== 'help'}><SectionBoundary><PortalHelp role="teacher" /></SectionBoundary></div>}
+          {visitedNav.has('exam-schedule')  && <div hidden={activeNav !== 'exam-schedule'}><SectionBoundary><TeacherExamSchedule teacherId={teacher.id} schoolId={teacher.school_id} /></SectionBoundary></div>}
           </div>
         </main>
       </div>
