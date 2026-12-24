@@ -182,7 +182,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, sent_at: new Date().toISOString(), summary: digest })
   } catch (err) {
     console.error('[cron/usage-digest]', err)
-    return NextResponse.json({ error: 'Digest failed', details: String(err) }, { status: 500 })
+    return NextResponse.json({ error: 'Digest failed' }, { status: 500 })
   }
 }
 

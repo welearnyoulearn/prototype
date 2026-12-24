@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requireFeeAccess } from '@/lib/auth'
-import { isTechnical } from '@/lib/network/messages'
+import { UserError } from '@/lib/api'
 
 // POST /api/school/subjects/copy-from-year
 // Body: { school_id, source_school_subject_id, target_academic_year }
@@ -35,9 +35,9 @@ export async function POST(req: NextRequest) {
         `SELECT * FROM school_subjects WHERE id = $1 AND school_id = $2`,
         [source_school_subject_id, school_id]
       )
-      if (!source) throw new Error('Source subject not found')
+      if (!source) throw new UserError('Source subject not found', 404)
       if (source.academic_year === target_academic_year) {
-        throw new Error('Source and target academic year are the same')
+        throw new UserError('Source and target academic year are the same')
       }
 
       const { rows: [existing] } = await client.query(
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
         [school_id, source.grade, source.subject_name, target_academic_year]
       )
       if (existing) {
-        throw new Error(`${source.subject_name} already exists for Grade ${source.grade} in ${target_academic_year}`)
+        throw new UserError(`${source.subject_name} already exists for Grade ${source.grade} in ${target_academic_year}`, 409)
       }
 
       const { rows: [newSubject] } = await client.query(
@@ -107,9 +107,8 @@ export async function POST(req: NextRequest) {
       client.release()
     }
   } catch (err: unknown) {
+    if (err instanceof UserError) return NextResponse.json({ error: err.message }, { status: err.status })
     console.error('[API] copy-from-year', err)
-    // Our own checks throw text meant for the screen; database text stays in the log.
-    const reason = err instanceof Error ? err.message : ''
-    return NextResponse.json({ error: isTechnical(reason) ? 'The subject could not be copied. Please try again.' : reason }, { status: 500 })
+    return NextResponse.json({ error: 'The subject could not be copied. Please try again.' }, { status: 500 })
   }
 }

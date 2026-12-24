@@ -22,5 +22,7 @@ export function statusMessage(status: number): string {
 }
 
 // Database, runtime and framework wording that means nothing to a school. Only ever tested against 5xx replies.
-const TECHNICAL = /internal server error|unexpected (token|end)|violates|duplicate key|relation "|column "|syntax error|deadlock|statement timeout|timeout exceeded|connection (terminated|timeout)|too many clients|max clients|E(CONN|TIMEDOUT|NOTFOUND|AI_AGAIN|PIPE)|cannot read propert|is not (a function|defined|iterable)|undefined|invalid input syntax|getaddrinfo|unknown error|^\s*(server )?error\s*$/i
-export const isTechnical = (text: string) => !text.trim() || TECHNICAL.test(text)
+const TECHNICAL = /internal server error|unexpected (token|end)|violates|duplicate key|relation "|column "|syntax error|deadlock|statement timeout|timeout exceeded|connection (terminated|timeout)|too many clients|max clients|E(CONN|TIMEDOUT|NOTFOUND|AI_AGAIN|PIPE)|cannot read propert|is not (a function|defined|iterable)|undefined|invalid input syntax|getaddrinfo|unknown error|permission denied for|password authentication|prepared statement|SQLSTATE|self.signed certificate|fetch failed|socket hang up|cannot destructure|ENOENT|EACCES|\bat .+:\d+:\d+|^\s*(server )?error\s*$/i
+// Setting names such as GROQ_API_KEY. Case matters here, so it cannot be part of the pattern above.
+const SETTING_NAME = /\b[A-Z][A-Z0-9]*(_[A-Z0-9]+)+\b/
+export const isTechnical = (text: string) => !text.trim() || TECHNICAL.test(text) || SETTING_NAME.test(text)

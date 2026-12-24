@@ -9,7 +9,7 @@ All finished features and bug fixes. Most recent first.
 ### 2026-12-24 — Errors and bad internet handled everywhere (#628)
 **Type:** Bug fix
 **Portal:** All
-**Summary:** Loads retry, saves are never sent twice, failures are always shown in plain words, a connection notice replaces the full-screen cover, and every portal has error pages with a retry. Parent payment, fee-load and no-child screens fixed.
+**Summary:** Loads retry, saves are never sent twice, failures are always shown in plain words, a connection notice replaces the full-screen cover, and every portal has error pages with a retry. Parent payment, fee-load and no-child screens fixed. Review follow-up: raw error text no longer leaves the server (routes show only `UserError` text), identical offline loads share one request instead of cancelling each other, abort listeners are cleaned up, and JSON 502/503/504 replies to loads are retried (respecting `Retry-After`).
 
 ### 2026-10-31 — Parent mobile app stays signed in for life (#424)
 **Type:** Bug fix

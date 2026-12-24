@@ -79,6 +79,30 @@ test('offline: a notice shows without covering the page, and a waiting load fini
   expect(await waiting).toEqual([{ id: 7 }])
 })
 
+test('offline: several parts of a page asking for the same data all get it on reconnect', async ({ page, context }) => {
+  let online = true
+  let served = 0
+  await open(page, 'teacher', (route, path) => (path === '/api/shared' ? (online ? (served++, json(route, [7])) : route.abort('internetdisconnected')) : undefined))
+  await expect(page.locator('#teacher-content')).toBeVisible({ timeout: 60_000 })
+  online = false
+  await context.setOffline(true)
+  const all = page.evaluate(() => Promise.all([1, 2, 3].map(() => fetch('/api/shared').then(r => r.json()).catch((e: Error) => e.message))))
+  await page.waitForTimeout(500)
+  online = true
+  await context.setOffline(false)
+  expect(await all).toEqual([[7], [7], [7]])
+  expect(served).toBe(1)
+})
+
+test('a load the server is too busy for is tried again by itself', async ({ page }) => {
+  let asked = 0
+  await open(page, 'teacher', (route, path) => (path === '/api/busy' ? (++asked === 1 ? json(route, { error: 'We are very busy right now. Please try again in a moment.' }, 503) : json(route, [7])) : undefined))
+  await expect(page.locator('#teacher-content')).toBeVisible({ timeout: 60_000 })
+  expect(await page.evaluate(() => fetch('/api/busy').then(r => r.json()))).toEqual([7])
+  expect(asked).toBe(2)
+  await expect(page.getByTestId('connection-load-failed')).toBeHidden()
+})
+
 test('a save that loses its connection is sent once and the person is told', async ({ page }) => {
   let sent = 0
   await open(page, 'teacher', (route, path) => (path === '/api/probe' ? (sent++, route.abort('connectionreset')) : undefined))

@@ -314,7 +314,7 @@ export async function runMonthlyBills(month: string): Promise<{ created: number;
       await sendAndStamp(id).catch(err => console.error('[bills] send failed', id, err))
     } catch (err) {
       console.error('[bills] bill failed', s.id, err)
-      failed.push({ schoolId: s.id, schoolName: s.name, error: err instanceof Error ? err.message : String(err) })
+      failed.push({ schoolId: s.id, schoolName: s.name, error: err instanceof BillError ? err.message : 'something went wrong on the server' })
     }
   }
   await pool.query(`INSERT INTO billing_runs (bill_month, created, failed) VALUES ($1::date, $2, $3)`, [start, created, JSON.stringify(failed)])

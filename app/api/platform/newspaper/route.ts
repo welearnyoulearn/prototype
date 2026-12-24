@@ -45,6 +45,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, report })
   } catch (err) {
     console.error('[platform/newspaper POST]', err)
-    return NextResponse.json({ error: (err as Error).message }, { status: 500 })
+    return NextResponse.json({ error: 'The editions could not be built. Please try again.' }, { status: 500 })
   }
 }
