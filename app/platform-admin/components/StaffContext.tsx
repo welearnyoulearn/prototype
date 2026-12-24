@@ -3,7 +3,7 @@
 import { createContext, useContext } from 'react'
 import { can as roleCan, type Permission, type StaffRole } from '@/lib/staff/roles'
 
-export type Staff = { id: number; name: string; role: StaffRole | null }
+export type Staff = { id: number; name: string; role: StaffRole | null; twoStepOn?: boolean; twoStepNeeded?: boolean }
 export const StaffContext = createContext<Staff | null>(null)
 
 /** Who is signed in to Platform Admin. `can` hides buttons their role cannot use; the server checks again. */

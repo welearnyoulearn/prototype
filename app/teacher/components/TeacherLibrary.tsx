@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import DigitalLibrary from '../../components/library/DigitalLibrary'
 import { InlineLoader } from '@/components/loaders'
+import { readJson } from '@/lib/network/readJson'
 
 type Teacher = {
   id: number
@@ -48,8 +49,8 @@ export default function TeacherLibrary({ teacher, schoolId }: Props) {
 
   useEffect(() => {
     Promise.all([
-      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(r => r.json()).catch(() => []),
-      fetch(`/api/classes?school_id=${schoolId}`).then(r => r.json()).catch(() => []),
+      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(readJson).catch(() => []),
+      fetch(`/api/classes?school_id=${schoolId}`).then(readJson).catch(() => []),
     ]).then(([classSubjects, allClasses]: [ClassSubjectAssignment[], ClassOption[]]) => {
       const classMap = new Map<string, ClassEntry>()
 

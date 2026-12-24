@@ -26,7 +26,7 @@ export function cronAuthResponse(req: NextRequest, label: string): NextResponse 
   const status = checkCronAuth(req)
   if (status === 503) {
     console.error(`[${label}] CRON_SECRET is not configured`)
-    return NextResponse.json({ error: 'CRON_SECRET is not configured' }, { status: 503 })
+    return NextResponse.json({ error: 'Cron is not configured' }, { status: 503 })
   }
   if (status === 401) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   return null

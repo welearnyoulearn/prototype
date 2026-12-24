@@ -8,6 +8,7 @@ import { invalidateCache } from '@/lib/responseCache'
 import { syncOpenExamSubjectTeachers } from '@/lib/classManagement'
 import { MAX_STAFF_BATCH, normalizeStaffInput, type NormalizedStaffInput } from '@/lib/staffValidation'
 import { canonicalStaffSubject, getStaffSubjectOptions } from '@/lib/staffSubjectOptions'
+import { auditedSchool } from '@/lib/school/audit'
 
 const UNIQUE_VIOLATION = '23505'
 
@@ -18,7 +19,7 @@ function generateEmployeeId(schoolName: string): string {
 
 type Credential = { employee_id: string; email: string; temp_password: string }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const admin = await requireSchoolAdmin()
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -186,3 +187,5 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ inserted: inserted.length, teachers: inserted, credentials, errors: [] }, { status: 201 })
 }
+
+export const POST = auditedSchool(handlePOST)

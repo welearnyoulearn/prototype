@@ -11,6 +11,7 @@ import { CheckCircle2, Lock } from 'lucide-react'
 import { INK, GREEN, CORAL, SURFACE, BORDER } from '@/app/components/ulearn/theme'
 import { Pills, ProgressBar, UlearnCard, StatusPill } from '@/app/components/ulearn/primitives'
 import { Skeleton } from '@/components/ui/skeleton'
+import { readJson } from '@/lib/network/readJson'
 
 type Topic = {
   id: number
@@ -86,7 +87,7 @@ export default function ParentSyllabus({ schoolId, classId, studentId, studentNa
 
   useEffect(() => {
     fetch(`/api/parent/subjects?student_id=${studentId}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(d => {
         const rows: { subject_name: string; teacher_name: string | null }[] = Array.isArray(d.subjects) ? d.subjects : []
         setTeacherOf(Object.fromEntries(rows.filter(r => r.teacher_name).map(r => [r.subject_name, r.teacher_name as string])))

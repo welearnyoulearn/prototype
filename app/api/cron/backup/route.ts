@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
 async function runBackup(req: NextRequest) {
   const unauthorized = checkCronAuth(req)
   if (unauthorized) {
-    const msg = unauthorized === 503 ? 'CRON_SECRET not configured' : 'Unauthorized'
+    const msg = unauthorized === 503 ? 'Backup is not configured' : 'Unauthorized'
     return NextResponse.json({ ok: false, error: msg }, { status: unauthorized })
   }
 
@@ -46,7 +46,8 @@ async function runBackup(req: NextRequest) {
   try {
     r2 = r2Config()
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 })
+    console.error('[cron/backup] storage settings:', e)
+    return NextResponse.json({ ok: false, error: 'Backup storage is not configured' }, { status: 503 })
   }
 
   // Encrypt when BACKUP_ENCRYPTION_KEY is set (#616). A malformed key stops the run rather than
@@ -55,7 +56,8 @@ async function runBackup(req: NextRequest) {
   try {
     encKey = backupKeyFromEnv()
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 })
+    console.error('[cron/backup] encryption key:', e)
+    return NextResponse.json({ ok: false, error: 'Backup encryption is not configured correctly' }, { status: 503 })
   }
   if (!encKey) console.warn('[cron/backup] BACKUP_ENCRYPTION_KEY not set: writing an unencrypted backup')
 
@@ -142,7 +144,7 @@ async function runBackup(req: NextRequest) {
       await upload.abort().catch(() => {})
       await uploadDone?.catch(() => {})
     }
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 })
+    return NextResponse.json({ ok: false, error: 'Backup failed' }, { status: 500 })
   } finally {
     client.release()
   }

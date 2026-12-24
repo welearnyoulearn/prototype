@@ -70,7 +70,7 @@ Kit files are uploaded to Cloudinary through `/api/upload/sign` with folder `sal
 | `sales_quotes` | Quotes: details, input, totals, status, approver, school link |
 | `sales_kit_items` | Sales kit links (deck, leaflet, poster, video, playbook, price sheet, other) |
 
-Schema 89 (`lib/sales/schema.ts`).
+Schema 92 (`lib/sales/schema.ts`).
 
 ## Status history
 

@@ -110,7 +110,7 @@ export default function PlatformAdmin() {
 
   useEffect(() => {
     Promise.all([fetchSchools(tab), fetchStats()])
-      .catch(() => setError('Cannot connect to database.'))
+      .catch(() => setError('The schools could not be loaded. Please refresh the page.'))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

@@ -5,6 +5,7 @@ import type { SchoolTrafficResponse } from '@/app/api/school-admin/traffic/route
 
 const ROLE_LABEL: Record<string, string> = {
   school_admin: 'School admin', principal: 'Principal', vice_principal: 'Vice principal',
+  accountant: 'Accountant', receptionist: 'Receptionist', academic_coordinator: 'Academic coordinator',
   teacher: 'Teachers', student: 'Students', parent: 'Parents',
 }
 const PORTAL_LABEL: Record<string, string> = {

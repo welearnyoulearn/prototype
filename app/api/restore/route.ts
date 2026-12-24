@@ -47,7 +47,7 @@ interface RestoreResult {
 export async function POST(req: NextRequest) {
   const unauthorized = checkRestoreAuth(req)
   if (unauthorized) {
-    const msg = unauthorized === 503 ? 'RESTORE_SECRET not configured' : 'Unauthorized'
+    const msg = unauthorized === 503 ? 'Restore is not configured' : 'Unauthorized'
     return NextResponse.json({ ok: false, error: msg }, { status: unauthorized })
   }
 
@@ -55,7 +55,8 @@ export async function POST(req: NextRequest) {
   try {
     r2 = r2Config()
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 })
+    console.error('[restore] storage settings:', e)
+    return NextResponse.json({ ok: false, error: 'Backup storage is not configured' }, { status: 503 })
   }
 
   // Validate body (both fields optional). Reject unexpected types outright.
@@ -160,7 +161,7 @@ export async function POST(req: NextRequest) {
     })
   } catch (e) {
     console.error('[restore] failed:', e)
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 })
+    return NextResponse.json({ ok: false, error: 'Restore failed' }, { status: 500 })
   }
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import StudentDetail from './StudentDetail'
 import { InlineLoader } from '@/components/loaders'
+import { readJson } from '@/lib/network/readJson'
 
 type Teacher = {
   id: number
@@ -62,8 +63,8 @@ export default function MyStudents({ teacher, schoolId }: Props) {
 
   useEffect(() => {
     Promise.all([
-      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(r => r.json()).catch(() => []),
-      fetch(`/api/classes?school_id=${schoolId}`).then(r => r.json()).catch(() => []),
+      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(readJson).catch(() => []),
+      fetch(`/api/classes?school_id=${schoolId}`).then(readJson).catch(() => []),
     ]).then(([classSubjects, allClasses]: [ClassSubjectAssignment[], ClassOption[]]) => {
       const classMap = new Map<string, ClassOption>()
       allClasses.filter(c => c.class_teacher_id === teacher.id).forEach(cls => {
@@ -93,7 +94,7 @@ export default function MyStudents({ teacher, schoolId }: Props) {
   const fetchStudents = useCallback(async (cls: ClassOption) => {
     setStudentsLoading(true)
     try {
-      const data = await fetch(`/api/students?school_id=${schoolId}&grade=${cls.grade}&section=${cls.section}`).then(r => r.json()).catch(() => [])
+      const data = await fetch(`/api/students?school_id=${schoolId}&grade=${cls.grade}&section=${cls.section}`).then(readJson).catch(() => [])
       setStudents(Array.isArray(data) ? data : [])
     } finally {
       setStudentsLoading(false)

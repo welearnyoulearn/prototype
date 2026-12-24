@@ -1199,7 +1199,10 @@ export function positiveId(raw: unknown): number | null {
 /** Known problems become their status + message; anything else is logged and hidden behind a 500. */
 export function bankErrorResponse(err: unknown, where: string): NextResponse {
   if (err instanceof QuizBankError) return NextResponse.json({ error: err.message }, { status: err.status })
-  if (err instanceof QuizBankConfigError) return NextResponse.json({ error: err.message }, { status: 503 })
+  if (err instanceof QuizBankConfigError) {
+    console.error(`[quiz-bank] ${where}`, err.message)
+    return NextResponse.json({ error: 'The question generator is not set up on the server yet.' }, { status: 503 })
+  }
   console.error(`[quiz-bank] ${where}`, err)
   return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })
 }

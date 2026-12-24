@@ -13,6 +13,7 @@ import { gradeOrderSql } from '@/lib/grades'
 import { normalizeStudentInput } from '@/lib/studentValidation'
 import { withWatchline } from '@/lib/logger'
 import { ClassWorkflowError, ensureClassWithSetup } from '@/lib/classManagement'
+import { auditedSchool } from '@/lib/school/audit'
 
 // Never `SELECT *`: students carries password_hash, which would otherwise be
 // serialised straight to the browser. Enumerate every safe column instead.
@@ -196,7 +197,7 @@ async function handleGET(req: NextRequest) {
 }
 export const GET = withWatchline(handleGET, { route: '/api/students' })
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const admin = await requireSchoolAdmin()
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -454,3 +455,5 @@ async function provisionParentAccount({
     }
   }
 }
+
+export const POST = auditedSchool(handlePOST)

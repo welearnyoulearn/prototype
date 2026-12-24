@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import { resolveAcademicYear } from '@/lib/academicYear'
 import { canWriteSyllabusClass, requireSyllabusWriteAccess, getTeacherSession } from '@/lib/auth'
+import { UserError } from '@/lib/api'
 
 // POST /api/syllabus/setup/apply
 // Body: { school_id, class_id, subject, academic_year?,
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
       for (const ch of chapters) {
         const { school_chapter_id, is_active, topics, semester_label } = ch
         if (!school_chapter_id || typeof is_active !== 'boolean') {
-          throw new Error('Each chapter entry needs school_chapter_id and a boolean is_active')
+          throw new UserError('Each chapter entry needs school_chapter_id and a boolean is_active')
         }
 
         // Defense in depth: only touch chapters that actually belong to this
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
           [school_chapter_id, school_subject_id]
         )
         if (ownsChapter.rowCount === 0) {
-          throw new Error(`Chapter ${school_chapter_id} does not belong to this subject`)
+          throw new UserError(`Chapter ${school_chapter_id} does not belong to this subject`)
         }
 
         await client.query(
@@ -100,14 +101,14 @@ export async function POST(req: NextRequest) {
           for (const t of topics) {
             const { school_topic_id, is_active: topicActive } = t
             if (!school_topic_id || typeof topicActive !== 'boolean') {
-              throw new Error('Each topic entry needs school_topic_id and a boolean is_active')
+              throw new UserError('Each topic entry needs school_topic_id and a boolean is_active')
             }
             const ownsTopic = await client.query(
               'SELECT 1 FROM school_topics WHERE id = $1 AND school_chapter_id = $2',
               [school_topic_id, school_chapter_id]
             )
             if (ownsTopic.rowCount === 0) {
-              throw new Error(`Topic ${school_topic_id} does not belong to chapter ${school_chapter_id}`)
+              throw new UserError(`Topic ${school_topic_id} does not belong to chapter ${school_chapter_id}`)
             }
             await client.query(
               `INSERT INTO class_topic_visibility (class_id, school_topic_id, is_active, updated_by, updated_at)
@@ -203,7 +204,8 @@ export async function POST(req: NextRequest) {
       chapters: Array.from(chapterMap.values()),
     })
   } catch (err) {
+    if (err instanceof UserError) return NextResponse.json({ error: err.message }, { status: err.status })
     console.error('Syllabus setup apply error:', err)
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Failed to apply syllabus setup' }, { status: 500 })
+    return NextResponse.json({ error: 'The syllabus setup could not be applied. Please try again.' }, { status: 500 })
   }
 }

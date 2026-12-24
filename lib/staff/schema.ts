@@ -26,6 +26,12 @@ export async function ensureStaffSchema(db: Pick<Pool, 'query'>): Promise<void> 
     ALTER TABLE support_tickets DROP CONSTRAINT IF EXISTS support_tickets_team_check;
     ALTER TABLE support_tickets ADD CONSTRAINT support_tickets_team_check CHECK (team IN (${list(TICKET_TEAMS)}) AND (escalated_to IS NULL OR escalated_to IN (${list(ESCALATION_LEVELS)})));
     CREATE INDEX IF NOT EXISTS idx_support_tickets_team ON support_tickets(team, status);
+    -- Two-step sign-in (#620): the secret is stored encrypted, recovery codes as SHA-256 hashes.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_secret TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_pending TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_enabled_at TIMESTAMPTZ;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_recovery JSONB;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS two_step_last_step BIGINT;
     CREATE INDEX IF NOT EXISTS idx_support_tickets_assigned ON support_tickets(assigned_to) WHERE assigned_to IS NOT NULL;
 
     -- One row: a school with invented data on the test website. Its passwords are meant to be read by staff.
