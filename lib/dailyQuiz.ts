@@ -19,7 +19,7 @@ import { schoolHasFeature } from '@/lib/auth'
 import { cached, forget } from '@/lib/ttlCache'
 import { awardOnFinish, runWeeklyReports, settleAccuracy } from '@/lib/quizRewards'
 import {
-  DEFAULT_QUIZ_SETTINGS, LATE_DAYS, REMINDER_BEFORE_CLOSE_MIN, addDays, answersVisible, chooseTopics, gradeNumber,
+  DEFAULT_QUIZ_SETTINGS, LATE_DAYS, REMINDER_BEFORE_CLOSE_MIN, addDays, answersVisible, chooseTopics, completionNotice, gradeNumber,
   inSeason, istInstant, istNow, lateAllowed, quizPhase, quizSettingsSchema, resolveSettings,
   type CompletedTopic, type QuizSettings, type QuizSettingsOverride, type TopicSource,
 } from '@/lib/dailyQuizRules'
@@ -210,10 +210,15 @@ export async function dayStatus(cls: ClassRow | null, date: string, settings: Qu
 type QuizRow = { id: number; school_id: number; class_id: number; quiz_date: string; opens_at: Date; closes_at: Date }
 const QUIZ_COLS = `id, school_id, class_id, TO_CHAR(quiz_date, 'YYYY-MM-DD') AS quiz_date, opens_at, closes_at`
 
-/** The class's quiz for the date, creating it if it doesn't exist yet. Null when there is nothing to ask. */
-export async function ensureQuiz(cls: ClassRow, date: string, opensAt: Date, closesAt: Date): Promise<QuizRow | null> {
+/**
+ * The class's quiz for the date, creating it if it doesn't exist yet. Null when there is nothing to ask, and
+ * after the close: a quiz posted then was never open to the class, so it must not exist (parents would be
+ * told their child missed it, as happened when topics were marked covered after the open run).
+ */
+export async function ensureQuiz(cls: ClassRow, date: string, opensAt: Date, closesAt: Date, now: Date = new Date()): Promise<QuizRow | null> {
   const { rows: [existing] } = await pool.query<QuizRow>(`SELECT ${QUIZ_COLS} FROM daily_quizzes WHERE class_id = $1 AND quiz_date = $2`, [cls.id, date])
   if (existing) return existing
+  if (now >= closesAt) return null
   const items = await planItems(cls, date)
   if (!items.length) return null
 
@@ -396,7 +401,7 @@ export async function todayView(studentId: number, schoolId: number, now: Date =
     // A quiz created earlier keeps its own times even if the settings changed since.
     const { rows: [existing] } = await pool.query<QuizRow>(`SELECT ${QUIZ_COLS} FROM daily_quizzes WHERE class_id = $1 AND quiz_date = $2`, [ctx.cls.id, today])
     if (existing) todayQuiz = existing
-    else if (now >= day.opensAt) todayQuiz = await ensureQuiz(ctx.cls, today, day.opensAt, day.closesAt)
+    else if (now >= day.opensAt) todayQuiz = await ensureQuiz(ctx.cls, today, day.opensAt, day.closesAt, now)
     view.status = todayQuiz ? 'ready' : now < day.opensAt ? 'upcoming' : 'no_questions'
   } else {
     view.status = day.kind
@@ -626,12 +631,21 @@ async function notifyStudentsAndParents(quiz: QuizRow, students: Recipient[], ty
   return students.length + parents.length
 }
 
-/** After the close: each parent hears whether their child finished today's quiz on time. */
-async function notifyParentsOfCompletion(quiz: QuizRow): Promise<number> {
-  const { rows } = await pool.query<{ parent_id: number; student_id: number; name: string; done: boolean }>(`
+/**
+ * After the close: each parent hears how their child did with that day's quiz: finished it, answered only some
+ * questions before the close (the attempt was finished for them), already took it late, or didn't take it.
+ * Nothing is sent for a quiz that was posted after its close: it was never open, so nobody missed it.
+ */
+async function notifyParentsOfCompletion(quiz: QuizRow, now: Date): Promise<number> {
+  const { rows: [posted] } = await pool.query<{ late: boolean }>('SELECT created_at >= closes_at AS late FROM daily_quizzes WHERE id = $1', [quiz.id])
+  if (!posted || posted.late) return 0
+  const { rows } = await pool.query<{ parent_id: number; student_id: number; name: string; submitted: boolean; is_late: boolean; answered: number; total: number }>(`
     SELECT sp.parent_id, s.id AS student_id, s.name,
-           EXISTS (SELECT 1 FROM daily_quiz_attempts t WHERE t.quiz_id = $1 AND t.student_id = s.id AND t.status = 'submitted' AND NOT t.is_late) AS done
+           (t.status = 'submitted') IS TRUE AS submitted, COALESCE(t.is_late, FALSE) AS is_late,
+           (SELECT COUNT(a.chosen_index)::int FROM daily_quiz_answers a WHERE a.attempt_id = t.id) AS answered,
+           (SELECT COUNT(*)::int FROM daily_quiz_answers a WHERE a.attempt_id = t.id) AS total
     FROM students s
+    LEFT JOIN daily_quiz_attempts t ON t.quiz_id = $1 AND t.student_id = s.id
     JOIN classes c ON c.id = $2 AND s.school_id = c.school_id AND s.grade = c.grade AND s.section = c.section
     JOIN student_parents sp ON sp.student_id = s.id
     JOIN parents p ON p.id = sp.parent_id AND p.school_id = s.school_id
@@ -645,11 +659,8 @@ async function notifyParentsOfCompletion(quiz: QuizRow): Promise<number> {
   `, [
     quiz.school_id, quiz.id, quiz.quiz_date,
     rows.map(r => r.parent_id), rows.map(r => r.student_id),
-    rows.map(r => r.done ? '✅ Daily quiz completed' : '⏳ Daily quiz missed'),
-    rows.map(r => {
-      const name = r.name.split(' ')[0]
-      return r.done ? `${name} finished today's quiz.` : `${name} didn't take today's quiz. It can still be taken within ${LATE_DAYS} days.`
-    }),
+    rows.map(r => completionNotice(r, quiz.quiz_date, istNow(now).date).title),
+    rows.map(r => completionNotice(r, quiz.quiz_date, istNow(now).date).message),
   ])
   return rows.length
 }
@@ -695,7 +706,7 @@ export async function runDailyQuizCron(now: Date = new Date()) {
       const day = await dayStatus(cls, today, effective)
       if (day.kind !== 'quiz_day' || now < day.opensAt) continue
       const { rows: [had] } = await pool.query('SELECT 1 FROM daily_quizzes WHERE class_id = $1 AND quiz_date = $2', [cls.id, today])
-      const quiz = await ensureQuiz(cls, today, day.opensAt, day.closesAt)
+      const quiz = await ensureQuiz(cls, today, day.opensAt, day.closesAt, now)
       if (quiz && !had) summary.posted++
     }
 
@@ -711,7 +722,7 @@ export async function runDailyQuizCron(now: Date = new Date()) {
         await closeOverdueAttempts({ quizIds: [quiz.id] }, now)
         await settleAccuracy({ quizIds: [quiz.id] }, now)
         // Students already saw their answers on finishing (#450); parents get one note: finished or missed.
-        if (await claimNotice(quiz.id, 'results')) summary.results += await notifyParentsOfCompletion(quiz)
+        if (await claimNotice(quiz.id, 'results')) summary.results += await notifyParentsOfCompletion(quiz, now)
       } else if (quiz.quiz_date === today && now >= reminderAt) {
         if (await claimNotice(quiz.id, 'reminder')) {
           const { rows } = await pool.query<Recipient>(`

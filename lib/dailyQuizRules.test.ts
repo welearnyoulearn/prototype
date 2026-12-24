@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   DEFAULT_QUIZ_SETTINGS, quizSettingsSchema, resolveSettings, istNow, istInstant, addDays, inSeason, gradeNumber,
-  recentWorkingDays, chooseTopics, quizPhase, lateAllowed, answersVisible, participationAward, accuracyAwards, quizStreak,
+  recentWorkingDays, chooseTopics, quizPhase, lateAllowed, answersVisible, participationAward, accuracyAwards, quizStreak, completionNotice,
   nextTodayRefreshMs, TODAY_REFRESH_MS,
 } from './dailyQuizRules'
 
@@ -108,4 +108,17 @@ test('quiz screens refresh at the next change, spread over a minute, at most eve
   assert.equal(nextTodayRefreshMs([opens, closes], Date.parse('2026-10-29T12:00:00Z'), 0), TODAY_REFRESH_MS, 'nothing soon')
   assert.equal(nextTodayRefreshMs([null, undefined], now, 0), TODAY_REFRESH_MS)
   assert.equal(nextTodayRefreshMs([opens], Date.parse('2026-10-29T09:59:59Z'), 0), 15_000, 'never hammer')
+})
+
+test('parent note after the close says what the child actually did', () => {
+  const kid = { name: 'Mahesh P', submitted: false, is_late: false, answered: 0, total: 0 }
+  const missed = completionNotice(kid, '2026-12-23', '2026-12-23')
+  assert.equal(missed.title, '⏳ Daily quiz missed')
+  assert.match(missed.message, /^Mahesh didn't finish today's quiz before it closed\. It can still be taken late until Wed 30 Dec\.$/)
+  assert.match(completionNotice(kid, '2026-12-23', '2026-12-24').message, /the quiz on Wed 23 Dec/, 'a next-day catch-up run names the day')
+  const partial = completionNotice({ ...kid, submitted: true, answered: 1, total: 5 }, '2026-12-23', '2026-12-23')
+  assert.equal(partial.title, '⏳ Daily quiz not finished')
+  assert.equal(partial.message, "Mahesh answered 1 of 5 questions in today's quiz before it closed.")
+  assert.equal(completionNotice({ ...kid, submitted: true, answered: 5, total: 5 }, '2026-12-23', '2026-12-23').title, '✅ Daily quiz completed')
+  assert.equal(completionNotice({ ...kid, submitted: true, is_late: true, answered: 5, total: 5 }, '2026-12-23', '2026-12-24').title, '✅ Daily quiz completed late')
 })

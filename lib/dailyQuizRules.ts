@@ -225,3 +225,28 @@ export function nextTodayRefreshMs(changesAt: (string | null | undefined)[], now
   if (next === undefined) return TODAY_REFRESH_MS
   return Math.max(15_000, Math.min(TODAY_REFRESH_MS, next - nowMs + spreadMs))
 }
+
+/** "Thu 31 Dec" for a YYYY-MM-DD date. */
+export function shortIstDate(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+}
+
+export type CompletionFacts = { name: string; submitted: boolean; is_late: boolean; answered: number; total: number }
+
+/**
+ * The parent's note after a quiz closes, worded from what the child actually did. `today` is the IST date the
+ * note goes out: a catch-up run the next day says "the quiz on Wed 23 Dec", not "today's quiz".
+ */
+export function completionNotice(r: CompletionFacts, quizDate: string, today: string): { title: string; message: string } {
+  const name = r.name.split(' ')[0]
+  const which = quizDate === today ? "today's quiz" : `the quiz on ${shortIstDate(quizDate)}`
+  if (r.submitted && r.is_late) return { title: '✅ Daily quiz completed late', message: `${name} took ${which} late and finished it.` }
+  if (r.submitted && r.total > 0 && r.answered < r.total) {
+    return { title: '⏳ Daily quiz not finished', message: `${name} answered ${r.answered} of ${r.total} questions in ${which} before it closed.` }
+  }
+  if (r.submitted) return { title: '✅ Daily quiz completed', message: `${name} finished ${which}.` }
+  return {
+    title: '⏳ Daily quiz missed',
+    message: `${name} didn't finish ${which} before it closed. It can still be taken late until ${shortIstDate(addDays(quizDate, LATE_DAYS))}.`,
+  }
+}
