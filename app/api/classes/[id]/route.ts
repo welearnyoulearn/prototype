@@ -17,7 +17,9 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
   if (id === null) return NextResponse.json({ error: 'Invalid class ID' }, { status: 400 })
   try {
     const classRes = await pool.query(
-      `SELECT c.*, t.name AS class_teacher_name
+      `SELECT c.*, t.name AS class_teacher_name,
+              (SELECT ay.label FROM academic_years ay WHERE ay.school_id = c.school_id
+               ORDER BY ay.is_current DESC, ay.start_date DESC LIMIT 1) AS academic_year_label
        FROM classes c LEFT JOIN teachers t ON c.class_teacher_id = t.id
        WHERE c.id = $1 AND c.deleted_at IS NULL`,
       [id],

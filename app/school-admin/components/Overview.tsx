@@ -4,6 +4,7 @@ import SetupChecklist from './SetupChecklist'
 import { useEffect, useState, useCallback } from 'react'
 import { useFeature } from '@/lib/features-context'
 import { Skeleton } from '@/components/ui/skeleton'
+import { todayIST } from '@/lib/attendanceRules'
 import { ArrowRight, CalendarDays, RefreshCw } from 'lucide-react'
 
 type Props = { schoolId: number; onNavigate?: (key: string) => void }
@@ -63,11 +64,15 @@ export default function Overview({ schoolId, onNavigate }: Props) {
   const [feeOutstanding, setFeeOutstanding]   = useState(0)
   const [loading, setLoading]                 = useState(true)
   const [currentYear, setCurrentYear]         = useState<string | null>(null)
+  const [loadFailed, setLoadFailed]           = useState(false)
 
   const load = useCallback(async (year?: string) => {
     setLoading(true)
-    const todayStr = new Date().toISOString().split('T')[0]
-    const yearToUse = year ?? currentYear ?? '2025-26'
+    // The school's date: the UTC date is yesterday's before 05:30 IST.
+    const todayStr = todayIST()
+    // With no year known, let the server work out the current one rather than
+    // asking for a fixed old year's fees.
+    const yearToUse = year ?? currentYear
 
     // Build features list for batched API — only request what's enabled
     const featuresList = [
@@ -78,10 +83,11 @@ export default function Overview({ schoolId, onNavigate }: Props) {
 
     try {
       const res = await fetch(
-        `/api/admin/overview?school_id=${schoolId}&features=${featuresList}&date=${todayStr}&year=${yearToUse}`
+        `/api/admin/overview?school_id=${schoolId}&features=${featuresList}&date=${todayStr}${yearToUse ? `&year=${encodeURIComponent(yearToUse)}` : ''}`
       )
       if (!res.ok) throw new Error('overview fetch failed')
       const d = await res.json()
+      setLoadFailed(false)
 
       // Core
       setStats({
@@ -98,6 +104,9 @@ export default function Overview({ schoolId, onNavigate }: Props) {
         setFeeOverdue(Number(d.fees?.overdue_count) || 0)
         setFeeOutstanding(Number(d.fees?.total_outstanding) || 0)
       }
+    } catch {
+      // Without this the zeros left in state read as "All clear today".
+      setLoadFailed(true)
     } finally {
       setLoading(false)
     }
@@ -139,14 +148,14 @@ export default function Overview({ schoolId, onNavigate }: Props) {
     ...(hasAttendance ? [{
       label: "Today's Attendance",
       value: attPct !== null ? `${attPct}%` : '—',
-      sub: attPct !== null ? `${attPresent} of ${attStudents} present` : 'Not yet marked',
+      sub: loadFailed ? "Couldn't load" : attPct !== null ? `${attPresent} of ${attStudents} present` : attHoliday ? (attHoliday.kind === 'holiday' ? 'Holiday' : 'Weekly off') : 'Not yet marked',
       color: attPct !== null ? (attPct >= 80 ? 'text-emerald-600' : attPct >= 60 ? 'text-amber-600' : 'text-red-600') : 'text-[#67736b]',
       bg: 'bg-gray-50', border: 'border-gray-200', nav: 'attendance',
     }] : []),
     ...(hasFeeManagement ? [{
       label: 'Fee Outstanding',
-      value: feeOutstanding > 0 ? `₹${Number(feeOutstanding).toLocaleString('en-IN')}` : '₹0',
-      sub: feeOverdue > 0 ? `${feeOverdue} overdue entr${feeOverdue > 1 ? 'ies' : 'y'}` : 'All clear',
+      value: loadFailed ? '—' : feeOutstanding > 0 ? `₹${Number(feeOutstanding).toLocaleString('en-IN')}` : '₹0',
+      sub: loadFailed ? "Couldn't load" : feeOverdue > 0 ? `${feeOverdue} overdue entr${feeOverdue > 1 ? 'ies' : 'y'}` : 'All clear',
       color: feeOverdue > 0 ? 'text-red-600' : 'text-green-600',
       bg: feeOverdue > 0 ? 'bg-red-50' : 'bg-green-50',
       border: feeOverdue > 0 ? 'border-red-200' : 'border-green-200',
@@ -164,8 +173,9 @@ export default function Overview({ schoolId, onNavigate }: Props) {
           <h1 className="portal-section-heading">School overview</h1>
           <p className="text-sm leading-relaxed text-[#67736b] mt-1.5">
             {todayLabel}
-            {!loading && alertCount > 0 && ` · ${alertCount} item${alertCount > 1 ? 's' : ''} need attention`}
-            {!loading && alertCount === 0 && ' · All clear today'}
+            {!loading && loadFailed && " · Couldn't load today's numbers"}
+            {!loading && !loadFailed && alertCount > 0 && ` · ${alertCount} item${alertCount > 1 ? 's' : ''} need attention`}
+            {!loading && !loadFailed && alertCount === 0 && ' · All clear today'}
           </p>
         </div>
         <button onClick={() => load()} aria-label="Refresh school overview"
@@ -309,7 +319,7 @@ export default function Overview({ schoolId, onNavigate }: Props) {
                   {upcomingExams.map(e => {
                     const d = new Date(e.exam_date)
                     const label = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-                    const isToday = e.exam_date.slice(0, 10) === new Date().toISOString().slice(0, 10)
+                    const isToday = e.exam_date.slice(0, 10) === todayIST()
                     return (
                       <div key={e.id} className={`flex items-center gap-3 p-2 rounded-lg ${isToday ? 'bg-blue-50 border border-blue-100' : 'hover:bg-gray-50'}`}>
                         <div className={`w-10 h-10 rounded-lg flex flex-col items-center justify-center flex-shrink-0 ${isToday ? 'bg-[#235b46] text-white' : 'bg-gray-100 text-gray-600'}`}>
