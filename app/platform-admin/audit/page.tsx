@@ -33,10 +33,29 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   two_step_off:        { label: 'Turned Off Two-step',  color: 'bg-red-100 text-red-700' },
   two_step_new_codes:  { label: 'New Recovery Codes',   color: 'bg-amber-100 text-amber-700' },
   two_step_recovery_used: { label: 'Used Recovery Code', color: 'bg-amber-100 text-amber-700' },
+  sign_in:             { label: 'Signed In',            color: 'bg-slate-100 text-slate-700' },
+}
+
+// Lines written for any other Platform change (#618) have actions like 'patch subjects/:id'.
+const VERB: Record<string, { label: string; color: string }> = {
+  post:   { label: 'Added',   color: 'bg-green-50 text-green-700' },
+  put:    { label: 'Changed', color: 'bg-blue-50 text-blue-700' },
+  patch:  { label: 'Changed', color: 'bg-blue-50 text-blue-700' },
+  delete: { label: 'Deleted', color: 'bg-red-50 text-red-700' },
+}
+function actionMeta(action: string): { label: string; color: string } {
+  if (ACTION_LABELS[action]) return ACTION_LABELS[action]
+  const [verb, path] = action.split(' ')
+  const v = VERB[verb]
+  if (!v || !path) return { label: action, color: 'bg-gray-100 text-gray-600' }
+  const what = path.split('/').filter(p => p !== ':id').join(' › ').replace(/-/g, ' ')
+  return { label: `${v.label} · ${what}`, color: v.color }
 }
 
 function formatDetails(action: string, details: Record<string, unknown>): string {
+  if (action === 'sign_in') return details.ip ? `from ${details.ip}` : ''
   if (action === 'two_step_recovery_used') return `${details.remaining ?? '?'} left`
+  if (/^(post|put|patch|delete) /.test(action) && typeof details.path === 'string') return details.path
   if (action === 'update_subscription') {
     return `${details.from ?? '?'} → ${details.to ?? '?'}`
   }
@@ -116,7 +135,7 @@ export default function AuditLogPage() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {logs.map(log => {
-                  const meta = ACTION_LABELS[log.action] ?? { label: log.action, color: 'bg-gray-100 text-gray-600' }
+                  const meta = actionMeta(log.action)
                   return (
                     <tr key={log.id} className="hover:bg-gray-50">
                       <td className="px-5 py-3.5">

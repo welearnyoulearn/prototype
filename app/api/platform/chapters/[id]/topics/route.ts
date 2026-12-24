@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, after } from 'next/server'
 import pool from '@/lib/db'
 import { autoPrepareForChapter } from '@/lib/quizBank'
 import { requirePlatformAdmin } from '@/lib/auth'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // GET /api/platform/chapters/[id]/topics
 export async function GET(
@@ -32,7 +33,7 @@ export async function GET(
 }
 
 // POST /api/platform/chapters/[id]/topics
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -95,3 +96,6 @@ export async function POST(
     return NextResponse.json({ error: 'Failed to save master topic' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)
