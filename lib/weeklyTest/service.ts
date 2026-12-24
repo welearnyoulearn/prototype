@@ -294,7 +294,7 @@ const RESULTS_NOTICE = { type: 'weekly_test_results', title: '🏆 Weekly test r
 function openNoticeText(n: Notice): NoticeText {
   if (n.kind === 'open') return { type: 'weekly_test_ready', title: '📝 Weekly test is open', message: 'See what you remember from your class. Finish before Tuesday 9 PM.', parentMessage: '’s weekly test is open. It closes on Tuesday at 9 PM.' }
   const type = 'weekly_test_reminder'
-  if (n.lastHour) return { type, title: '⏰ 1 hour left for the weekly test', message: 'You haven’t finished it yet. It closes at 9 PM tonight.', parentMessage: ' hasn’t finished this week’s test yet. It closes at 9 PM tonight.' }
+  if (n.lastHour) return { type, title: '⏰ Weekly test closes at 9 PM tonight', message: 'You haven’t finished it yet. This is the last reminder.', parentMessage: ' hasn’t finished this week’s test yet. It closes at 9 PM tonight.' }
   if (n.lastDay) return { type, title: '⏰ Last day for the weekly test', message: 'You haven’t finished it yet. It closes at 9 PM today.', parentMessage: null }
   return { type, title: '⏰ Weekly test reminder', message: 'You haven’t finished this week’s test yet. It closes on Tuesday at 9 PM.', parentMessage: null }
 }
@@ -307,7 +307,7 @@ async function notifyOpen(schoolId: number, notice: Notice, now: Date): Promise<
   // Claiming the test and writing its notices is one statement, so a repeated run can't send them twice.
   const { rows: [sent] } = await pool.query<Sent>(`
     WITH due AS (
-      UPDATE class_weekly_tests t SET last_notice_at = $1
+      UPDATE class_weekly_tests t SET last_notice_at = GREATEST($1, $6::timestamptz) -- a run may come a little before the notice's time
       WHERE t.school_id = $2 AND t.opens_at <= $1 AND t.closes_at > $1 AND (t.last_notice_at IS NULL OR t.last_notice_at < $6)
       RETURNING t.id, t.class_id
     ), child AS (

@@ -34,13 +34,14 @@ Every week each class gets one 30-question test on what it learned that week. St
 - **Grades:** the grades set for the Daily Quiz (Platform Admin → Daily Quiz).
 - **Notices to students** (bell, and a phone or browser alert where the student allowed them):
   - Sunday 7 AM: "Weekly test is open".
-  - Reminders on Sunday 4 PM and 8 PM, and on Monday and Tuesday at 7 AM, 4 PM and 8 PM. Only students who haven't finished get them, so they stop once the test is handed in. Tuesday's say "last day" and, at 8 PM, "1 hour left".
+  - Reminders on Sunday 4 PM and 8 PM, and on Monday and Tuesday at 7 AM, 4 PM and 8 PM. Only students who haven't finished get them, so they stop once the test is handed in. Tuesday's say "last day" and, at 8 PM, "closes at 9 PM tonight".
   - Thursday 7 AM: "Weekly test results are out", to the whole class.
   - Each goes out once. If the job runs more than 2 hours late, that reminder is skipped.
+- **How exact the times are:** on Vercel's Pro plan notices go out within a minute. The Hobby plan starts a job at any moment of its UTC hour, so they can arrive up to 30 minutes before or after (the "open" and "results" ones never early, but up to 90 minutes late). The test's own opening, deadline and results time are always exact.
 - **Notices to parents**, each once:
   - Sunday 7 AM: the test is open.
   - Tuesday 8 PM: one reminder, only when their child hasn't finished.
-  - Tuesday 9:05 PM: "Weekly test completed" or "Weekly test missed".
+  - Tuesday about 9:30 PM: "Weekly test completed" or "Weekly test missed".
   - Thursday 7 AM: "Weekly test results are out" with their child's score, rank, strongest subject and the one needing practice. Not sent for a missed test.
 
 ## Key files
@@ -66,7 +67,7 @@ Every week each class gets one 30-question test on what it learned that week. St
 | POST | `/api/student/weekly-test/{id}/submit` | Finish |
 | GET | `/api/student/weekly-test/{id}/results` | Class ranking and own answers, from Thursday 7 AM |
 | GET | `/api/parent/weekly-test?student_id=` | One of the parent's own children: this week's status, own results and past tests |
-| GET/POST | `/api/cron/weekly-test` | Make the tests (Sunday 6:05 AM), open notice and reminders (Sunday to Tuesday 7:01 AM, 4:01 PM, 8:01 PM), mark at the deadline, tell parents completed or missed, results notice; needs `CRON_SECRET` |
+| GET/POST | `/api/cron/weekly-test` | Make the tests (Sunday 6:05 AM), open notice and reminders (Sunday to Tuesday 7 AM, 4 PM, 8 PM), mark at the deadline, tell parents completed or missed, results notice; needs `CRON_SECRET` |
 
 The deadline and results time don't depend on the job. If the run was missed, the first student to open the page gets the test made.
 

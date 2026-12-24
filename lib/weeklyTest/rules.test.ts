@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { balancedPick, composeTest, currentRound, nextRound, noticeDue, phaseOf, rankByScore, roundFor, roundToPrepare, studentOrder } from './rules'
 
 const ist = (s: string) => new Date(`${s}:00+05:30`)
@@ -38,7 +39,27 @@ test('notices: 7 AM, 4 PM and 8 PM on Sunday, Monday and Tuesday, and at no othe
   assert.deepEqual(at('2026-12-22T07:01'), ['reminder', true, false])
   assert.deepEqual(at('2026-12-22T16:01'), ['reminder', true, false])
   assert.deepEqual(at('2026-12-22T20:01'), ['reminder', true, true])
-  for (const t of ['20T06:05', '20T15:59', '21T01:00', '21T06:59', '21T23:00', '22T21:05', '23T07:01', '23T16:01', '24T07:01', '26T20:01']) assert.equal(at(`2026-12-${t}`), null, t)
+  for (const t of ['20T06:05', '20T06:59', '20T15:29', '21T01:00', '21T06:29', '21T23:00', '22T21:05', '23T07:01', '23T16:01', '24T07:01', '26T20:01']) assert.equal(at(`2026-12-${t}`), null, t)
+})
+
+test('the schedules in vercel.json send every notice, wherever in its hour Vercel starts a job', () => {
+  const { crons } = JSON.parse(readFileSync('vercel.json', 'utf8')) as { crons: { path: string; schedule: string }[] }
+  const days = (field: string) => field.split(',').flatMap(p => { const [from, to = from] = p.split('-').map(Number); return Array.from({ length: to - from + 1 }, (_, i) => from + i) })
+  const jobs = crons.filter(c => c.path.startsWith('/api/cron/weekly-test')).map(c => {
+    const [minute, hour, , , weekday] = c.schedule.split(' ')
+    assert.match(`${minute} ${hour}`, /^\d+ \d+$/, `${c.path}: more than once a day is refused by the Hobby plan`)
+    return { minute: Number(minute), hour: Number(hour), days: days(weekday) }
+  })
+  const round = roundFor('2026-12-20')
+  // At the first and last minute of the hour (Hobby), and at the exact minute (Pro).
+  for (const start of [() => 0, () => 59, (j: { minute: number }) => j.minute]) {
+    const runs = jobs.flatMap(j => j.days.map(d => new Date(Date.UTC(2026, 11, 20 + d, j.hour, start(j))))).sort((a, b) => a.getTime() - b.getTime())
+    const sent = new Set(runs.map(t => noticeDue(t)).filter(n => n !== null).map(n => n.at.toISOString()))
+    assert.equal(sent.size, 9)
+    assert.ok(runs.some(t => t >= round.closesAt && t < round.resultsAt), 'a run between the deadline and the results')
+    assert.ok(runs.some(t => t >= round.resultsAt), 'a run once the results are out')
+    assert.ok(runs.some(t => roundToPrepare(t)?.weekStart === round.weekStart), 'a run that makes the tests')
+  }
 })
 
 test('balanced pick takes from every subject in turn', () => {

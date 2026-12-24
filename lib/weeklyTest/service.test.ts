@@ -282,7 +282,7 @@ test('reminders at every time slot, once each, only to students who have not fin
   await answer(c, school, testId, 5)
   await service.submitAttempt(c, school, testId, OPEN)
   assert.deepEqual(await run('22T16:01'), ['⏰ Last day for the weekly test', 2, false])
-  assert.deepEqual(await run('22T20:01'), ['⏰ 1 hour left for the weekly test', 2, false])
+  assert.deepEqual(await run('22T20:01'), ['⏰ Weekly test closes at 9 PM tonight', 2, false])
   assert.deepEqual(await run('22T21:05'), [null, 0, false])
   assert.deepEqual(await run('24T07:01'), ['🏆 Weekly test results are out', 4, true])
 })
@@ -352,4 +352,16 @@ test('parents: open, one reminder near the deadline, completed or missed, then t
   assert.doesNotMatch(JSON.stringify(view), /Bina|Chitra/, 'no classmates')
   const missed = await parents.parentView(c, school, RESULTS)
   assert.deepEqual([missed.status, missed.tests[0].taken, missed.tests[0].score, missed.tests[0].subjects], ['missed', false, null, []])
+})
+
+test('a job that starts early and then runs again still sends each notice once', opts, async () => {
+  const { school } = await seedClass({ daily: 24, bank: 30 })
+  const count = async () => (await pool.query('SELECT 1 FROM notifications WHERE school_id = $1', [school])).rowCount
+  const sent: (number | null)[] = []
+  for (const t of ['20T06:31', '20T07:31', '20T15:31', '20T16:29', '20T19:31', '21T06:31', '21T07:29', '24T06:31', '24T07:31', '24T08:29']) {
+    const before = await count()
+    await service.runWeeklyTestCron(ist(`2026-12-${t}`))
+    sent.push((await count())! - before!)
+  }
+  assert.deepEqual(sent, [0, 4, 4, 0, 4, 4, 0, 0, 4, 0])
 })

@@ -12,6 +12,8 @@ const CLOSE_TIME = '21:00' // Tuesday
 const RESULTS_TIME = '07:00' // Thursday
 /** Notices go out at these times on every day the test is open. The first one says it is open, the others remind. */
 const NOTICE_TIMES = ['07:00', '16:00', '20:00']
+/** Vercel's Hobby plan runs a job at any moment of its UTC hour, which starts at half past in India: 4 PM can be 3:30. */
+const NOTICE_EARLY_MS = 30 * 60_000
 /** A notice missed for longer than this is dropped, so a late run never wakes anyone at night. */
 const NOTICE_LATE_MS = 2 * 60 * 60_000
 /** Tests are made in the last hour before the opening, so topics marked on Saturday evening count. */
@@ -59,12 +61,12 @@ export function roundToPrepare(now: Date): Round | null {
 
 export type Notice = { kind: 'open' | 'reminder'; at: Date; lastDay: boolean; lastHour: boolean }
 
-/** The notice due now for the open test: Sunday, Monday and Tuesday at 7 AM, 4 PM and 8 PM. Null = none. */
+/** The notice due now for the open test: Sunday, Monday and Tuesday at 7 AM, 4 PM and 8 PM, or up to half an hour before. Null = none. */
 export function noticeDue(now: Date): Notice | null {
   const round = currentRound(now)
   if (phaseOf(round, now) !== 'open') return null
   const today = istNow(now).date
-  const time = NOTICE_TIMES.findLast(t => istInstant(today, t) <= now)
+  const time = NOTICE_TIMES.findLast(t => istInstant(today, t).getTime() - NOTICE_EARLY_MS <= now.getTime())
   if (!time) return null
   const at = istInstant(today, time)
   if (now.getTime() - at.getTime() > NOTICE_LATE_MS) return null
