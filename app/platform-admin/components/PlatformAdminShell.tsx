@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users, House, FlaskConical, ShieldCheck } from 'lucide-react'
+import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users, House, FlaskConical, BadgeIndianRupee, FolderOpen, SlidersHorizontal, ShieldCheck } from 'lucide-react'
 import PortalSidebar from '@/components/portal/PortalSidebar'
 import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
 import { ROLES, can, canOpenPage } from '@/lib/staff/roles'
@@ -18,6 +18,11 @@ const NAV_SECTIONS = [
     { key: 'billing', label: 'Billing', href: '/platform-admin/billing', icon: Receipt },
     { key: 'support', label: 'Support Tickets', href: '/platform-admin/support', icon: Ticket },
     { key: 'demo', label: 'Demo School', href: '/platform-admin/demo', icon: FlaskConical },
+  ] },
+  { label: 'Sales', items: [
+    { key: 'sales', label: 'Quotes', href: '/platform-admin/sales', icon: BadgeIndianRupee },
+    { key: 'sales-kit', label: 'Sales Kit', href: '/platform-admin/sales/kit', icon: FolderOpen },
+    { key: 'sales-settings', label: 'Quote Settings', href: '/platform-admin/sales/settings', icon: SlidersHorizontal },
   ] },
   { label: 'Company', items: [
     { key: 'team', label: 'Team', href: '/platform-admin/team', icon: Users },
@@ -93,6 +98,7 @@ export default function PlatformAdminShell({ children }: { children: React.React
     if (href === '/platform-admin') return pathname === '/platform-admin'
     // Feature switches per plan are part of Plans & Pricing.
     if (href === '/platform-admin/plans' && pathname?.startsWith('/platform-admin/features')) return true
+    if (href === '/platform-admin/sales' && /^\/platform-admin\/sales\/(kit|settings)/.test(pathname ?? '')) return false
     return pathname?.startsWith(href) ?? false
   }
 

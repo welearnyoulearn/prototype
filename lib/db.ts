@@ -8,6 +8,7 @@ import { ensureHelpSchema } from './help/schema'
 import { ensureSupportSchema } from './support/schema'
 import { ensureStaffSchema } from './staff/schema'
 import { ensureSchoolSchema } from './school/schema'
+import { ensureSalesSchema } from './sales/schema'
 
 // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date objects.
 // Without this, pg serialises dates as UTC midnight which JSON-stringifies to
@@ -100,7 +101,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 91  // 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
+const SCHEMA_VERSION = 92  // 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4653,4 +4654,7 @@ async function runIncrementalMigrations() {
     -- The level the question was drawn for, kept for checking how well levels work.
     ALTER TABLE daily_quiz_answers ADD COLUMN IF NOT EXISTS level SMALLINT;
   `)
+
+  // Sales section: quotes, quote settings and the sales kit (#597).
+  await ensureSalesSchema(pool)
 }

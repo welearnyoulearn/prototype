@@ -2,6 +2,23 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Sales portal (#597)
+
+### Added
+- **Platform Admin → Sales**: quotes with a live price (plan, term, staff logins, add-ons, one-time charges, special discount, GST), shared by PDF or WhatsApp, marked won or lost. Replaces the separate wlyl-quotes tool. Doc: `wiki/features/sales-portal.md`.
+- Discounts above the approval limit wait for a sales manager; nobody can quote above the highest discount. The server checks every price again.
+- On a won quote, **Add school** opens the Add School wizard filled in from the quote and links the school; **Set plan from this quote** applies the quoted plan and price.
+- **Sales kit** (deck, leaflet, posters, videos, playbook, printable price sheet) and **Quote settings** (GST, term discounts, discount limits, validity, add-ons, one-time charges).
+- New staff role **sales manager**. Sales and sales manager start on Sales. Only sales, sales manager, senior manager and founder see the section.
+- API: `/api/platform/sales/config`, `/settings`, `/quotes`, `/quotes/{id}`, `/quotes/{id}/status`, `/quotes/{id}/school`, `/quotes/{id}/plan`, `/kit`, `/kit/{id}`. Upload folder `sales-kit`.
+- Schema 92: `sales_settings`, `sales_quotes`, `sales_kit_items`.
+
+### Changed
+- Manager now runs the onboarding and support teams; sales people are managed by the sales manager.
+
+### Tests
+- `lib/sales/calc.test.ts`, `lib/sales/quotes.test.ts`; `lib/staff/roles.test.ts` covers who sees Sales.
+
 ## [Unreleased] - Errors and bad internet handled everywhere (#628)
 
 ### Added
