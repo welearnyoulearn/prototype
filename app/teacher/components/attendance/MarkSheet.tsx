@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SESSION_LABEL, longDate, timeOf, type Session, type Sheet, type Status } from './types'
 import { Skeleton } from '@/components/ui/skeleton'
+import { todayIST } from '@/lib/attendanceRules'
 
 // Step 2 — one class, one date, one session.
 //   open        → mark everyone (all Present by default), tap the exceptions, review, submit
@@ -215,7 +216,7 @@ export default function MarkSheet({ classId, date, session: initialSession, onBa
           <p className="text-sm text-gray-500">
             {title} · {SESSION_LABEL[session]} · {done.saved} students
             {done.offline && <><br />It will be sent automatically when you are back online.</>}
-            {!done.offline && done.notified > 0 && <><br />{done.notified} parent{done.notified > 1 ? 's' : ''} will be told about the absence{done.notified > 1 ? 's' : ''}.</>}
+            {!done.offline && done.notified > 0 && <><br />Absence email sent to {done.notified} parent{done.notified > 1 ? 's' : ''}.</>}
           </p>
           <div className="flex gap-2 justify-center flex-wrap pt-2">
             <button type="button" onClick={() => switchSession(session === 'morning' ? 'afternoon' : 'morning')} data-testid="att-done-other-session"
@@ -343,7 +344,7 @@ export default function MarkSheet({ classId, date, session: initialSession, onBa
             <div className="bg-amber-50 rounded-md py-3"><p className="text-2xl font-bold text-amber-700">{counts.late}</p><p className="text-xs text-amber-700">Late</p></div>
           </div>
           {counts.absent > 0 && (
-            <div data-testid="att-review-absent"><p className="text-xs font-semibold text-red-700 mb-1">Absent — parents will be told</p>
+            <div data-testid="att-review-absent"><p className="text-xs font-semibold text-red-700 mb-1">{date === todayIST() ? 'Absent — parents with an email on file will be emailed' : 'Absent — no email goes to parents for a past date'}</p>
               <p className="text-sm text-gray-700">{sheet.students.filter(s => statuses[s.id] === 'absent').map(s => s.name).join(', ')}</p></div>
           )}
           {counts.late > 0 && (
