@@ -342,16 +342,19 @@ test.describe.serial('Announcement workflow — targeting, drafts, seen, acknowl
     expect(mine.find(x => x.id === ack.id)).toMatchObject({ seen: true, acked: true })
     expect(mine.find(x => x.card_data?.headline === 'Happy Pongal, Class 10 families!')?.seen).toBe(true)
 
-    // reload: nothing pops up again, the list is there, search + filters work
+    // reload: nothing pops up again, and read + acknowledged notices no longer sit on the dashboard card
     await page.reload()
-    await expect(page.getByTestId('notice-center')).toBeVisible({ timeout: 60000 })
     await expect(page.getByTestId('notice-modal')).toHaveCount(0)
-    await page.getByTestId('notice-viewall').click()
-    await page.getByTestId('notices-search').fill('confirm the trip')
-    await expect(page.getByTestId('notice-panel').getByTestId(`notice-row-${ack.id}`)).toBeVisible()
-    await page.getByTestId('notices-search').fill('')
-    await page.getByTestId('notices-filter-action').click()
-    await expect(page.getByTestId('notice-panel').getByTestId(`notice-row-${ack.id}`)).toHaveCount(0)   // already acknowledged
+    await expect(page.getByTestId('notice-center').getByTestId(`notice-row-${ack.id}`)).toHaveCount(0, { timeout: 60000 })
+    // ...but they are all still in the Announcements tab, where search + filters work
+    await page.goto(`${BASE}/parent?tab=announcements`)
+    const tab = page.getByTestId('announcements-tab')
+    await expect(tab).toBeVisible({ timeout: 60000 })
+    await tab.getByTestId('notices-search').fill('confirm the trip')
+    await expect(tab.getByTestId(`notice-row-${ack.id}`)).toBeVisible()
+    await tab.getByTestId('notices-search').fill('')
+    await tab.getByTestId('notices-filter-action').click()
+    await expect(tab.getByTestId(`notice-row-${ack.id}`)).toHaveCount(0)   // already acknowledged
     await ctx.close()
     void ashaStudentId
   })
@@ -403,8 +406,8 @@ test.describe.serial('Announcement workflow — targeting, drafts, seen, acknowl
     expect(mine.find(x => x.id === n.id)).toMatchObject({ seen: true, acked: true })
 
     await page.reload()
-    await expect(page.getByTestId('notice-center')).toBeVisible({ timeout: 60000 })
     await expect(page.getByTestId('notice-modal')).toHaveCount(0)
+    await expect(page.getByTestId('notice-center').getByTestId(`notice-row-${n.id}`)).toHaveCount(0, { timeout: 60000 })   // acknowledged: off the card
     await ctx.close()
   })
 })
