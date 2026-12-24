@@ -35,6 +35,72 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 
 **Consequences:** New school roles (accountant, front office, coordinator) become rows in one table. Someone whose account is no longer a school role is signed out at their next request.
 
+## 2026-12-23 — Two-step sign-in for WLYL staff with authenticator apps (#620)
+
+**Context.** Platform Admin can change every school's plan, data and staff and was protected by a password alone.
+
+**Decision.** Standard time-based codes (RFC 6238, 6 digits, 30 seconds), so any authenticator app works and nothing is sent by SMS or email. The code is written in `lib/staff/totp.ts` with `node:crypto` instead of adding a package. Secrets are stored AES-256-GCM encrypted with a key derived from `JWT_SECRET`; recovery codes as SHA-256 hashes. A code's time step is saved when it is used, and a recovery code is removed, in the same UPDATE, so neither works twice. The password step returns a 5-minute ticket for the code step instead of a session. It is opt-in per person, and `PLATFORM_REQUIRE_TWO_STEP=true` makes it compulsory by refusing the session in `getPlatformSession()` except for the setup screen.
+
+**Consequences.** Rotating `JWT_SECRET` means everyone sets it up again. Someone who loses both phone and recovery codes needs a manager to send a new sign-in link from Team, which clears it. School portals and the apps are not covered yet.
+
+## 2026-12-23 — Every Platform Admin change is audited by one wrapper (#618)
+
+**Context.** Only about a third of the Platform write routes wrote to `platform_audit_log`, each by hand. With nine staff roles, changes to the syllabus, quiz bank, help guides, tickets, renewals and feature overrides could not be traced to a person, and sign-ins were not recorded.
+
+**Decision.** `audited(handler)` wraps POST/PUT/PATCH/DELETE on every Platform route that does not already write its own line. After a response under 400 it records the staff member, `<method> <path with :id>`, the first numeric id and the status. Hand-written lines stay where they exist, so nothing is logged twice. Platform sign-ins write `sign_in` with the IP and browser.
+
+**Consequences.** New Platform write routes must use `audited()` or call `auditStaff()` themselves. The generic lines say what was touched, not the before and after values; routes that need that keep a detailed line. The audit write never changes the response.
+
+## 2026-12-23 — Backups encrypted in the app with AES-256-GCM, key opt-in (#616)
+
+**Context:** Daily backups hold every table, personal data and password hashes, as plain gzip in R2. R2's own at-rest encryption does not help if the R2 keys or a file leak.
+
+**Decision:** `lib/backupCrypto.ts` wraps the gzip stream as `WLYLENC1 | IV | AES-256-GCM ciphertext | tag` when `BACKUP_ENCRYPTION_KEY` (32 bytes) is set. Restore checks the marker, so plain and encrypted files both work. A malformed key fails the backup instead of writing it plain. The object name stays `.jsonl.gz` so the key check, `latest.json` and pruning are unchanged.
+
+**Alternatives considered:** Age or GPG public-key encryption (stronger split: the server could not read old backups; rejected for now, it needs a tool to restore outside the app); R2 server-side encryption with a customer key (rejected: the key travels with every request from the same server, so a leak of the server leaks both); key required from day one (rejected: would stop backups on deploy until the key is set).
+
+**Consequences:** Losing the key makes the encrypted backups unreadable, so it must be kept outside Vercel. Rotating the key means old backups need the old key until they age out of the 14 kept.
+
+## 2026-12-23 — Expense bills as authenticated Cloudinary files behind a checked route (#614)
+
+**Context:** Bills were public Cloudinary uploads. Anyone with a link could open a school's bills, which can show vendor bank details and GST numbers.
+
+**Decision:** `/api/upload/sign` signs `type: authenticated` for the `expense-bills` purpose. The expense screen opens a bill through `GET /api/expenses/attachments/{id}`, which runs `requireFeeAccess` for the expense's school and redirects to `cloudinary.utils.private_download_url` with a 10-minute `expires_at`. The stored `file_url` keeps the secure URL Cloudinary returned; `lib/expenseBills.ts` turns it back into public id and format.
+
+**Alternatives considered:** Signed delivery URLs (`sign_url`) with no expiry (rejected: a leaked link works forever); Cloudinary token-based access (rejected: a paid add-on); converting old bills now (deferred: needs the Admin API per file and a check that nothing else links to them).
+
+**Consequences:** Bills uploaded before this change stay public until converted. A new place that shows bills must link to the route, not to `file_url`.
+
+## 2026-12-23 — Verify the database certificate when configured; reset tokens digest-only (#612)
+
+**Context:** The pool connected with `rejectUnauthorized: false` (encrypted, but anyone in the network path could pose as the database), and reset-token lookups still matched a plaintext token from before tokens were hashed.
+
+**Decision:** Opt-in `PG_CA_CERT`: when set, TLS uses that CA with `rejectUnauthorized: true`; unset keeps today's behaviour so a deploy can't break the database connection. Reset-token lookups match only the SHA-256 digest; every insert already stores the digest, and plaintext rows expired long ago.
+
+**Alternatives considered:** Verifying always with a bundled Supabase CA (rejected: a wrong or rotated CA would take every portal down on deploy; set it per environment and check first).
+
+**Consequences:** Set `PG_CA_CERT` on wlyl-dev first, confirm the app connects, then on production.
+
+## 2026-12-23 — Phones sign out after 90 unused days; login limits per device, network and account (#610)
+
+**Context:** Mobile sessions had no idle limit (50 years), so a lost or handed-down phone kept a child's or teacher's data open indefinitely. The login limiter counted 8 attempts per address and per account: a school on one connection was locked out by 8 typos, anyone could lock an account with 8 wrong tries, and a success cleared the address counter (a reset an attacker with one valid account could use).
+
+**Decision:** Mobile idle limit 90 days, sliding (each request moves it), cap still 50 years; a family that opens the app once a quarter never sees it. Limiter: a device+account counter at the old limit, plus looser per-address (100) and per-account (30) counters; success clears device+account only. `STRICT_LIMIT` keeps the old rule for the one-off setup secret.
+
+**Alternatives considered:** A hard 90-day cap (rejected: logs out daily users, which the "stay signed in like a chat app" decision for #424/#552 rules out); CAPTCHA after N failures (needs a third-party widget in three apps; later).
+
+**Consequences:** Supersedes the "stays signed in for life" trade-off in the #424 and teacher-app entries. A "sign out of all my devices" button for parents, teachers and students is still to come.
+
+## 2026-12-23 — Browser security headers on every response (#608)
+
+**Context:** No response set framing, sniffing, referrer or permissions headers, so any site could frame the portals and ids in URLs leaked through the Referer.
+
+**Decision:** `next.config.mjs` `headers()` adds `X-Frame-Options: SAMEORIGIN`, a CSP of only `frame-ancestors 'self'; object-src 'none'; base-uri 'self'`, `nosniff`, `strict-origin-when-cross-origin`, a Permissions-Policy that keeps camera, microphone (feedback voice notes), location and payment for our own pages and turns off USB, serial, Bluetooth and ad topics, and HSTS; `X-Powered-By` is off. Framing is `self`, not `none`, because the textbook viewer frames our own PDFs.
+
+**Alternatives considered:** A full script/style/connect CSP now (rejected: it needs an inventory of every third-party script, Cloudinary, YouTube and fonts, and a wrong list blanks pages; do it later in report-only mode first).
+
+**Consequences:** Another site can no longer show WLYL in a frame. A future feature that needs a new browser permission must be added to the Permissions-Policy.
+
 ## 2026-12-23 — Platform Admin only on its own host (#605)
 
 **Context:** Platform Admin can act on every school, but it signed in and worked on www, admin and every Vercel preview URL alike; the admin subdomain was only a redirect.

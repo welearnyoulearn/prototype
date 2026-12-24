@@ -12,6 +12,7 @@ import QueryStream from 'pg-query-stream'
 import pool from '@/lib/db'
 import { r2Config, LATEST_KEY } from '@/lib/r2'
 import { checkCronAuth, listTables, backupKeyFor } from '@/lib/backup'
+import { backupKeyFromEnv, encryptBackupStream } from '@/lib/backupCrypto'
 
 // GET/POST /api/cron/backup
 // Daily data-only backup of every public table to Cloudflare R2 as gzipped
@@ -48,6 +49,16 @@ async function runBackup(req: NextRequest) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 })
   }
 
+  // Encrypt when BACKUP_ENCRYPTION_KEY is set (#616). A malformed key stops the run rather than
+  // quietly writing a plain backup.
+  let encKey: Buffer | null
+  try {
+    encKey = backupKeyFromEnv()
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 })
+  }
+  if (!encKey) console.warn('[cron/backup] BACKUP_ENCRYPTION_KEY not set: writing an unencrypted backup')
+
   const client = await pool.connect()
   let upload: Upload | undefined
   let uploadDone: Promise<unknown> | undefined
@@ -65,11 +76,12 @@ async function runBackup(req: NextRequest) {
         cb(null, chunk)
       },
     })
-    gzip.pipe(counter)
+    if (encKey) gzip.pipe(encryptBackupStream(encKey)).pipe(counter)
+    else gzip.pipe(counter)
 
     upload = new Upload({
       client: r2.client,
-      params: { Bucket: r2.bucket, Key: key, Body: counter, ContentType: 'application/gzip' },
+      params: { Bucket: r2.bucket, Key: key, Body: counter, ContentType: encKey ? 'application/octet-stream' : 'application/gzip' },
     })
     // Start consuming immediately so gzip backpressure can drain (else deadlock).
     uploadDone = upload.done()
@@ -100,7 +112,7 @@ async function runBackup(req: NextRequest) {
     gzip.end()
     await uploadDone
 
-    const latest = { key, timestamp: iso, perTable }
+    const latest = { key, timestamp: iso, encrypted: !!encKey, perTable }
     await r2.client.send(
       new PutObjectCommand({
         Bucket: r2.bucket,
@@ -119,6 +131,7 @@ async function runBackup(req: NextRequest) {
       tables: tables.length,
       rows: totalRows,
       bytes,
+      encrypted: !!encKey,
       pruned: pruned.length,
     })
   } catch (e) {

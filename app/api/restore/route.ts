@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { gunzipSync } from 'node:zlib'
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import pool from '@/lib/db'
+import { openBackup } from '@/lib/backupCrypto'
 import { r2Config, LATEST_KEY } from '@/lib/r2'
 import { checkRestoreAuth } from '@/lib/cronAuth'
 
@@ -95,7 +96,8 @@ export async function POST(req: NextRequest) {
       key = latest
     }
 
-    const jsonl = gunzipSync(await getObjectBytes(r2, key)).toString('utf8')
+    // Encrypted backups (#616) are decrypted first; a wrong key or a changed file throws before any write.
+    const jsonl = gunzipSync(openBackup(await getObjectBytes(r2, key))).toString('utf8')
     const grouped = parseBackup(jsonl)
 
     const perTable: RestoreResult[] = []

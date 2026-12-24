@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getAnySession, requirePlatformAdmin } from '@/lib/auth'
 import { isSchoolRole } from '@/lib/school/roles'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // GET /api/platform/subjects?board=&grade=&category=&include_details=
 // Read-only master catalog shared across every school — not tenant-scoped
@@ -87,7 +88,7 @@ export async function GET(req: NextRequest) {
 }
 
 // POST /api/platform/subjects
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const { board, grade, subject_name: rawSubjectName, category } = await req.json()
@@ -125,7 +126,7 @@ export async function POST(req: NextRequest) {
 }
 
 // DELETE /api/platform/subjects?id=
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const id = req.nextUrl.searchParams.get('id')
   if (!id) {
@@ -140,3 +141,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to delete master subject' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)
+export const DELETE = audited(handleDELETE)

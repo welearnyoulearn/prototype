@@ -4,6 +4,7 @@ import { useState, useMemo, useSyncExternalStore, Suspense } from 'react'
 import { isSchoolRole } from '@/lib/school/roles'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import TwoStepCodeStep, { type SignedIn } from '@/app/components/TwoStepCodeStep'
 import AuthShell, { THEMES, AuthError, AuthInput, AuthButton, PasswordField } from '@/app/components/AuthShell'
 import { setUsageSessionId } from '@/lib/usageSession'
 
@@ -70,6 +71,13 @@ function LoginForm() {
     setError('')
   }
 
+  const [twoStepTicket, setTwoStepTicket] = useState('')
+
+  function finishPlatform(data: SignedIn) {
+    setUsageSessionId(data.usageSessionId)
+    window.location.href = data.firstLogin ? '/change-password?first=1&portal=platform' : data.home ?? '/platform-admin'
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(''); setLoading(true)
@@ -81,12 +89,15 @@ function LoginForm() {
       })
       const data = await res.json()
       if (!res.ok) { setError(data.error || 'Invalid credentials'); return }
-
-      setUsageSessionId(data.usageSessionId)
+      // WLYL staff with two-step sign-in on enter a code next (#620).
+      if (data.twoStepRequired) { setPassword(''); setTwoStepTicket(data.twoStepTicket); return }
 
       if (data.role === 'platform_admin') {
-        window.location.href = data.firstLogin ? '/change-password?first=1&portal=platform' : data.home ?? '/platform-admin'
-      } else if (isSchoolRole(data.role)) {
+        finishPlatform(data)
+        return
+      }
+      setUsageSessionId(data.usageSessionId)
+      if (isSchoolRole(data.role)) {
         if (data.account) writeLastAccount(data.account)
         if (data.firstLogin) router.push('/change-password?first=1')
         else if (!data.profileCompleted) router.push('/profile-setup')
@@ -130,6 +141,10 @@ function LoginForm() {
           </button>
         </div>
       )}
+      {twoStepTicket ? (
+        <TwoStepCodeStep ticket={twoStepTicket} ring={theme.ring} gradient={theme.btnGradient} onSignedIn={finishPlatform}
+          onRestart={() => { setTwoStepTicket(''); setError('') }} />
+      ) : <>
       <AuthError message={error} />
       {!showLastCard && (
       <form onSubmit={handleSubmit} data-testid="login-form" className="space-y-4">
@@ -170,6 +185,7 @@ function LoginForm() {
         <AuthButton loading={loading} label={`Sign In`} gradient={theme.btnGradient} />
       </form>
       )}
+      </>}
       <div className="mt-5 pt-5 border-t border-stone-200 text-center">
         <Link href="/" className="text-sm text-muted-foreground hover:text-primary transition">← Back to portal selection</Link>
       </div>
