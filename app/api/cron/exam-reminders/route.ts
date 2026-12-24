@@ -76,7 +76,7 @@ async function run(req: NextRequest) {
         if (claimed.rows.length === 0) continue
 
         const studentIds = exam.student_scope === 'specific'
-          ? (await pool.query(`SELECT student_id FROM exam_applicable_students WHERE exam_id = $1`, [exam.id])).rows.map((r: { student_id: number }) => r.student_id)
+          ? (await pool.query(`SELECT eas.student_id FROM exam_applicable_students eas JOIN students s ON s.id = eas.student_id AND s.status = 'active' WHERE eas.exam_id = $1`, [exam.id])).rows.map((r: { student_id: number }) => r.student_id)
           : (await pool.query(
               `SELECT id FROM students WHERE school_id = $1 AND grade = $2 AND section = $3 AND status = 'active'`,
               [exam.school_id, exam.grade, exam.section]

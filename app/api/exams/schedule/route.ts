@@ -420,8 +420,8 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        // Notify the class teacher — they'll assign subject teachers once
-        // marks entry opens, not immediately.
+        // Notify the class teacher. Subject teachers come from class_subjects at
+        // creation and are asked for marks by the exam-status sweep.
         if (cls.class_teacher_id) {
           await client.query(`
             INSERT INTO notifications (school_id, recipient_teacher_id, type, title, message, data)
@@ -429,7 +429,7 @@ export async function POST(req: NextRequest) {
           `, [
             actor.schoolId, cls.class_teacher_id,
             `${exam_name} scheduled — Grade ${cls.grade}-${cls.section}`,
-            `${exam_name} is scheduled — ${scheduleLabel}${roomLabel}. You'll be able to assign subject teachers once marks entry opens.`,
+            `${exam_name} is scheduled — ${scheduleLabel}${roomLabel}. Marks entry opens the day after the exam, and each subject's teacher will be asked for marks then.`,
             data,
           ])
           notified++
