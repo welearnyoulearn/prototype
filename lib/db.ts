@@ -100,7 +100,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 90  // 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
+const SCHEMA_VERSION = 91  // 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4638,4 +4638,19 @@ async function runIncrementalMigrations() {
 
   // School audit trail: who changed students, marks, attendance and staff logins (#624).
   await ensureSchoolSchema(pool)
+
+  // Daily quiz levels (#633): each student's question level per subject (1 Easy, 2 Standard, 3 Challenge).
+  // No row means Standard. changed_at is the last time the level moved; the next move needs 6 answers after it.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS student_subject_levels (
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      school_subject_id INTEGER NOT NULL REFERENCES school_subjects(id) ON DELETE CASCADE,
+      level SMALLINT NOT NULL DEFAULT 2 CHECK (level BETWEEN 1 AND 3),
+      changed_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (student_id, school_subject_id)
+    );
+    -- The level the question was drawn for, kept for checking how well levels work.
+    ALTER TABLE daily_quiz_answers ADD COLUMN IF NOT EXISTS level SMALLINT;
+  `)
 }

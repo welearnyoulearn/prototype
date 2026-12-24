@@ -4,6 +4,7 @@ import {
   DEFAULT_QUIZ_SETTINGS, quizSettingsSchema, resolveSettings, istNow, istInstant, addDays, inSeason, gradeNumber,
   recentWorkingDays, chooseTopics, quizPhase, lateAllowed, answersVisible, participationAward, accuracyAwards, quizStreak,
   nextTodayRefreshMs, TODAY_REFRESH_MS,
+  nextLevel, difficultyLevel, clampLevel, START_LEVEL, LEVEL_RULES,
 } from './dailyQuizRules'
 
 test('settings: defaults are valid; bad values are refused', () => {
@@ -108,4 +109,39 @@ test('quiz screens refresh at the next change, spread over a minute, at most eve
   assert.equal(nextTodayRefreshMs([opens, closes], Date.parse('2026-10-29T12:00:00Z'), 0), TODAY_REFRESH_MS, 'nothing soon')
   assert.equal(nextTodayRefreshMs([null, undefined], now, 0), TODAY_REFRESH_MS)
   assert.equal(nextTodayRefreshMs([opens], Date.parse('2026-10-29T09:59:59Z'), 0), 15_000, 'never hammer')
+})
+
+test('level: starts at Standard and maps the bank difficulty', () => {
+  assert.equal(START_LEVEL, 2)
+  assert.equal(difficultyLevel('easy'), 1)
+  assert.equal(difficultyLevel('medium'), 2)
+  assert.equal(difficultyLevel('hard'), 3)
+  assert.equal(difficultyLevel(null), 2)
+  assert.equal(difficultyLevel('odd'), 2)
+  assert.equal(clampLevel(0), 1)
+  assert.equal(clampLevel(9), 3)
+})
+
+test('level: moves one step on 6 answers since the last change, at most once a week', () => {
+  const now = new Date('2026-12-24T10:00:00Z')
+  const R = true, W = false
+  assert.equal(LEVEL_RULES.window, 6)
+  // Too few answers: stays.
+  assert.equal(nextLevel(2, [R, R, R, R, R], null, now), 2)
+  // 5 or 6 right: up; 2 or fewer: down; 3 or 4: stays.
+  assert.equal(nextLevel(2, [R, R, R, R, R, W], null, now), 3)
+  assert.equal(nextLevel(2, [R, R, R, R, R, R], null, now), 3)
+  assert.equal(nextLevel(2, [R, R, W, W, W, W], null, now), 1)
+  assert.equal(nextLevel(2, [W, W, W, W, W, W], null, now), 1)
+  assert.equal(nextLevel(2, [R, R, R, W, W, W], null, now), 2)
+  assert.equal(nextLevel(2, [R, R, R, R, W, W], null, now), 2)
+  // Never past the ends.
+  assert.equal(nextLevel(3, [R, R, R, R, R, R], null, now), 3)
+  assert.equal(nextLevel(1, [W, W, W, W, W, W], null, now), 1)
+  // Only the newest 6 count (newest first).
+  assert.equal(nextLevel(2, [R, R, R, R, R, R, W, W, W, W], null, now), 3)
+  assert.equal(nextLevel(2, [W, W, W, W, W, W, R, R, R, R], null, now), 1)
+  // A change under 7 days ago holds the level; 7 days later it can move again.
+  assert.equal(nextLevel(2, [R, R, R, R, R, R], new Date('2026-12-18T10:00:01Z'), now), 2)
+  assert.equal(nextLevel(2, [R, R, R, R, R, R], new Date('2026-12-17T10:00:00Z'), now), 3)
 })
