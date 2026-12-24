@@ -40,10 +40,13 @@ export async function escalateOverdue(db: Db, deps: DailyDeps, now: Date = new D
     const claimed = await db.query(`UPDATE chat_threads SET escalated_at = $2 WHERE id = $1 AND escalated_at IS NULL`, [t.id, now])
     if (!claimed.rowCount) continue
     escalated++
+    // Name the day the student asked rather than "two school days": the job runs in the
+    // morning, so by then only one full school day may have passed.
+    const since = new Date(`${from}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
     const note = (column: 'recipient_school_id' | 'recipient_teacher_id', id: number) => db.query(`
       INSERT INTO notifications (school_id, ${column}, type, title, message, data)
-      VALUES ($1, $2, 'chat_overdue', '⏳ A student is still waiting', 'A doubt has had no answer for two school days.', jsonb_build_object('thread_id', $3::int))
-    `, [t.school_id, id, t.id])
+      VALUES ($1, $2, 'chat_overdue', '⏳ A student is still waiting', $4, jsonb_build_object('thread_id', $3::int))
+    `, [t.school_id, id, t.id, `A doubt asked on ${since} still has no answer.`])
     await note('recipient_school_id', t.school_id)
     if (t.class_teacher_id && t.class_teacher_id !== t.teacher_id) await note('recipient_teacher_id', t.class_teacher_id)
   }
