@@ -17,7 +17,8 @@ School admin.
 
 ## How it works
 
-- Expense categories, expense records with attachments (uploaded via a signed URL to Cloudflare R2), metrics, CSV export, and an audit log of changes.
+- Expense categories, expense records with attachments, metrics, CSV export, and an audit log of changes.
+- **Bill files are private (#614):** bills are uploaded straight to Cloudinary through `/api/upload/sign` (folder `expense-bills/school-{id}`) as `authenticated` files, which Cloudinary will not show without a signature. The screen opens a bill through `GET /api/expenses/attachments/{id}`: it checks fee access, then redirects to a download link that stops working after 10 minutes. Bills uploaded before #614 are still public Cloudinary files; the same route opens them.
 
 ## Rules and limits
 
@@ -33,6 +34,7 @@ Screens: `app/school-admin/components/ExpenseManagement.tsx`
 API routes these screens call (all exist):
 - `GET` /api/auth/me
 - `GET/POST` /api/expenses
+- `GET` /api/expenses/attachments/{} (opens the bill, #614)
 - `DELETE` /api/expenses/attachments/{}
 - `GET` /api/expenses/audit-log
 - `DELETE/GET/PATCH/POST` /api/expenses/categories

@@ -54,7 +54,7 @@ export default function TeamPage() {
     if (ok) await run(async () => { await call(`/api/platform/admins/${p.id}`, 'PATCH', body); await load(); return 'Saved.' })
   }
   async function resend(p: Member) {
-    if (!await confirm(`${nameOf(p)} is signed out everywhere and gets an email to set a new password.`, { title: 'Send a new sign-in link?', confirmText: 'Send link' })) return
+    if (!await confirm(`${nameOf(p)} is signed out everywhere and gets an email to set a new password. If they use two-step sign-in, it is turned off so they can set it up again.`, { title: 'Send a new sign-in link?', confirmText: 'Send link' })) return
     await run(async () => {
       const r = await call<{ emailSent: boolean }>(`/api/platform/admins/${p.id}/reset`, 'POST'); await load()
       if (!r.emailSent) throw new Error('The email could not be sent. Try again.')

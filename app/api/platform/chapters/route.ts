@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // POST /api/platform/chapters
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const { id, subject_id, chapter_name, chapter_order = 0, description = '' } = await req.json()
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
 }
 
 // DELETE /api/platform/chapters?id=
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get('id')
   if (!id) {
     return NextResponse.json({ error: 'id required' }, { status: 400 })
@@ -56,3 +57,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to delete master chapter' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)
+export const DELETE = audited(handleDELETE)
