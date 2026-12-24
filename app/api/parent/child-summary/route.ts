@@ -50,11 +50,14 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'class_id does not match this student' }, { status: 400 })
     }
 
-      const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-      const todayDate = new Date()
-      const cutoffDate = new Date(todayDate); cutoffDate.setDate(cutoffDate.getDate() + 60)
-      const today = localDate(todayDate)
-      const cutoff = localDate(cutoffDate)
+      // "Today" is the school's date (the DB session runs in Asia/Kolkata), not the
+      // server's: the server runs in UTC, so between midnight and 05:30 IST it used
+      // yesterday's date and listed an exam that was already over as upcoming.
+      const { rows: dayRows } = await pool.query(
+        `SELECT CURRENT_DATE::text AS today, (CURRENT_DATE + 60)::text AS cutoff`,
+      )
+      const today: string = dayRows[0].today
+      const cutoff: string = dayRows[0].cutoff
       // status != 'scheduled' previously excluded almost every real upcoming
       // exam — 'scheduled' is the status every future exam sits in right up
       // until the day after it happens (see /api/cron/exam-status-sweep), so
@@ -123,6 +126,10 @@ export async function GET(req: NextRequest) {
             SELECT 1 FROM exam_applicable_students eas WHERE eas.exam_id = e.id AND eas.student_id = $1
           ))
         GROUP BY e.id, subj.total_max
+        -- An exam with no mark rows for this child (marks never entered for them)
+        -- is not a result: showing it as 0 / total and a fail told parents their
+        -- child failed an exam nobody had marked.
+        HAVING COUNT(em.id) > 0
         ORDER BY e.released_at DESC
         LIMIT 5
       `, [sid, cid, scid])
@@ -135,6 +142,9 @@ export async function GET(req: NextRequest) {
           AND (e.student_scope = 'all' OR EXISTS (
             SELECT 1 FROM exam_applicable_students eas WHERE eas.exam_id = e.id AND eas.student_id = $3
           ))
+          AND EXISTS (
+            SELECT 1 FROM exam_marks em WHERE em.exam_id = e.id AND em.student_id = $3
+          )
           AND NOT EXISTS (
             SELECT 1 FROM parent_mark_acks pma
             WHERE pma.exam_id = e.id AND pma.student_id = $3
