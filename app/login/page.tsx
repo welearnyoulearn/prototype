@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo, useSyncExternalStore, Suspense } from 'react'
+import { isSchoolRole } from '@/lib/school/roles'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import TwoStepCodeStep, { type SignedIn } from '@/app/components/TwoStepCodeStep'
@@ -96,7 +97,7 @@ function LoginForm() {
         return
       }
       setUsageSessionId(data.usageSessionId)
-      if (['school_admin', 'principal', 'vice_principal'].includes(data.role)) {
+      if (isSchoolRole(data.role)) {
         if (data.account) writeLastAccount(data.account)
         if (data.firstLogin) router.push('/change-password?first=1')
         else if (!data.profileCompleted) router.push('/profile-setup')

@@ -26,7 +26,7 @@ import { Brain, BookOpen, Building2, CalendarDays, ChevronDown, ClipboardCheck, 
 import Overview from './components/Overview'
 import StaffProfile from './components/StaffProfile'
 import { unregisterPushDevice } from '@/lib/pushClient'
-import { isSchoolRole, schoolRoleLabel, type SchoolPermission } from '@/lib/school/roles'
+import { isSchoolRole, schoolNavAllowed, schoolRoleLabel, type SchoolPermission } from '@/lib/school/roles'
 
 // Lazy-loaded — only downloaded when first opened
 function ModuleSkeleton() {
@@ -386,11 +386,12 @@ function SchoolAdmin() {
     : requestedNav === 'help' ? true
     : requestedNav === 'traffic' ? canSeeTraffic
     : requestedNav === 'activity' ? mayDo('audit')
+    : !schoolNavAllowed(myPermissions, requestedNav) ? false
     : enabledFeatures.has(requestedFeatureKey) && (!requestedFeature || requestedFeature.portals.includes('school-admin'))
   const fallbackNav = NAV_ITEMS.find(item => {
     const key = PORTAL_NAV_KEY_ALIASES[item.key] ?? item.key
     const feature = ALL_FEATURES.find(candidate => candidate.key === key)
-    return enabledFeatures.has(key) && (!feature || feature.portals.includes('school-admin'))
+    return enabledFeatures.has(key) && (!feature || feature.portals.includes('school-admin')) && schoolNavAllowed(myPermissions, item.key)
   })?.key ?? 'overview'
   const activeNav = loading || tier === 'none' || requestedAllowed ? requestedNav : fallbackNav
 
@@ -531,7 +532,9 @@ function SchoolAdmin() {
     isSchoolAdminScoped(item.key) &&
     !(isStaffAccount && item.key === 'settings') &&
     // Children's chats are for the school admin and principal only.
-    !(item.key === 'teacher-chat' && !mayDo('children.chats'))
+    !(item.key === 'teacher-chat' && !mayDo('children.chats')) &&
+    // Each role sees only the areas it works in (lib/school/roles.ts); the server enforces the same table.
+    schoolNavAllowed(myPermissions, item.key)
   )
 
   // Same grouping and saved order as the sidebar, flattened for the "All features" window.

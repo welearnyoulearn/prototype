@@ -61,7 +61,7 @@ const RISK_CHIP: Record<RiskLevel, string> = {
 const RISK_LABEL: Record<RiskLevel, string> = { healthy: 'Healthy', watch: 'Watch', at_risk: 'At Risk' }
 
 const ROLE_LABEL: Record<string, string> = {
-  school_admin: 'School Admin', principal: 'Principal', vice_principal: 'Vice Principal',
+  school_admin: 'School Admin', principal: 'Principal', vice_principal: 'Vice Principal', accountant: 'Accountant', receptionist: 'Receptionist', academic_coordinator: 'Academic Coordinator',
   teacher: 'Teacher', student: 'Student', parent: 'Parent', platform_admin: 'Platform Admin',
 }
 

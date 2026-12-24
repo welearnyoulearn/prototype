@@ -11,6 +11,9 @@ const ROLE_LABELS: Record<string, string> = {
   school_admin:   'School Administrator',
   principal:      'Principal',
   vice_principal: 'Vice Principal',
+  accountant: 'Accountant',
+  receptionist: 'Receptionist',
+  academic_coordinator: 'Academic Coordinator',
 }
 
 // POST /api/school-admin/staff-accounts/resend
@@ -34,8 +37,8 @@ async function handlePOST(req: NextRequest) {
               s.name AS school_name
        FROM users u
        JOIN schools s ON s.id = u.school_id
-       WHERE u.id = $1 AND u.school_id = $2 AND u.role IN ('school_admin','principal','vice_principal')`,
-      [id, session.schoolId]
+       WHERE u.id = $1 AND u.school_id = $2 AND u.role = ANY($3::text[])`,
+      [id, session.schoolId, SCHOOL_ROLES]
     )
 
     if (!user) return NextResponse.json({ error: 'Staff account not found' }, { status: 404 })

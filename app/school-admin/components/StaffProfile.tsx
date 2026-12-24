@@ -7,6 +7,9 @@ import { Input } from '@/components/ui/input'
 const ROLE_LABELS: Record<string, string> = {
   principal: 'Principal',
   vice_principal: 'Vice Principal',
+  accountant: 'Accountant',
+  receptionist: 'Receptionist',
+  academic_coordinator: 'Academic Coordinator',
   school_admin: 'School Admin',
 }
 

@@ -2,6 +2,19 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - New school roles (#626)
+
+### Added
+- **Accountant** (fee collection, fee reports, expenses), **Receptionist** (students, fee collection, notices) and **Academic Coordinator** (classes, syllabus, exams, marks, attendance) staff roles. The school admin picks them under Settings → Staff, with a line saying what each can do.
+- Each role sees only its own menu items, and the server refuses calls outside its area with 403 `ROLE_NOT_ALLOWED` (`lib/school/apiAccess.ts`, checked in `proxy.ts` and in the staff session check).
+
+### Changed
+- The school role list is the one in `lib/school/roles.ts` everywhere (login, portal landing, syllabus writes, setup checklist, staff invites).
+- Changing a staff member's role signs them out.
+
+### Tests
+- `lib/school/apiAccess.test.ts`; `lib/school/roles.test.ts` updated.
+
 ## [Unreleased] - School audit trail (#624)
 
 ### Added

@@ -3,6 +3,8 @@ import { jwtVerify } from 'jose'
 import { JWT_SECRET as JWT_SECRET_RAW, INGEST_SECRET, COOKIE_ADMIN, COOKIE_PLATFORM, COOKIE_TEACHER, COOKIE_STUDENT, COOKIE_PARENT } from '@/lib/auth-constants'
 import { featureRequirementForApiPath } from '@/lib/featureRoutes'
 import { isCrossSiteAuthMutation, parseTrustedOrigins } from '@/lib/crossSite'
+import { SCHOOL_ROLES } from '@/lib/school/roles'
+import { schoolMayCallApi, SCHOOL_PATH_HEADER, SCHOOL_METHOD_HEADER } from '@/lib/school/apiAccess'
 import { isPlatformAdminHost, platformAdminHost } from '@/lib/platformHost'
 
 // Combined middleware: auth routing (formerly proxy.ts) + Watchline observability logging.
@@ -13,10 +15,34 @@ import { isPlatformAdminHost, platformAdminHost } from '@/lib/platformHost'
 export const config = {
   matcher: [
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // Every API call, even one whose path ends like an image, so the school role check below always runs and the
+    // path stamp that lib/auth.ts reads can never come from the browser.
+    '/api/:path*',
   ],
 }
 
 const JWT_SECRET = new TextEncoder().encode(JWT_SECRET_RAW)
+
+// Lets the request through with the path and method stamped on it for lib/auth.ts, replacing anything the browser
+// sent under those names. Every `next` in this file goes through here.
+function nextWithPath(req: NextRequest): NextResponse {
+  const headers = new Headers(req.headers)
+  headers.set(SCHOOL_PATH_HEADER, req.nextUrl.pathname)
+  headers.set(SCHOOL_METHOD_HEADER, req.method)
+  return NextResponse.next({ request: { headers } })
+}
+
+// School staff with a narrower role (accountant, receptionist, academic coordinator) get a clear 403 for calls
+// outside their area (#626). Only when no teacher, student or parent login shares the browser: those calls may be
+// meant for that other login, and lib/auth.ts makes the same check again with the role from the database.
+async function schoolRoleBlocks(req: NextRequest, pathname: string): Promise<boolean> {
+  if (!pathname.startsWith('/api/')) return false
+  const token = req.cookies.get(COOKIE_ADMIN)?.value
+  if (!token || req.cookies.get(COOKIE_TEACHER) || req.cookies.get(COOKIE_STUDENT) || req.cookies.get(COOKIE_PARENT)) return false
+  const payload = await getTokenPayload(token)
+  const role = payload?.role
+  return typeof role === 'string' && (SCHOOL_ROLES as readonly string[]).includes(role) && !schoolMayCallApi(role, pathname, req.method)
+}
 
 async function getTokenPayload(token: string): Promise<Record<string, unknown> | null> {
   try {
@@ -311,7 +337,7 @@ export async function proxy(req: NextRequest) {
   // ── admin.welearnyoulearn.com — Platform Admin only ──────────────────────
   if (isAdminSubdomain) {
     if (pathname.startsWith('/_next/') || pathname.startsWith('/api/') || pathname.startsWith('/favicon')) {
-      return NextResponse.next()
+      return nextWithPath(req)
     }
     if (pathname === '/') {
       return NextResponse.redirect(new URL('/login?role=platform', req.url))
@@ -326,7 +352,7 @@ export async function proxy(req: NextRequest) {
       return watchlineAndNext(req, origin, pathname)
     }
     if (pathname.startsWith('/login') || pathname.startsWith('/forgot-password') || pathname.startsWith('/reset-password') || pathname.startsWith('/change-password')) {
-      return NextResponse.next()
+      return nextWithPath(req)
     }
     return NextResponse.redirect(new URL('/login?role=platform', req.url))
   }
@@ -360,17 +386,20 @@ export async function proxy(req: NextRequest) {
     }
   }
 
+  if (await schoolRoleBlocks(req, pathname)) {
+    return NextResponse.json({ error: 'Your role can’t do this. Ask your school admin if you need it.', code: 'ROLE_NOT_ALLOWED' }, { status: 403 })
+  }
+
   if (pathname.startsWith('/api/')) await countApiRequest(req, origin, pathname)
 
-  if (isPublic(pathname) || pathname === '/') return NextResponse.next()
+  if (isPublic(pathname) || pathname === '/') return nextWithPath(req)
 
   // ── School Admin ──────────────────────────────────────────────────────────
   if (pathname.startsWith('/school-admin')) {
     const token = req.cookies.get(COOKIE_ADMIN)?.value
     const payload = token ? await getTokenPayload(token) : null
-    const schoolRoles = ['school_admin', 'principal', 'vice_principal']
     // `sid` = server-side session id; cookies from before server sessions existed lack it.
-    if (!payload || !payload.sid || !schoolRoles.includes(payload.role as string)) {
+    if (!payload || !payload.sid || !(SCHOOL_ROLES as readonly string[]).includes(payload.role as string)) {
       return NextResponse.redirect(new URL('/login?role=school', req.url))
     }
     if (payload.firstLogin && pathname !== '/change-password') {
@@ -421,14 +450,14 @@ export async function proxy(req: NextRequest) {
     return watchlineAndNext(req, origin, pathname)
   }
 
-  return NextResponse.next()
+  return nextWithPath(req)
 }
 
-// Fires Watchline log-ingest (fire-and-forget) then returns NextResponse.next().
+// Fires Watchline log-ingest (fire-and-forget) then returns nextWithPath(req).
 // Only logs API routes for schools that have monitoring enabled.
 async function watchlineAndNext(req: NextRequest, origin: string, pathname: string): Promise<NextResponse> {
   if (!pathname.startsWith('/api/') || SKIP_ROUTES.has(pathname)) {
-    return NextResponse.next()
+    return nextWithPath(req)
   }
 
   const schoolId = extractSchoolId(req)
@@ -436,7 +465,7 @@ async function watchlineAndNext(req: NextRequest, origin: string, pathname: stri
 
   await refreshFlags(origin)
 
-  const response = NextResponse.next()
+  const response = nextWithPath(req)
 
   if (schoolId !== null && monitored.has(schoolId)) {
     const actorRole = extractActorRole(req)

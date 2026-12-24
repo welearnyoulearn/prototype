@@ -6,7 +6,8 @@ import { NextRequest } from 'next/server'
 import type { Pool as PgPool, PoolClient } from 'pg'
 import pool, { ensureDB } from './db'
 import { can, type Permission, type StaffRole } from './staff/roles'
-import { isSchoolRole, schoolCan, schoolRoleLabel, type SchoolPermission } from './school/roles'
+import { isSchoolRole, schoolCan, schoolRoleLabel, type SchoolPermission, type SchoolRole } from './school/roles'
+import { schoolMayCallApi, SCHOOL_PATH_HEADER, SCHOOL_METHOD_HEADER } from './school/apiAccess'
 import { JWT_SECRET, COOKIE_ADMIN, COOKIE_PLATFORM, COOKIE_TEACHER, COOKIE_STUDENT, COOKIE_PARENT } from './auth-constants'
 import { PASSWORD_RULES } from './passwordPolicy'
 import { isPlatformAdminHost } from './platformHost'
@@ -23,7 +24,7 @@ export { COOKIE_ADMIN, COOKIE_PLATFORM, COOKIE_TEACHER, COOKIE_STUDENT, COOKIE_P
 // ─── JWT Payload types ────────────────────────────────────────────────────────
 export type JWTPayload = {
   userId: number
-  role: 'platform_admin' | 'school_admin' | 'principal' | 'vice_principal'
+  role: 'platform_admin' | SchoolRole
   schoolId?: number
   schoolCode?: string
   firstLogin: boolean
@@ -301,6 +302,13 @@ async function validateStaffSession(touch: boolean, db: PgPool | PoolClient = po
   // The role and school come from the database on every request, not from the cookie, so a role change made by the
   // school admin applies at once. Anyone who is no longer school staff is signed out here.
   if (!row || !isSchoolRole(row.role)) return null
+  // A role change signs the person out, so the role in the cookie (which proxy.ts checks) always matches this one.
+  if (payload.role !== row.role) return null
+  // Each role may only make the portal calls its area allows (#626). proxy.ts stamps the path on every request; a
+  // request without it is only trusted for the roles that have the whole day-to-day portal.
+  const h = await headers()
+  const path = h.get(SCHOOL_PATH_HEADER), method = h.get(SCHOOL_METHOD_HEADER)
+  if (path && method ? !schoolMayCallApi(row.role, path, method) : !schoolCan(row.role, 'portal')) return null
 
   if (touch && row.stale) {
     await db.query(`UPDATE user_sessions SET last_seen_at = NOW() WHERE id = $1`, [payload.sid])
@@ -750,8 +758,8 @@ export async function requireSyllabusWriteAccess(requestedSchoolId: string | num
   Promise<SyllabusSession | null> {
   const session = await requireSyllabusAccess(requestedSchoolId)
   if (!session) return null
-  const WRITE_ROLES = ['teacher', 'school_admin', 'principal', 'vice_principal', 'platform_admin']
-  if (!WRITE_ROLES.includes(session.role)) return null
+  // School staff reach here only for calls their area allows (lib/school/apiAccess.ts: syllabus is `academics`).
+  if (!['teacher', 'platform_admin'].includes(session.role) && !isSchoolRole(session.role)) return null
   return session
 }
 
@@ -821,6 +829,6 @@ export async function canWriteSyllabusClass(
   classId: string | number,
   subject?: string | null,
 ): Promise<boolean> {
-  if (!['teacher', 'school_admin', 'principal', 'vice_principal', 'platform_admin'].includes(session.role)) return false
+  if (!['teacher', 'platform_admin'].includes(session.role) && !isSchoolRole(session.role)) return false
   return canAccessSyllabusClass(session, classId, subject)
 }
