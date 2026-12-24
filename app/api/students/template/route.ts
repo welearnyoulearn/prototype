@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
 import { requireSchoolAdmin, schoolHasFeature } from '@/lib/auth'
+import { route } from '@/lib/api'
 
 const MANDATORY_COLS = new Set(['Last Name', 'First Name', 'Grade', 'Section', 'Parent Name', 'Parent Phone', 'Roll No'])
 
-export async function GET() {
+export const GET = route(async () => {
   const session = await requireSchoolAdmin()
   if (!session?.schoolId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   if (!await schoolHasFeature(session.schoolId, 'students')) {
@@ -60,4 +61,4 @@ export async function GET() {
       'Content-Disposition': 'attachment; filename="student_template.xlsx"',
     },
   })
-}
+})

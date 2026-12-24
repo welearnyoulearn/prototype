@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { InlineLoader } from '@/components/loaders'
+import { readJson } from '@/lib/network/readJson'
 
 export type StudentDetailData = {
   id: number
@@ -53,7 +54,7 @@ export default function StudentDetail({
     // Same builder as the parent and student apps (lib/attendanceStudentView.ts) — so the percentage a
     // teacher sees here is exactly what the parent and the student see.
     fetch(`/api/attendance?view=student&student_id=${student.id}&month=${getMonthStr()}`)
-      .then(r => r.json()).catch(() => null)
+      .then(readJson).catch(() => null)
       .then((view: { month?: { days: { date: string; status: string; morning: string | null; afternoon: string | null }[]; summary: { pct: number | null }; daysMarked: number; absentDays: number } } | null) => {
       if (cancelled) return
       const days = view?.month?.days ?? []

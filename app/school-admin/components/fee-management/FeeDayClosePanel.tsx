@@ -23,9 +23,10 @@ export default function FeeDayClosePanel({ schoolId, academicYear }: { schoolId:
 
   const loadDayClose = useCallback(async (date: string) => {
     setDayCloseLoading(true); setDayCloseMsg('')
-    const r = await fetch(`/api/fees/day-close?school_id=${schoolId}&date=${date}`)
-    if (r.ok) setDayCloseData(await r.json())
-    setDayCloseLoading(false)
+    try {
+      const r = await fetch(`/api/fees/day-close?school_id=${schoolId}&date=${date}`)
+      if (r.ok) setDayCloseData(await r.json())
+    } finally { setDayCloseLoading(false) }
   }, [schoolId])
 
   useEffect(() => {

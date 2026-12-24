@@ -9,6 +9,7 @@ import DeleteQrPointDialog from './DeleteQrPointDialog'
 import SubmissionList from './SubmissionList'
 import { ArchiveTools, ClearFolderDialog, DownloadButton } from './FolderMaintenance'
 import type { Submission } from './submissionUi'
+import { toast } from 'sonner'
 
 interface SubmissionsResponse { data: Submission[]; total: number }
 
@@ -135,11 +136,12 @@ export default function FeedbackSubmissionsTab({
 
   async function pauseInstead(p: QrPoint) {
     setDeleting(null)
-    await fetch(`/api/feedback/qr-points/${p.id}`, {
+    const res = await fetch(`/api/feedback/qr-points/${p.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ is_active: false }),
-    }).catch(() => {})
+    })
+    if (!res.ok) { toast.error('The QR point was not paused. Please try again.'); return }
     onPointsChanged()
   }
 

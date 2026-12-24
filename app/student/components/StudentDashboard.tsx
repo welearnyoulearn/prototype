@@ -9,6 +9,7 @@ import { GOOD_ATTENDANCE_PCT, LOW_ATTENDANCE_PCT, todayIST } from '@/lib/attenda
 import { StudentProgressTrack, studentReveal } from './StudentExperience'
 import { Sticker, type StickerName, type Tone } from './stickers'
 import { DailyQuizHomeCard } from '@/components/dailyQuiz/DailyQuiz'
+import { readJson } from '@/lib/network/readJson'
 
 type Student = {
   id: number; name: string; grade: string; section: string; roll_number: string
@@ -57,7 +58,7 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
     if (!hasAttendance) { Promise.resolve().then(() => setLoading(false)); return }
     // The student's OWN attendance, from the same builder the My Attendance tab and the parent app use.
     fetch('/api/student/attendance')
-      .then(r => r.json())
+      .then(readJson)
       .then(view => {
         const pct = view?.month?.summary?.pct
         setAttendance(typeof pct === 'number' ? pct : null)

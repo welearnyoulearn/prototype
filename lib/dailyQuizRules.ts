@@ -208,6 +208,52 @@ export function quizStreak(quizzesNewestFirst: { done: boolean; stillOpen: boole
   return streak
 }
 
+// ── Question level per subject (#633) ────────────────────────────────────────
+/**
+ * Each student has a level per subject: 1 Easy, 2 Standard, 3 Challenge. It matches the question bank's
+ * difficulty (easy, medium, hard). Everyone starts at Standard. Levels are server-only for now: they
+ * change which question is drawn, never the points.
+ */
+export type QuizLevel = 1 | 2 | 3
+export const START_LEVEL: QuizLevel = 2
+export const LEVEL_RULES = {
+  /** Answers needed in the subject since the last change before the level can move. */
+  window: 6,
+  /** Right answers out of `window` that move the level up. */
+  upAt: 5,
+  /** Right answers out of `window` at or below which the level moves down. */
+  downAt: 2,
+  /** A level moves at most one step in this many days. */
+  minDaysBetween: 7,
+} as const
+
+const DIFFICULTY_LEVEL: Record<string, QuizLevel> = { easy: 1, medium: 2, hard: 3 }
+
+/** The level a question's difficulty stands for. Anything unknown counts as Standard. */
+export function difficultyLevel(difficulty: string | null | undefined): QuizLevel {
+  return DIFFICULTY_LEVEL[difficulty ?? ''] ?? START_LEVEL
+}
+
+export function clampLevel(n: number): QuizLevel {
+  return (n <= 1 ? 1 : n >= 3 ? 3 : 2) as QuizLevel
+}
+
+/**
+ * The level after a finished quiz. `recentSinceChange` holds the subject's answers since the level last
+ * changed, newest first (true = right; unanswered counts as wrong). Only the newest `window` count.
+ * Returns the same level when there are too few answers, the last change is under a week old, or the
+ * score sits in the middle.
+ */
+export function nextLevel(current: number, recentSinceChange: boolean[], changedAt: Date | null, now: Date): QuizLevel {
+  const level = clampLevel(current)
+  if (recentSinceChange.length < LEVEL_RULES.window) return level
+  if (changedAt && now.getTime() - changedAt.getTime() < LEVEL_RULES.minDaysBetween * 86_400_000) return level
+  const right = recentSinceChange.slice(0, LEVEL_RULES.window).filter(Boolean).length
+  if (right >= LEVEL_RULES.upAt) return clampLevel(level + 1)
+  if (right <= LEVEL_RULES.downAt) return clampLevel(level - 1)
+  return level
+}
+
 // ── Refreshing the quiz screens (#450) ───────────────────────────────────────
 export const TODAY_REFRESH_MS = 5 * 60_000
 export const TODAY_SPREAD_MS = 60_000

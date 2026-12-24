@@ -8,6 +8,7 @@ import type { FeeCategory, FeeStructure, StructureLock, Amendment, ApplStudent, 
 import { LoadErrorBanner } from './LoadErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFeeStore } from '@/lib/stores/feeStore'
+import { saveFailed } from '@/lib/network/saveFailed'
 
 const GRADES = GRADE_SEQUENCE
 function gradeLabel(g: string): string { return /^\d+$/.test(g) ? `Grade ${g}` : g }
@@ -343,7 +344,7 @@ export default function FeeSetupTab({
       setNewCategory({ name: '', frequency: 'monthly', description: '', category_type: 'fixed' })
       setShowAddFee(false); setAddFeeStep(1)
       onSetupChanged()
-    }
+    } else await saveFailed(r, 'The fee was not added. Please try again.')
   }
 
   // Apply a group amount to all grades in that group for the managed fee

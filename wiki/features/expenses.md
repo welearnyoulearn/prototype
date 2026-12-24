@@ -34,8 +34,7 @@ Screens: `app/school-admin/components/ExpenseManagement.tsx`
 API routes these screens call (all exist):
 - `GET` /api/auth/me
 - `GET/POST` /api/expenses
-- `GET` /api/expenses/attachments/{} (opens the bill, #614)
-- `DELETE` /api/expenses/attachments/{}
+- `DELETE/GET` /api/expenses/attachments/{}
 - `GET` /api/expenses/audit-log
 - `DELETE/GET/PATCH/POST` /api/expenses/categories
 - `GET` /api/expenses/export
