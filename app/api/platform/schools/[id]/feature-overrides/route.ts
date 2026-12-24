@@ -3,6 +3,7 @@ import pool from '@/lib/db'
 import { requirePlatformAdmin, schoolHasFeature } from '@/lib/auth'
 import { OVERRIDABLE_FEATURE_KEYS } from '@/lib/features'
 import { backfillPortalCredentials } from '@/lib/studentOnboarding'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // student-portal/parent-portal turning ON — either via an explicit POST
 // override, or a DELETE that removes an override and falls back to a tier
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 // POST /api/platform/schools/[id]/feature-overrides
 // Body: { feature_key, enabled }
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requirePlatformAdmin('schools.plan')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
 // DELETE /api/platform/schools/[id]/feature-overrides
 // Body: { feature_key } — removes the override, falling back to the tier default.
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleDELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requirePlatformAdmin('schools.plan')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -109,3 +110,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return NextResponse.json({ error: 'Failed to remove override' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)
+export const DELETE = audited(handleDELETE)

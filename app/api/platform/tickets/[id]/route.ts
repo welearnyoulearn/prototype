@@ -5,6 +5,7 @@ import { requirePlatformAdmin } from '@/lib/auth'
 import { can, type StaffRole } from '@/lib/staff/roles'
 import { deskUpdateProblem, deskUpdateSchema, statusAfterDeskReply, ticketNo, type EscalationLevel, type TicketStatus } from '@/lib/support/rules'
 import { DESK_SCOPE, deskScope, loadMessages, mailAssignee, mailLevel, notifyOwner, staffedLevel, type TicketOwner } from '@/lib/support/service'
+import { audited } from '@/lib/staff/auditedRoute'
 
 type Ctx = { params: Promise<{ id: string }> }
 const idSchema = z.coerce.number().int().positive().max(2147483647)
@@ -44,7 +45,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
 // PATCH /api/platform/tickets/:id { message?, internal?, status?, priority?, team?, assigned_to?, escalated_to? } — answer,
 // add a private note, change status, hand it to a team or person, or pass it up. The person who raised it is notified of
 // every public message and when the ticket is closed. `ticket` is null when it is no longer one the caller may see.
-export async function PATCH(req: NextRequest, ctx: Ctx) {
+async function handlePATCH(req: NextRequest, ctx: Ctx) {
   const session = await requirePlatformAdmin('tickets')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const id = idSchema.safeParse((await ctx.params).id)
@@ -118,3 +119,6 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     return NextResponse.json({ error: 'Saved, but the ticket could not be reloaded. Refresh the page.' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const PATCH = audited(handlePATCH)

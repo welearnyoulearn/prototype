@@ -2,6 +2,16 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Every Platform Admin change in the audit log (#618)
+
+### Added
+- `lib/staff/auditedRoute.ts` and `lib/staff/auditPath.ts`: one wrapper that writes an audit line after any successful Platform change.
+- Platform staff sign-ins are recorded in the audit log with the IP.
+
+### Changed
+- 29 Platform write routes (syllabus, quiz bank, help, tickets, renewals, feature overrides, quiz settings, newspaper, tasks and others) now write an audit line.
+- The Audit Log screen labels these lines ("Added · subjects › chapters") and the API caps a page at 200 rows.
+
 ## [Unreleased] - Encrypted backups (#616)
 
 ### Security
