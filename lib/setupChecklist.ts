@@ -1,6 +1,7 @@
 // The first-login setup checklist (DOCS/SCHOOL-ONBOARDING.md §5). Each item is done when its data exists —
 // nobody ticks anything by hand — so the school and Platform Admin always see the same, true progress.
 import pool from './db'
+import { SCHOOL_ROLES } from './school/roles'
 
 export type ChecklistItem = { key: string; label: string; done: boolean; hint: string; tab: string }
 export type Checklist = { items: ChecklistItem[]; done: number; total: number; complete: boolean }
@@ -11,10 +12,10 @@ export async function setupChecklist(schoolId: number): Promise<Checklist> {
             (SELECT COUNT(*)::int FROM classes WHERE school_id = s.id) AS classes,
             (SELECT COUNT(*)::int FROM teachers WHERE school_id = s.id) +
               (SELECT COUNT(*)::int FROM users WHERE school_id = s.id AND NOT COALESCE(is_primary_admin, FALSE)
-                 AND role IN ('school_admin', 'principal', 'vice_principal')) AS staff,
+                 AND role = ANY($2::text[])) AS staff,
             (SELECT COUNT(*)::int FROM students WHERE school_id = s.id) AS students,
             (SELECT COUNT(*)::int FROM fee_structures WHERE school_id = s.id) AS fees
-       FROM schools s WHERE s.id = $1`, [schoolId])
+       FROM schools s WHERE s.id = $1`, [schoolId, [...SCHOOL_ROLES]])
   const items: ChecklistItem[] = [
     { key: 'branding', label: 'School logo and receipt header', done: !!r?.logo, hint: 'Shown on receipts, report cards and the portals.', tab: 'settings' },
     { key: 'classes', label: 'Classes and sections', done: (r?.classes ?? 0) > 0, hint: 'Your classes are created from onboarding — add sections and class teachers.', tab: 'class-management' },

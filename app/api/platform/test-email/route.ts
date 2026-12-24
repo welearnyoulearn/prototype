@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { sendMail } from '@/lib/email'
+import { audited } from '@/lib/staff/auditedRoute'
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = await requirePlatformAdmin('logs')
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -27,3 +28,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error, config }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)

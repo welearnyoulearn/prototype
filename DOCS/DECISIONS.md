@@ -21,6 +21,46 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 
 **Consequences:** New screens get this without doing anything, but must still check `res.ok` on a save (`saveFailed()` shows the reason) and use `readJson` for loads. The portals still need internet to open. Bars pinned to the bottom use `bottom: var(--connection-bar, 0px)`.
 
+## 2026-12-23 — Accountant, receptionist and academic coordinator, enforced by area (#626)
+
+**Context:** Schools wanted logins for the fee desk, the front office and the academic coordinator without handing them the whole portal. Kowsik approved the three roles as drafted.
+
+**Decision:** The permission table gains day-to-day areas (`students.edit`, `teachers.edit`, `academics`, `fees.collect`, `fees.manage`, `fees.waive`, `fees.reports`, `expenses`, `notices`, `export`). The school admin, principal and vice principal have all of them, so nothing changes for them. Accountant: fee collection, fee reports, expenses. Receptionist: students, fee collection, notices. Academic coordinator: academics. `lib/school/apiAccess.ts` maps each API path and method to an area. Looking is open to every school role unless a rule says otherwise (expenses and reports are closed); a change with no rule needs `portal`, which the new roles don't have, so an unlisted route stays closed to them. `proxy.ts` answers 403 from the cookie's role, and the staff session check repeats it with the database role using a path that the proxy stamps on every request (overwriting any browser value; the matcher now covers every `/api` path). A role change signs the person out, so the two always agree.
+
+**Consequences:** A new school route is closed to the newer roles until it is added to the list. Buttons inside a screen are not yet hidden per role; the server refuses them with a clear message. Vice principals keep waivers, as they had them before.
+
+## 2026-12-23 — School audit trail as a wrapper on named routes (#624)
+
+**Context:** Schools could not see who edited a student, changed marks after results went out, corrected attendance or reset a login.
+
+**Decision:** `school_audit_log` holds one line per successful change. Routes opt in with `auditedSchool(handler)`; `lib/school/auditPath.ts` lists which method and path is which action, so a route that is not listed is never recorded by accident. The actor is the school staff member, teacher or WLYL staff member whose session made the change (the page decides when a browser holds several logins). Marks saved on a released exam are flagged. The school admin and the principal read it under Tools → Activity log (`audit` permission).
+
+**Consequences:** Adding a route to the trail is one line in the list and one wrapper. Fee waivers and payments keep their own records. Retention is not set yet; it belongs with the retention jobs in phase 5.
+
+## 2026-12-23 — One permission table for school staff, role read on every request (#622)
+
+**Context:** The school portal checked roles with copied lists in about 20 places, and took the role from the sign-in cookie, so a change of role waited for the next sign-in. Settings and re-sending staff invites were hidden in the menu but allowed by the server.
+
+**Decision:** `lib/school/roles.ts` holds the school roles and their permissions, like `lib/staff/roles.ts` does for WLYL staff. Server checks (`schoolCan`, `requireSchoolPermission`) and the portal menu (`permissions` from `/api/auth/me`) read the same table. Today's three roles are mapped as they behaved; the session takes the role and school from `users` on every request.
+
+**Consequences:** New school roles (accountant, front office, coordinator) become rows in one table. Someone whose account is no longer a school role is signed out at their next request.
+
+## 2026-12-23 — Two-step sign-in for WLYL staff with authenticator apps (#620)
+
+**Context.** Platform Admin can change every school's plan, data and staff and was protected by a password alone.
+
+**Decision.** Standard time-based codes (RFC 6238, 6 digits, 30 seconds), so any authenticator app works and nothing is sent by SMS or email. The code is written in `lib/staff/totp.ts` with `node:crypto` instead of adding a package. Secrets are stored AES-256-GCM encrypted with a key derived from `JWT_SECRET`; recovery codes as SHA-256 hashes. A code's time step is saved when it is used, and a recovery code is removed, in the same UPDATE, so neither works twice. The password step returns a 5-minute ticket for the code step instead of a session. It is opt-in per person, and `PLATFORM_REQUIRE_TWO_STEP=true` makes it compulsory by refusing the session in `getPlatformSession()` except for the setup screen.
+
+**Consequences.** Rotating `JWT_SECRET` means everyone sets it up again. Someone who loses both phone and recovery codes needs a manager to send a new sign-in link from Team, which clears it. School portals and the apps are not covered yet.
+
+## 2026-12-23 — Every Platform Admin change is audited by one wrapper (#618)
+
+**Context.** Only about a third of the Platform write routes wrote to `platform_audit_log`, each by hand. With nine staff roles, changes to the syllabus, quiz bank, help guides, tickets, renewals and feature overrides could not be traced to a person, and sign-ins were not recorded.
+
+**Decision.** `audited(handler)` wraps POST/PUT/PATCH/DELETE on every Platform route that does not already write its own line. After a response under 400 it records the staff member, `<method> <path with :id>`, the first numeric id and the status. Hand-written lines stay where they exist, so nothing is logged twice. Platform sign-ins write `sign_in` with the IP and browser.
+
+**Consequences.** New Platform write routes must use `audited()` or call `auditStaff()` themselves. The generic lines say what was touched, not the before and after values; routes that need that keep a detailed line. The audit write never changes the response.
+
 ## 2026-12-23 — Backups encrypted in the app with AES-256-GCM, key opt-in (#616)
 
 **Context:** Daily backups hold every table, personal data and password hashes, as plain gzip in R2. R2's own at-rest encryption does not help if the R2 keys or a file leak.

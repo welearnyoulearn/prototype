@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 import jwt from 'jsonwebtoken'
 import { JWT_SECRET, COOKIE_TEACHER, COOKIE_ADMIN, COOKIE_STUDENT, COOKIE_PARENT } from '../lib/auth-constants'
+import { schoolPermissionsFor } from '../lib/school/roles'
 
 // Slow, lost and failing connections (#628). Every API reply is faked in the browser, so no database is needed.
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000'
@@ -11,7 +12,7 @@ const PORTALS = {
   teacher: { ready: '#teacher-content', cookie: COOKIE_TEACHER, me: '/api/teacher/auth/me', person: { id: 1, name: 'Test Teacher', email: 't@test.invalid', school_id: SCHOOL, school_name: 'Test School', class_teacher_assignments: [], role: 'teacher' } },
   student: { ready: '#student-content', cookie: COOKIE_STUDENT, me: '/api/student/auth/me', person: { id: 1, name: 'Test Student', school_id: SCHOOL, school_name: 'Test School', grade: '5', section: 'A', roll_number: 'x-1', role: 'student' } },
   parent: { ready: '#parent-content, [data-testid="parent-no-children"]', cookie: COOKIE_PARENT, me: '/api/parent/auth/me', person: { id: 1, name: 'Test Parent', school_id: SCHOOL, children: [], role: 'parent' } },
-  'school-admin': { ready: '[data-testid="academic-year-badge"], [data-testid="nav-search"]', cookie: COOKIE_ADMIN, me: '/api/auth/me', person: { id: 1, email: 'a@test.invalid', role: 'school_admin', school_id: SCHOOL, school_name: 'Test School' } },
+  'school-admin': { ready: '[data-testid="academic-year-badge"], [data-testid="nav-search"]', cookie: COOKIE_ADMIN, me: '/api/auth/me', person: { id: 1, email: 'a@test.invalid', role: 'school_admin', permissions: schoolPermissionsFor('school_admin'), school_id: SCHOOL, school_name: 'Test School' } },
 } as const
 type Portal = keyof typeof PORTALS
 

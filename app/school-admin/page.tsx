@@ -22,7 +22,7 @@ import { hueForSection } from '@/components/portal/sectionHues'
 import { Skeleton } from '@/components/ui/skeleton'
 
 // Always-loaded (small, needed immediately)
-import { Brain, BookOpen, Building2, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, LayoutDashboard, Library, GripVertical, LayoutGrid, LifeBuoy, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench } from 'lucide-react'
+import { Brain, BookOpen, Building2, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, LayoutDashboard, Library, GripVertical, LayoutGrid, LifeBuoy, History, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench } from 'lucide-react'
 import Overview from './components/Overview'
 import StaffProfile from './components/StaffProfile'
 import { unregisterPushDevice } from '@/lib/pushClient'
@@ -30,6 +30,7 @@ import SectionBoundary from '@/components/SectionBoundary'
 import { toast } from 'sonner'
 import ErrorScreen from '@/components/ErrorScreen'
 import { readJson } from '@/lib/network/readJson'
+import { isSchoolRole, schoolNavAllowed, schoolRoleLabel, type SchoolPermission } from '@/lib/school/roles'
 
 // Lazy-loaded — only downloaded when first opened
 function ModuleSkeleton() {
@@ -67,6 +68,7 @@ const ExpenseManagement     = dynamic(() => import('./components/ExpenseManageme
 const YearRollover          = dynamic(() => import('./components/YearRollover'),           { loading: () => <ModuleSkeleton /> })
 const PortalHelp            = dynamic(() => import('@/app/components/help/PortalHelp'),   { loading: () => <ModuleSkeleton /> })
 const SchoolTraffic         = dynamic(() => import('./components/SchoolTraffic'),          { loading: () => <ModuleSkeleton /> })
+const SchoolActivity        = dynamic(() => import('./components/SchoolActivity'),         { loading: () => <ModuleSkeleton /> })
 
 type School = {
   id: number
@@ -100,7 +102,7 @@ const NAV_SECTIONS: { label: string; shortLabel?: string; keys: string[]; icon: 
   { label: 'SCHEDULING',    keys: ['attendance', 'academic-calendar', 'exam-schedule'], icon: <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'ACADEMICS',     keys: ['curriculum', 'syllabus-tracking', 'daily-quiz', 'library'], icon: <BookOpen className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'COMMUNICATION', keys: ['announcements', 'teacher-chat', 'feedback-management'], icon: <Megaphone className="w-3.5 h-3.5" aria-hidden="true" /> },
-  { label: 'TOOLS',         keys: ['settings', 'export', 'traffic', 'year-rollover'], icon: <Wrench className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { label: 'TOOLS',         keys: ['settings', 'export', 'traffic', 'activity', 'year-rollover'], icon: <Wrench className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'HELP',          keys: ['help'], icon: <LifeBuoy className="w-3.5 h-3.5" aria-hidden="true" /> },
 ]
 
@@ -269,6 +271,12 @@ const NAV_ITEMS: NavItem[] = [
     icon: (<LineChart className="w-4 h-4" aria-hidden="true" />),
   },
   {
+    // Not a plan feature: the school's audit trail, for roles with the 'audit' permission (#624).
+    key: 'activity',
+    label: 'Activity log',
+    icon: (<History className="w-4 h-4" aria-hidden="true" />),
+  },
+  {
     // Not a plan feature: help is always on, for every staff role.
     key: 'help',
     label: 'WLYL Help',
@@ -364,6 +372,9 @@ function SchoolAdmin() {
     saveNavOrder({ ...navOrder, items: { ...navOrder.items, [sectionLabel]: moveInList(visible, key, dir) } })
 
   const [myRole, setMyRole] = useState<string>('school_admin')
+  // What this staff member may do, from lib/school/roles.ts via /api/auth/me — the same table the server checks.
+  const [myPermissions, setMyPermissions] = useState<string[]>([])
+  const mayDo = (p: SchoolPermission) => myPermissions.includes(p)
   const [loading, setLoading] = useState(true)
   // The account could not be loaded. Not the same as signed out (401) or a removed account (404), which go to the sign-in page.
   const [startError, setStartError] = useState<unknown>(null)
@@ -375,16 +386,18 @@ function SchoolAdmin() {
 
   const requestedFeatureKey = PORTAL_NAV_KEY_ALIASES[requestedNav] ?? requestedNav
   const requestedFeature = ALL_FEATURES.find(feature => feature.key === requestedFeatureKey)
-  const canSeeTraffic = myRole === 'school_admin' || myRole === 'principal'
+  const canSeeTraffic = mayDo('traffic')
   const requestedAllowed = requestedNav === 'profile'
-    ? myRole === 'principal' || myRole === 'vice_principal'
+    ? !mayDo('settings')
     : requestedNav === 'help' ? true
     : requestedNav === 'traffic' ? canSeeTraffic
+    : requestedNav === 'activity' ? mayDo('audit')
+    : !schoolNavAllowed(myPermissions, requestedNav) ? false
     : enabledFeatures.has(requestedFeatureKey) && (!requestedFeature || requestedFeature.portals.includes('school-admin'))
   const fallbackNav = NAV_ITEMS.find(item => {
     const key = PORTAL_NAV_KEY_ALIASES[item.key] ?? item.key
     const feature = ALL_FEATURES.find(candidate => candidate.key === key)
-    return enabledFeatures.has(key) && (!feature || feature.portals.includes('school-admin'))
+    return enabledFeatures.has(key) && (!feature || feature.portals.includes('school-admin')) && schoolNavAllowed(myPermissions, item.key)
   })?.key ?? 'overview'
   const activeNav = loading || tier === 'none' || requestedAllowed ? requestedNav : fallbackNav
 
@@ -439,9 +452,9 @@ function SchoolAdmin() {
         const meRes = await fetch('/api/auth/me')
         if (meRes.status === 401 || meRes.status === 404) { router.replace('/login?role=school'); return }
         const me = await readJson(meRes)
-        const schoolRoles = ['school_admin', 'principal', 'vice_principal']
-        if (!schoolRoles.includes(me.role) || !me.school_id) { router.replace('/login?role=school'); return }
+        if (!isSchoolRole(me.role) || !me.school_id) { router.replace('/login?role=school'); return }
         setMyRole(me.role)
+        setMyPermissions(Array.isArray(me.permissions) ? me.permissions : [])
 
         // School and subscription both depend only on me.school_id, not on each
         // other — fire them together so the dashboard waits one round-trip
@@ -492,7 +505,8 @@ function SchoolAdmin() {
     init()
   }, [router])
 
-  const isStaffAccount = myRole === 'principal' || myRole === 'vice_principal'
+  // Staff without the Settings permission get a Profile page in its place.
+  const isStaffAccount = !mayDo('settings')
 
   // Only show nav items that are enabled in platform feature config for this tier
   // Staff accounts (principal/vice_principal) don't see Settings — they get a Profile page instead.
@@ -509,12 +523,13 @@ function SchoolAdmin() {
   // so nothing existing silently disappears.
   const isSchoolAdminScoped = (key: string) => {
     if (key === 'traffic') return canSeeTraffic
+    if (key === 'activity') return mayDo('audit')
     const featureKey = PORTAL_NAV_KEY_ALIASES[key] ?? key
     const feature = ALL_FEATURES.find(f => f.key === featureKey)
     return !feature || feature.portals.includes('school-admin')
   }
 
-  const navEnabled = (key: string) => key === 'traffic' || key === 'help' || enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[key] ?? key)
+  const navEnabled = (key: string) => key === 'traffic' || key === 'activity' || key === 'help' || enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[key] ?? key)
 
   const enabledNavItems = NAV_ITEMS.filter(item =>
     tier !== 'none' &&
@@ -522,7 +537,9 @@ function SchoolAdmin() {
     isSchoolAdminScoped(item.key) &&
     !(isStaffAccount && item.key === 'settings') &&
     // Children's chats are for the school admin and principal only.
-    !(myRole === 'vice_principal' && item.key === 'teacher-chat')
+    !(item.key === 'teacher-chat' && !mayDo('children.chats')) &&
+    // Each role sees only the areas it works in (lib/school/roles.ts); the server enforces the same table.
+    schoolNavAllowed(myPermissions, item.key)
   )
 
   // Same grouping and saved order as the sidebar, flattened for the "All features" window.
@@ -602,7 +619,7 @@ function SchoolAdmin() {
             <kbd className="text-[10px] bg-gray-100 px-1 rounded font-mono">Ctrl K</kbd>
           </motion.button>
           <span className="hidden xl:inline-flex text-xs font-medium px-3 text-[#67736b]">
-            {myRole === 'principal' ? 'Principal' : myRole === 'vice_principal' ? 'Vice Principal' : 'School Admin'}
+            {schoolRoleLabel(myRole)}
           </span>
           <motion.button
             whileHover={{ y: -1 }}
@@ -1012,7 +1029,7 @@ function SchoolAdmin() {
                 {visited.has('syllabus-tracking') && <div hidden={activeNav !== 'syllabus-tracking'}><SectionBoundary><AcademicAnalytics schoolId={selectedSchool.id} /></SectionBoundary></div>}
                 {visited.has('daily-quiz') && navEnabled('daily-quiz') && <div hidden={activeNav !== 'daily-quiz'}><SectionBoundary><SchoolDailyQuiz extra={navEnabled('student-doubts') ? <SchoolDoubts /> : null} /></SectionBoundary></div>}
                 {visited.has('exam-schedule')    && <div hidden={activeNav !== 'exam-schedule'}><SectionBoundary><ExamSchedule schoolId={selectedSchool.id} /></SectionBoundary></div>}
-                {visited.has('teacher-chat') && navEnabled('teacher-chat') && myRole !== 'vice_principal' && <div hidden={activeNav !== 'teacher-chat'}><SectionBoundary><SchoolTeacherChat active={activeNav === 'teacher-chat'} /></SectionBoundary></div>}
+                {visited.has('teacher-chat') && navEnabled('teacher-chat') && mayDo('children.chats') && <div hidden={activeNav !== 'teacher-chat'}><SectionBoundary><SchoolTeacherChat active={activeNav === 'teacher-chat'} /></SectionBoundary></div>}
                 {visited.has('announcements')    && <div hidden={activeNav !== 'announcements'}><SectionBoundary><AnnouncementBoard schoolId={selectedSchool.id} schoolName={selectedSchool.name} /></SectionBoundary></div>}
                 {visited.has('feedback-management') && <div hidden={activeNav !== 'feedback-management'}><SectionBoundary><FeedbackManagement schoolId={selectedSchool.id} /></SectionBoundary></div>}
                 {visited.has('export')           && <div hidden={activeNav !== 'export'}><SectionBoundary><ExportCenter schoolId={selectedSchool.id} /></SectionBoundary></div>}
@@ -1022,6 +1039,7 @@ function SchoolAdmin() {
                 {visited.has('expenses')         && <div hidden={activeNav !== 'expenses'}><SectionBoundary><ExpenseManagement schoolId={selectedSchool.id} /></SectionBoundary></div>}
                 {visited.has('help')             && <div hidden={activeNav !== 'help'}><SectionBoundary><PortalHelp role="school-admin" /></SectionBoundary></div>}
                 {visited.has('traffic')          && <div hidden={activeNav !== 'traffic'}><SectionBoundary><SchoolTraffic /></SectionBoundary></div>}
+                {visited.has('activity') && mayDo('audit') && <div hidden={activeNav !== 'activity'}><SectionBoundary><SchoolActivity /></SectionBoundary></div>}
                 {visited.has('year-rollover')    && <div hidden={activeNav !== 'year-rollover'}><SectionBoundary><YearRollover schoolId={selectedSchool.id} onGoToFeeYearEnd={() => navigateTo('fee-management')} /></SectionBoundary></div>}
               </FeaturesProvider>
             )}

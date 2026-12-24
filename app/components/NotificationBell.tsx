@@ -231,50 +231,47 @@ export default function NotificationBell({ teacherId, schoolId, studentId, paren
   }
 
 
-  async function markAllRead() {
+  // Saves "read" on the server. The bell drops a row only when this succeeds: if the save fails (a login that
+  // ran out, a server error) the row stays, instead of vanishing and coming back on the next poll.
+  async function saveRead(body: Record<string, unknown>): Promise<boolean> {
     try {
       const res = await fetch('/api/notifications', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          teacherId ? { teacher_id: teacherId }
-          : studentId ? { student_id: studentId }
-          : parentId ? { parent_id: parentId }
-          : { school_id: schoolId }
-        ),
+        body: JSON.stringify(body),
       })
-      if (!res.ok) return // still unread: they stay in the list
-      setNotifications([])
-      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
-    } catch { /* silent */ }
+      if (!res.ok) throw new Error(`Mark as read failed (${res.status})`)
+      return true
+    } catch (error) {
+      console.error(error)
+      return false
+    }
+  }
+
+  async function markAllRead() {
+    const saved = await saveRead(
+      teacherId ? { teacher_id: teacherId }
+      : studentId ? { student_id: studentId }
+      : parentId ? { parent_id: parentId }
+      : { school_id: schoolId }
+    )
+    if (!saved) return
+    setNotifications([])
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
   }
 
   async function markIdsRead(ids: number[]) {
     if (ids.length === 0) return
-    try {
-      const res = await fetch('/api/notifications', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notification_ids: ids.slice(0, 200) }),
-      })
-      if (!res.ok) return // still unread: they stay in the list
-      const done = new Set(ids)
-      setNotifications(prev => prev.filter(n => !done.has(n.id)))
-      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
-    } catch { /* silent */ }
+    if (!await saveRead({ notification_ids: ids.slice(0, 200) })) return
+    const done = new Set(ids)
+    setNotifications(prev => prev.filter(n => !done.has(n.id)))
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
   }
 
   async function markOneRead(id: number) {
-    try {
-      const res = await fetch('/api/notifications', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notification_id: id }),
-      })
-      if (!res.ok) return // still unread: they stay in the list
-      setNotifications(prev => prev.filter(n => n.id !== id))
-      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
-    } catch { /* silent */ }
+    if (!await saveRead({ notification_id: id })) return
+    setNotifications(prev => prev.filter(n => n.id !== id))
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
   }
 
 

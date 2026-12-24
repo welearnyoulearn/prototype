@@ -14,6 +14,7 @@ import { removeTeacherDevices } from '@/lib/portalSessionPolicy'
 import { invalidateCache } from '@/lib/responseCache'
 import { syncOpenExamSubjectTeachers } from '@/lib/classManagement'
 import { canonicalStaffSubject, getStaffSubjectOptions } from '@/lib/staffSubjectOptions'
+import { auditedSchool } from '@/lib/school/audit'
 
 const EDITABLE_FIELDS = new Set([
   'name', 'email', 'subject', 'phone', 'department', 'qualification',
@@ -79,7 +80,7 @@ async function removalConsequences(id: string) {
   return { subjects_teaching: subjects.rows, class_teacher_of: classes.rows }
 }
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await getPlatformSession('schools.data') && !await requireSchoolAdmin()) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
@@ -279,7 +280,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 // GET /api/teachers/[id]?consequences=true  → preview impact before removal
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleDELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     if (!await getPlatformSession('schools.data') && !await requireSchoolAdmin()) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -375,3 +376,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+export const PUT = auditedSchool(handlePUT)
+export const DELETE = auditedSchool(handleDELETE)

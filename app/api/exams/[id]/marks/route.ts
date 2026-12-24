@@ -3,6 +3,7 @@ import { dispatchPendingPushes } from '@/lib/push'
 import pool, { ensureDB } from '@/lib/db'
 import { requireExamsAccess, requireExamsTeacher, isClassTeacherOf, isTeacherLinkedToExam, examAppliesToStudent, getApplicableExamStudentIds, hasNoClassTeacherReview } from '@/lib/examsAuth'
 import { isPassing } from '@/lib/examGrading'
+import { auditedSchool } from '@/lib/school/audit'
 
 // GET /api/exams/[id]/marks?school_id=&student_id=
 // Returns all marks for an exam, organized by student. Used by teacher
@@ -198,7 +199,7 @@ export async function GET(
 // subject_name — subject_name is still stored on exam_marks for display/
 // export continuity, but permission and submit-lock checks are keyed on the
 // real row id.
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -369,3 +370,5 @@ export async function POST(
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+export const POST = auditedSchool(handlePOST)

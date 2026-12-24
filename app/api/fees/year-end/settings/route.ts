@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import { requireFeeAccess } from '@/lib/auth'
+import { schoolCan } from '@/lib/school/roles'
 import { withWatchline } from '@/lib/logger'
 import { loadYearEndSettings, validateSettings, type YearEndSettings } from '@/lib/feeYearEnd'
 
@@ -27,7 +28,7 @@ async function handlePUT(req: NextRequest) {
     const body = await req.json()
     const access = await requireFeeAccess(body.school_id)
     if (!access) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    if (access.role !== 'school_admin' && access.role !== 'platform_admin') {
+    if (access.role !== 'platform_admin' && !schoolCan(access.role, 'fees.year_end')) {
       return NextResponse.json({ error: 'Only a school administrator can change the year-end owner and approver' }, { status: 403 })
     }
     await ensureDB()
