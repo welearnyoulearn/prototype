@@ -20,7 +20,7 @@ import { cached, forget } from '@/lib/ttlCache'
 import { awardOnFinish, runWeeklyReports, settleAccuracy } from '@/lib/quizRewards'
 import {
   DEFAULT_QUIZ_SETTINGS, LATE_DAYS, REMINDER_BEFORE_CLOSE_MIN, addDays, answersVisible, chooseTopics, gradeNumber,
-  inSeason, istInstant, istNow, lateAllowed, quizPhase, quizSettingsSchema, resolveSettings,
+  inSeason, istInstant, istNow, lateAllowed, nextLevel, quizPhase, quizSettingsSchema, resolveSettings, LEVEL_RULES, START_LEVEL,
   type CompletedTopic, type QuizSettings, type QuizSettingsOverride, type TopicSource,
 } from '@/lib/dailyQuizRules'
 
@@ -311,6 +311,8 @@ async function gradeAttempt(attemptId: number, now: Date): Promise<boolean> {
         last_wrong_at = COALESCE(EXCLUDED.last_wrong_at, student_topic_mastery.last_wrong_at),
         last_seen_at = EXCLUDED.last_seen_at
     `, [attemptId, claimed.student_id])
+    // The student's level per subject moves with their recent answers (#633). Points don't depend on it.
+    await updateSubjectLevels(client, attemptId, claimed.student_id, now)
     // Points, streak and badges in the same transaction, so finishing and its reward can't come apart.
     await awardOnFinish(client, attemptId, now)
     await client.query('COMMIT')
@@ -468,9 +470,10 @@ export async function startAttempt(studentId: number, schoolId: number, quizId: 
   const isLate = phase === 'closed'
   if (isLate && !lateAllowed(now, quiz.quiz_date, quiz.closes_at)) throw new DailyQuizError(`This quiz can no longer be taken: missed quizzes stay open for ${LATE_DAYS} days.`, 409)
 
-  const { rows: items } = await pool.query<{ id: number; position: number; source: TopicSource; topic_ids: number[] }>(
-    'SELECT id, position, source, topic_ids FROM daily_quiz_items WHERE quiz_id = $1 ORDER BY position', [quizId],
+  const { rows: items } = await pool.query<{ id: number; position: number; school_subject_id: number; source: TopicSource; topic_ids: number[] }>(
+    'SELECT id, position, school_subject_id, source, topic_ids FROM daily_quiz_items WHERE quiz_id = $1 ORDER BY position', [quizId],
   )
+  const levels = await subjectLevels(studentId, items.map(i => i.school_subject_id))
   const client = await pool.connect()
   let attemptId: number | null = null
   try {
@@ -483,12 +486,13 @@ export async function startAttempt(studentId: number, schoolId: number, quizId: 
       attemptId = created.id
       let position = 0
       for (const item of items) {
-        const drawn = await drawQuestion(client, studentId, item.topic_ids, item.source === 'revision')
+        const level = levels.get(item.school_subject_id) ?? START_LEVEL
+        const drawn = await drawQuestion(client, studentId, item.topic_ids, item.source === 'revision', level)
         if (!drawn) continue // every question on these topics was pulled since the quiz was posted
         position++
         await client.query(
-          'INSERT INTO daily_quiz_answers (attempt_id, item_id, question_id, school_topic_id, position) VALUES ($1, $2, $3, $4, $5)',
-          [created.id, item.id, drawn.questionId, drawn.topicId, position],
+          'INSERT INTO daily_quiz_answers (attempt_id, item_id, question_id, school_topic_id, position, level) VALUES ($1, $2, $3, $4, $5, $6)',
+          [created.id, item.id, drawn.questionId, drawn.topicId, position, level],
         )
         await client.query('UPDATE quiz_questions SET served_count = served_count + 1 WHERE id = $1', [drawn.questionId])
       }
@@ -510,12 +514,56 @@ export async function startAttempt(studentId: number, schoolId: number, quizId: 
   return attemptView(studentId, schoolId, attemptId, now)
 }
 
-/** One active question from the topics: unseen by this student first; for revision, topics they got wrong first. */
+/** The student's level in each subject (1 Easy, 2 Standard, 3 Challenge). A subject with no row is Standard. */
+async function subjectLevels(studentId: number, subjectIds: number[]): Promise<Map<number, number>> {
+  if (!subjectIds.length) return new Map()
+  const { rows } = await pool.query<{ school_subject_id: number; level: number }>(
+    'SELECT school_subject_id, level FROM student_subject_levels WHERE student_id = $1 AND school_subject_id = ANY($2::int[])',
+    [studentId, subjectIds],
+  )
+  return new Map(rows.map(r => [r.school_subject_id, r.level]))
+}
+
+/**
+ * After grading: moves the student's level in each subject of this attempt by the rule in nextLevel()
+ * (the newest 6 answers since the last change; at most one step a week). Runs inside the grading transaction.
+ */
+async function updateSubjectLevels(client: PoolClient, attemptId: number, studentId: number, now: Date) {
+  const { rows: subjects } = await client.query<{ school_subject_id: number; level: number | null; changed_at: Date | null }>(`
+    SELECT DISTINCT i.school_subject_id, l.level, l.changed_at
+    FROM daily_quiz_answers a
+    JOIN daily_quiz_items i ON i.id = a.item_id
+    LEFT JOIN student_subject_levels l ON l.student_id = $2 AND l.school_subject_id = i.school_subject_id
+    WHERE a.attempt_id = $1
+  `, [attemptId, studentId])
+  for (const subj of subjects) {
+    const { rows: recent } = await client.query<{ is_correct: boolean | null }>(`
+      SELECT a.is_correct
+      FROM daily_quiz_answers a
+      JOIN daily_quiz_attempts t ON t.id = a.attempt_id
+      JOIN daily_quiz_items i ON i.id = a.item_id
+      WHERE t.student_id = $1 AND t.status = 'submitted' AND i.school_subject_id = $2
+        AND ($3::timestamptz IS NULL OR t.submitted_at > $3::timestamptz)
+      ORDER BY t.submitted_at DESC, a.id DESC
+      LIMIT $4
+    `, [studentId, subj.school_subject_id, subj.changed_at, LEVEL_RULES.window])
+    const current = subj.level ?? START_LEVEL
+    const next = nextLevel(current, recent.map(r => r.is_correct === true), subj.changed_at, now)
+    if (next === current) continue
+    await client.query(`
+      INSERT INTO student_subject_levels (student_id, school_subject_id, level, changed_at, updated_at)
+      VALUES ($1, $2, $3, NOW(), NOW())
+      ON CONFLICT (student_id, school_subject_id) DO UPDATE SET level = EXCLUDED.level, changed_at = NOW(), updated_at = NOW()
+    `, [studentId, subj.school_subject_id, next])
+  }
+}
+
 /**
  * One active question for the student from the class topics. Revision: topics this student got wrong first,
- * then the topics they were asked least recently. Always: questions they haven't seen first, then random.
+ * then the topics they were asked least recently. Always: questions they haven't seen first, then the
+ * student's level in this subject, then the nearest level (#633), then random.
  */
-async function drawQuestion(client: PoolClient, studentId: number, topicIds: number[], revision: boolean): Promise<{ questionId: number; topicId: number } | null> {
+async function drawQuestion(client: PoolClient, studentId: number, topicIds: number[], revision: boolean, level: number): Promise<{ questionId: number; topicId: number } | null> {
   const { rows: [q] } = await client.query<{ id: number; topic_id: number }>(`
     SELECT q.id, st.id AS topic_id
     FROM school_topics st
@@ -527,9 +575,10 @@ async function drawQuestion(client: PoolClient, studentId: number, topicIds: num
       CASE WHEN $3::boolean THEN m.last_seen_at END ASC NULLS FIRST,
       EXISTS (SELECT 1 FROM daily_quiz_answers a JOIN daily_quiz_attempts t ON t.id = a.attempt_id
               WHERE t.student_id = $2 AND a.question_id = q.id),
+      ABS(CASE q.difficulty WHEN 'easy' THEN 1 WHEN 'hard' THEN 3 ELSE 2 END - $4::int),
       random()
     LIMIT 1
-  `, [topicIds, studentId, revision])
+  `, [topicIds, studentId, revision, level])
   return q ? { questionId: q.id, topicId: q.topic_id } : null
 }
 
