@@ -55,7 +55,7 @@ export function featureRequirementForApiPath(pathname: string, method = 'GET'): 
   if (pathname.startsWith('/api/announcements')) return one('announcements')
   if (pathname.startsWith('/api/academic-years/rollover')) return one('year-rollover')
   if (pathname.startsWith('/api/teacher/quiz-bank') || pathname.startsWith('/api/student/quiz') || pathname.startsWith('/api/parent/quiz') || pathname.startsWith('/api/school/quiz-report')) return one('daily-quiz')
-  if (pathname.startsWith('/api/student/weekly-test')) return one('weekly-test')
+  if (pathname.startsWith('/api/student/weekly-test') || pathname.startsWith('/api/parent/weekly-test')) return one('weekly-test')
   if (pathname.startsWith('/api/student/doubts') || pathname.startsWith('/api/parent/doubts') || pathname.startsWith('/api/teacher/doubts') || pathname.startsWith('/api/school/doubts-report')) return one('student-doubts')
   if (['student', 'parent', 'teacher', 'school'].some(portal => pathname === `/api/${portal}/chat` || pathname.startsWith(`/api/${portal}/chat/`))) return one('teacher-chat')
   return null

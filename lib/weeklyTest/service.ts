@@ -8,6 +8,7 @@ import { schoolHasFeature } from '../auth'
 import { cached } from '../ttlCache'
 import { schoolSettings } from '../dailyQuiz'
 import { gradeNumber } from '../dailyQuizRules'
+import { notifyParentsOfCompletion, sendResultsToParents } from './parents'
 import { prepareClassTest, type ClassRow } from './prepare'
 import { TOTAL_QUESTIONS, currentRound, nextRound, noticeDue, phaseOf, rankByScore, roundToPrepare, studentOrder, type Notice } from './rules'
 
@@ -281,53 +282,83 @@ export async function results(studentId: number, schoolId: number, testId: numbe
 }
 
 // ── Scheduled job ─────────────────────────────────────────────────────────────
-type NoticeText = { type: string; title: string; message: string }
-
-const RESULTS_NOTICE: NoticeText = { type: 'weekly_test_results', title: '🏆 Weekly test results are out', message: 'See your score, your rank and how your class did.' }
-
-function openNoticeText(n: Notice): NoticeText {
-  if (n.kind === 'open') return { type: 'weekly_test_ready', title: '📝 Weekly test is open', message: 'See what you remember from your class. Finish before Tuesday 9 PM.' }
-  const type = 'weekly_test_reminder'
-  if (n.lastHour) return { type, title: '⏰ 1 hour left for the weekly test', message: 'You haven’t finished it yet. It closes at 9 PM tonight.' }
-  if (n.lastDay) return { type, title: '⏰ Last day for the weekly test', message: 'You haven’t finished it yet. It closes at 9 PM today.' }
-  return { type, title: '⏰ Weekly test reminder', message: 'You haven’t finished this week’s test yet. It closes on Tuesday at 9 PM.' }
+type NoticeText = {
+  type: string; title: string; message: string
+  /** What parents are told, after the child's first name. Null = this one goes to students only. */
+  parentMessage: string | null
 }
 
-// In both, claiming the test and writing its notices is one statement, so a repeated run can't send them twice.
+const RESULTS_NOTICE = { type: 'weekly_test_results', title: '🏆 Weekly test results are out', message: 'See your score, your rank and how your class did.' }
 
-/** "It is open" and the reminders, to the students who have not finished the test. */
-async function notifyOpen(schoolId: number, notice: Notice, now: Date): Promise<number> {
+/** Parents get "it is open" and, as with the Daily Quiz, one reminder close to the deadline. */
+function openNoticeText(n: Notice): NoticeText {
+  if (n.kind === 'open') return { type: 'weekly_test_ready', title: '📝 Weekly test is open', message: 'See what you remember from your class. Finish before Tuesday 9 PM.', parentMessage: '’s weekly test is open. It closes on Tuesday at 9 PM.' }
+  const type = 'weekly_test_reminder'
+  if (n.lastHour) return { type, title: '⏰ 1 hour left for the weekly test', message: 'You haven’t finished it yet. It closes at 9 PM tonight.', parentMessage: ' hasn’t finished this week’s test yet. It closes at 9 PM tonight.' }
+  if (n.lastDay) return { type, title: '⏰ Last day for the weekly test', message: 'You haven’t finished it yet. It closes at 9 PM today.', parentMessage: null }
+  return { type, title: '⏰ Weekly test reminder', message: 'You haven’t finished this week’s test yet. It closes on Tuesday at 9 PM.', parentMessage: null }
+}
+
+type Sent = { students: number; parents: number }
+
+/** "It is open" and the reminders, to the students who have not finished the test and, for some, their parents. */
+async function notifyOpen(schoolId: number, notice: Notice, now: Date): Promise<Sent> {
   const n = openNoticeText(notice)
-  const { rowCount } = await pool.query(`
+  // Claiming the test and writing its notices is one statement, so a repeated run can't send them twice.
+  const { rows: [sent] } = await pool.query<Sent>(`
     WITH due AS (
       UPDATE class_weekly_tests t SET last_notice_at = $1
       WHERE t.school_id = $2 AND t.opens_at <= $1 AND t.closes_at > $1 AND (t.last_notice_at IS NULL OR t.last_notice_at < $6)
       RETURNING t.id, t.class_id
+    ), child AS (
+      SELECT due.id AS test_id, s.id, split_part(s.name, ' ', 1) AS first
+      FROM due JOIN classes c ON c.id = due.class_id
+      JOIN students s ON s.school_id = c.school_id AND s.grade = c.grade AND s.section = c.section AND s.status = 'active'
+      WHERE NOT EXISTS (SELECT 1 FROM class_weekly_test_attempts a WHERE a.test_id = due.id AND a.student_id = s.id AND a.status = 'submitted')
+    ), to_students AS (
+      INSERT INTO notifications (school_id, recipient_student_id, type, title, message, data)
+      SELECT $2, child.id, $3, $4, $5, jsonb_build_object('test_id', child.test_id) FROM child
+      RETURNING 1
+    ), to_parents AS (
+      INSERT INTO notifications (school_id, recipient_parent_id, type, title, message, data)
+      SELECT $2, p.id, $3, $4, child.first || $7::text, jsonb_build_object('test_id', child.test_id, 'student_id', child.id)
+      FROM child JOIN student_parents sp ON sp.student_id = child.id JOIN parents p ON p.id = sp.parent_id AND p.school_id = $2
+      WHERE $7::text IS NOT NULL
+      RETURNING 1
     )
-    INSERT INTO notifications (school_id, recipient_student_id, type, title, message, data)
-    SELECT $2, s.id, $3, $4, $5, jsonb_build_object('test_id', due.id)
-    FROM due JOIN classes c ON c.id = due.class_id
-    JOIN students s ON s.school_id = c.school_id AND s.grade = c.grade AND s.section = c.section AND s.status = 'active'
-    WHERE NOT EXISTS (SELECT 1 FROM class_weekly_test_attempts a WHERE a.test_id = due.id AND a.student_id = s.id AND a.status = 'submitted')
-  `, [now, schoolId, n.type, n.title, n.message, notice.at])
-  return rowCount ?? 0
+    SELECT (SELECT COUNT(*)::int FROM to_students) AS students, (SELECT COUNT(*)::int FROM to_parents) AS parents
+  `, [now, schoolId, n.type, n.title, n.message, notice.at, n.parentMessage])
+  return sent
 }
 
-/** "Results are out", once per test, to the whole class. Not for a week that ended long ago (the feature was off for a while). */
-async function notifyResults(schoolId: number, now: Date): Promise<number> {
+/** "Results are out", once per test: to the whole class, and to parents with their own child's result. Not for a week that ended long ago (the feature was off for a while). */
+async function notifyResults(schoolId: number, now: Date): Promise<Sent> {
   const n = RESULTS_NOTICE
-  const { rowCount } = await pool.query(`
-    WITH due AS (
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const { rows: due } = await client.query<{ id: number }>(`
       UPDATE class_weekly_tests t SET results_notified_at = $1
       WHERE t.school_id = $2 AND t.results_notified_at IS NULL AND t.results_at <= $1 AND t.results_at > $1::timestamptz - INTERVAL '3 days'
-      RETURNING t.id, t.class_id
-    )
-    INSERT INTO notifications (school_id, recipient_student_id, type, title, message, data)
-    SELECT $2, s.id, $3, $4, $5, jsonb_build_object('test_id', due.id)
-    FROM due JOIN classes c ON c.id = due.class_id
-    JOIN students s ON s.school_id = c.school_id AND s.grade = c.grade AND s.section = c.section AND s.status = 'active'
-  `, [now, schoolId, n.type, n.title, n.message])
-  return rowCount ?? 0
+      RETURNING t.id
+    `, [now, schoolId])
+    const testIds = due.map(t => t.id)
+    const { rowCount } = await client.query(`
+      INSERT INTO notifications (school_id, recipient_student_id, type, title, message, data)
+      SELECT $2, s.id, $3, $4, $5, jsonb_build_object('test_id', t.id)
+      FROM class_weekly_tests t JOIN classes c ON c.id = t.class_id
+      JOIN students s ON s.school_id = c.school_id AND s.grade = c.grade AND s.section = c.section AND s.status = 'active'
+      WHERE t.id = ANY($1::int[])
+    `, [testIds, schoolId, n.type, n.title, n.message])
+    const parents = await sendResultsToParents(client, schoolId, testIds)
+    await client.query('COMMIT')
+    return { students: rowCount ?? 0, parents }
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {})
+    throw err
+  } finally {
+    client.release()
+  }
 }
 
 const CLASSES_AT_ONCE = 3
@@ -335,7 +366,7 @@ const CLASSES_AT_ONCE = 3
 /** Does whatever is due: prepares tests, closes them at the deadline, and sends the "open", reminder and "results" notices. */
 export async function runWeeklyTestCron(now: Date = new Date(), budgetMs = 240_000) {
   const deadline = Date.now() + budgetMs
-  const summary = { schools: 0, ready: 0, noQuestions: 0, failed: 0, openNotices: 0, resultNotices: 0, outOfTime: false }
+  const summary = { schools: 0, ready: 0, noQuestions: 0, failed: 0, openNotices: 0, resultNotices: 0, parentNotices: 0, outOfTime: false }
   await closeOverdue(now)
 
   const { rows: all } = await pool.query<{ id: number }>('SELECT id FROM schools WHERE deleted_at IS NULL ORDER BY id')
@@ -366,8 +397,15 @@ export async function runWeeklyTestCron(now: Date = new Date(), budgetMs = 240_0
   }
   const notice = noticeDue(now)
   for (const id of schools) {
-    if (notice) summary.openNotices += await notifyOpen(id, notice, now)
-    summary.resultNotices += await notifyResults(id, now)
+    if (notice) {
+      const sent = await notifyOpen(id, notice, now)
+      summary.openNotices += sent.students
+      summary.parentNotices += sent.parents
+    }
+    summary.parentNotices += await notifyParentsOfCompletion(id, now)
+    const sent = await notifyResults(id, now)
+    summary.resultNotices += sent.students
+    summary.parentNotices += sent.parents
   }
   return summary
 }

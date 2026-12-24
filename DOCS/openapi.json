@@ -57976,6 +57976,87 @@
         ]
       }
     },
+    "/api/parent/weekly-test": {
+      "get": {
+        "tags": [
+          "Parent portal"
+        ],
+        "summary": "Weekly test of one child",
+        "description": "This week’s test (not started, in progress, completed, missed) and every past test with the child’s own score, class rank and subjects. Scores and ranks are null before the results are announced. Never a classmate’s name or score, and no questions.\n\n**Who can call:** Parent.\n\n**Checks:** Parent session; the student is the parent’s own child in the same school; school has weekly-test.",
+        "operationId": "getParentWeeklyTest",
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "student_id",
+            "in": "query",
+            "required": true,
+            "description": "One of the parent's children",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Today view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "quiz": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "late": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "recent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden, or the daily-quiz feature is off"
+          },
+          "404": {
+            "description": "Student not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#b45309"
+          }
+        ],
+        "x-source-file": "app/api/parent/weekly-test/route.ts"
+      }
+    },
     "/api/student/weekly-test": {
       "get": {
         "tags": [
@@ -58304,7 +58385,7 @@
           "Daily quiz"
         ],
         "summary": "Prepare, close and announce weekly tests",
-        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM) and sends \"results are out\" (Thursday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
+        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM), tells parents completed or missed, and sends \"results are out\" (Thursday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
         "operationId": "getCronWeeklyTest",
         "security": [
           {
@@ -58356,7 +58437,7 @@
           "Daily quiz"
         ],
         "summary": "Prepare, close and announce weekly tests",
-        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM) and sends \"results are out\" (Thursday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
+        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM), tells parents completed or missed, and sends \"results are out\" (Thursday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
         "operationId": "postCronWeeklyTest",
         "security": [
           {

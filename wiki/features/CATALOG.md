@@ -19,7 +19,7 @@ Every feature a school can be switched on for has exactly one doc below. "Code e
 | **Syllabus Customizer** (`curriculum`) | Scheduling | school-admin, student, parent, teacher | [curriculum.md](curriculum.md) | ✅ all routes exist |
 | **Exam Schedule & Marks** (`exam-marks`) | Scheduling | school-admin, student, parent, teacher | [exam-marks.md](exam-marks.md) | ✅ all routes exist |
 | **Daily Quiz & Leaderboard** (`daily-quiz`) | Learning | school-admin, teacher, student, parent | [daily-quiz.md](daily-quiz.md) | ✅ all routes exist |
-| **Weekly Test & Class Ranking** (`weekly-test`) | Learning | student | [weekly-test.md](weekly-test.md) | ✅ all routes exist |
+| **Weekly Test & Class Ranking** (`weekly-test`) | Learning | student, parent | [weekly-test.md](weekly-test.md) | ✅ all routes exist |
 | **Student Doubts** (`student-doubts`) | Learning | school-admin, teacher, student, parent | [student-doubts.md](student-doubts.md) | ✅ all routes exist |
 | **Teacher Chat** (`teacher-chat`) | Learning | school-admin, teacher, student, parent | [teacher-chat.md](teacher-chat.md) | ✅ all routes exist |
 | **Daily Newspaper** (`daily-newspaper`) | Learning | student | [daily-newspaper.md](daily-newspaper.md) | ✅ all routes exist |

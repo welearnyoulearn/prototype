@@ -121,7 +121,8 @@
   "weekly-test": {
     "doc": "wiki/features/weekly-test.md",
     "ui": [
-      "app/student/components/StudentWeeklyTest.tsx"
+      "app/student/components/StudentWeeklyTest.tsx",
+      "app/parent/components/ParentWeeklyTest.tsx"
     ]
   },
   "student-search": {

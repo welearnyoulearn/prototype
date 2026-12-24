@@ -304,3 +304,52 @@ test('the job prepares, opens and announces, each notice once', opts, async () =
   await service.runWeeklyTestCron(ist('2026-12-24T07:05'))
   assert.deepEqual(await notices(), [['weekly_test_ready', 4], ['weekly_test_results', 4]])
 })
+
+test('parents: open, one reminder near the deadline, completed or missed, then their own child\'s result', opts, async () => {
+  const { students: [a, b, c], school } = await seedClass({ daily: 24, bank: 30, students: 3 })
+  const parents = await import('./parents')
+  // Parent 1 has children a and b; parent 2 has c. A parent record of another school linked to a must hear nothing.
+  const [p1, p2] = [await id('INSERT INTO parents (school_id, name) VALUES ($1, $2)', [school, 'P One']), await id('INSERT INTO parents (school_id, name) VALUES ($1, $2)', [school, 'P Two'])]
+  const elsewhere = await id(`INSERT INTO schools (name) VALUES ($1)`, ['Elsewhere'])
+  const p3 = await id('INSERT INTO parents (school_id, name) VALUES ($1, $2)', [elsewhere, 'P Three'])
+  for (const [s, p] of [[a, p1], [b, p1], [c, p2], [a, p3]]) await pool.query('INSERT INTO student_parents (student_id, parent_id) VALUES ($1, $2)', [s, p])
+  await pool.query(`UPDATE students SET name = CASE id WHEN $1 THEN 'Asha K' WHEN $2 THEN 'Bina K' ELSE 'Chitra R' END WHERE school_id = $3`, [a, b, school])
+  const run = async (t: string) => {
+    const { rows: [{ max }] } = await pool.query<{ max: number }>('SELECT COALESCE(MAX(id), 0) AS max FROM notifications')
+    await service.runWeeklyTestCron(ist(`2026-12-${t}`))
+    await service.runWeeklyTestCron(ist(`2026-12-${t}`))
+    const { rows } = await pool.query<{ p: number; title: string; message: string; child: number }>(`
+      SELECT recipient_parent_id AS p, title, message, (data->>'student_id')::int AS child FROM notifications WHERE id > $1 AND recipient_parent_id = ANY($2::int[]) ORDER BY child`, [max, [p1, p2, p3]])
+    return rows
+  }
+  assert.deepEqual((await run('20T07:01')).map(r => [r.p, r.child, r.message]), [
+    [p1, a, 'Asha’s weekly test is open. It closes on Tuesday at 9 PM.'], [p1, b, 'Bina’s weekly test is open. It closes on Tuesday at 9 PM.'], [p2, c, 'Chitra’s weekly test is open. It closes on Tuesday at 9 PM.'],
+  ])
+  assert.equal((await parents.parentView(a, school, OPEN)).status, 'not_started')
+  const testId = (await service.overview(a, school, OPEN)).testId!
+  await answer(a, school, testId, 20, 10)
+  assert.equal((await parents.parentView(a, school, OPEN)).status, 'in_progress')
+  await service.submitAttempt(a, school, testId, OPEN)
+  await answer(b, school, testId, 25)
+  await service.submitAttempt(b, school, testId, OPEN)
+
+  for (const t of ['20T16:01', '20T20:01', '21T07:01', '21T16:01', '21T20:01', '22T07:01', '22T16:01']) assert.deepEqual(await run(t), [], t)
+  assert.deepEqual((await run('22T20:01')).map(r => [r.p, r.message]), [[p2, 'Chitra hasn’t finished this week’s test yet. It closes at 9 PM tonight.']])
+  assert.deepEqual((await run('22T21:05')).map(r => [r.child, r.title]), [[a, '✅ Weekly test completed'], [b, '✅ Weekly test completed'], [c, '⏳ Weekly test missed']])
+
+  // Until Thursday parents get no score either.
+  const waiting = await parents.parentView(a, school, ist('2026-12-24T06:59'))
+  assert.deepEqual([waiting.status, waiting.resultsOut, waiting.tests[0].score, waiting.tests[0].rank, waiting.tests[0].subjects], ['completed', false, null, null, []])
+
+  const results = await run('24T07:01')
+  assert.deepEqual(results.map(r => [r.p, r.child]), [[p1, a], [p1, b]], 'a missed test has no result to send')
+  assert.match(results[0].message, /^Asha scored 20 out of 30 · class rank 2 of 2( · strongest: \w+)?( · needs practice: \w+)?\.$/)
+  assert.match(results[1].message, /^Bina scored 25 out of 30 · class rank 1 of 2/)
+
+  const view = await parents.parentView(a, school, RESULTS)
+  assert.deepEqual([view.status, view.resultsOut, view.tests[0].score, view.tests[0].rank, view.tests[0].participants], ['completed', true, 20, 2, 2])
+  assert.deepEqual([view.tests[0].subjects.reduce((n, s) => n + s.correct, 0), view.tests[0].subjects.reduce((n, s) => n + s.total, 0)], [20, 30])
+  assert.doesNotMatch(JSON.stringify(view), /Bina|Chitra/, 'no classmates')
+  const missed = await parents.parentView(c, school, RESULTS)
+  assert.deepEqual([missed.status, missed.tests[0].taken, missed.tests[0].score, missed.tests[0].subjects], ['missed', false, null, []])
+})

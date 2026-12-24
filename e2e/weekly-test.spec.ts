@@ -27,6 +27,7 @@ const RUN = `${Date.now()}`.slice(-7)
 const PASSWORD = 'E2e-Test-Pass-123'
 const API = '/api/student/weekly-test'
 const roll = (n: number) => `e2e-weekly-${n}-${RUN}`
+const parentMail = (n: number) => `weekly-parent-${n}-${RUN}@example.test`
 let pool: Pool, school = 0, testId = 0
 
 const id = async (sql: string, params: unknown[]) => (await pool.query<{ id: number }>(`${sql} RETURNING id`, params)).rows[0].id
@@ -36,11 +37,16 @@ test.beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 10)
   school = await id(`INSERT INTO schools (name) VALUES ($1)`, [`E2E Weekly Test School ${RUN}`])
   await pool.query(`INSERT INTO school_subscriptions (school_id, tier) VALUES ($1, 'premium')`, [school])
-  await pool.query(`INSERT INTO school_feature_overrides (school_id, feature_key, enabled) VALUES ($1, 'student-portal', TRUE), ($1, 'weekly-test', TRUE)`, [school])
+  await pool.query(`INSERT INTO school_feature_overrides (school_id, feature_key, enabled) VALUES ($1, 'student-portal', TRUE), ($1, 'weekly-test', TRUE), ($1, 'parent-portal', TRUE)`, [school])
   const cls = await id(`INSERT INTO classes (school_id, grade, section) VALUES ($1, '7', 'A')`, [school])
   for (const [n, name] of ['Anaya Test', 'Bala Test', 'Charan Test'].entries()) {
     await pool.query(`INSERT INTO students (school_id, name, grade, section, roll_number, school_roll_number, password_hash, password_changed, date_of_birth, status)
       VALUES ($1, $2, '7', 'A', $3, $4, $5, TRUE, '2013-05-01', 'active')`, [school, name, roll(n), n + 1, hash])
+  }
+  // Anaya's parent, and Charan's.
+  for (const n of [0, 2]) {
+    const parent = await id(`INSERT INTO parents (school_id, name, email, password_hash, password_changed) VALUES ($1, 'Parent Test', $2, $3, TRUE)`, [school, parentMail(n), hash])
+    await pool.query(`INSERT INTO student_parents (parent_id, student_id) SELECT $1, id FROM students WHERE roll_number = $2`, [parent, roll(n)])
   }
   const other = await id(`INSERT INTO schools (name) VALUES ($1)`, [`E2E No Weekly Test ${RUN}`])
   await pool.query(`INSERT INTO school_feature_overrides (school_id, feature_key, enabled) VALUES ($1, 'student-portal', TRUE)`, [other])
@@ -154,3 +160,31 @@ test('results: every classmate sees all scores and ranks, participants and their
   await expect(page.getByTestId('weekly-test-my-result')).toHaveText('You didn’t take this test')
   await expect(page.getByTestId('weekly-test-ranking-table').locator('tbody tr')).toHaveCount(2)
 })
+
+test('parents see only their own child: score and rank, or missed; never a classmate or another family', async ({ page }) => {
+  const url = '/api/parent/weekly-test'
+  const { rows } = await pool.query<{ id: number }>('SELECT id FROM students WHERE roll_number = ANY($1::text[]) ORDER BY roll_number', [[roll(0), roll(1), roll(2)]])
+  const [anaya, bala] = rows.map(r => r.id)
+  expect((await page.request.get(`${url}?student_id=${anaya}`)).status()).toBe(401)
+  await parentSignIn(page, 0)
+  expect((await page.request.get(url)).status()).toBe(400)
+  expect((await page.request.get(`${url}?student_id=${bala}`)).status()).toBe(403)
+  const own = await page.request.get(`${url}?student_id=${anaya}`)
+  expect(own.status()).toBe(200)
+  expect(await own.text()).not.toMatch(/Bala|Charan|stem|correctIndex/)
+
+  await page.goto('/parent')
+  await page.getByTestId('parent-weekly-test-card').click()
+  await expect(page.getByTestId('parent-weekly-test-status')).toContainText('Completed')
+  await expect(page.getByTestId(`parent-weekly-test-row-${testId}`)).toContainText('3 / 30 · Class rank 1 of 2')
+  await expect(page.getByTestId(`parent-weekly-test-row-${testId}`)).toContainText('Maths 3/30')
+
+  await parentSignIn(page, 2)
+  await page.goto('/parent?tab=weekly-test')
+  await expect(page.getByTestId(`parent-weekly-test-row-${testId}`)).toContainText('Missed')
+})
+
+async function parentSignIn(page: Page, n: number) {
+  const res = await page.request.post('/api/parent/auth/login', { data: { identifier: parentMail(n), password: PASSWORD } })
+  expect(res.status(), await res.text()).toBe(200)
+}

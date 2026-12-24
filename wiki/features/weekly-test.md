@@ -1,7 +1,7 @@
 # Feature: Weekly Test & Class Ranking
 
 **Platform Admin feature key:** `weekly-test`
-**Portal:** Student
+**Portal:** Student, Parent
 **Status:** Built. OFF at every tier until a platform admin switches it on for a school.
 **Last updated:** 2026-12-24
 
@@ -9,7 +9,7 @@
 
 ## What it does
 
-Every week each class gets one 30-question test on what it learned that week. Students take it between Sunday morning and Tuesday night. On Thursday every student sees their score and rank, their classmates' scores and ranks, and how many took part. Past tests stay in the student's history.
+Every week each class gets one 30-question test on what it learned that week. Students take it between Sunday morning and Tuesday night. On Thursday every student sees their score and rank, their classmates' scores and ranks, and how many took part. Past tests stay in the student's history. Parents see whether their child took it and, from Thursday, their child's own result.
 
 ## How it works
 
@@ -30,12 +30,18 @@ Every week each class gets one 30-question test on what it learned that week. St
 - **Ranking:** by score. Equal scores share a rank and the next rank is skipped (1, 2, 2, 4).
 - **Who sees results:** students of that class (also those who missed the test) and anyone who took it with them. Never another class or school.
 - **History:** every closed test with score, rank and participants, plus the ones missed. Questions are copied into the test, so later changes to the bank don't alter it; it survives a change of class.
+- **Parents**, the same way as the Daily Quiz: a **Weekly Test** page and a small card on the home screen. This week's test (not started, started, completed or missed) and, from Thursday 7 AM, their child's own score, class rank ("2 of 24"), right answers per subject, strongest subject and the one needing practice, plus all past tests. Never a classmate's name or score, and no questions or answers.
 - **Grades:** the grades set for the Daily Quiz (Platform Admin → Daily Quiz).
 - **Notices to students** (bell, and a phone or browser alert where the student allowed them):
   - Sunday 7 AM: "Weekly test is open".
   - Reminders on Sunday 4 PM and 8 PM, and on Monday and Tuesday at 7 AM, 4 PM and 8 PM. Only students who haven't finished get them, so they stop once the test is handed in. Tuesday's say "last day" and, at 8 PM, "1 hour left".
   - Thursday 7 AM: "Weekly test results are out", to the whole class.
   - Each goes out once. If the job runs more than 2 hours late, that reminder is skipped.
+- **Notices to parents**, each once:
+  - Sunday 7 AM: the test is open.
+  - Tuesday 8 PM: one reminder, only when their child hasn't finished.
+  - Tuesday 9:05 PM: "Weekly test completed" or "Weekly test missed".
+  - Thursday 7 AM: "Weekly test results are out" with their child's score, rank, strongest subject and the one needing practice. Not sent for a missed test.
 
 ## Key files
 
@@ -45,7 +51,9 @@ Every week each class gets one 30-question test on what it learned that week. St
 | Tables, feature seeded OFF | `lib/weeklyTest/schema.ts` |
 | Making a class's 30 questions | `lib/weeklyTest/prepare.ts` |
 | Taking it, results, history, the scheduled job | `lib/weeklyTest/service.ts` |
+| Parent view and notices | `lib/weeklyTest/parents.ts`, `lib/weeklyTest/subjects.ts` |
 | Student screen | `app/student/components/StudentWeeklyTest.tsx` |
+| Parent screen and home card | `app/parent/components/ParentWeeklyTest.tsx` |
 | Tests | `lib/weeklyTest/*.test.ts`, `e2e/weekly-test.spec.ts` |
 
 ## API endpoints
@@ -57,7 +65,8 @@ Every week each class gets one 30-question test on what it learned that week. St
 | PUT | `/api/student/weekly-test/{id}/answers` | Save or change one answer |
 | POST | `/api/student/weekly-test/{id}/submit` | Finish |
 | GET | `/api/student/weekly-test/{id}/results` | Class ranking and own answers, from Thursday 7 AM |
-| GET/POST | `/api/cron/weekly-test` | Make the tests (Sunday 6:05 AM), open notice and reminders (Sunday to Tuesday 7:01 AM, 4:01 PM, 8:01 PM), mark at the deadline, results notice; needs `CRON_SECRET` |
+| GET | `/api/parent/weekly-test?student_id=` | One of the parent's own children: this week's status, own results and past tests |
+| GET/POST | `/api/cron/weekly-test` | Make the tests (Sunday 6:05 AM), open notice and reminders (Sunday to Tuesday 7:01 AM, 4:01 PM, 8:01 PM), mark at the deadline, tell parents completed or missed, results notice; needs `CRON_SECRET` |
 
 The deadline and results time don't depend on the job. If the run was missed, the first student to open the page gets the test made.
 
@@ -76,16 +85,17 @@ Question-bank questions on the topics being taught (made at syllabus import, see
 
 ## Not built
 
-- Teacher, parent and school admin views; reward points.
+- Teacher and school admin views; reward points; a weekly test screen in the phone apps (a tapped alert opens Notifications there).
 
 ## Code evidence
 
 <!-- AUTO:evidence:weekly-test:start (generated by scripts/product-docs.mjs — do not edit by hand) -->
 **Code evidence** — checked against the repository on every run of `node scripts/product-docs.mjs`.
 
-Screens: `app/student/components/StudentWeeklyTest.tsx`
+Screens: `app/student/components/StudentWeeklyTest.tsx`, `app/parent/components/ParentWeeklyTest.tsx`
 
 API routes these screens call (all exist):
+- `GET` /api/parent/weekly-test
 - `GET` /api/student/weekly-test
 
 ✅ Every API route the screens call exists.
