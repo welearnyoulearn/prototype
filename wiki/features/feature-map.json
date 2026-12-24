@@ -118,6 +118,12 @@
       "app/platform-admin/newspaper/page.tsx"
     ]
   },
+  "weekly-test": {
+    "doc": "wiki/features/weekly-test.md",
+    "ui": [
+      "app/student/components/StudentWeeklyTest.tsx"
+    ]
+  },
   "student-search": {
     "doc": "wiki/features/student-search.md",
     "ui": [

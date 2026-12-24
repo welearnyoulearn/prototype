@@ -2,6 +2,21 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Weekly Test & Class Ranking
+
+### Added
+- Student portal → **Weekly test**: 30 questions per class every week, 15 from that week's daily quizzes and 15 new to the class from the question bank, on the topics completed that week. A short week is filled from the previous week's daily quizzes, so every week has a test. Opens Sunday 7 AM, closes Tuesday 9 PM (the server refuses answers after that), results Thursday 7 AM.
+- Results: every student's score and rank, number of participants, own answers with the right ones; history of all past tests.
+- New feature key `weekly-test`, OFF at every tier. API: `/api/student/weekly-test/**`, job `/api/cron/weekly-test` (4 schedules).
+- Notices to students: "open" on Sunday 7 AM, reminders at 7 AM, 4 PM and 8 PM until Tuesday for those who haven't finished, "results are out" on Thursday 7 AM.
+- Schema 89: `class_weekly_tests`, `class_weekly_test_questions`, `class_weekly_test_attempts`, `class_weekly_test_answers`.
+
+### Changed
+- The Daily Quiz avoids questions that are in the class's weekly test until that test's results are out.
+
+### Tests
+- `lib/weeklyTest/rules.test.ts`, `lib/weeklyTest/service.test.ts` (needs a local database), `e2e/weekly-test.spec.ts`.
+
 ## [Unreleased] - WLYL teams: roles and workspaces (#594)
 
 ### Added

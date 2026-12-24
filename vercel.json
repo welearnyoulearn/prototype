@@ -79,6 +79,22 @@
     {
       "path": "/api/cron/daily-quiz?run=close",
       "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=prepare",
+      "schedule": "35 0 * * 0"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=notify",
+      "schedule": "31 1,10,14 * * 0-2"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=close",
+      "schedule": "35 15 * * 2"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=results",
+      "schedule": "31 1 * * 4"
     }
   ]
 }

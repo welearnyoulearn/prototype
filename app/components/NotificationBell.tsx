@@ -102,6 +102,9 @@ const TYPE_NAV: Record<string, string> = {
   daily_quiz_ready: 'daily-quiz',       // student / parent: open the Daily Quiz
   daily_quiz_reminder: 'daily-quiz',
   daily_quiz_results: 'daily-quiz',
+  weekly_test_ready: 'weekly-test',     // student: Sunday, the test is open
+  weekly_test_reminder: 'weekly-test',  // student: not finished yet (Sunday to Tuesday)
+  weekly_test_results: 'weekly-test',   // student: Thursday, scores and ranks are out
   quiz_weekly_report: 'daily-quiz',     // parent: the child's learning week
   doubt_answered: 'daily-quiz',         // student: teacher answered → My doubts on the Daily quiz page
   doubt_new: 'doubts',                  // teacher: a student asked

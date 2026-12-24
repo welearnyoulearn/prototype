@@ -35,6 +35,8 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   // launch. The doubts key is deliberately not 'doubts': older databases can still hold
   // plan_features / override rows for the removed Ask a Doubt (#137) under that name.
   { key: 'daily-quiz',         label: 'Daily Quiz & Leaderboard',        category: 'Learning', portals: ['school-admin', 'teacher', 'student', 'parent'] },
+  // Weekly Test: 30 questions, Sunday 7 AM to Tuesday 9 PM, results on Thursday. Seeded OFF in lib/weeklyTest/schema.ts.
+  { key: 'weekly-test',        label: 'Weekly Test & Class Ranking',     category: 'Learning', portals: ['student'] },
   { key: 'student-doubts',     label: 'Student Doubts',                  category: 'Learning', portals: ['school-admin', 'teacher', 'student', 'parent'] },
   // Teacher Chat (#556): a student asks a teacher any doubt; parents can read it. Seeded OFF in lib/teacherChat/schema.ts.
   { key: 'teacher-chat',        label: 'Teacher Chat',                    category: 'Learning', portals: ['school-admin', 'teacher', 'student', 'parent'] },

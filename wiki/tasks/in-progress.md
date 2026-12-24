@@ -4,6 +4,17 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Weekly Test & Class Ranking
+**Type:** Feature
+**Portals:** Student
+**Branch:** `feature/weekly-test`
+**Started:** 2026-12-23
+**Summary:** One 30-question test per class per week with a Thursday class ranking and history. See [weekly-test.md](../features/weekly-test.md).
+**Progress:**
+- [x] Questions, timetable, student screens, ranking, history, tests, docs
+- [ ] Review, PR, merge
+- [ ] Switch on for a pilot school
+
 ### WLYL teams: roles and workspaces (#594)
 **Type:** Feature
 **Portals:** Platform Admin
