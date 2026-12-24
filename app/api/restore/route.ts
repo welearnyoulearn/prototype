@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { gunzipSync } from 'node:zlib'
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import pool from '@/lib/db'
+import { openBackup } from '@/lib/backupCrypto'
 import { r2Config, LATEST_KEY } from '@/lib/r2'
-import { checkCronAuth } from '@/lib/backup'
+import { checkRestoreAuth } from '@/lib/cronAuth'
 
 // POST /api/restore
 // NON-DESTRUCTIVE gap-fill restore: re-inserts ONLY rows that exist in the
@@ -11,21 +12,26 @@ import { checkCronAuth } from '@/lib/backup'
 // runs UPDATE, DELETE or TRUNCATE, so it cannot overwrite an edited row or
 // remove live data. Tables without a primary key are skipped and reported.
 //
-// Auth: Authorization: Bearer $CRON_SECRET
+// Auth: Authorization: Bearer $RESTORE_SECRET (falls back to $CRON_SECRET until
+// RESTORE_SECRET is set in Vercel). Only backup files this app writes
+// (db/supabase-<time>.jsonl.gz) can be read (#603).
 // Body: { "key"?: string, "dryRun"?: boolean }   (no key → uses db/latest.json)
 //
 // Dry run (report only, writes nothing):
 //   curl -X POST https://<app>/api/restore \
-//     -H "Authorization: Bearer $CRON_SECRET" \
+//     -H "Authorization: Bearer $RESTORE_SECRET" \
 //     -H "Content-Type: application/json" \
 //     -d '{"dryRun":true}'
 //
 // Real restore from the latest backup:
 //   curl -X POST https://<app>/api/restore \
-//     -H "Authorization: Bearer $CRON_SECRET" \
+//     -H "Authorization: Bearer $RESTORE_SECRET" \
 //     -H "Content-Type: application/json" -d '{}'
 export const maxDuration = 300
 export const dynamic = 'force-dynamic'
+
+// Backup objects written by lib/backup.ts backupKeyFor(); nothing else in the bucket may be read.
+const BACKUP_KEY_RE = /^db\/supabase-[0-9TZ-]+\.jsonl\.gz$/
 
 interface Column { name: string; type: string }
 interface TableHeader { type: 'table'; name: string; pk: string[]; columns: Column[] }
@@ -39,9 +45,9 @@ interface RestoreResult {
 }
 
 export async function POST(req: NextRequest) {
-  const unauthorized = checkCronAuth(req)
+  const unauthorized = checkRestoreAuth(req)
   if (unauthorized) {
-    const msg = unauthorized === 503 ? 'CRON_SECRET not configured' : 'Unauthorized'
+    const msg = unauthorized === 503 ? 'RESTORE_SECRET not configured' : 'Unauthorized'
     return NextResponse.json({ ok: false, error: msg }, { status: unauthorized })
   }
 
@@ -63,6 +69,9 @@ export async function POST(req: NextRequest) {
         if (typeof body.key !== 'string') {
           return NextResponse.json({ ok: false, error: '`key` must be a string' }, { status: 400 })
         }
+        if (!BACKUP_KEY_RE.test(body.key)) {
+          return NextResponse.json({ ok: false, error: '`key` must be a backup file (db/supabase-….jsonl.gz)' }, { status: 400 })
+        }
         key = body.key
       }
       if (body.dryRun !== undefined) {
@@ -80,10 +89,15 @@ export async function POST(req: NextRequest) {
     // Resolve which backup to read.
     if (!key) {
       const latestRaw = await getObjectText(r2, LATEST_KEY)
-      key = (JSON.parse(latestRaw) as { key: string }).key
+      const latest = (JSON.parse(latestRaw) as { key?: unknown }).key
+      if (typeof latest !== 'string' || !BACKUP_KEY_RE.test(latest)) {
+        return NextResponse.json({ ok: false, error: 'latest.json does not point at a backup file' }, { status: 500 })
+      }
+      key = latest
     }
 
-    const jsonl = gunzipSync(await getObjectBytes(r2, key)).toString('utf8')
+    // Encrypted backups (#616) are decrypted first; a wrong key or a changed file throws before any write.
+    const jsonl = gunzipSync(openBackup(await getObjectBytes(r2, key))).toString('utf8')
     const grouped = parseBackup(jsonl)
 
     const perTable: RestoreResult[] = []

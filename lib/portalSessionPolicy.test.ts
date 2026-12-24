@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  MOBILE_IDLE_DAYS,
   MOBILE_SESSION_DAYS,
   SESSION_IDLE_MINUTES,
   SESSION_MAX_HOURS,
@@ -26,11 +27,12 @@ test('web parents keep the short session: 20 min idle, 12 h cap, browser-session
   assert.equal(SESSION_MAX_HOURS, 12)
 })
 
-test('mobile parents stay signed in for life: 50 years, persistent cookie, no short idle timeout', () => {
+test('mobile parents stay signed in while they use the app: 90 days idle, 50-year cap, persistent cookie', () => {
   const limits = parentSessionLimits(true)
   assert.ok(MOBILE_SESSION_DAYS >= 50 * 365)
   assert.ok(limits.cookieMaxAgeSeconds! < 2 ** 31)
-  assert.equal(limits.idleMinutes, MOBILE_SESSION_DAYS * 24 * 60)
+  assert.equal(MOBILE_IDLE_DAYS, 90)
+  assert.equal(limits.idleMinutes, MOBILE_IDLE_DAYS * 24 * 60)
   assert.equal(limits.maxHours, MOBILE_SESSION_DAYS * 24)
   assert.equal(limits.cookieMaxAgeSeconds, MOBILE_SESSION_DAYS * 24 * 60 * 60)
   assert.ok(limits.idleMinutes > SESSION_IDLE_MINUTES * 1000)
@@ -65,7 +67,7 @@ test('removing a parent\'s devices deletes only that parent\'s device_tokens, on
 test('teachers follow the same policy: short on the web, long-lived in the mobile app', () => {
   for (const mobile of [undefined, false, true]) assert.deepEqual(teacherSessionLimits(mobile), parentSessionLimits(mobile))
   assert.equal(teacherSessionLimits(undefined).cookieMaxAgeSeconds, null)
-  assert.equal(teacherSessionLimits(true).idleMinutes, MOBILE_SESSION_DAYS * 24 * 60)
+  assert.equal(teacherSessionLimits(true).idleMinutes, MOBILE_IDLE_DAYS * 24 * 60)
 })
 
 test('removing a teacher\'s devices deletes only that teacher\'s tokens', async () => {

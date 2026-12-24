@@ -9,6 +9,7 @@
 // without waiting for the cron.
 // Protected: requires Authorization: Bearer <CRON_SECRET> header.
 
+import { bearerMatches } from '@/lib/cronAuth'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { drainPendingPushes } from '@/lib/push'
 import { runDailyQuizCron } from '@/lib/dailyQuiz'
@@ -31,7 +32,7 @@ async function run(req: NextRequest) {
     console.error('[cron/daily-quiz] CRON_SECRET is not configured')
     return NextResponse.json({ error: 'Cron is not configured' }, { status: 503 })
   }
-  if (req.headers.get('authorization') !== `Bearer ${cronSecret}`) {
+  if (!bearerMatches(req.headers.get('authorization'), cronSecret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   try {

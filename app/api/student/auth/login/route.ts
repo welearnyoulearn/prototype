@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
       grade: student.grade,
       section: student.section,
       rollNumber: student.roll_number,
-      // The student app stays signed in until the student logs out (#552); the web portal keeps its short session.
+      // The student app stays signed in until the student logs out or leaves it unused for 90 days (#552, #610); the web portal keeps its short session.
       ...(isMobileClient(req.headers.get(MOBILE_CLIENT_HEADER)) ? { mobile: true } : {}),
     }
 

@@ -81,6 +81,13 @@ test.describe('Lower-privilege sessions cannot use staff operations', () => {
     }
   })
 
+  test('expense bills open only for fee staff, never by a plain link (#614)', async ({ request }) => {
+    for (const cookie of [undefined, teacherCookie(), studentCookie(), parentCookie()]) {
+      const res = await request.get('/api/expenses/attachments/1', { headers: cookie ? { Cookie: cookie } : {}, maxRedirects: 0 })
+      expect([401, 403, 404]).toContain(res.status())
+    }
+  })
+
   test('a student cannot create notifications', async ({ request }) => {
     const res = await request.post('/api/notifications', {
       headers: { Cookie: studentCookie() }, data: { type: 'info', recipient_teacher_id: 1 },

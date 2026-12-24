@@ -17,6 +17,62 @@ All notable changes to the WLYL School prototype are documented here.
 ### Tests
 - `lib/weeklyTest/rules.test.ts`, `lib/weeklyTest/service.test.ts` (needs a local database), `e2e/weekly-test.spec.ts`.
 
+## [Unreleased] - Encrypted backups (#616)
+
+### Security
+- With `BACKUP_ENCRYPTION_KEY` set, the daily R2 backup is encrypted with AES-256-GCM before upload; restore decrypts it and refuses a wrong key or a changed file. Older plain backups still restore. Unset key: no change, a warning in the log.
+
+### Tests
+- `lib/backupCrypto.test.ts`.
+
+## [Unreleased] - Private expense bills (#614)
+
+### Security
+- New expense bills are uploaded to Cloudinary as `authenticated` files, so a copied link no longer opens them. `GET /api/expenses/attachments/{id}` checks fee access and redirects to a download link that expires after 10 minutes; the expense screen links there. Bills uploaded earlier stay public files and still open.
+
+### Tests
+- `lib/expenseBills.test.ts`; `e2e/security-authz.spec.ts` (bills refused without fee access).
+
+## [Unreleased] - Database certificate check; digest-only reset tokens (#612)
+
+### Security
+- New `PG_CA_CERT`: when set, the database connection verifies the server certificate (`lib/db.ts`).
+- Password reset and invite links are looked up only by their SHA-256 digest; plaintext tokens from before hashing are no longer accepted (`lib/passwordReset.ts`).
+
+## [Unreleased] - Unused phones sign out; fairer login limits (#610)
+
+### Security
+- Parent, teacher and student apps sign out after 90 days without being opened (`MOBILE_IDLE_DAYS`); active users stay signed in.
+- Login and password-reset limits are counted per device+account, per internet address (looser, so a school on one connection isn't locked out) and per account (so one person can't lock someone out with a few wrong tries). A successful login no longer resets the address counter.
+
+### Tests
+- `lib/portalSessionPolicy.test.ts` updated.
+
+## [Unreleased] - Browser security headers (#608)
+
+### Security
+- Every response sets `X-Frame-Options`, a `frame-ancestors`/`object-src`/`base-uri` CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS; `X-Powered-By` is no longer sent (`next.config.mjs`).
+
+### Tests
+- `e2e/security-headers.spec.ts`.
+
+## [Unreleased] - Platform Admin on its own address (#605)
+
+### Security
+- New `PLATFORM_ADMIN_HOST`: when set, Platform Admin sign-in, pages, `/api/platform/*` and the platform session work only on that host (`lib/platformHost.ts`, `proxy.ts`, `app/api/auth/login`, `getPlatformSession`). Unset = no change.
+
+### Tests
+- `lib/platformHost.test.ts`.
+
+## [Unreleased] - Scheduled jobs and restore require their secret (#603)
+
+### Security
+- `billing`, `birthday-sweep`, `notification-retention`, `usage-digest`, `newspaper` and `syllabus-coverage-snapshot` crons refuse calls when `CRON_SECRET` is unset (503) instead of running open. Every job and log cleanup compares the secret in constant time (`lib/cronAuth.ts`).
+- `POST /api/restore` takes its own `RESTORE_SECRET` (falls back to `CRON_SECRET` until set) and reads only `db/supabase-<time>.jsonl.gz` backup files.
+
+### Tests
+- `e2e/cron-auth.spec.ts`; `e2e/billing-bills-api.spec.ts` no longer skips when the secret is unset.
+
 ## [Unreleased] - WLYL teams: roles and workspaces (#594)
 
 ### Added
