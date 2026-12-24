@@ -53,6 +53,7 @@ type ClassDetail = {
   section: string
   class_teacher_name: string | null
   class_teacher_id: number | null
+  academic_year_label?: string | null
   subjects: Subject[]
 }
 
@@ -77,6 +78,7 @@ type SessionSummaryItem = {
 type SessionSummary = {
   morning?: SessionSummaryItem
   afternoon?: SessionSummaryItem
+  nonWorking?: { kind: 'holiday' | 'weekly_off'; title: string } | null
 }
 
 export type TeacherObj = {
@@ -2200,10 +2202,12 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
 
   // Today's attendance (for the overview card)
   const [todayAtt, setTodayAtt] = useState<AttendanceRecord[]>([])
+  const [todayOff, setTodayOff] = useState<SessionSummary['nonWorking']>(null)
 
   // Attendance tab state
   const [attView, setAttView] = useState<'day' | 'monthly'>('day')
-  const [attDate, setAttDate] = useState(new Date().toISOString().split('T')[0])
+  // The school's date, not the browser's UTC date (which is yesterday before 05:30 IST).
+  const [attDate, setAttDate] = useState(todayIST)
   const [attDayData, setAttDayData] = useState<AttendanceRecord[]>([])
   const [attDayLoading, setAttDayLoading] = useState(false)
   const [attDaySummary, setAttDaySummary] = useState<SessionSummary>({})
@@ -2228,6 +2232,11 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
       setStudents(Array.isArray(studs) ? studs.filter((s: Student) => !s.status || s.status === 'active') : [])
       setTodayAtt(Array.isArray(att) ? att : [])
     }).finally(() => setLoading(false))
+    // Whether today is a holiday or weekly off, so the card doesn't say "Not marked yet" on one.
+    fetch(`/api/attendance?class_id=${classId}&school_id=${schoolId}&date=${todayStr}&summary=true`)
+      .then(r => (r.ok ? r.json() : null))
+      .then((d: SessionSummary | null) => setTodayOff(d?.nonWorking ?? null))
+      .catch(() => setTodayOff(null))
   }, [classId, schoolId, grade, section])
 
   // Fetch attendance for selected date (Attendance tab - day-wise)
@@ -2436,7 +2445,8 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
               )}
             </div>
             <p className="text-sm text-gray-500">
-              Academic Year {new Date().getFullYear()}-{String(new Date().getFullYear() + 1).slice(2)} &middot; {students.length} Students &middot; {subjects.length} Subjects
+              {/* The school's current academic year; the calendar year was wrong from January to the year's start. */}
+              {classDetail?.academic_year_label ? <>Academic Year {classDetail.academic_year_label} &middot; </> : null}{students.length} Students &middot; {subjects.length} Subjects
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -2510,7 +2520,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                           </div>
                         </>
                       ) : (
-                        <p className="text-xs font-semibold text-orange-500 mt-1">Not marked yet</p>
+                        <p className="text-xs font-semibold text-orange-500 mt-1">{todayOff ? (todayOff.kind === 'holiday' ? `Holiday${todayOff.title ? ` · ${todayOff.title}` : ''}` : 'Weekly off') : 'Not marked yet'}</p>
                       )}
                     </div>
                   )
@@ -2535,7 +2545,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                           </div>
                         </>
                       ) : (
-                        <p className="text-xs font-semibold text-purple-500 mt-1">Not marked yet</p>
+                        <p className="text-xs font-semibold text-purple-500 mt-1">{todayOff ? (todayOff.kind === 'holiday' ? `Holiday${todayOff.title ? ` · ${todayOff.title}` : ''}` : 'Weekly off') : 'Not marked yet'}</p>
                       )}
                     </div>
                   )
@@ -2768,7 +2778,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
               </button>
             </div>
             {attView === 'day' && (
-              <input type="date" value={attDate} max={new Date().toISOString().split('T')[0]}
+              <input type="date" value={attDate} max={todayIST()}
                 onChange={e => setAttDate(e.target.value)}
                 className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
             )}
@@ -2787,7 +2797,9 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
               <div className="grid grid-cols-2 gap-4">
                 {(['morning', 'afternoon'] as const).map(sess => {
                   const info = attDaySummary[sess]
-                  const sessAtt = sess === 'morning' ? morningAtt : afternoonAtt
+                  // The chosen date's records — this used to show today's, so every past
+                  // date displayed today's present/absent marks under that date's header.
+                  const sessAtt = attDayData.filter(a => sess === 'morning' ? (!a.session || a.session === 'morning') : a.session === 'afternoon')
                   const markedTime = info?.marked_at
                     ? new Date(info.marked_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
                     : null
@@ -2838,7 +2850,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                             </div>
                           </>
                         ) : (
-                          <p className="text-sm text-muted-foreground mt-1">Attendance not marked yet</p>
+                          <p className="text-sm text-muted-foreground mt-1">{attDaySummary.nonWorking ? (attDaySummary.nonWorking.kind === 'holiday' ? `Holiday${attDaySummary.nonWorking.title ? ` · ${attDaySummary.nonWorking.title}` : ''}, nothing to mark` : 'Weekly off, nothing to mark') : 'Attendance not marked yet'}</p>
                         )}
                       </div>
 

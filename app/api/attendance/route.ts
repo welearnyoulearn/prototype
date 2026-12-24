@@ -215,6 +215,7 @@ export async function GET(req: NextRequest) {
     // ── Summary: per-session counts + who marked, for one date
     if (p.get('summary') === 'true') {
       if (!date) return json('date required for summary', 400)
+      const nw = await nonWorkingDay(schoolId, date)
       const { rows } = await pool.query(
         `SELECT a.session,
                 COUNT(*) AS total,
@@ -235,6 +236,9 @@ export async function GET(req: NextRequest) {
           marked_by_name: r.marked_by_name, marked_at: r.marked_at,
         }
       }
+      // A holiday or weekly off has nothing to mark, so screens can say so
+      // instead of "not marked yet".
+      out.nonWorking = nw
       return NextResponse.json(out)
     }
 

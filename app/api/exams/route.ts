@@ -100,7 +100,10 @@ export async function GET(req: NextRequest) {
           COALESCE(t.name, u.full_name, 'School Admin') AS created_by_name,
           COUNT(DISTINCT es.id)::int AS total_subjects,
           COUNT(DISTINCT CASE WHEN es.teacher_id IS NOT NULL THEN es.id END)::int AS assigned_subjects,
-          COUNT(DISTINCT CASE WHEN es.status = 'submitted' THEN es.id END)::int AS submitted_subjects
+          COUNT(DISTINCT CASE WHEN es.status = 'submitted' THEN es.id END)::int AS submitted_subjects,
+          -- Subjects in this exam that the calling teacher still has to submit
+          -- (0 for an admin), so the "enter your marks" badge only shows when true.
+          COUNT(DISTINCT CASE WHEN es.teacher_id = $3 AND es.status <> 'submitted' THEN es.id END)::int AS my_pending_subjects
         FROM exam_records e
         JOIN classes c ON c.id = e.class_id
         LEFT JOIN teachers t ON t.id = e.created_by
@@ -109,7 +112,7 @@ export async function GET(req: NextRequest) {
         WHERE e.class_id = $1 AND e.school_id = $2
         GROUP BY e.id, c.grade, c.section, c.class_teacher_id, t.name, u.full_name
         ORDER BY e.created_at DESC
-      `, [parseInt(class_id), parseInt(school_id!)])
+      `, [parseInt(class_id), parseInt(school_id!), actor.kind === 'teacher' ? actor.teacherId : null])
       rows = r
     } else if (actor.kind === 'teacher') {
       // School-wide request from a teacher: scope down to only classes this

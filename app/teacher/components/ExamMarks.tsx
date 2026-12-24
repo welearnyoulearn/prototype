@@ -13,6 +13,7 @@ type Exam = {
   id: number; exam_name: string; exam_type: string; exam_date: string | null; passing_pct: number
   status: string; created_by_name: string; grade: string; section: string
   total_subjects: number; assigned_subjects: number; submitted_subjects: number; released_at: string | null
+  my_pending_subjects?: number
 }
 type ExamSubject = { id: number; subject_name: string; teacher_id: number | null; teacher_name: string | null; max_marks: number; pass_marks: number | null; status: string; submitted_at: string | null }
 type Student = { id: number; name: string; roll_number: string }
@@ -554,7 +555,9 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
           ) : (
             <div className="divide-y border-y border-gray-200">
               {exams.map(exam => {
-                const myPending = !isClassTeacher && exam.status === 'collecting'
+                // Only when this teacher has a subject here that isn't submitted yet — it
+                // used to show on every exam collecting marks, theirs or not, done or not.
+                const myPending = !isClassTeacher && exam.status === 'collecting' && (exam.my_pending_subjects ?? 0) > 0
                 const statusInfo = STATUS_LABELS[exam.status] ?? { label: exam.status, color: 'bg-gray-100 text-gray-500' }
                 return (
                   <div key={exam.id} onClick={() => loadExamDetail(exam.id)} data-testid={`exam-card-${exam.id}`}
