@@ -6,6 +6,7 @@ import { sendStaffInviteEmail } from '@/lib/email'
 import { INVITE_LINK_HOURS } from '@/lib/staffInvite'
 import { schoolCan } from '@/lib/school/roles'
 import { STAFF_ROLES, lockStaffSeats, getStaffLimit, countActiveStaff, logStaffEvent } from '@/lib/staffAccounts'
+import { auditedSchool } from '@/lib/school/audit'
 
 const ROLE_LABELS: Record<string, string> = {
   school_admin:    'School Administrator',
@@ -60,7 +61,7 @@ export async function GET(req: NextRequest) {
 }
 
 // POST — create a new staff account
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const auth = await requireSchoolAdminOnly()
     if (auth.error) return auth.error
@@ -200,7 +201,7 @@ function parseId(value: unknown): number | null {
 }
 
 // PATCH — reactivate a staff account
-export async function PATCH(req: NextRequest) {
+async function handlePATCH(req: NextRequest) {
   try {
     const auth = await requireSchoolAdminOnly()
     if (auth.error) return auth.error
@@ -258,7 +259,7 @@ export async function PATCH(req: NextRequest) {
 }
 
 // DELETE — deactivate a staff account
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   try {
     const auth = await requireSchoolAdminOnly()
     if (auth.error) return auth.error
@@ -338,3 +339,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to deactivate account' }, { status: 500 })
   }
 }
+
+export const POST = auditedSchool(handlePOST)
+export const PATCH = auditedSchool(handlePATCH)
+export const DELETE = auditedSchool(handleDELETE)

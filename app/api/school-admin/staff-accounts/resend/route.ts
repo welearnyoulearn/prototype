@@ -4,6 +4,7 @@ import { getSession, generateResetToken, hashResetToken } from '@/lib/auth'
 import { sendStaffInviteEmail } from '@/lib/email'
 import { INVITE_LINK_HOURS } from '@/lib/staffInvite'
 import { SCHOOL_ROLES as ALL_SCHOOL_ROLES, schoolCan } from '@/lib/school/roles'
+import { auditedSchool } from '@/lib/school/audit'
 
 const SCHOOL_ROLES: string[] = [...ALL_SCHOOL_ROLES]
 const ROLE_LABELS: Record<string, string> = {
@@ -14,7 +15,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 // POST /api/school-admin/staff-accounts/resend
 // Emails a fresh one-time set-password link (older unused links are voided)
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const session = await getSession()
     if (!session || !SCHOOL_ROLES.includes(session.role)) {
@@ -69,3 +70,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+export const POST = auditedSchool(handlePOST)

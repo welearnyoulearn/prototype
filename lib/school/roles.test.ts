@@ -2,10 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { SCHOOL_ROLES, schoolCan, schoolPermissionsFor, isSchoolRole, schoolRoleLabel } from './roles'
 
-test('today\'s three roles keep exactly what they could do before', () => {
+test('today\'s three roles keep what they could do before; the activity log is new for admin and principal', () => {
   assert.deepEqual(schoolPermissionsFor('school_admin'),
-    ['portal', 'settings', 'staff.manage', 'fees.year_end', 'plan', 'traffic', 'setup', 'children.chats'])
-  assert.deepEqual(schoolPermissionsFor('principal'), ['portal', 'plan', 'traffic', 'setup', 'children.chats'])
+    ['portal', 'settings', 'staff.manage', 'fees.year_end', 'plan', 'traffic', 'setup', 'children.chats', 'audit'])
+  assert.deepEqual(schoolPermissionsFor('principal'), ['portal', 'plan', 'traffic', 'setup', 'children.chats', 'audit'])
   assert.deepEqual(schoolPermissionsFor('vice_principal'), ['portal'])
 })
 

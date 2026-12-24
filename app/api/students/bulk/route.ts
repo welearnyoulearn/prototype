@@ -7,13 +7,14 @@ import { sendWhatsappMessage } from '@/lib/whatsapp'
 import { linkParentsBulk, generateUniqueStudentIds, parentEmailTakenWarning } from '@/lib/studentOnboarding'
 import { normalizeStudentInput, type NormalizedStudentInput } from '@/lib/studentValidation'
 import { ClassWorkflowError, ensureClassWithSetup } from '@/lib/classManagement'
+import { auditedSchool } from '@/lib/school/audit'
 
 const MAX_BULK_STUDENTS = 500
 const SAFE_RETURNING_COLUMNS = `id, school_id, name, email, grade, section, roll_number,
   school_roll_number, parent_name, parent_phone, parent_email, phone, status,
   password_changed, created_at`
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   await ensureDB()
   const admin = await requireSchoolAdmin()
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -359,3 +360,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Bulk insert failed' }, { status: 500 })
   }
 }
+
+export const POST = auditedSchool(handlePOST)

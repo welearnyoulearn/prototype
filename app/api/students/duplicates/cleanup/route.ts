@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import type { PoolClient } from 'pg'
 import pool from '@/lib/db'
 import { requireSchoolAdmin } from '@/lib/auth'
+import { auditedSchool } from '@/lib/school/audit'
 
 type CleanupBody = {
   school_id: number
@@ -160,7 +161,7 @@ async function mergeAndDeleteDuplicate(
   return { deleted: true }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const admin = await requireSchoolAdmin()
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -321,3 +322,5 @@ export async function POST(req: NextRequest) {
     client.release()
   }
 }
+
+export const POST = auditedSchool(handlePOST)
