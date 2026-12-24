@@ -4,6 +4,7 @@ import pool, { ensureDB } from '@/lib/db'
 import { getSession, hashPassword, generateTempPassword, generateResetToken, hashResetToken } from '@/lib/auth'
 import { sendStaffInviteEmail } from '@/lib/email'
 import { INVITE_LINK_HOURS } from '@/lib/staffInvite'
+import { schoolCan } from '@/lib/school/roles'
 import { STAFF_ROLES, lockStaffSeats, getStaffLimit, countActiveStaff, logStaffEvent } from '@/lib/staffAccounts'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -30,7 +31,7 @@ async function requireSchoolAdminOnly() {
   if (!session || !STAFF_ROLES.includes(session.role) || !session.schoolId) {
     return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
   }
-  if (session.role !== 'school_admin') {
+  if (!schoolCan(session.role, 'staff.manage')) {
     return { error: NextResponse.json({ error: 'Only a school administrator can change staff accounts' }, { status: 403 }) }
   }
   return { session }

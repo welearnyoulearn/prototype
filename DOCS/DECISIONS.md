@@ -11,6 +11,14 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-23 — One permission table for school staff, role read on every request (#622)
+
+**Context:** The school portal checked roles with copied lists in about 20 places, and took the role from the sign-in cookie, so a change of role waited for the next sign-in. Settings and re-sending staff invites were hidden in the menu but allowed by the server.
+
+**Decision:** `lib/school/roles.ts` holds the school roles and their permissions, like `lib/staff/roles.ts` does for WLYL staff. Server checks (`schoolCan`, `requireSchoolPermission`) and the portal menu (`permissions` from `/api/auth/me`) read the same table. Today's three roles are mapped as they behaved; the session takes the role and school from `users` on every request.
+
+**Consequences:** New school roles (accountant, front office, coordinator) become rows in one table. Someone whose account is no longer a school role is signed out at their next request.
+
 ## 2026-12-23 — Two-step sign-in for WLYL staff with authenticator apps (#620)
 
 **Context.** Platform Admin can change every school's plan, data and staff and was protected by a password alone.

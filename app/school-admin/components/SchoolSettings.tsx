@@ -251,7 +251,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
         fetch(`/api/schools/${schoolId}/subscription`).catch(() => null),
       ])
       if (listR?.ok) setStaffList(await listR.json())
-      if (meR?.ok) { const me = await meR.json(); setCanManageStaff(me.role === 'school_admin'); setMyStaffId(me.id ?? null) }
+      if (meR?.ok) { const me = await meR.json(); setCanManageStaff(Array.isArray(me.permissions) && me.permissions.includes('staff.manage')); setMyStaffId(me.id ?? null) }
       if (subR?.ok) setSubscription(await subR.json())
     } finally { setStaffLoading(false) }
   }, [schoolId])

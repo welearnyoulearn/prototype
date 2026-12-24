@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { rolesWith } from '@/lib/staff/roles'
 import pool from '@/lib/db'
 import { getSession } from '@/lib/auth'
+import { schoolCan } from '@/lib/school/roles'
 import { sendMail } from '@/lib/email'
 import { escapeHtml as esc } from '@/lib/html'
 import { planStatus } from '@/lib/planExpiry'
@@ -14,7 +15,7 @@ import { tierLabel } from '@/lib/staffAccounts'
 export async function POST() {
   try {
     const session = await getSession()
-    if (!session || !session.schoolId || !['school_admin', 'principal'].includes(session.role)) {
+    if (!session || !session.schoolId || !schoolCan(session.role, 'plan')) {
       return NextResponse.json({ error: 'Only the school administrator or principal can request a renewal' }, { status: 403 })
     }
     const schoolId = Number(session.schoolId)

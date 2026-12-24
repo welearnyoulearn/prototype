@@ -25,6 +25,8 @@ School admin.
 
 ## Rules and limits
 
+- Who inside a school may do what comes from one table, `lib/school/roles.ts`: school admin (everything), principal (everything except settings, staff logins and year-end fee settings), vice principal (the day-to-day portal). The server and the menu read the same table, and the role is read from the database on every request.
+
 - Plan limits (staff_limit) are enforced when school-level accounts are created **and when they are reactivated** (No plan 1 · Basic 2 · Standard 5 · Premium unlimited) — see settings.md.
 - Teachers are scoped to their school; a deactivated teacher cannot mark attendance.
 - Arbitrary subjects and another school's custom subjects are rejected even through a direct API request.

@@ -2,6 +2,18 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - School roles: one permission table (#622)
+
+### Changed
+- School staff permissions live in `lib/school/roles.ts`: school admin (everything), principal (everything except settings, staff logins and year-end fee settings), vice principal (the day-to-day portal). Routes and the school portal menu read it; `/api/auth/me` returns `permissions`.
+- The school staff session reads the role and school from the database on every request, so role changes apply at once.
+
+### Fixed
+- Changing school details (`PUT /api/schools/{id}`) and re-sending a staff invite are limited to the school admin, matching the menu.
+
+### Tests
+- `lib/school/roles.test.ts`.
+
 ## [Unreleased] - Two-step sign-in for Platform Admin (#620)
 
 ### Added
