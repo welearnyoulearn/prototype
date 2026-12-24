@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // PATCH /api/platform/renewals/{id}  { status?: 'open'|'contacted'|'dismissed', note?: string }
 // Working the queue: mark a request contacted, dismiss it, reopen it, or keep a note about the
 // conversation. "renewed" is never set here — it happens when the plan is actually renewed
 // (PUT /api/schools/{id}/subscription closes the school's waiting request and records what was agreed).
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await requirePlatformAdmin('renewals')
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -51,3 +52,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const PATCH = audited(handlePATCH)

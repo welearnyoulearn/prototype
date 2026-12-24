@@ -6,8 +6,8 @@ export async function GET(req: NextRequest) {
   const session = await requirePlatformAdmin('audit')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const limit = parseInt(req.nextUrl.searchParams.get('limit') || '50')
-  const offset = parseInt(req.nextUrl.searchParams.get('offset') || '0')
+  const limit = Math.min(Math.max(parseInt(req.nextUrl.searchParams.get('limit') || '50') || 50, 1), 200)
+  const offset = Math.max(parseInt(req.nextUrl.searchParams.get('offset') || '0') || 0, 0)
 
   try {
     const [result, countRes] = await Promise.all([

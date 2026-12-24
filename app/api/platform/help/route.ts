@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { helpGuideInputSchema } from '@/lib/help/guides'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // GET /api/platform/help — every guide (drafts too) with its feedback counts, plus the last 30 days' search report.
 // Who can call: platform admins only.
@@ -24,7 +25,7 @@ export async function GET() {
 }
 
 // POST /api/platform/help — create a guide. Who can call: platform admins only.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     if (!await requirePlatformAdmin('help')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const body = helpGuideInputSchema.safeParse(await req.json().catch(() => null))
@@ -41,3 +42,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)
