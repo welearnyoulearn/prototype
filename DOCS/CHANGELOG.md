@@ -2,6 +2,19 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Two-step sign-in for Platform Admin (#620)
+
+### Added
+- Platform Admin → Two-step sign-in: set up with an authenticator app (QR code), 8 recovery codes, new codes, turn off.
+- A code step after the password on both Platform sign-in pages, accepting the 6-digit code or a recovery code.
+- `PLATFORM_REQUIRE_TWO_STEP=true` makes it compulsory for all staff.
+- Audit log lines for turning it on or off, new recovery codes and using a recovery code; sign-ins record how they were made.
+
+### Changed
+- Team → Send a new sign-in link also clears the person's two-step sign-in.
+- The end of a staff sign-in moved to `lib/staff/platformSignIn.ts`, shared by both steps. The `/admin` page now sends a first sign-in to set a password, as `/login` already did.
+- Schema 89: `users.two_step_secret`, `two_step_pending`, `two_step_enabled_at`, `two_step_recovery`, `two_step_last_step`.
+
 ## [Unreleased] - Every Platform Admin change in the audit log (#618)
 
 ### Added

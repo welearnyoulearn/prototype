@@ -29,6 +29,10 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   change_demo_school:  { label: 'Changed Demo School',  color: 'bg-gray-100 text-gray-700' },
   reset_staff_login:   { label: 'Reset Staff Sign-in',  color: 'bg-amber-100 text-amber-700' },
   backfill_portal_access: { label: 'Activated Portal Access', color: 'bg-teal-100 text-teal-700' },
+  two_step_on:         { label: 'Turned On Two-step',   color: 'bg-green-100 text-green-700' },
+  two_step_off:        { label: 'Turned Off Two-step',  color: 'bg-red-100 text-red-700' },
+  two_step_new_codes:  { label: 'New Recovery Codes',   color: 'bg-amber-100 text-amber-700' },
+  two_step_recovery_used: { label: 'Used Recovery Code', color: 'bg-amber-100 text-amber-700' },
   sign_in:             { label: 'Signed In',            color: 'bg-slate-100 text-slate-700' },
 }
 
@@ -50,6 +54,7 @@ function actionMeta(action: string): { label: string; color: string } {
 
 function formatDetails(action: string, details: Record<string, unknown>): string {
   if (action === 'sign_in') return details.ip ? `from ${details.ip}` : ''
+  if (action === 'two_step_recovery_used') return `${details.remaining ?? '?'} left`
   if (/^(post|put|patch|delete) /.test(action) && typeof details.path === 'string') return details.path
   if (action === 'update_subscription') {
     return `${details.from ?? '?'} → ${details.to ?? '?'}`

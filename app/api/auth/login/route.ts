@@ -1,12 +1,12 @@
-import { ROLES, isStaffRole, type StaffRole } from '@/lib/staff/roles'
 import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import {
-  verifyPasswordForLogin, JWTPayload, setAuthCookie, setPlatformAuthCookie,
+  verifyPasswordForLogin, JWTPayload, setAuthCookie,
   createStaffSession, getSessionIdFromCookie, revokeSession,
 } from '@/lib/auth'
 import { recordSessionStart } from '@/lib/usageTracking'
-import { auditStaff } from '@/lib/staff/audit'
+import { completePlatformSignIn } from '@/lib/staff/platformSignIn'
+import { signTwoStepTicket } from '@/lib/staff/twoStep'
 import { checkAuthRateLimit, clearAuthRateLimit, LOGIN_LIMIT } from '@/lib/authRateLimit'
 import { isPlatformAdminHost, platformAdminHost } from '@/lib/platformHost'
 
@@ -56,6 +56,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Platform Admin signs in at ${platformAdminHost()}`, code: 'WRONG_HOST' }, { status: 403 })
     }
 
+    // WLYL staff: a second step when two-step sign-in is on (#620), then the shared ending.
+    if (user.role === 'platform_admin') {
+      if (user.two_step_enabled_at) {
+        return NextResponse.json({ success: true, role: user.role, twoStepRequired: true, twoStepTicket: signTwoStepTicket(user.id) })
+      }
+      return NextResponse.json(await completePlatformSignIn(req, user, 'password'))
+    }
+
     // Track last login timestamp
     pool.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]).catch(() => {})
 
@@ -68,24 +76,12 @@ export async function POST(req: NextRequest) {
       profileCompleted: user.profile_completed,
     }
 
-    // Platform Admin gets its own cookie so logging into School Admin in the
-    // same browser can't silently overwrite/invalidate the Platform Admin session.
-    if (user.role === 'platform_admin') {
-      payload.sid = await createStaffSession(user.id)
-      await setPlatformAuthCookie(payload)
-      // Every WLYL staff sign-in shows in Platform Admin → Audit Log (#618).
-      await auditStaff(payload, 'sign_in', 'user', user.id, user.email, {
-        ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
-        userAgent: req.headers.get('user-agent')?.slice(0, 200) || null,
-      })
-    } else {
-      // One school-staff session per browser: logging in as someone else ends the
-      // previous person's session on the server, not just in the cookie.
-      const previousSid = await getSessionIdFromCookie()
-      if (previousSid) await revokeSession(previousSid).catch(() => {})
-      payload.sid = await createStaffSession(user.id)
-      await setAuthCookie(payload)
-    }
+    // One school-staff session per browser: logging in as someone else ends the
+    // previous person's session on the server, not just in the cookie.
+    const previousSid = await getSessionIdFromCookie()
+    if (previousSid) await revokeSession(previousSid).catch(() => {})
+    payload.sid = await createStaffSession(user.id)
+    await setAuthCookie(payload)
 
     const usageSessionId = await recordSessionStart({
       schoolId: user.school_id ?? null,
@@ -97,8 +93,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       role: user.role,
-      // Where this person's work starts: each WLYL team has its own first screen.
-      ...(user.role === 'platform_admin' && { home: isStaffRole(user.platform_role) ? ROLES[user.platform_role as StaffRole].home : '/platform-admin' }),
       firstLogin: user.first_login,
       profileCompleted: user.profile_completed,
       schoolId: user.school_id,
