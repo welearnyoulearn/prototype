@@ -102,7 +102,7 @@ export default function QuoteForm({ quote, onSaved, onCancel }: { quote?: Quote;
             <div><span className="text-sm">Plan *</span>
               <div className="mt-1 grid gap-2 sm:grid-cols-3" role="radiogroup">{config.plans.map(p => (
                 <button key={p.tier} type="button" role="radio" aria-checked={f.tier === p.tier} onClick={() => set('tier', p.tier)} data-testid={`quote-plan-${p.tier}`}
-                  className={`rounded-lg border p-3 text-left text-sm ${f.tier === p.tier ? 'border-purple-600 ring-2 ring-purple-200' : 'border-gray-200 hover:border-gray-300'}`}>
+                  className={`rounded-lg border p-3 text-left text-sm ${f.tier === p.tier ? 'border-primary ring-2 ring-primary/25' : 'border-gray-200 hover:border-gray-300'}`}>
                   <span className="font-semibold text-gray-900">{p.name}</span>
                   <span className="block text-xs text-gray-500">₹{p.monthly.toLocaleString('en-IN')} a month · ₹{p.yearly.toLocaleString('en-IN')} a year</span>
                   <span className="block text-xs text-gray-500">{p.staffLimit == null ? 'Unlimited staff logins' : `${p.staffLimit} staff logins`}</span>

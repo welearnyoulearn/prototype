@@ -25,7 +25,7 @@ export default function ErrorScreen({ error, onRetry, compact = false }: { error
           : lost ? error.message : 'Everything you saved earlier is safe. Please try again, and if it happens again reload the page.'}
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        {!missingFile && <button type="button" data-testid="error-retry" onClick={onRetry} className="min-h-11 rounded-lg bg-[#235b46] px-5 text-sm font-semibold text-white hover:bg-[#1b4837]">Try again</button>}
+        {!missingFile && <button type="button" data-testid="error-retry" onClick={onRetry} className="min-h-11 rounded-lg bg-[var(--look-action,#235b46)] px-5 text-sm font-semibold text-white hover:bg-[var(--look-action-strong,#1b4837)]">Try again</button>}
         <button type="button" data-testid="error-reload" onClick={() => window.location.reload()} className="min-h-11 rounded-lg border border-gray-300 bg-white px-5 text-sm font-semibold text-gray-800 hover:bg-gray-50">Reload page</button>
       </div>
     </div>

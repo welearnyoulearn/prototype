@@ -25,7 +25,7 @@ export default function QuoteSummary({ t }: { t: QuoteTotals }) {
         {t.once.map(o => <div key={o.id} className={row}><span>{o.name}{o.qty > 1 ? ` × ${o.qty}` : ''}</span><span className="tabular-nums">{inr(o.net)}</span></div>)}
         <div className={row}><span>GST ({t.gstPct}%)</span><span className="tabular-nums">{inr(t.onceGst)}</span></div>
       </>}
-      <div className="mt-3 flex justify-between gap-4 rounded-lg bg-purple-50 px-3 py-2 font-semibold text-purple-900">
+      <div className="mt-3 flex justify-between gap-4 rounded-lg bg-primary-soft px-3 py-2 font-semibold text-primary-strong">
         <span>First payment</span><span className="tabular-nums" data-testid="quote-first-bill">{inr(t.firstBill)}</span>
       </div>
     </div>

@@ -72,7 +72,7 @@ export default function SalesPage() {
             </tr></thead>
             <tbody>{data.quotes.map(q => (
               <tr key={q.id} className="border-t border-gray-100 hover:bg-gray-50" data-testid={`sales-quote-${q.id}`}>
-                <td className="px-4 py-2"><Link href={`/platform-admin/sales/quotes/${q.id}`} className="font-medium text-purple-700 hover:underline">{q.number}</Link></td>
+                <td className="px-4 py-2"><Link href={`/platform-admin/sales/quotes/${q.id}`} className="font-medium text-primary hover:underline">{q.number}</Link></td>
                 <td className="px-4 py-2">{q.schoolName}{q.city && <span className="block text-xs text-gray-500">{q.city}</span>}</td>
                 <td className="px-4 py-2">{q.totals.planName} · {q.totals.termLabel}</td>
                 <td className="px-4 py-2 text-right tabular-nums">{inr(q.totals.net)}{q.discountPct > 0 && <span className="block text-xs text-gray-500">{q.discountPct}% off</span>}</td>
