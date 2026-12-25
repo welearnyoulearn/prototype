@@ -11,6 +11,7 @@ import { ensureStaffSchema } from './staff/schema'
 import { ensureSchoolSchema } from './school/schema'
 import { ensureSalesSchema } from './sales/schema'
 import { ensureBillPayLinkSchema } from './billPayLinksSchema'
+import { ensureFeePayLinkSchema } from './feePayLinksSchema'
 
 // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date objects.
 // Without this, pg serialises dates as UTC midnight which JSON-stringifies to
@@ -103,7 +104,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 96  // 96: saas_bill_pay_links + saas_bill_pay_orders, Cashfree pay links on bills (#650); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
+const SCHEMA_VERSION = 97  // 97: payment_transactions columns + fee_pay_orders, Cashfree pay links on school fees (#652); 96: saas_bill_pay_links + saas_bill_pay_orders, Cashfree pay links on bills (#650); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4665,4 +4666,6 @@ async function runIncrementalMigrations() {
 
   // Cashfree pay links on WLYL's bills to schools (#650).
   await ensureBillPayLinkSchema(pool)
+  // Cashfree pay links on school fees, paid into each school's own account (#652).
+  await ensureFeePayLinkSchema(pool)
 }

@@ -237,6 +237,9 @@ function ParentDashboard() {
   const [payAmount, setPayAmount] = useState('')
   const [payUPI, setPayUPI] = useState('')
   const [payLoading, setPayLoading] = useState(false)
+  // The school takes fees through its own Cashfree account (#652): pay on Cashfree's page, recorded by itself.
+  const [payOnline, setPayOnline] = useState(false)
+  const [cashfreeStarting, setCashfreeStarting] = useState(false)
   const [paySuccess, setPaySuccess] = useState<{ receipt_number: string; total_amount: number; entries_count: number } | null>(null)
   const [payStep, setPayStep] = useState<'form' | 'method' | 'upi-id' | 'qr' | 'txn'>('form')
   const [upiParentId, setUpiParentId] = useState('')
@@ -316,7 +319,8 @@ function ParentDashboard() {
       setFeeWaivers(d.waivers || [])
       setFeeSummary(d.summary || null)
       setPriorDues(d.prior_dues && d.prior_dues.total > 0 ? d.prior_dues : null)
-    } catch { setFeeLedger([]); setFeePayments([]); setFeeWaivers([]); setFeeSummary(null); setFeeFailed(true) }
+      setPayOnline(d.pay_online === true)
+    } catch { setPayOnline(false); setFeeLedger([]); setFeePayments([]); setFeeWaivers([]); setFeeSummary(null); setFeeFailed(true) }
     setFeeLoading(false)
   }, [])
 
@@ -486,6 +490,26 @@ function ParentDashboard() {
       }
     } catch { toast.error('We could not confirm your payment. Please try again; it will not be counted twice.') }
     setPayLoading(false)
+  }
+
+  // Opens Cashfree's payment page for the chosen fees. The payment is recorded only when Cashfree confirms it,
+  // and Cashfree brings the parent back to /pay/done, which says whether it went through.
+  async function payWithCashfree() {
+    if (!student || cashfreeStarting) return
+    const ledgerIds = selectedLedgerIds.size > 0 ? Array.from(selectedLedgerIds) : payingLedger && payingLedger.id > 0 ? [payingLedger.id] : []
+    if (!ledgerIds.length) return
+    setCashfreeStarting(true)
+    try {
+      const r = await fetch('/api/parent/fees/pay-online', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ school_id: student.school_id, student_id: student.id, ledger_ids: ledgerIds, amount: parseFloat(payAmount) }),
+      })
+      if (!r.ok) { await saveFailed(r, 'Online payment could not start. Please try again.'); setCashfreeStarting(false); return }
+      const d = await r.json() as { url?: string }
+      if (d.url && /^https:\/\//.test(d.url)) { window.location.href = d.url; return }
+      toast.error('Online payment could not start. Please try again.')
+    } catch { toast.error('Online payment could not start. Please try again.') }
+    setCashfreeStarting(false)
   }
 
   function startPayTimer() {
@@ -1197,8 +1221,19 @@ function ParentDashboard() {
                               className="w-full border border-gray-200 rounded-xl px-4 py-3 text-lg font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/25" />
                             <p className="text-xs text-muted-foreground mt-1">Enter less for partial payment</p>
                           </div>
+                          {payOnline && (
+                            <div className="space-y-1">
+                              <button type="button" data-testid="parent-pay-cashfree" onClick={() => void payWithCashfree()}
+                                disabled={cashfreeStarting || !payAmount || Number(payAmount) <= 0}
+                                className="w-full bg-primary text-white py-3 rounded-xl text-sm font-bold disabled:opacity-40 hover:bg-primary-strong">
+                                {cashfreeStarting ? 'Opening Cashfree…' : `Pay ${payAmount ? fmt(payAmount) : '₹0'} online (UPI)`}
+                              </button>
+                              <p className="text-xs text-muted-foreground text-center">Opens Cashfree&apos;s secure page. Your receipt comes as soon as the payment goes through.</p>
+                            </div>
+                          )}
                           <div className="flex gap-2">
                             <button
+                              data-testid="parent-pay-upi-qr"
                               onClick={() => {
                                 setPayStep('qr'); setQrRevealed(false)
                                 if (!upiInfo) {
@@ -1209,8 +1244,10 @@ function ParentDashboard() {
                                 }
                               }}
                               disabled={!payAmount || Number(payAmount) <= 0}
-                              className="flex-1 bg-primary text-white py-3 rounded-xl text-sm font-bold disabled:opacity-40 hover:bg-primary-strong">
-                              Continue — Pay {payAmount ? fmt(payAmount) : '₹0'}
+                              className={payOnline
+                                ? 'flex-1 border border-gray-200 text-gray-700 py-3 rounded-xl text-sm font-semibold disabled:opacity-40 hover:bg-gray-50'
+                                : 'flex-1 bg-primary text-white py-3 rounded-xl text-sm font-bold disabled:opacity-40 hover:bg-primary-strong'}>
+                              {payOnline ? 'Pay by the school’s UPI QR instead' : <>Continue — Pay {payAmount ? fmt(payAmount) : '₹0'}</>}
                             </button>
                             <button onClick={cancelPayment}
                               className="px-4 border border-gray-200 text-gray-500 rounded-xl text-sm hover:bg-gray-50">
