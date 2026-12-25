@@ -33,9 +33,14 @@ export async function listGamesForStudent(db: Db, { studentId, schoolId }: Stude
 export type StudentGamesView = Awaited<ReturnType<typeof listGamesForStudent>>
 export type StudentGame = StudentGamesView['games'][number]
 
-/** A second daily for the same game and IST day violates the partial unique index (Postgres error 23505). */
+/** The IST date (YYYY-MM-DD) of an instant. */
+export const istDateOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+
+/** A second daily for the same game and IST day violates the partial unique index (Postgres error 23505).
+ * A run synced later from the Student app counts on the IST day it was played (`playedAt`). */
 export async function saveGameResult(db: Db, p: Student & GameResultInput) {
   const today = todayIST()
+  const playedOn = p.playedAt ? istDateOf(p.playedAt) : today
   // The sub-selects see the table as it was before this insert, so previous_best excludes the new row.
   const { rows } = await db.query<{ previous_best: number | null; daily_done: boolean }>(
     `WITH ins AS (
@@ -43,9 +48,9 @@ export async function saveGameResult(db: Db, p: Student & GameResultInput) {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      )
      SELECT MAX(score)::int AS previous_best,
-            ($4 = 'daily' OR COALESCE(BOOL_OR(mode = 'daily' AND played_on = $9::date), false)) AS daily_done
+            (($4 = 'daily' AND $9::date = $10::date) OR COALESCE(BOOL_OR(mode = 'daily' AND played_on = $10::date), false)) AS daily_done
        FROM student_game_results WHERE student_id = $2 AND school_id = $1 AND game_key = $3`,
-    [p.schoolId, p.studentId, p.gameKey, p.mode, p.score, p.level, p.durationMs, p.meta ? JSON.stringify(p.meta) : null, today])
+    [p.schoolId, p.studentId, p.gameKey, p.mode, p.score, p.level, p.durationMs, p.meta ? JSON.stringify(p.meta) : null, playedOn, today])
   const previous = rows[0].previous_best
   return {
     best: Math.max(previous ?? 0, p.score),

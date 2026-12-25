@@ -6,6 +6,7 @@ import { INK, GOLD, BORDER, CREAM } from '@/app/components/ulearn/theme'
 import { Pills, UlearnCard } from '@/app/components/ulearn/primitives'
 import { Skeleton } from '@/components/ui/skeleton'
 import NotificationBell from '../../components/NotificationBell'
+import { readJson } from '@/lib/network/readJson'
 
 type ClassOption = {
   id: number
@@ -42,8 +43,8 @@ export default function TeacherSyllabus({
     // via class_subjects — replacing an older heuristic,
     // which let a teacher see subjects that weren't actually theirs.
     Promise.all([
-      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(r => r.json()).catch(() => []),
-      fetch(`/api/classes?school_id=${schoolId}`).then(r => r.json()).catch(() => []),
+      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(readJson).catch(() => []),
+      fetch(`/api/classes?school_id=${schoolId}`).then(readJson).catch(() => []),
     ]).then(([classSubjects, allClasses]: [ClassSubjectAssignment[], ClassOption[]]) => {
       const list = Array.isArray(allClasses) ? allClasses : []
       const picked = new Map<number, ClassOption>()
@@ -80,7 +81,7 @@ export default function TeacherSyllabus({
     return (
       <UlearnCard className="p-6 text-center" borderColor={BORDER}>
         <div className="text-sm font-medium" style={{ color: INK }}>No classes assigned</div>
-        <p className="text-sm text-gray-400 mt-1">
+        <p className="text-sm text-muted-foreground mt-1">
           You&apos;ll see a syllabus here once you&apos;re set as a class teacher or assigned a subject in Class Management.
         </p>
       </UlearnCard>
@@ -94,7 +95,7 @@ export default function TeacherSyllabus({
   return (
     <div className="space-y-4">
       <div className="rounded-lg border-l-4 p-4 sm:p-5" style={{ background: CREAM, borderColor: BORDER, borderLeftColor: GOLD }}>
-        <h2 className="text-lg font-semibold flex items-center gap-2" style={{ color: INK }}>Syllabus <NotificationBell teacherId={teacher.id} group="syllabus" /></h2>
+        <h2 className="text-xl font-semibold flex items-center gap-2" style={{ color: INK }}>Syllabus <NotificationBell teacherId={teacher.id} group="syllabus" /></h2>
         <p className="text-sm text-gray-500 mt-0.5">
           Pick a class to track what&apos;s been taught and mark topics as covered.
         </p>

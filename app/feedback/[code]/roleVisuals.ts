@@ -1,5 +1,5 @@
 import { GraduationCap, Handshake, FolderKanban, Presentation, Users } from 'lucide-react'
-import { TEAL, GOLD, CORAL, GREEN, PURPLE } from '@/app/components/ulearn/theme'
+import { TEAL, GOLD, CORAL, GREEN, PURPLE } from './palette'
 import { FeedbackRole } from './types'
 
 // Single source for each role's icon/color/blurb — used by the welcome

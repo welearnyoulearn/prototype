@@ -2,8 +2,14 @@ import { Pool, types } from 'pg'
 import { matchTeacher } from './matchTeacher'
 import { buildFeedbackCategoryBackfillAllQuery } from './feedback-defaults'
 import { ensureNewspaperSchema } from './newspaperSchema'
+import { ensureWeeklyTestSchema } from './weeklyTest/schema'
 import { ensureStudentSearchSchema } from './studentSearch/schema'
 import { ensureTeacherChatSchema } from './teacherChat/schema'
+import { ensureHelpSchema } from './help/schema'
+import { ensureSupportSchema } from './support/schema'
+import { ensureStaffSchema } from './staff/schema'
+import { ensureSchoolSchema } from './school/schema'
+import { ensureSalesSchema } from './sales/schema'
 
 // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date objects.
 // Without this, pg serialises dates as UTC midnight which JSON-stringifies to
@@ -22,6 +28,12 @@ const isLocalDb = dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1')
 // hold a real pool instead of contending for 1 connection across every request.
 const isVercel = process.env.VERCEL === '1'
 
+// TLS to the database (#612). With PG_CA_CERT set (the PEM from Supabase → Database settings →
+// SSL certificate; `\n` escapes allowed) the server's certificate is verified, so a machine in the
+// middle can't pose as the database. Unset = encrypted but unverified, as before.
+const pgCa = process.env.PG_CA_CERT?.replace(/\\n/g, '\n').trim()
+const remoteSsl = pgCa ? { ca: pgCa, rejectUnauthorized: true } : { rejectUnauthorized: false }
+
 // If individual params are set (avoids special-char URL encoding issues on Vercel),
 // use them directly. Otherwise fall back to the connection string URL.
 const poolConfig = (process.env.PGHOST)
@@ -31,7 +43,7 @@ const poolConfig = (process.env.PGHOST)
       database: process.env.PGDATABASE ?? 'postgres',
       user:     process.env.PGUSER,
       password: process.env.PGPASSWORD,
-      ssl: { rejectUnauthorized: false },
+      ssl: remoteSsl,
       options: '-c timezone=Asia/Kolkata',
       max: isVercel ? 1 : 10,
       idleTimeoutMillis: 10000,
@@ -42,7 +54,7 @@ const poolConfig = (process.env.PGHOST)
       max: isVercel ? 1 : 10,
       idleTimeoutMillis: isVercel ? 10000 : 30000,
       connectionTimeoutMillis: isVercel ? 10000 : 5000,
-      ssl: isLocalDb ? false : { rejectUnauthorized: false },
+      ssl: isLocalDb ? false : remoteSsl,
       options: '-c timezone=Asia/Kolkata',
     }
 
@@ -90,7 +102,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 84
+const SCHEMA_VERSION = 93  // 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -108,10 +120,61 @@ async function recordSchemaVersion(): Promise<void> {
   `, [BOOTSTRAP_MARKER_KEY, SCHEMA_VERSION])
 }
 
+// ── Lock Supabase's public API roles out of every table ─────────────────────
+// WLYL talks to Postgres only through this pool (server side). Nothing uses
+// Supabase's Data API, yet Supabase grants its public `anon` and `authenticated`
+// roles full rights on every table in `public` by default, so anyone holding the
+// project's publishable key could read and change every row over /rest/v1.
+// This revokes those grants on every table and sequence this connection owns, and
+// stops future tables getting them. It runs once per database (marker row below),
+// is idempotent, and does nothing on a plain Postgres where those roles don't exist.
+// It never touches the app's own role, `service_role` or Supabase-owned objects.
+// A failure is logged, not thrown, so it can never block the app from starting.
+const SECURITY_LOCKDOWN_KEY = 'security_lockdown_v1'
+
+async function ensureSecurityLockdown(alreadyDone: boolean): Promise<void> {
+  if (alreadyDone) return
+  try {
+    await pool.query(`
+      DO $lockdown$
+      DECLARE r record;
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')
+           OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+          RETURN;
+        END IF;
+        FOR r IN
+          SELECT c.relname, c.relkind
+          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public'
+            AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+            AND pg_get_userbyid(c.relowner) = current_user
+        LOOP
+          IF r.relkind = 'S' THEN
+            EXECUTE format('REVOKE ALL ON SEQUENCE public.%I FROM anon, authenticated', r.relname);
+          ELSE
+            EXECUTE format('REVOKE ALL ON TABLE public.%I FROM anon, authenticated', r.relname);
+          END IF;
+        END LOOP;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+      END
+      $lockdown$;
+    `)
+    await pool.query(
+      `INSERT INTO app_bootstrap_state (key) VALUES ($1) ON CONFLICT (key) DO NOTHING`,
+      [SECURITY_LOCKDOWN_KEY],
+    )
+  } catch (err) {
+    console.warn('[db] security lockdown skipped:', err instanceof Error ? err.message : err)
+  }
+}
+
 type BootstrapState = {
   tables_exist: boolean
   bootstrapped: boolean
   schema_version: number | null
+  lockdown_done: boolean
 }
 
 export async function initDB() {
@@ -134,8 +197,9 @@ export async function initDB() {
       EXISTS (SELECT 1 FROM information_schema.tables
               WHERE table_schema = 'public' AND table_name = 'schools') AS tables_exist,
       EXISTS (SELECT 1 FROM app_bootstrap_state WHERE key = $1)         AS bootstrapped,
-      (SELECT schema_version FROM app_bootstrap_state WHERE key = $1)   AS schema_version
-  `, [BOOTSTRAP_MARKER_KEY])).rows[0]
+      (SELECT schema_version FROM app_bootstrap_state WHERE key = $1)   AS schema_version,
+      EXISTS (SELECT 1 FROM app_bootstrap_state WHERE key = $2)         AS lockdown_done
+  `, [BOOTSTRAP_MARKER_KEY, SECURITY_LOCKDOWN_KEY])).rows[0]
 
   const isFreshDB = !state.tables_exist
 
@@ -147,9 +211,13 @@ export async function initDB() {
     // takes a cold start from ~115 round-trips to the 2 already spent above.
     // schema_version IS NULL = an existing production DB that predates versioning:
     // it must migrate once, then record the version and take the fast path after.
-    if ((state.schema_version ?? 0) >= SCHEMA_VERSION) return
+    if ((state.schema_version ?? 0) >= SCHEMA_VERSION) {
+      await ensureSecurityLockdown(state.lockdown_done)
+      return
+    }
     await runIncrementalMigrations()
     await recordSchemaVersion()
+    await ensureSecurityLockdown(state.lockdown_done)
     return
   }
 
@@ -165,6 +233,7 @@ export async function initDB() {
     if (rows.length > 0) {
       await runIncrementalMigrations()
       await recordSchemaVersion()
+      await ensureSecurityLockdown(state.lockdown_done)
       return
     }
   }
@@ -1461,6 +1530,7 @@ export async function initDB() {
   // Writes the bootstrap marker AND the schema level in one statement, so a
   // freshly created database takes the fast path from its very next cold start.
   await recordSchemaVersion()
+  await ensureSecurityLockdown(state.lockdown_done)
 }
 
 // ── Syllabus system: master curriculum library + per-school overlay ──────────
@@ -4558,4 +4628,37 @@ async function runIncrementalMigrations() {
     VALUES ('student-games', 'basic', false), ('student-games', 'standard', false), ('student-games', 'premium', false)
     ON CONFLICT (feature_key, tier) DO NOTHING;
   `)
+
+  // Help Centre (#590): guides and the search log, with the first guides seeded.
+  await ensureHelpSchema(pool)
+
+  // Support tickets and reported help answers (#590).
+  await ensureSupportSchema(pool)
+
+  // WLYL staff roles, ticket teams, owners and escalation (#594).
+  await ensureStaffSchema(pool)
+
+  // School audit trail: who changed students, marks, attendance and staff logins (#624).
+  await ensureSchoolSchema(pool)
+
+  // Daily quiz levels (#633): each student's question level per subject (1 Easy, 2 Standard, 3 Challenge).
+  // No row means Standard. changed_at is the last time the level moved; the next move needs 6 answers after it.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS student_subject_levels (
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      school_subject_id INTEGER NOT NULL REFERENCES school_subjects(id) ON DELETE CASCADE,
+      level SMALLINT NOT NULL DEFAULT 2 CHECK (level BETWEEN 1 AND 3),
+      changed_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (student_id, school_subject_id)
+    );
+    -- The level the question was drawn for, kept for checking how well levels work.
+    ALTER TABLE daily_quiz_answers ADD COLUMN IF NOT EXISTS level SMALLINT;
+  `)
+
+  // Sales section: quotes, quote settings and the sales kit (#597).
+  await ensureSalesSchema(pool)
+
+  // Weekly Test: one 30-question test per class per week, feature seeded OFF.
+  await ensureWeeklyTestSchema(pool)
 }

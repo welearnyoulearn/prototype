@@ -3,6 +3,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { GRADE_SEQUENCE } from '@/lib/grades'
 import { useConfirm } from '@/components/ui/use-confirm'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
+import { readJson } from '@/lib/network/readJson'
+import { toast } from 'sonner'
 
 type Book = {
   id: number
@@ -50,7 +54,7 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
     setLoading(true)
     try {
       const url = `/api/textbooks?school_id=${schoolId}${filterGrade ? `&grade=${filterGrade}` : ''}`
-      const data = await fetch(url).then(r => r.json())
+      const data = await fetch(url).then(readJson)
       setBooks(Array.isArray(data) ? data : [])
     } catch { /* silent */ }
     finally { setLoading(false) }
@@ -98,7 +102,8 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
   async function handleDelete(id: number, title: string) {
     const ok = await confirm(`Remove "${title}" from the library? This will also remove all its AI context.`, { title: 'Remove textbook?', confirmText: 'Remove', destructive: true })
     if (!ok) return
-    await fetch(`/api/textbooks/${id}?school_id=${schoolId}`, { method: 'DELETE' })
+    const res = await fetch(`/api/textbooks/${id}?school_id=${schoolId}`, { method: 'DELETE' })
+    if (!res.ok) { toast.error('The textbook was not removed. Please try again.'); return }
     setBooks(prev => prev.filter(b => b.id !== id))
   }
 
@@ -120,7 +125,7 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
       </div>
 
       {/* Upload card */}
-      <div className="bg-white rounded-xl border border-blue-200 p-6 mb-6">
+      <div className="bg-white rounded-2xl border border-blue-200 p-6 mb-6 shadow-xs">
         <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
           <svg className="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
@@ -132,21 +137,21 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">Board *</label>
             <select value={board} onChange={e => { setBoard(e.target.value); setForm(f => ({ ...f, subject: '' })) }}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25">
               {Object.keys(SUBJECTS_BY_BOARD).map(b => <option key={b} value={b}>{b}</option>)}
             </select>
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">Grade *</label>
             <select value={form.grade} onChange={e => setForm(f => ({ ...f, grade: e.target.value }))}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25">
               {GRADES.map(g => <option key={g} value={g}>Grade {g}</option>)}
             </select>
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">Subject *</label>
             <select value={form.subject} onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25">
               <option value="">Select subject...</option>
               {subjects.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
@@ -155,20 +160,20 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
             <label className="block text-xs font-medium text-gray-500 mb-1">Book Title (optional)</label>
             <input value={form.book_title} onChange={e => setForm(f => ({ ...f, book_title: e.target.value }))}
               placeholder="e.g. AP SSC Maths Textbook"
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
           </div>
         </div>
 
         {/* File drop zone */}
         <label className={`flex flex-col items-center justify-center border-2 border-dashed rounded-xl py-8 cursor-pointer transition-colors mb-4
-          ${uploading ? 'border-blue-300 bg-blue-50' : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50'}`}>
+          ${uploading ? 'border-primary/30 bg-primary-soft' : 'border-gray-200 hover:border-blue-300 hover:bg-primary-soft'}`}>
           <svg className="w-10 h-10 text-gray-300 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
           <span className="text-sm text-gray-500">
             {fileRef.current?.files?.[0]?.name ?? 'Click to select PDF'}
           </span>
-          <span className="text-xs text-gray-400 mt-1">PDF only · max 50 MB · text-based (not scanned)</span>
+          <span className="text-xs text-muted-foreground mt-1">PDF only · max 50 MB · text-based (not scanned)</span>
           <input ref={fileRef} type="file" accept=".pdf" className="hidden"
             onChange={() => { setUploadErr(''); setUploadOk('') }} />
         </label>
@@ -189,21 +194,21 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
 
         <div className="flex items-center gap-3">
           <button onClick={handleUpload} disabled={uploading}
-            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition-colors">
+            className="bg-primary hover:bg-primary-strong disabled:opacity-50 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition-colors">
             {uploading ? `Processing... ${progress}%` : 'Upload & Extract Text'}
           </button>
-          <p className="text-xs text-gray-400">Text is extracted and stored — AI queries it automatically when helping students or teachers</p>
+          <p className="text-xs text-muted-foreground">Text is extracted and stored — AI queries it automatically when helping students or teachers</p>
         </div>
       </div>
 
       {/* How AI uses it */}
-      <div className="bg-[#edf2eb] border-l-2 border-[#245b46] p-5 mb-6">
+      <div className="bg-muted border-l-2 border-primary p-5 mb-6">
         <h4 className="font-semibold text-gray-800 mb-3 text-sm">How the AI uses uploaded textbooks</h4>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { icon: '📋', label: 'Lesson Plans', desc: 'Lesson plans built around textbook chapters' },
+            { icon: <Glyph name="list" />, label: 'Lesson Plans', desc: 'Lesson plans built around textbook chapters' },
           ].map(item => (
-            <div key={item.label} className="bg-white rounded-lg p-3 border border-violet-100">
+            <div key={item.label} className="bg-white rounded-lg p-3 border border-indigo-100">
               <p className="text-xl mb-1">{item.icon}</p>
               <p className="text-xs font-semibold text-gray-800">{item.label}</p>
               <p className="text-xs text-gray-500 mt-0.5">{item.desc}</p>
@@ -213,7 +218,7 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
       </div>
 
       {/* Library list */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <h3 className="font-semibold text-gray-800">Uploaded Books ({books.length})</h3>
@@ -226,10 +231,10 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
         </div>
 
         {loading ? (
-          <div className="py-10 text-center text-gray-400 text-sm">Loading...</div>
+          <Loading />
         ) : books.length === 0 ? (
-          <div className="py-10 text-center text-gray-400 text-sm">
-            <p className="text-3xl mb-2">📚</p>
+          <div className="py-10 text-center text-muted-foreground text-sm">
+            <p className="text-3xl mb-2"><Glyph name="book" /></p>
             <p>No textbooks uploaded yet</p>
             <p className="text-xs text-gray-300 mt-1">Upload your first PDF above to get started</p>
           </div>
@@ -251,10 +256,10 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
                       <div>
                         <p className="font-medium text-gray-900 text-sm">{book.book_title || book.file_name}</p>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <span className="text-xs bg-violet-100 text-violet-700 px-2 py-0.5 rounded-full font-medium">{book.subject}</span>
-                          <span className="text-xs text-gray-400">{book.total_chunks} chunks · {fmt(book.total_chars)}</span>
+                          <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-medium">{book.subject}</span>
+                          <span className="text-xs text-muted-foreground">{book.total_chunks} chunks · {fmt(book.total_chars)}</span>
                           {book.uploaded_by_name && (
-                            <span className="text-xs text-gray-400">· by {book.uploaded_by_name}</span>
+                            <span className="text-xs text-muted-foreground">· by {book.uploaded_by_name}</span>
                           )}
                         </div>
                         <p className="text-xs text-gray-300 mt-0.5">{new Date(book.uploaded_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>

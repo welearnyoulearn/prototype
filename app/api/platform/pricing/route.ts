@@ -27,7 +27,7 @@ const updateSchema = z.discriminatedUnion('inPlan', [
 
 // GET /api/platform/pricing — prices in force this month, plus changes scheduled for next month.
 export async function GET() {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin(['pricing', 'schools.view'])
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const { month, start } = monthBoundsIST()
@@ -63,7 +63,7 @@ export async function GET() {
 
 // PUT /api/platform/pricing — body PricingUpdate. One plan × service cell; applies from next IST month.
 export async function PUT(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('pricing')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const parsed = updateSchema.safeParse(await req.json().catch(() => null))

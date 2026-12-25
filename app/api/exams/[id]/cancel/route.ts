@@ -44,7 +44,7 @@ export async function POST(
     if (!updated) return NextResponse.json({ error: 'Exam was already cancelled or released' }, { status: 409 })
 
     const studentIds = exam.student_scope === 'specific'
-      ? (await pool.query(`SELECT student_id FROM exam_applicable_students WHERE exam_id = $1`, [id])).rows.map(r => r.student_id)
+      ? (await pool.query(`SELECT eas.student_id FROM exam_applicable_students eas JOIN students s ON s.id = eas.student_id AND s.status = 'active' WHERE eas.exam_id = $1`, [id])).rows.map(r => r.student_id)
       : (await pool.query(
           `SELECT id FROM students WHERE school_id = $1 AND grade = $2 AND section = $3 AND status = 'active'`,
           [actor.schoolId, exam.grade, exam.section]

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import AuthShell, { AuthError, AuthInput, THEMES } from '@/app/components/AuthShell'
 import { ButtonLoader, FullPageLoader } from '@/components/loaders'
+import { readJson } from '@/lib/network/readJson'
 
 type UserData = {
   role: string
@@ -22,7 +23,7 @@ export default function ProfileSetupPage() {
 
   useEffect(() => {
     fetch('/api/auth/me')
-      .then(r => r.json())
+      .then(readJson)
       .then((d: UserData) => {
         setUser(d)
         setFullName(d.full_name || '')

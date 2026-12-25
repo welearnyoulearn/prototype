@@ -3,6 +3,7 @@ import { DeleteObjectsCommand } from '@aws-sdk/client-s3'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { r2Config } from '@/lib/r2'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // Subject materials are stored as /api/materials/file?key=materials/... —
 // pull the raw R2 key back out so the object can be deleted alongside the
@@ -18,12 +19,12 @@ function r2KeyFromFileUrl(fileUrl: string): string | null {
 }
 
 // DELETE /api/platform/subjects/[id]
-export async function DELETE(
+async function handleDELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
     // Materials must be read before the delete — master_subject_materials
@@ -59,3 +60,6 @@ export async function DELETE(
     return NextResponse.json({ error: 'Failed to delete master subject' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const DELETE = audited(handleDELETE)

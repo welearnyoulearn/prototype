@@ -16,6 +16,7 @@
 // for that exact bug).
 // Protected: requires Authorization: Bearer <CRON_SECRET> header.
 
+import { cronAuthResponse } from '@/lib/cronAuth'
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { resolveAcademicYear } from '@/lib/academicYear'
@@ -29,14 +30,8 @@ export async function POST(req: NextRequest) {
 }
 
 async function run(req: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET
-  if (!cronSecret) {
-    return NextResponse.json({ error: 'Cron is not configured' }, { status: 503 })
-  }
-  const auth = req.headers.get('authorization') ?? ''
-  if (auth !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const denied = cronAuthResponse(req, 'cron/syllabus-coverage-snapshot')
+  if (denied) return denied
 
   const snapshotDate = new Date().toISOString().slice(0, 10)
   let schoolsProcessed = 0
@@ -99,7 +94,8 @@ async function run(req: NextRequest) {
         schoolsProcessed++
       } catch (err) {
         errors++
-        errorLog.push(`school ${school.id}: ${err instanceof Error ? err.message : String(err)}`)
+        console.error('[cron/syllabus-coverage-snapshot] school', school.id, err)
+        errorLog.push(`school ${school.id}: failed`)
       }
     }
 

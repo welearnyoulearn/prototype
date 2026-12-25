@@ -7,6 +7,7 @@ import { ArrowUpRight, Search } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StudentAlert, StudentEmptyState, StudentPageIntro } from '@/app/student/components/StudentExperience'
 import { Sticker, subjectSticker, subjectTone } from '@/app/student/components/stickers'
+import InfiSays from '@/app/student/components/InfiSays'
 
 type LibraryRow = {
   subject_id: number
@@ -32,7 +33,7 @@ type SubjectGroup = {
 
 const TYPE_LABEL: Record<string, string> = { textbook: 'Text Book', handbook: 'Hand Book' }
 const TYPE_STYLE: Record<string, string> = {
-  textbook: 'bg-blue-50 text-blue-700 border-blue-200',
+  textbook: 'bg-blue-50 text-[var(--look-action,var(--color-blue-700))] border-blue-200',
   handbook: 'bg-amber-50 text-amber-700 border-amber-200',
 }
 
@@ -64,13 +65,20 @@ function spineFor(subject: string) {
 // Board -> Grade -> Subject the same way the source syllabus JSON files are
 // organised. Self-contained (own fetch, own styling) so it drops unmodified
 // into every portal's nav — only `apiUrl` changes per portal.
-export default function DigitalLibrary({ apiUrl, experience = 'shared' }: { apiUrl: string; experience?: 'student' | 'shared' }) {
+export default function DigitalLibrary({ apiUrl, experience = 'shared', studentId }: { apiUrl: string; experience?: 'student' | 'shared'; studentId?: number }) {
   const [rows, setRows] = useState<LibraryRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [board, setBoard] = useState('')
   const [grade, setGrade] = useState('')
+  // The bookmark: the last book this student opened on this device.
+  const bookmarkKey = `wlyl-last-book:${studentId}`
+  const [bookmark, setBookmark] = useState(() => { try { return studentId ? Number(localStorage.getItem(bookmarkKey)) : 0 } catch { return 0 } })
+  function keepPlace(id: number) {
+    setBookmark(id)
+    try { localStorage.setItem(bookmarkKey, String(id)) } catch { /* storage switched off: no bookmark next time */ }
+  }
 
   useEffect(() => { loadLibrary() }, [apiUrl]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -133,11 +141,18 @@ export default function DigitalLibrary({ apiUrl, experience = 'shared' }: { apiU
 
   if (experience === 'student') {
     const totalBooks = rows.length
+    const lastBook = rows.find(r => r.material_id === bookmark)
     return (
       <div className="space-y-8">
         <StudentPageIntro eyebrow="Study resources" title="Digital library" sticker="books" tone="violet"
           description="Browse the textbooks and handbooks your school has made available, shelved by subject."
           aside={<span className="sb-chip" data-size="lg" data-tone="yellow"><Sticker name="open-book" size="xs" />{totalBooks} book{totalBooks === 1 ? '' : 's'} on the shelf</span>} />
+
+        {totalBooks > 0 && (
+          <InfiSays mood={lastBook ? 'happy' : 'wave'} testId="library-infi">
+            {lastBook ? <>Carry on reading <a href={lastBook.file_url} target="_blank" rel="noopener noreferrer" className="sb-link min-h-0" data-testid="library-bookmark">{lastBook.title}</a>?</> : 'Which book shall we open today?'}
+          </InfiSays>
+        )}
 
         <div className="flex flex-wrap items-center gap-3">
           <label className="sb-search">
@@ -164,7 +179,7 @@ export default function DigitalLibrary({ apiUrl, experience = 'shared' }: { apiU
         ) : error ? (
           <StudentAlert onRetry={loadLibrary}>We couldn’t open the library. {error}</StudentAlert>
         ) : filtered.length === 0 ? (
-          <StudentEmptyState sticker={rows.length === 0 ? 'sleeping-face' : 'magnifying-glass'} tone="violet"
+          <StudentEmptyState sticker={rows.length === 0 ? 'sleeping-face' : 'magnifying-glass'} mood={rows.length === 0 ? 'sleepy' : 'think'} tone="violet"
             title={rows.length === 0 ? 'The shelf is empty for now' : 'No matching books'}
             description={rows.length === 0 ? 'Your school has not added any textbooks or handbooks yet.' : 'Try a different word, or clear one of the filters.'} />
         ) : (
@@ -174,8 +189,8 @@ export default function DigitalLibrary({ apiUrl, experience = 'shared' }: { apiU
                 {byBoard.size > 1 && <span className="sb-kicker mb-5" data-tone="paper">{b}</span>}
                 <div className="sb-shelf pt-4">
                   {subjectGroups.map((g, i) => (
-                    <motion.article key={g.key} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: Math.min(i * 0.04, 0.3) }}
-                      className="sb-book" data-tone={subjectTone(g.subject_name)} data-testid="library-subject-card">
+                    <div key={g.key} className="sb-book-spot"><motion.article initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: Math.min(i * 0.04, 0.3) }}
+                      className="sb-book h-full" data-tone={subjectTone(g.subject_name)} data-testid="library-subject-card">
                       <div className="sb-book-cover">
                         <Sticker name={subjectSticker(g.subject_name)} size="xl" tilt={i % 2 ? 8 : -8} />
                         <h3 className="sb-display mt-2 text-2xl">{g.subject_name}</h3>
@@ -183,7 +198,7 @@ export default function DigitalLibrary({ apiUrl, experience = 'shared' }: { apiU
                       </div>
                       <div className="sb-book-pages">
                         {g.materials.map(m => (
-                          <a key={m.material_id} href={m.file_url} target="_blank" rel="noopener noreferrer" data-testid="library-material-link" className="sb-book-link">
+                          <a key={m.material_id} href={m.file_url} target="_blank" rel="noopener noreferrer" data-testid="library-material-link" className="sb-book-link" onClick={() => keepPlace(m.material_id)} data-bookmark={m.material_id === bookmark || undefined}>
                             <Sticker name={m.material_type === 'handbook' ? 'notebook' : 'open-book'} size="xs" />
                             <span className="min-w-0 flex-1">
                               <span className="block break-words leading-snug">{m.title}</span>
@@ -193,7 +208,7 @@ export default function DigitalLibrary({ apiUrl, experience = 'shared' }: { apiU
                           </a>
                         ))}
                       </div>
-                    </motion.article>
+                    </motion.article></div>
                   ))}
                 </div>
               </section>
@@ -210,7 +225,7 @@ export default function DigitalLibrary({ apiUrl, experience = 'shared' }: { apiU
 
       <div className="flex flex-wrap items-center gap-3 my-6">
         <label className="relative flex min-w-[200px] flex-1 items-center">
-          <Search size={16} className="pointer-events-none absolute left-3 text-[#7a837c]" aria-hidden="true" />
+          <Search size={16} className="pointer-events-none absolute left-3 text-[var(--look-text,#7a837c)]" aria-hidden="true" />
           <span className="sr-only">Search the library</span>
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search subject or book title" data-testid="library-search" className="w-full border border-gray-200 rounded-md py-2 pl-10 pr-3 text-sm focus:outline-none" />
         </label>

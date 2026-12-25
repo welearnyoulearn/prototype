@@ -1,5 +1,5 @@
 import { CalendarClock, FileText, GraduationCap, PartyPopper, Presentation, Users } from 'lucide-react'
-import { TEAL, GOLD, CORAL, PURPLE, GREEN } from '@/app/components/ulearn/theme'
+import { TEAL, GOLD, CORAL, PURPLE, GREEN } from './palette'
 import { AdvancedFormType } from './types'
 
 export const ADVANCED_TYPE_VISUAL: Record<AdvancedFormType, { Icon: typeof CalendarClock; color: string }> = {

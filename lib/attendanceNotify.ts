@@ -7,10 +7,12 @@ function esc(value: string): string {
 }
 
 /**
- * Tells parents their child was marked absent. Runs after the response (see routes), never
- * blocks or fails a save, and only fires for today's attendance — a correction made days
- * later must not send a confusing "your child is absent" mail.
+ * Tells parents their child was marked absent. Never fails a save (a failed mail is logged and
+ * skipped), and only fires for today's attendance — a correction made days later must not send
+ * a confusing "your child is absent" mail.
  * Recipients: the student's own parent email plus every linked parent account, de-duplicated.
+ * Returns how many emails were actually sent: 0 for another date, for parents with no email,
+ * or when email isn't configured.
  */
 export async function notifyAbsentParents(params: {
   schoolId: number
@@ -48,7 +50,7 @@ export async function notifyAbsentParents(params: {
   for (const s of rows) {
     for (const to of s.emails) {
       try {
-        await sendMail(
+        const delivered = await sendMail(
           to,
           `Attendance alert: ${s.student_name} was absent — ${sessionLabel} session, ${dateLabel}`,
           `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:20px">
@@ -71,7 +73,7 @@ export async function notifyAbsentParents(params: {
            </div>`,
           { schoolId, source: 'email.attendance_absent' },
         )
-        sent++
+        if (delivered) sent++ // undefined when email isn't configured: nothing went out
       } catch (err) {
         console.error(`[attendance] absence email failed for student in class ${classId}:`, err instanceof Error ? err.message : err)
       }

@@ -26,6 +26,24 @@ export function dailySeedFor(gameKey: string, dateIST: string = todayIST()): num
   return hashString(`${gameKey}|daily|${dateIST}`)
 }
 
+/** What saving a run tells the shell. `dailyTaken`: today's daily was already saved, so this one didn't count. */
+export type SaveOutcome = { best: number; isBest: boolean; dailyDone: boolean } | 'dailyTaken'
+export type ResultBody = ReturnType<typeof resultBody>
+
+/** The web transport: POST to the platform. Throws when the score wasn't saved. */
+async function postResult(body: ResultBody): Promise<SaveOutcome> {
+  const res = await fetch('/api/student/games/results', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (res.status === 201) return await res.json() as { best: number; isBest: boolean; dailyDone: boolean }
+  const data = await res.json().catch(() => null) as { code?: string } | null
+  if (res.status === 409 && data?.code === 'DAILY_DONE') return 'dailyTaken'
+  throw new Error(`save failed (${res.status})`)
+}
+
 /** The POST body for a finished run, clamped to what the route accepts (lib/games/schema.ts). */
 export function resultBody(gameKey: string, mode: GameMode, r: GameResult) {
   const game = findGame(gameKey)
@@ -41,12 +59,16 @@ export function resultBody(gameKey: string, mode: GameMode, r: GameResult) {
   }
 }
 
-export default function GameShell({ game, skin, onExit, embed = false }: {
+export default function GameShell({ game, skin, onExit, embed = false, saveResult = postResult, today }: {
   game: StudentGame
   skin: GameSkinKey
   /** Back to the games list (the page decides what that means: router or the Student app). */
   onExit: (best: number | null) => void
   embed?: boolean
+  /** Where a finished run goes. Default: the platform API. The offline bundle hands it to the Student app. */
+  saveResult?: (body: ResultBody) => Promise<SaveOutcome>
+  /** The IST date the daily is seeded from (default: now). */
+  today?: string
 }) {
   const [Game, setGame] = useState<ComponentType<WlylGameProps> | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -89,7 +111,7 @@ export default function GameShell({ game, skin, onExit, embed = false }: {
   const start = (mode: GameMode) => {
     setHudState({})
     setFinished(null)
-    setRun(r => ({ id: (r?.id ?? 0) + 1, mode, seed: mode === 'daily' ? dailySeedFor(game.key) : randomSeed() }))
+    setRun(r => ({ id: (r?.id ?? 0) + 1, mode, seed: mode === 'daily' ? dailySeedFor(game.key, today) : randomSeed() }))
     setScreen('play')
   }
 
@@ -97,31 +119,20 @@ export default function GameShell({ game, skin, onExit, embed = false }: {
     setFinished({ mode, result, save: { state: 'saving' } })
     const done = (s: Save) => setFinished(f => (f && f.result === result ? { ...f, save: s } : f))
     try {
-      const res = await fetch('/api/student/games/results', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(resultBody(game.key, mode, result)),
-      })
-      if (res.status === 201) {
-        const data = await res.json() as { best: number; isBest: boolean; dailyDone: boolean }
-        setBest(data.best)
-        setDailyDone(data.dailyDone)
-        done({ state: 'saved', isBest: data.isBest })
-        if (data.isBest && best !== null) fx.newBest()
-        return
-      }
-      const data = await res.json().catch(() => null) as { code?: string } | null
-      if (res.status === 409 && data?.code === 'DAILY_DONE') {
+      const data = await saveResult(resultBody(game.key, mode, result))
+      if (data === 'dailyTaken') {
         setDailyDone(true)
         done({ state: 'dailyTaken' })
         return
       }
-      done({ state: 'error' })
+      setBest(data.best)
+      setDailyDone(data.dailyDone)
+      done({ state: 'saved', isBest: data.isBest })
+      if (data.isBest && best !== null) fx.newBest()
     } catch {
       done({ state: 'error' })
     }
-  }, [game.key, best])
+  }, [game.key, best, saveResult])
 
   const onFinish = useCallback((result: GameResult) => {
     if (!run || finishedRun.current === run.id) return

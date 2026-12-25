@@ -3,6 +3,7 @@ import pool, { ensureDB } from '@/lib/db'
 import { autoPrepare } from '@/lib/quizBank'
 import { parseSyllabusBulk, normalizeBookType, normalizeAudience, normalizeBookName, defaultAudienceForBookType } from '@/lib/syllabus/bulk-import-schema'
 import { requirePlatformAdmin } from '@/lib/auth'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // POST /api/platform/syllabus/bulk-import
 // body: { subject_id: number, mode?: 'append' | 'replace', json: string, book_type?: string, audience?: string, book_name?: string }
@@ -22,8 +23,8 @@ import { requirePlatformAdmin } from '@/lib/auth'
 //
 // Ported from the Ulearn prototype's bulkImportSyllabus. Runs in a single
 // transaction so a bad row rolls the whole import back.
-export async function POST(req: NextRequest) {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+async function handlePOST(req: NextRequest) {
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   // ensureDB() must run before pool.connect() below — it issues its own
   // pool.query() calls, and on Vercel the pool is capped at max:1. Calling it
   // after checkout would have it wait forever for a connection that's already
@@ -188,3 +189,6 @@ export async function POST(req: NextRequest) {
     client.release()
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)

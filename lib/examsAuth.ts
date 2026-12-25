@@ -4,6 +4,7 @@ import { headers } from 'next/headers'
 import {
   getPlatformSession, getSession, getTeacherSession, getStudentSession, getParentSession,
 } from './auth'
+import { isSchoolRole } from '@/lib/school/roles'
 
 // ─── Exams/Marks tenant + identity guard ───────────────────────────────────
 //
@@ -24,7 +25,6 @@ export type ExamActor =
   | { kind: 'student'; schoolId: number; studentId: number; actorName: string }
   | { kind: 'parent';  schoolId: number; parentId: number; actorName: string }
 
-const SCHOOL_STAFF_ROLES = ['school_admin', 'principal', 'vice_principal']
 
 // Each role-specific guard resolves only its own portal's cookie. A browser can
 // hold several portal logins at once (cookies are shared per host, e.g. every
@@ -32,7 +32,7 @@ const SCHOOL_STAFF_ROLES = ['school_admin', 'principal', 'vice_principal']
 // by whichever other portal's cookie happens to be inspected first.
 async function resolveAdminActor(requestedSchoolId: string | number | null | undefined):
   Promise<Extract<ExamActor, { kind: 'admin' }> | null> {
-  const platform = await getPlatformSession()
+  const platform = await getPlatformSession('schools.data')
   if (platform?.role === 'platform_admin') {
     const sid = requestedSchoolId != null ? Number(requestedSchoolId) : (platform.schoolId ?? 0)
     if (!sid) return null
@@ -40,7 +40,7 @@ async function resolveAdminActor(requestedSchoolId: string | number | null | und
   }
 
   const admin = await getSession()
-  if (admin && admin.schoolId && SCHOOL_STAFF_ROLES.includes(admin.role)) {
+  if (admin && admin.schoolId && isSchoolRole(admin.role)) {
     if (requestedSchoolId != null && Number(requestedSchoolId) !== Number(admin.schoolId)) return null
     return { kind: 'admin', schoolId: admin.schoolId, userId: admin.userId, role: admin.role, actorName: 'School Admin' }
   }

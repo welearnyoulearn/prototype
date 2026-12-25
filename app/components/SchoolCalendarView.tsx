@@ -24,7 +24,7 @@ export type CalendarEvent = {
 export const CALENDAR_TYPE_UI: Record<CalendarEvent['event_type'], { label: string; chip: string; dot: string; cell: string }> = {
   holiday: { label: 'Holiday', chip: 'bg-red-100 text-red-700',       dot: 'bg-red-500',    cell: 'bg-red-50 border-red-200' },
   exam:    { label: 'Exam',    chip: 'bg-orange-100 text-orange-700', dot: 'bg-orange-500', cell: 'bg-orange-50 border-orange-200' },
-  event:   { label: 'Event',   chip: 'bg-blue-100 text-blue-700',     dot: 'bg-blue-500',   cell: 'bg-blue-50 border-blue-200' },
+  event:   { label: 'Event',   chip: 'bg-blue-100 text-[var(--look-action,var(--color-blue-700))]',     dot: 'bg-[var(--look-action,var(--color-blue-500))]',   cell: 'bg-blue-50 border-blue-200' },
   meeting: { label: 'Meeting', chip: 'bg-purple-100 text-purple-700', dot: 'bg-purple-500', cell: 'bg-purple-50 border-purple-200' },
   other:   { label: 'Other',   chip: 'bg-gray-100 text-gray-600',     dot: 'bg-gray-400',   cell: 'bg-gray-50 border-gray-200' },
 }
@@ -156,8 +156,8 @@ export default function SchoolCalendarView({ experience = 'shared' }: { experien
                     <li key={e.id} className="flex flex-wrap items-center gap-2">
                       <span className="sb-chip" data-tone={TYPE_TONE[e.event_type]}>{CALENDAR_TYPE_UI[e.event_type].label}</span>
                       <span className="font-bold">{e.title}</span>
-                      <span className="text-xs font-semibold text-[#6b604f]">{fmtRange(e)}</span>
-                      {e.description && <p className="w-full text-[#4a4034]">{e.description}</p>}
+                      <span className="text-xs font-semibold text-[var(--look-text,#6b604f)]">{fmtRange(e)}</span>
+                      {e.description && <p className="w-full text-[var(--look-ink,#4a4034)]">{e.description}</p>}
                       {e.event_type === 'holiday' && <p className="w-full text-xs font-bold">No school and no attendance on this day.</p>}
                     </li>
                   ))}
@@ -191,7 +191,7 @@ export default function SchoolCalendarView({ experience = 'shared' }: { experien
                       <span className="block truncate text-[15px] font-extrabold">{e.title}</span>
                       <span className="mt-1 flex flex-wrap gap-2">
                         <span className="sb-chip" data-tone={TYPE_TONE[e.event_type]}>{CALENDAR_TYPE_UI[e.event_type].label}</span>
-                        <span className="text-xs font-semibold text-[#6b604f]">{fmtRange(e)}</span>
+                        <span className="text-xs font-semibold text-[var(--look-text,#6b604f)]">{fmtRange(e)}</span>
                       </span>
                     </span>
                   </li>
@@ -204,7 +204,7 @@ export default function SchoolCalendarView({ experience = 'shared' }: { experien
   }
 
   return (
-    <div data-testid="school-calendar" className="space-y-5 max-w-4xl">
+    <div data-testid="school-calendar" className="space-y-5 max-w-4xl [html:not(:has([data-look=classic]))_&]:mx-auto [html:not(:has([data-look=classic]))_&]:max-w-5xl">
       <div className="flex items-center justify-between border-y border-gray-200 bg-white/65 px-3 py-2">
         <button type="button" onClick={() => go(-1)} aria-label="Previous month" data-testid="cal-prev"
           className="w-10 h-10 rounded-md text-gray-500 hover:bg-gray-100 text-lg">‹</button>
@@ -212,7 +212,7 @@ export default function SchoolCalendarView({ experience = 'shared' }: { experien
           <p data-testid="cal-month-label" className="text-base font-bold text-gray-900">{MONTH_NAMES[mm - 1]} {yy}</p>
           {month !== currentMonth && (
             <button type="button" onClick={() => { setMonth(currentMonth); setSelected(null) }} data-testid="cal-today"
-              className="text-xs font-semibold text-[#8b4a10] hover:underline">Back to this month</button>
+              className="text-xs font-semibold text-[var(--look-warn,#8b4a10)] hover:underline">Back to this month</button>
           )}
         </div>
         <button type="button" onClick={() => go(1)} aria-label="Next month" data-testid="cal-next"
@@ -244,7 +244,7 @@ export default function SchoolCalendarView({ experience = 'shared' }: { experien
                 aria-label={`${fmtLong(d)}${evs.length ? ': ' + evs.map(e => e.title).join(', ') : ''}${off ? ': weekly off' : ''}`}
                 className={`min-h-12 sm:min-h-20 rounded-lg sm:rounded-md border p-1 sm:p-1.5 text-left flex flex-col transition ${
                   holiday ? CALENDAR_TYPE_UI.holiday.cell : off ? 'bg-slate-50 border-slate-100 text-muted-foreground' : 'bg-white border-gray-100 hover:border-gray-300'
-                } ${isToday ? 'ring-2 ring-blue-500 ring-offset-1' : ''} ${selected === d ? 'outline outline-2 outline-gray-900' : ''}`}
+                } ${isToday ? 'ring-2 ring-[var(--look-action,var(--color-blue-500))] ring-offset-1' : ''} ${selected === d ? 'outline outline-2 outline-gray-900' : ''}`}
               >
                 <span className={`text-xs sm:text-sm font-semibold ${holiday ? 'text-red-700' : ''}`}>{Number(d.slice(8))}</span>
                 {/* phones: coloured dots · larger screens: titles */}

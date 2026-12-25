@@ -42,6 +42,8 @@ A 5-minute daily habit. Every working day in the season (1 July – 15 March by 
 
 Only completed topics are used; a topic that is merely planned is never asked. Topics the teacher hid in Syllabus Setup are never asked. Each student draws their own question, unseen ones first.
 
+**Question level per subject (#633):** each student has a level in every subject: Easy, Standard or Challenge (the bank's easy, medium and hard). Everyone starts at Standard. After each finished quiz, the newest 6 answers in that subject since the level last moved decide it: 5 or 6 right moves it up a step, 2 or fewer moves it down a step, and it moves at most once a week. When drawing, unseen questions still come first, then the student's level, then the nearest level. Points don't depend on the level, and nobody sees levels yet (server only, `student_subject_levels`; `daily_quiz_answers.level` keeps the level each question was drawn for).
+
 **Posting:** the quiz exists from the open time: created by the first student or parent who opens it, or by `/api/cron/daily-quiz`, which runs after the open, after the reminder time and after the close.
 
 **Taking it (student portal → Daily quiz):**
@@ -152,3 +154,4 @@ API routes these screens call (all exist):
 | 2026-10-27 | Reward points ledger, working-day streak, badges, weekly leaderboard, parent view and weekly report, School Admin report | #434 |
 | 2026-10-29 | Questions made automatically at syllabus import (8 per topic, auto-published), subject language setting, schools' own topics, daily topic = completed since the last quiz else revision | #444 |
 | 2026-10-29 | Answers and explanations right after finishing (accuracy points then too), parents get a Daily Report and a finished/missed note instead of points and ranks, Ask WLYL AI replaced by a hand-off to the AI Tutor (off until the tutor reads it), lighter requests for many students at once | #450 |
+| 2026-12-24 | Question level per subject (Easy, Standard, Challenge) that follows the student's last 6 answers; the draw prefers it. Server only, points unchanged | #633 |

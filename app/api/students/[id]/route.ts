@@ -7,6 +7,7 @@ import { sendWhatsappMessage } from '@/lib/whatsapp'
 import { parsePositiveInteger, validateOptionalStudentUpdate } from '@/lib/studentValidation'
 import { invalidateCache } from '@/lib/responseCache'
 import { ClassWorkflowError, ensureClassWithSetup } from '@/lib/classManagement'
+import { auditedSchool } from '@/lib/school/audit'
 
 const SAFE_STUDENT_COLUMNS = `id, school_id, name, email, grade, section, roll_number,
   school_roll_number, parent_name, parent_phone, parent_email, phone, status,
@@ -48,7 +49,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   }
 }
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireSchoolAdmin()
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const studentId = parseStudentId((await params).id)
@@ -150,7 +151,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   } finally { client.release() }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleDELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireSchoolAdmin()
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const studentId = parseStudentId((await params).id)
@@ -201,3 +202,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: 'Failed to remove student' }, { status: 500 })
   }
 }
+
+export const PUT = auditedSchool(handlePUT)
+export const DELETE = auditedSchool(handleDELETE)

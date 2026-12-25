@@ -3,8 +3,10 @@
 import { useEffect, useState } from 'react'
 import { INDIAN_MOBILE_ERROR, normalizeIndianMobile, sanitizeMobileTyping } from '@/lib/phone'
 import { stateName } from '@/lib/gst'
+import { useStaff } from './StaffContext'
 import type { PlanRow } from '@/lib/billingTypes'
 import SchoolDetailsFields, { EMPTY_DETAILS, sectionProblem, toInput, type DetailsForm, type Section } from '@/components/school/SchoolDetailsFields'
+import { Loading } from '@/components/ui/loading'
 
 // Platform Admin → Add School, step by step (DOCS/SCHOOL-ONBOARDING.md §1):
 //   School → Tax → Profile → Contacts → Size & needs → Plan → Review.
@@ -12,20 +14,23 @@ import SchoolDetailsFields, { EMPTY_DETAILS, sectionProblem, toInput, type Detai
 // year (default June–May) are created too. The plan is set as before (its price and bill: the school's page).
 
 type Created = { id: number; name: string; email: string; emailSent: boolean }
+/** Values to start from, e.g. a won sales quote (#597). Everything stays editable. */
+export type WizardPrefill = { form?: Partial<Form>; details?: Partial<DetailsForm>; note?: string }
 type Form = { name: string; type: string; adminName: string; email: string; mobile: string; tier: '' | 'none' | 'basic' | 'standard' | 'premium' }
 const EMPTY: Form = { name: '', type: 'Private', adminName: '', email: '', mobile: '', tier: '' }
 const STEPS = ['School', 'Tax', 'Profile', 'Contacts', 'Size & needs', 'Plan', 'Review'] as const
 const STEP_SECTIONS: Record<number, Section[]> = { 0: ['school'], 1: ['tax'], 2: ['profile'], 3: ['contacts'], 4: ['size', 'needs'] }
 const PLAN_STEP = 5, REVIEW_STEP = 6
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const field = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300'
+const field = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
 const label = 'block text-sm font-medium text-gray-700 mb-1'
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
 
-export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (s: Created) => void }) {
+export default function AddSchoolWizard({ onClose, onCreated, prefill }: { onClose: () => void; onCreated: (s: Created) => void; prefill?: WizardPrefill }) {
   const [step, setStep] = useState(0)
-  const [f, setF] = useState<Form>(EMPTY)
-  const [d, setD] = useState<DetailsForm>(EMPTY_DETAILS)
+  const [f, setF] = useState<Form>({ ...EMPTY, ...prefill?.form })
+  const canPlan = useStaff().can('schools.plan')
+  const [d, setD] = useState<DetailsForm>({ ...EMPTY_DETAILS, ...prefill?.details })
   const [plans, setPlans] = useState<PlanRow[] | null>(null)
   const [owners, setOwners] = useState<{ id: number; name: string }[]>([])
   const [error, setError] = useState('')
@@ -87,7 +92,7 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
             <ol className="flex flex-wrap gap-1.5 mt-2 text-xs" aria-label="Steps">
               {STEPS.map((s, i) => (
                 <li key={s} data-testid={`wizard-step-${i}`} aria-current={i === step ? 'step' : undefined}
-                  className={`px-2 py-0.5 rounded-full border ${i === step ? 'bg-purple-600 text-white border-purple-600' : i < step ? 'bg-purple-50 text-purple-700 border-purple-200' : 'text-gray-500 border-gray-200'}`}>
+                  className={`px-2 py-0.5 rounded-full border ${i === step ? 'bg-primary text-white border-primary' : i < step ? 'bg-primary-soft text-primary border-primary/25' : 'text-gray-500 border-gray-200'}`}>
                   {i + 1}. {s}
                 </li>
               ))}
@@ -98,6 +103,7 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
 
         <div className="px-6 py-5 space-y-4">
           {error && <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert" data-testid="wizard-error">{error}</p>}
+          {prefill?.note && step === 0 && <p className="text-sm bg-purple-50 text-purple-900 rounded-lg px-3 py-2" data-testid="wizard-prefill-note">{prefill.note}</p>}
 
           {step === 0 && <div className="grid sm:grid-cols-[1fr_10rem] gap-3">
             <div><label className={label} htmlFor="w-name">School name *</label>
@@ -121,19 +127,19 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
 
           {step === PLAN_STEP && <>
             <div><span className={label}>Plan *</span>
-              {!plans ? <p className="text-sm text-muted-foreground">Loading plans…</p> : (
+              {!plans ? <Loading label="Loading plans…" inline /> : (
                 <div className="grid sm:grid-cols-2 gap-2" role="radiogroup">
-                  {plans.filter(p => !p.retired).map(p => (
+                  {plans.filter(p => canPlan && !p.retired).map(p => (
                     <button key={p.tier} type="button" role="radio" aria-checked={f.tier === p.tier} data-testid={`wizard-plan-${p.tier}`} onClick={() => set('tier', p.tier as Form['tier'])}
-                      className={`text-left rounded-lg border p-3 ${f.tier === p.tier ? 'border-purple-600 ring-2 ring-purple-200' : 'border-gray-200 hover:border-gray-300'}`}>
+                      className={`text-left rounded-lg border p-3 ${f.tier === p.tier ? 'border-primary ring-2 ring-primary/25' : 'border-gray-200 hover:border-gray-300'}`}>
                       <span className="font-semibold text-gray-900">{p.name}</span>
                       <span className="block text-xs text-muted-foreground">{p.yearly != null ? `${inr(p.yearly)} / year` : 'No yearly price'}{p.staffLimit != null ? ` · ${p.staffLimit} staff logins` : ' · unlimited staff'}</span>
                     </button>
                   ))}
                   <button type="button" role="radio" aria-checked={f.tier === 'none'} data-testid="wizard-plan-none" onClick={() => set('tier', 'none')}
-                    className={`text-left rounded-lg border p-3 ${f.tier === 'none' ? 'border-purple-600 ring-2 ring-purple-200' : 'border-gray-200 hover:border-gray-300'}`}>
+                    className={`text-left rounded-lg border p-3 ${f.tier === 'none' ? 'border-primary ring-2 ring-primary/25' : 'border-gray-200 hover:border-gray-300'}`}>
                     <span className="font-semibold text-gray-900">No plan yet</span>
-                    <span className="block text-xs text-muted-foreground">Set the plan later on the school’s page</span>
+                    <span className="block text-xs text-muted-foreground">{canPlan ? 'Set the plan later on the school’s page' : 'Finance or a senior manager sets the plan'}</span>
                   </button>
                 </div>
               )}</div>

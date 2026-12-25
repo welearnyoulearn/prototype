@@ -1,6 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { ROLES, isStaffRole } from '@/lib/staff/roles'
+import { Loading } from '@/components/ui/loading'
+import { EmptyState } from '@/components/ui/empty-state'
+import { ScrollText } from 'lucide-react'
 
 type AuditLog = {
   id: number
@@ -13,6 +17,8 @@ type AuditLog = {
   actor_email: string | null
 }
 
+const staffRole = (r: unknown) => (isStaffRole(r) ? ROLES[r].label : 'No role')
+
 const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   create_school:       { label: 'Created School',       color: 'bg-green-100 text-green-700' },
   update_school:       { label: 'Updated School',       color: 'bg-blue-100 text-blue-700' },
@@ -21,15 +27,48 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   reset_password:      { label: 'Reset Password',       color: 'bg-amber-100 text-amber-700' },
   plan_renewal_request: { label: 'Renewal Requested',   color: 'bg-amber-100 text-amber-700' },
   school_data_export:  { label: 'School Data Export',   color: 'bg-gray-100 text-gray-700' },
+  add_staff:           { label: 'Added Staff',          color: 'bg-green-100 text-green-700' },
+  change_staff:        { label: 'Changed Staff Access', color: 'bg-amber-100 text-amber-700' },
+  change_demo_school:  { label: 'Changed Demo School',  color: 'bg-gray-100 text-gray-700' },
+  reset_staff_login:   { label: 'Reset Staff Sign-in',  color: 'bg-amber-100 text-amber-700' },
   backfill_portal_access: { label: 'Activated Portal Access', color: 'bg-teal-100 text-teal-700' },
+  two_step_on:         { label: 'Turned On Two-step',   color: 'bg-green-100 text-green-700' },
+  two_step_off:        { label: 'Turned Off Two-step',  color: 'bg-red-100 text-red-700' },
+  two_step_new_codes:  { label: 'New Recovery Codes',   color: 'bg-amber-100 text-amber-700' },
+  two_step_recovery_used: { label: 'Used Recovery Code', color: 'bg-amber-100 text-amber-700' },
+  sign_in:             { label: 'Signed In',            color: 'bg-slate-100 text-slate-700' },
+}
+
+// Lines written for any other Platform change (#618) have actions like 'patch subjects/:id'.
+const VERB: Record<string, { label: string; color: string }> = {
+  post:   { label: 'Added',   color: 'bg-green-50 text-green-700' },
+  put:    { label: 'Changed', color: 'bg-blue-50 text-blue-700' },
+  patch:  { label: 'Changed', color: 'bg-blue-50 text-blue-700' },
+  delete: { label: 'Deleted', color: 'bg-red-50 text-red-700' },
+}
+function actionMeta(action: string): { label: string; color: string } {
+  if (ACTION_LABELS[action]) return ACTION_LABELS[action]
+  const [verb, path] = action.split(' ')
+  const v = VERB[verb]
+  if (!v || !path) return { label: action, color: 'bg-gray-100 text-gray-600' }
+  const what = path.split('/').filter(p => p !== ':id').join(' › ').replace(/-/g, ' ')
+  return { label: `${v.label} · ${what}`, color: v.color }
 }
 
 function formatDetails(action: string, details: Record<string, unknown>): string {
+  if (action === 'sign_in') return details.ip ? `from ${details.ip}` : ''
+  if (action === 'two_step_recovery_used') return `${details.remaining ?? '?'} left`
+  if (/^(post|put|patch|delete) /.test(action) && typeof details.path === 'string') return details.path
   if (action === 'update_subscription') {
     return `${details.from ?? '?'} → ${details.to ?? '?'}`
   }
   if (action === 'plan_renewal_request') {
     return `${details.tier ?? '?'} · ${details.plan_status ?? ''}${details.plan_end_date ? ` · ends ${details.plan_end_date}` : ''}`
+  }
+  if (action === 'add_staff') return staffRole(details.role)
+  if (action === 'change_staff') {
+    const [role, status] = [details.role, details.status].map(v => Array.isArray(v) ? v : null)
+    return [role && `${staffRole(role[0])} → ${staffRole(role[1])}`, status && (status[1] === 'active' ? 'Switched on' : 'Switched off')].filter(Boolean).join(' · ')
   }
   if (action === 'school_data_export') return `${details.dataset ?? ''}`
   if (action === 'update_school' && Array.isArray(details.updated_fields)) {
@@ -81,11 +120,11 @@ export default function AuditLogPage() {
           </div>
         </div>
 
-        <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           {loading ? (
-            <div className="py-16 text-center text-muted-foreground">Loading…</div>
+            <Loading />
           ) : logs.length === 0 ? (
-            <div className="py-16 text-center text-muted-foreground">No actions recorded yet.</div>
+            <EmptyState icon={ScrollText} className="rounded-2xl border border-border bg-card py-14 shadow-xs" title="No actions recorded yet." />
           ) : (
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-200">
@@ -99,7 +138,7 @@ export default function AuditLogPage() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {logs.map(log => {
-                  const meta = ACTION_LABELS[log.action] ?? { label: log.action, color: 'bg-gray-100 text-gray-600' }
+                  const meta = actionMeta(log.action)
                   return (
                     <tr key={log.id} className="hover:bg-gray-50">
                       <td className="px-5 py-3.5">

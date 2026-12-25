@@ -63,6 +63,14 @@ Short memory games for students, with a personal best per game and one daily pla
 4. Add one entry to `GAME_CATALOG` in `lib/games/catalog.ts` (key, title, blurb, category, colour, modes, score/level limits, `status: 'live'`).
 5. Add one line to `GAME_LOADERS` in `lib/games/loaders.ts`: `'<key>': () => import('./<key>')`.
 
+## Offline play in the Student app (#586)
+
+- `pnpm build:offline-games` bundles GameShell, all games, their CSS and the `app` skin into one self-contained `games.html` (about 520 KB, no network requests: a CSP blocks them) and writes it, with `games.json` (the bundled keys) and the icons, into `wlyl-student-mobile/assets/games/`. Re-run it and ship an app release after changing a game.
+- The app loads the bundled file, so a game plays with no internet. Results come back as a `wlyl-game-result` message; the app updates its own best and Daily done at once, queues the result per student and sends it when online (on opening Games, on returning to the app, after each run).
+- `POST /api/student/games/results` takes an optional `playedAt` (up to 7 days old, 5 minutes of clock drift allowed), so a Daily played offline counts for the day it was played.
+- The games list is cached on the phone; with no cache it shows the bundled catalog. A game added later that is not in the installed app still opens from the web when online.
+- The app keeps the last good account (contact details removed) and feature switches, so it opens with no internet.
+
 ## Notes
 
 - Scores are reported by the browser and only bounded by the catalog limits, so they must not feed points or leaderboards without server-side checks.

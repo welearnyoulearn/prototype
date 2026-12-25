@@ -54,19 +54,19 @@ export default function PlansPricingPage() {
   const includedIn = (tier: Tier) => (pricing?.rows ?? []).filter(r => r.isBillable && r.prices[tier]).map(r => `${qty(r.prices[tier]!.included)} ${r.name}`)
 
   return (
-    <div className="p-6 max-w-5xl">
+    <div className="mx-auto w-full max-w-6xl p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2"><h1 className="text-xl font-bold text-gray-900">Plans &amp; Pricing</h1></div>
           <p className="text-sm text-gray-500 mt-1">What each plan costs and includes. Price changes apply to new plans and renewals; schools keep their agreed price until they renew.</p>
         </div>
-        <Link href="/platform-admin/features" data-testid="plans-features-link" className="text-sm text-purple-700 hover:text-purple-900 underline">Features per plan →</Link>
+        <Link href="/platform-admin/features" data-testid="plans-features-link" className="text-sm text-primary hover:text-primary-strong underline">Features per plan →</Link>
       </div>
 
       <div className="flex gap-2 mt-5" role="tablist">
         {TAB_LIST.map(t => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} data-testid={`plans-tab-${t.key}`} onClick={() => setTab(t.key)}
-            className={`px-3 py-1.5 rounded-full text-sm border ${tab === t.key ? 'bg-purple-600 text-white border-purple-600' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
+            className={`px-3 py-1.5 rounded-full text-sm border ${tab === t.key ? 'bg-primary text-white border-primary' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
             {t.label}
           </button>
         ))}
@@ -81,7 +81,7 @@ export default function PlansPricingPage() {
         </p>
       )}
       {tab === 'plans' && (
-        <div className="mt-5 bg-white border border-gray-200 rounded-xl overflow-x-auto">
+        <div className="mt-5 bg-white border border-border rounded-2xl overflow-x-auto shadow-xs">
           <table className="w-full text-sm min-w-[760px]">
             <thead><tr className="text-left">
               <th className="px-4 py-2.5">Plan</th><th className="px-4 py-2.5 text-right">Monthly</th><th className="px-4 py-2.5 text-right">Yearly</th>
@@ -99,9 +99,9 @@ export default function PlansPricingPage() {
                   <tr key={p.tier} data-testid={`plans-row-${p.tier}`} className={p.retired ? 'opacity-60' : ''}>
                     <td className="px-4 py-3"><p className="font-semibold text-gray-900">{p.name}{p.retired && <span className="ml-2 text-xs font-normal text-gray-500">Retired</span>}</p><p className="text-xs text-gray-500">{p.description}</p></td>
                     <td className="px-4 py-3 text-right">{p.monthly == null ? <span className="text-amber-700">No price set</span> : p.monthly === 0 ? 'Free' : inr(p.monthly, 0)}</td>
-                    <td className="px-4 py-3 text-right">{p.yearly == null ? <span className="text-gray-400">—</span> : inr(p.yearly, 0)}{yearlyDearer && <span className="block text-xs text-amber-700">More than 12 × monthly</span>}</td>
+                    <td className="px-4 py-3 text-right">{p.yearly == null ? <span className="text-muted-foreground">—</span> : inr(p.yearly, 0)}{yearlyDearer && <span className="block text-xs text-amber-700">More than 12 × monthly</span>}</td>
                     <td className="px-4 py-3">{p.staffLimit ?? 'Unlimited'}</td>
-                    <td className="px-4 py-3 text-gray-700">{included.length ? included.join(' · ') : <span className="text-gray-400">—</span>}</td>
+                    <td className="px-4 py-3 text-gray-700">{included.length ? included.join(' · ') : <span className="text-muted-foreground">—</span>}</td>
                     <td className="px-4 py-3 text-right">{p.schools}</td>
                     <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full border ${p.shownOnWebsite ? 'bg-green-50 text-green-700 border-green-200' : 'bg-gray-100 text-gray-600 border-gray-200'}`}>{p.shownOnWebsite ? 'Shown' : 'Hidden'}</span></td>
                     <td className="px-4 py-3 text-right"><button data-testid={`plans-edit-${p.tier}`} onClick={() => setPlan(p)} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">Edit</button></td>
@@ -122,7 +122,7 @@ export default function PlansPricingPage() {
               <button data-testid="prices-retry" onClick={loadPricing} className="ml-auto px-3 py-1 rounded-lg text-xs border border-red-300 bg-white hover:bg-red-50">Try again</button>
             </p>
           )}
-          <div className="mt-4 bg-white border border-gray-200 rounded-xl overflow-x-auto">
+          <div className="mt-4 bg-white border border-border rounded-2xl overflow-x-auto shadow-xs">
             <table className="w-full text-sm min-w-[760px]">
               <thead><tr className="text-left">
                 <th className="px-4 py-2.5">Service</th><th className="px-4 py-2.5">Charged</th>
@@ -141,7 +141,7 @@ export default function PlansPricingPage() {
                       const p = s.prices[t.key], next = s.pending[t.key]
                       return (
                         <td key={t.key} className="px-4 py-3" data-testid={`prices-cell-${s.key}-${t.key}`}>
-                          {p ? <p className="text-gray-900">{priceText(s, p)}</p> : <span className="text-xs text-gray-400">Not in plan</span>}
+                          {p ? <p className="text-gray-900">{priceText(s, p)}</p> : <span className="text-xs text-muted-foreground">Not in plan</span>}
                           {next !== undefined && <p className="text-xs font-medium text-amber-700">{pendingText(s, p, next, pricing.nextMonth)}</p>}
                         </td>
                       )
@@ -238,12 +238,12 @@ function PlanDrawer({ plan, included, onEditUsage, onCancel, onSaved }: {
       <label className="block text-xs text-gray-600">Staff accounts<input data-testid="plan-drawer-staff" type="number" min={1} value={staff} onChange={e => setStaff(e.target.value)} placeholder="Unlimited" className={field} /></label>
       <div className="text-xs text-gray-600">Included each month
         <p className="mt-1 text-sm text-gray-800">{included}</p>
-        <button data-testid="plan-drawer-edit-usage" onClick={onEditUsage} className="mt-1 text-purple-700 underline">Edit in Service prices</button>
+        <button data-testid="plan-drawer-edit-usage" onClick={onEditUsage} className="mt-1 text-primary-strong underline">Edit in Service prices</button>
       </div>
       <label className="block text-xs text-gray-600">Description on website<textarea data-testid="plan-drawer-description" value={description} onChange={e => setDescription(e.target.value)} maxLength={300} rows={2} className={field} /></label>
       <label className="flex items-center gap-2 text-sm text-gray-800"><input data-testid="plan-drawer-website" type="checkbox" checked={shown} onChange={e => setShown(e.target.checked)} /> Show on website</label>
       {plan.retired
-        ? <button data-testid="plan-drawer-unretire" disabled={busy} onClick={() => save(false)} className="text-sm text-purple-700 underline">Bring this plan back</button>
+        ? <button data-testid="plan-drawer-unretire" disabled={busy} onClick={() => save(false)} className="text-sm text-primary-strong underline">Bring this plan back</button>
         : !confirmRetire
           ? <button data-testid="plan-drawer-retire" onClick={() => setConfirmRetire(true)} className="text-sm text-red-700 underline">Retire this plan</button>
           : <div className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg px-3 py-2" data-testid="plan-drawer-retire-confirm">
@@ -257,7 +257,7 @@ function PlanDrawer({ plan, included, onEditUsage, onCancel, onSaved }: {
     </div>
     <SheetFooter className="flex-row justify-end gap-2">
       <button data-testid="plan-drawer-cancel" onClick={onCancel} className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50">Cancel</button>
-      <button data-testid="plan-drawer-save" disabled={busy} onClick={() => save(plan.retired)} className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">{busy ? 'Saving…' : 'Save plan'}</button>
+      <button data-testid="plan-drawer-save" disabled={busy} onClick={() => save(plan.retired)} className="px-4 py-2 rounded-lg text-sm bg-primary text-white hover:bg-primary-strong disabled:opacity-60">{busy ? 'Saving…' : 'Save plan'}</button>
     </SheetFooter>
     {ConfirmDialog}
   </>
@@ -354,7 +354,7 @@ function PriceDrawer({ row, nextMonth, onCancel, onSaved }: { row: PricingRow; n
     </div>
     <SheetFooter className="flex-row justify-end gap-2">
       <button data-testid="price-drawer-cancel" onClick={onCancel} className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50">Cancel</button>
-      <button data-testid="price-drawer-save" disabled={busy} onClick={save} className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">{busy ? 'Saving…' : 'Save prices'}</button>
+      <button data-testid="price-drawer-save" disabled={busy} onClick={save} className="px-4 py-2 rounded-lg text-sm bg-primary text-white hover:bg-primary-strong disabled:opacity-60">{busy ? 'Saving…' : 'Save prices'}</button>
     </SheetFooter>
   </>
 }

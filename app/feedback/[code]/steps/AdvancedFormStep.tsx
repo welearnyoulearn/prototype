@@ -1,7 +1,7 @@
 'use client'
 
 import { Check } from 'lucide-react'
-import { INK, TEAL, BORDER, SURFACE, CORAL } from '@/app/components/ulearn/theme'
+import { INK, TEAL, BORDER, SURFACE, CORAL } from '../palette'
 import { ADVANCED_FORM_TYPES } from '@/lib/feedback-defaults'
 import { ADVANCED_FORM_FIELDS, AdvancedFormField, AdvancedFormType } from '../types'
 import MascotHeader from './MascotHeader'

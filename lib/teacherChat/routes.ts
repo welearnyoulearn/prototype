@@ -6,6 +6,7 @@ import { NextRequest, NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import pool, { ensureDB } from '@/lib/db'
 import { getParentSession, getStudentSession, getTeacherSession, requireSchoolAdmin, schoolHasFeature } from '@/lib/auth'
+import { schoolCan } from '@/lib/school/roles'
 import { parentOwnsStudent } from '@/lib/examsAuth'
 import { dispatchPendingPushes } from '@/lib/push'
 import { cached } from '@/lib/ttlCache'
@@ -49,7 +50,7 @@ async function identify(req: NextRequest, portal: ChatPortal): Promise<ChatViewe
   }
   // Reading children's chats is limited to the school admin and the principal.
   const u = await requireSchoolAdmin()
-  if (!u?.schoolId || !['school_admin', 'principal'].includes(u.role)) return forbidden()
+  if (!u?.schoolId || !schoolCan(u.role, 'children.chats')) return forbidden()
   return { role: 'school', userId: u.userId, schoolId: Number(u.schoolId) }
 }
 

@@ -33,7 +33,7 @@ export default function AmendFeeDialog({ request, onCancel, onConfirm }: {
       <div className="bg-white rounded-2xl w-full max-w-md shadow-xl" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <p className="font-semibold text-amber-700">Amend locked fee plan — {request.catName}</p>
-          <button onClick={onCancel} aria-label="Close" className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+          <button onClick={onCancel} aria-label="Close" className="text-muted-foreground hover:text-gray-600 text-xl leading-none">×</button>
         </div>
         <div className="p-5 space-y-3">
           <ul className="text-sm text-gray-700 bg-amber-50 border border-amber-100 rounded-lg px-4 py-2.5 space-y-1">

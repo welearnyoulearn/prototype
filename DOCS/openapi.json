@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "WLYL School Management API",
-    "version": "2026-11-28",
+    "version": "2026-12-23",
     "description": "Every API route in the WLYL platform, generated from the route handlers on the `dev` branch.\n\n## How to read this\n\n- **Sections and subcategories.** The sidebar groups routes by area, such as Fees & finance, then by topic, such as Waivers.\n- **Who can call.** The coloured badges on each route show which signed-in users it accepts. A red **Public** badge means the route has no sign-in check in code.\n- **Checks.** Extra rules inside the route, such as \"parent must own this student\", are listed under Checks.\n- **Feature flag.** Routes that are switched off unless the school's plan includes a feature say which one.\n\n## Signing in\n\nEach portal has its own session cookie: `wlyl-platform`, `wlyl-auth` (school admin), `wlyl-teacher`, `wlyl-student` and `wlyl-parent`. Sign in to the app in this browser, then use **Test Request** on any route. Scheduled jobs take `Authorization: Bearer $CRON_SECRET`."
   },
   "servers": [
@@ -195,6 +195,18 @@
     {
       "name": "Teacher chat",
       "description": "A student asks a teacher any doubt; parents read along; the school reviews. Needs the teacher-chat feature."
+    },
+    {
+      "name": "Help Centre",
+      "description": "Public how-to guides at /help and their Platform Admin editor (#590)."
+    },
+    {
+      "name": "Support Tickets",
+      "description": "Tickets from schools, teachers, parents and students to the WLYL team."
+    },
+    {
+      "name": "Sales",
+      "description": "Quotes, approvals, onboarding from a quote, sales kit (#597)."
     }
   ],
   "x-tagGroups": [
@@ -3557,8 +3569,8 @@
         "tags": [
           "Schools & admins"
         ],
-        "summary": "List platform admins",
-        "description": "Returns every user with role platform_admin, oldest first.\n\n**Who can call:** Platform admin.\n\n**Checks:** Reads the wlyl-auth cookie via getSession() and requires role 'platform_admin'. Login issues platform_admin tokens on the wlyl-platform cookie instead, so a normal platform-admin session is rejected with 401 unless a wlyl-auth token carrying role platform_admin is present.",
+        "summary": "List WLYL staff",
+        "description": "Every WLYL staff account, oldest first. Without the `team` permission only id, name, status and role are returned.\n\n**Who can call:** Platform admin.\n\n**Checks:** one of `team`, `schools.view`, `tickets`.",
         "operationId": "getPlatformAdmins",
         "security": [
           {
@@ -3594,6 +3606,29 @@
                         "type": "string",
                         "format": "date-time",
                         "nullable": true
+                      },
+                      "platform_role": {
+                        "type": "string",
+                        "enum": [
+                          "founder",
+                          "senior_manager",
+                          "manager",
+                          "sales",
+                          "onboarding",
+                          "support",
+                          "finance",
+                          "content",
+                          "technical"
+                        ],
+                        "nullable": true
+                      },
+                      "last_login_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                      },
+                      "first_login": {
+                        "type": "boolean"
                       }
                     }
                   }
@@ -3620,8 +3655,8 @@
         "tags": [
           "Schools & admins"
         ],
-        "summary": "Create a platform admin",
-        "description": "Creates a platform_admin user with a generated 12-char temp password (first_login=TRUE, status 'active', email lowercased). Sends a welcome email with the credentials fire-and-forget.\n\n**Who can call:** Platform admin.\n\n**Checks:** Reads the wlyl-auth cookie via getSession() and requires role 'platform_admin'. Login issues platform_admin tokens on the wlyl-platform cookie instead, so a normal platform-admin session is rejected with 401 unless a wlyl-auth token carrying role platform_admin is present.",
+        "summary": "Add a WLYL staff member",
+        "description": "Creates the account with a role and emails a one-time link to set a password.\n\n**Who can call:** Platform admin.\n\n**Checks:** `team` permission; the role must be one the caller may manage. Recorded in the audit log.",
         "operationId": "postPlatformAdmins",
         "security": [
           {
@@ -3649,6 +3684,23 @@
                     "created_at": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "platform_role": {
+                      "type": "string",
+                      "enum": [
+                        "founder",
+                        "senior_manager",
+                        "manager",
+                        "sales",
+                        "onboarding",
+                        "support",
+                        "finance",
+                        "content",
+                        "technical"
+                      ]
+                    },
+                    "emailSent": {
+                      "type": "boolean"
                     }
                   }
                 }
@@ -3656,7 +3708,7 @@
             }
           },
           "400": {
-            "description": "Name and email are required"
+            "description": "Name, email or role missing or invalid"
           },
           "401": {
             "description": "Not signed in / not platform_admin"
@@ -3666,6 +3718,9 @@
           },
           "500": {
             "description": "Failed to create admin"
+          },
+          "403": {
+            "description": "The caller's role cannot add this role"
           }
         },
         "x-badges": [
@@ -3688,11 +3743,26 @@
                   "email": {
                     "type": "string",
                     "format": "email"
+                  },
+                  "platform_role": {
+                    "type": "string",
+                    "enum": [
+                      "founder",
+                      "senior_manager",
+                      "manager",
+                      "sales",
+                      "onboarding",
+                      "support",
+                      "finance",
+                      "content",
+                      "technical"
+                    ]
                   }
                 },
                 "required": [
                   "full_name",
-                  "email"
+                  "email",
+                  "platform_role"
                 ]
               }
             }
@@ -3700,13 +3770,360 @@
         }
       }
     },
+    "/api/platform/admins/{id}": {
+      "patch": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Change a staff member's role or switch them off",
+        "description": "Works from the person's next request. Switching off ends their sessions and returns their open tickets to the team.\n\n**Who can call:** Platform admin.\n\n**Checks:** `team` permission; both the old and the new role must be ones the caller may manage; nobody can change themselves. Recorded in the audit log.",
+        "operationId": "patchPlatformAdminsId",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "platform_role": {
+                    "type": "string",
+                    "enum": [
+                      "founder",
+                      "senior_manager",
+                      "manager",
+                      "sales",
+                      "onboarding",
+                      "support",
+                      "finance",
+                      "content",
+                      "technical"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "inactive"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "platform_role": {
+                      "type": "string",
+                      "enum": [
+                        "founder",
+                        "senior_manager",
+                        "manager",
+                        "sales",
+                        "onboarding",
+                        "support",
+                        "finance",
+                        "content",
+                        "technical"
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nothing to change, or the caller's own account"
+          },
+          "403": {
+            "description": "The caller's role cannot make this change"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/admins/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/me": {
+      "get": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Who is signed in",
+        "description": "The signed-in WLYL staff member and their role.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session.",
+        "operationId": "getPlatformMe",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "founder",
+                        "senior_manager",
+                        "manager",
+                        "sales",
+                        "onboarding",
+                        "support",
+                        "finance",
+                        "content",
+                        "technical"
+                      ],
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/me/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/overview": {
+      "get": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Home for founders and managers",
+        "description": "Tickets passed up to the caller, open and late tickets per team, plans ending in 30 days and schools not set up.\n\n**Who can call:** Platform admin.\n\n**Checks:** `overview` permission.",
+        "operationId": "getPlatformOverview",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/overview/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/demo": {
+      "get": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Demo school sign-ins",
+        "description": "Address and sign-ins of the demo school on the test website, or null.\n\n**Who can call:** Platform admin.\n\n**Checks:** `demo` permission.",
+        "operationId": "getPlatformDemo",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/demo/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Schools & admins"
+        ],
+        "summary": "Change the demo school",
+        "description": "Replaces the demo school. Recorded in the audit log without the passwords.\n\n**Who can call:** Platform admin.\n\n**Checks:** `demo.edit` permission; the live website is refused; each role once.",
+        "operationId": "putPlatformDemo",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site_url",
+                  "school_name",
+                  "logins"
+                ],
+                "properties": {
+                  "site_url": {
+                    "type": "string"
+                  },
+                  "school_name": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "logins": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "school-admin",
+                            "teacher",
+                            "parent",
+                            "student"
+                          ]
+                        },
+                        "login": {
+                          "type": "string"
+                        },
+                        "password": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "Invalid, or the live website"
+          }
+        },
+        "x-source-file": "app/api/platform/demo/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
     "/api/platform/admins/{id}/reset": {
       "post": {
         "tags": [
           "Schools & admins"
         ],
-        "summary": "Reset a platform admin's credentials",
-        "description": "Generates a new 12-char temp password for the platform_admin user, sets first_login=TRUE and status='active', and emails the new credentials (awaited; failure is reported in the response, not as an error). Returns the temp password in plain text.\n\n**Who can call:** Platform admin.\n\n**Checks:** Reads the wlyl-auth cookie via getSession() and requires role 'platform_admin'. Login issues platform_admin tokens on the wlyl-platform cookie instead, so a normal platform-admin session is rejected with 401 unless a wlyl-auth token carrying role platform_admin is present.",
+        "summary": "Send a staff member a new sign-in link",
+        "description": "Signs the person out everywhere and emails a one-time link to set a new password.\n\n**Who can call:** Platform admin.\n\n**Checks:** `team` permission and a role the caller may manage (or themselves); the account must be active. Recorded in the audit log.",
         "operationId": "postPlatformAdminsIdReset",
         "security": [
           {
@@ -3715,28 +4132,24 @@
         ],
         "responses": {
           "200": {
-            "description": "New credentials",
+            "description": "Done",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "tempPassword": {
-                      "type": "string"
+                    "success": {
+                      "type": "boolean"
                     },
                     "emailSent": {
                       "type": "boolean"
                     },
-                    "emailError": {
-                      "type": "string",
-                      "description": "Empty string when emailSent is true"
-                    },
                     "email": {
-                      "type": "string",
-                      "format": "email"
+                      "type": "string"
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "nullable": true
                     }
                   }
                 }
@@ -3751,6 +4164,12 @@
           },
           "500": {
             "description": "Failed to reset credentials"
+          },
+          "400": {
+            "description": "Invalid id, or the account is switched off"
+          },
+          "403": {
+            "description": "The caller's role cannot do this for them"
           }
         },
         "x-badges": [
@@ -56116,6 +56535,2756 @@
           }
         ],
         "x-source-file": "app/api/teacher/chat/mute/route.ts"
+      }
+    },
+    "/api/help/feedback": {
+      "post": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Was this guide helpful?",
+        "description": "Counts a 👍/👎 on a published guide. One vote per address per guide per day; extra votes return 200 and are not counted.\n\n**Who can call:** anyone, no sign-in check.\n\n**Checks:** Zod body; per-address daily cap.",
+        "operationId": "postHelpFeedback",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "404": {
+            "description": "Guide not found or not published"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/help/feedback/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string"
+                  },
+                  "helpful": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/help/search-log": {
+      "post": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Log a Help Centre search",
+        "description": "The search runs in the browser; it reports each search the person paused on (query and result count) for the top-searches / no-result report. Capped at 60 per address per hour.\n\n**Who can call:** anyone, no sign-in check.\n\n**Checks:** Zod body (q 2–120 chars, results 0–50); per-address hourly cap.",
+        "operationId": "postHelpSearchLog",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/help/search-log/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string"
+                  },
+                  "results": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/help": {
+      "get": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "List guides and search report",
+        "description": "Every guide (drafts too) with views and feedback counts, plus the last 30 days' top searches and searches with no result.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session.",
+        "operationId": "getPlatformHelp",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/help/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Create a guide",
+        "description": "Creates a Help Centre guide.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session; Zod guide schema (lib/help/guides.ts).",
+        "operationId": "postPlatformHelp",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid guide"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "Slug already used"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/help/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "school-admin",
+                      "teacher",
+                      "parent",
+                      "student",
+                      "platform-admin"
+                    ]
+                  },
+                  "app": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "parent-app",
+                      "teacher-app",
+                      "student-app"
+                    ]
+                  },
+                  "keywords": {
+                    "type": "string"
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "image_url": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  },
+                  "video_url": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "published": {
+                    "type": "boolean"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "getting-started",
+                      "people-classes",
+                      "attendance",
+                      "fees",
+                      "exams",
+                      "communication",
+                      "learning"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/help/{id}": {
+      "put": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Update a guide",
+        "description": "Replaces a guide's content.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session; Zod guide schema.",
+        "operationId": "putPlatformHelpId",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id or guide"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Slug already used"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/help/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "school-admin",
+                      "teacher",
+                      "parent",
+                      "student",
+                      "platform-admin"
+                    ]
+                  },
+                  "app": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "parent-app",
+                      "teacher-app",
+                      "student-app"
+                    ]
+                  },
+                  "keywords": {
+                    "type": "string"
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "image_url": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  },
+                  "video_url": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "published": {
+                    "type": "boolean"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "getting-started",
+                      "people-classes",
+                      "attendance",
+                      "fees",
+                      "exams",
+                      "communication",
+                      "learning"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Delete a guide",
+        "description": "Deletes a guide permanently (untick Published to hide it instead).\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session.",
+        "operationId": "deletePlatformHelpId",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/help/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/help/ask": {
+      "post": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Ask the Help Centre",
+        "description": "Finds the three best-matching published guides and asks the AI (completeOnce, OmniRoute) to answer only from them. answer is null when the page should show search results instead: AI not configured or failing, no guide matched, the guides do not answer it, the question was flagged by the Student Search safety check, or the cap is used (20 per address per hour, or 40 per signed-in person when `role` is sent). `steps` then holds the closest guide’s own steps, and `support` a kind message instead of an answer when the words suggest distress.\n\n**Who can call:** anyone, no sign-in check.\n\n**Checks:** Zod body (q 3–200 chars); safety check; per-address hourly cap.",
+        "operationId": "postHelpAsk",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "guides": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/help/ask/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "school-admin",
+                      "teacher",
+                      "parent",
+                      "student",
+                      "platform-admin"
+                    ],
+                    "description": "Answer only from this role's guides"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/help/guides": {
+      "get": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Guides for one role",
+        "description": "Published guides for one role and the support contact, for a portal's WLYL Help tab.\n\n**Who can call:** anyone, no sign-in check.\n\n**Checks:** `role` must be a known role.",
+        "operationId": "getHelpGuides",
+        "security": [],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "school-admin",
+                "teacher",
+                "parent",
+                "student",
+                "platform-admin"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "role missing or unknown"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/help/guides/route.ts"
+      }
+    },
+    "/api/help/guides/{slug}": {
+      "get": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "One guide",
+        "description": "One published guide with its steps. Each read counts one view.\n\n**Who can call:** anyone, no sign-in check.",
+        "operationId": "getHelpGuide",
+        "security": [],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Guide not found or not published"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/help/guides/[slug]/route.ts"
+      }
+    },
+    "/api/help/report": {
+      "post": {
+        "tags": [
+          "Help Centre"
+        ],
+        "summary": "Report an AI answer",
+        "description": "Reports a help chat answer that is wrong, unsuitable or harmful. The WLYL team reads it in Platform Admin.\n\n**Who can call:** signed-in school staff, teacher, parent or student.\n\n**Checks:** portal session for `role`; Zod body; 20 per person per hour.",
+        "operationId": "postHelpReport",
+        "security": [
+          {
+            "schoolAdmin": []
+          },
+          {
+            "teacher": []
+          },
+          {
+            "student": []
+          },
+          {
+            "parent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "role",
+                  "question",
+                  "answer",
+                  "reason"
+                ],
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "school-admin",
+                      "teacher",
+                      "parent",
+                      "student"
+                    ]
+                  },
+                  "question": {
+                    "type": "string"
+                  },
+                  "answer": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "harmful",
+                      "inappropriate",
+                      "wrong",
+                      "other"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "429": {
+            "description": "Too many today"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/help/report/route.ts"
+      }
+    },
+    "/api/support/tickets": {
+      "get": {
+        "tags": [
+          "Support Tickets"
+        ],
+        "summary": "My support tickets",
+        "description": "Tickets the person raised, newest activity first. School office staff share their school’s tickets.\n\n**Who can call:** signed-in school staff, teacher, parent or student.\n\n**Checks:** portal session for `role`.",
+        "operationId": "getSupportTickets",
+        "security": [
+          {
+            "schoolAdmin": []
+          },
+          {
+            "teacher": []
+          },
+          {
+            "student": []
+          },
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "school-admin",
+                "teacher",
+                "parent",
+                "student"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/support/tickets/route.ts"
+      },
+      "post": {
+        "tags": [
+          "Support Tickets"
+        ],
+        "summary": "Raise a ticket",
+        "description": "Raises a ticket to the WLYL team and returns its number (`WLYL-1024`). Identity and school come from the session. A phone number from a student is ignored; `billing` from anyone but school staff becomes `other`.\n\n**Who can call:** signed-in school staff, teacher, parent or student.\n\n**Checks:** portal session for `role`; Zod body; 10 per person per day.",
+        "operationId": "postSupportTicket",
+        "security": [
+          {
+            "schoolAdmin": []
+          },
+          {
+            "teacher": []
+          },
+          {
+            "student": []
+          },
+          {
+            "parent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "role",
+                  "category",
+                  "subject",
+                  "description"
+                ],
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "school-admin",
+                      "teacher",
+                      "parent",
+                      "student"
+                    ]
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "sign-in",
+                      "attendance",
+                      "fees",
+                      "exams",
+                      "app",
+                      "data",
+                      "billing",
+                      "other"
+                    ]
+                  },
+                  "subject": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "urgent": {
+                    "type": "boolean"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "app"
+                    ]
+                  },
+                  "asked": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "q": {
+                          "type": "string"
+                        },
+                        "a": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "429": {
+            "description": "Too many today"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/support/tickets/route.ts"
+      }
+    },
+    "/api/support/tickets/{id}": {
+      "get": {
+        "tags": [
+          "Support Tickets"
+        ],
+        "summary": "One of my tickets",
+        "description": "The ticket with its messages. Private notes of the WLYL team are never returned.\n\n**Who can call:** signed-in school staff, teacher, parent or student.\n\n**Checks:** portal session for `role`; the ticket must be the person’s own (or their school’s, for school staff).",
+        "operationId": "getSupportTicket",
+        "security": [
+          {
+            "schoolAdmin": []
+          },
+          {
+            "teacher": []
+          },
+          {
+            "student": []
+          },
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "school-admin",
+                "teacher",
+                "parent",
+                "student"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/support/tickets/[id]/route.ts"
+      },
+      "post": {
+        "tags": [
+          "Support Tickets"
+        ],
+        "summary": "Reply to or close my ticket",
+        "description": "`reply` adds a message and reopens a waiting or solved ticket; `close` closes it.\n\n**Who can call:** signed-in school staff, teacher, parent or student.\n\n**Checks:** as GET; Zod body.",
+        "operationId": "postSupportTicketAction",
+        "security": [
+          {
+            "schoolAdmin": []
+          },
+          {
+            "teacher": []
+          },
+          {
+            "student": []
+          },
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "role",
+                  "action"
+                ],
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "school-admin",
+                      "teacher",
+                      "parent",
+                      "student"
+                    ]
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "reply",
+                      "close"
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "The ticket is closed"
+          },
+          "429": {
+            "description": "Too many messages"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/support/tickets/[id]/route.ts"
+      }
+    },
+    "/api/platform/tickets": {
+      "get": {
+        "tags": [
+          "Support Tickets"
+        ],
+        "summary": "Ticket queue",
+        "description": "Tickets from every school with counts per status, passed-up tickets first. Staff without `tickets.all` get only their team's tickets and those given to them.\n\n**Who can call:** Platform admin.\n\n**Checks:** `tickets` permission.",
+        "operationId": "getPlatformTickets",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "active (default), one status, or all",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "description": "who raised it",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "ticket number, school, name or title",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "description": "whose tickets",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine",
+                "unassigned",
+                "escalated",
+                "for_me"
+              ]
+            }
+          },
+          {
+            "name": "team",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "support",
+                "finance",
+                "onboarding",
+                "sales",
+                "content",
+                "technical"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/tickets/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/tickets/{id}": {
+      "get": {
+        "tags": [
+          "Support Tickets"
+        ],
+        "summary": "One ticket",
+        "description": "The ticket with contact details (for a student: the parent and the school), the chat sent along, messages and private notes.\n\n**Who can call:** Platform admin.\n\n**Checks:** `tickets` permission; 404 for a ticket the caller may not see.",
+        "operationId": "getPlatformTicket",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/tickets/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Support Tickets"
+        ],
+        "summary": "Answer or change a ticket",
+        "description": "Adds a reply or a private note, changes status or priority, gives the ticket to a team or person, or passes it up. The person who raised it is notified of replies, solved and closed. `ticket` is null when the caller may no longer see it.\n\n**Who can call:** Platform admin.\n\n**Checks:** `tickets` permission; `resolved` and `waiting` need a public message; `escalated_to` needs a private note; giving a passed-up ticket back needs `tickets.all`; a closed ticket must be reopened before a reply.",
+        "operationId": "patchPlatformTicket",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "message": {
+                    "type": "string"
+                  },
+                  "internal": {
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "in_progress",
+                      "waiting",
+                      "resolved",
+                      "closed"
+                    ]
+                  },
+                  "priority": {
+                    "type": "string",
+                    "enum": [
+                      "normal",
+                      "urgent"
+                    ]
+                  },
+                  "team": {
+                    "type": "string",
+                    "enum": [
+                      "support",
+                      "finance",
+                      "onboarding",
+                      "sales",
+                      "content",
+                      "technical"
+                    ]
+                  },
+                  "assigned_to": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "escalated_to": {
+                    "type": "string",
+                    "enum": [
+                      "manager",
+                      "senior_manager",
+                      "founder"
+                    ],
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "403": {
+            "description": "Only a manager can give a passed-up ticket back"
+          }
+        },
+        "x-source-file": "app/api/platform/tickets/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/ai-reports": {
+      "get": {
+        "tags": [
+          "Support Tickets"
+        ],
+        "summary": "Reported AI answers",
+        "description": "Open reports from the help chat, the AI tutor and quiz hints.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session.",
+        "operationId": "getPlatformAiReports",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/ai-reports/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Support Tickets"
+        ],
+        "summary": "Mark a report as checked",
+        "description": "Takes the report off the list.\n\n**Who can call:** Platform admin.\n\n**Checks:** Platform admin session; Zod body.",
+        "operationId": "patchPlatformAiReport",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "help",
+                      "student"
+                    ]
+                  },
+                  "id": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/ai-reports/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/config": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Quote builder setup",
+        "description": "Active plans with prices, the quote settings and what the caller may do.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.quotes`, `sales.quotes.all` or `sales.kit`.",
+        "operationId": "getSalesConfig",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/config/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/settings": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Quote settings",
+        "description": "GST, term discounts, discount limits, validity, add-ons and one-time charges.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.settings`.",
+        "operationId": "getSalesSettings",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/settings/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Change quote settings",
+        "description": "Replaces the quote settings. Recorded in the audit log. Quotes already made keep their prices.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.settings`.",
+        "operationId": "putSalesSettings",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Invalid settings"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/settings/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/quotes": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "List quotes",
+        "description": "Views: open, pending, won, lost, all; `mine=1` for own quotes. Includes counts for the month.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.quotes` (own) or `sales.quotes.all`.",
+        "operationId": "listSalesQuotes",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Make a quote",
+        "description": "School and contact details plus the quote input. The price is worked out on the server.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.quotes`; discount not above the highest allowed.",
+        "operationId": "createSalesQuote",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Invalid quote"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/quotes/{id}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Read a quote",
+        "description": "One quote with its totals, status and linked school.\n\n**Who can call:** Platform admin.\n\n**Checks:** owner, or `sales.quotes.all`.",
+        "operationId": "getSalesQuote",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Change a quote",
+        "description": "Re-prices the quote. A changed quote that needs approval goes back to draft.\n\n**Who can call:** Platform admin.\n\n**Checks:** owner or `sales.quotes.all`; not won or lost.",
+        "operationId": "patchSalesQuote",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Invalid quote"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Quote is closed"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Delete a quote",
+        "description": "Deletes a quote that has no school.\n\n**Who can call:** Platform admin.\n\n**Checks:** owner or `sales.quotes.all`.",
+        "operationId": "deleteSalesQuote",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "School already added"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/quotes/{id}/status": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Move a quote on",
+        "description": "Actions: submit, approve, reject, sent, won, lost, reopen.\n\n**Who can call:** Platform admin.\n\n**Checks:** owner for most actions; `sales.approve` to approve or reject.",
+        "operationId": "postSalesQuoteStatus",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Not allowed now"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Changed meanwhile"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/status/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/quotes/{id}/school": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Link the added school",
+        "description": "Links a school added in the last day to a won quote; one school per quote.\n\n**Who can call:** Platform admin.\n\n**Checks:** owner or `sales.quotes.all`, and `schools.add`.",
+        "operationId": "postSalesQuoteSchool",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Already linked"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/school/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/quotes/{id}/plan": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Record plan set from a quote",
+        "description": "Marks that the quoted plan was applied, after checking the school has that plan.\n\n**Who can call:** Platform admin.\n\n**Checks:** `schools.plan`.",
+        "operationId": "postSalesQuotePlan",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Plan does not match"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/plan/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/kit": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Sales kit",
+        "description": "Deck, leaflet, posters, videos, playbook and other links.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.kit` or `sales.kit.edit`.",
+        "operationId": "listSalesKit",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/kit/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Add a kit item",
+        "description": "Adds a link (https only).\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.kit.edit`.",
+        "operationId": "createSalesKitItem",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Invalid item"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/kit/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/kit/{id}": {
+      "patch": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Change a kit item",
+        "description": "\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.kit.edit`.",
+        "operationId": "patchSalesKitItem",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Invalid item"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/kit/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Remove a kit item",
+        "description": "\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.kit.edit`.",
+        "operationId": "deleteSalesKitItem",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/kit/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/parent/weekly-test": {
+      "get": {
+        "tags": [
+          "Parent portal"
+        ],
+        "summary": "Weekly test of one child",
+        "description": "This week’s test (not started, in progress, completed, missed) and every past test with the child’s own score, class rank and subjects. Scores and ranks are null before the results are announced. Never a classmate’s name or score, and no questions.\n\n**Who can call:** Parent.\n\n**Checks:** Parent session; the student is the parent’s own child in the same school; school has weekly-test.",
+        "operationId": "getParentWeeklyTest",
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "student_id",
+            "in": "query",
+            "required": true,
+            "description": "One of the parent's children",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Today view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "quiz": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "late": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "recent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden, or the daily-quiz feature is off"
+          },
+          "404": {
+            "description": "Student not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#b45309"
+          }
+        ],
+        "x-source-file": "app/api/parent/weekly-test/route.ts"
+      }
+    },
+    "/api/student/weekly-test": {
+      "get": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "This week’s test and past tests",
+        "description": "State of the current week (open, marking, results, no_test…), opening, closing and results times, participants, the student’s own progress and their history. Scores and ranks are null before the results are announced.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "operationId": "getStudentWeeklyTest",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "404": {
+            "description": "Student not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/weekly-test/route.ts"
+      }
+    },
+    "/api/student/weekly-test/{id}/start": {
+      "post": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "Start or carry on",
+        "description": "Returns the 30 questions in the student’s own order with the answers saved so far. Never returns the answer key.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "operationId": "postStudentWeeklyTestStart",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Weekly test id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad id"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "404": {
+            "description": "Not a test of the student’s class"
+          },
+          "409": {
+            "description": "NOT_OPEN, DEADLINE_PASSED or ALREADY_FINISHED"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/weekly-test/[id]/start/route.ts"
+      }
+    },
+    "/api/student/weekly-test/{id}/answers": {
+      "put": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "Save or change one answer",
+        "description": "Refused once the test is finished or the deadline (Tuesday 9 PM IST) has passed.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "operationId": "putStudentWeeklyTestAnswers",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Weekly test id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "404": {
+            "description": "Not started, or the question is not in this test"
+          },
+          "409": {
+            "description": "DEADLINE_PASSED or ALREADY_FINISHED"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/weekly-test/[id]/answers/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "question_id",
+                  "chosen_index"
+                ],
+                "properties": {
+                  "question_id": {
+                    "type": "integer"
+                  },
+                  "chosen_index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/student/weekly-test/{id}/submit": {
+      "post": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "Finish the test",
+        "description": "Marks the test; unanswered questions count as wrong. The score is not returned. Finishing twice is harmless.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "operationId": "postStudentWeeklyTestSubmit",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Weekly test id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad id"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "404": {
+            "description": "Not started"
+          },
+          "409": {
+            "description": "DEADLINE_PASSED"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/weekly-test/[id]/submit/route.ts"
+      }
+    },
+    "/api/student/weekly-test/{id}/results": {
+      "get": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "Class ranking",
+        "description": "Every participant’s name, score and rank, participants and class size, highest and average score, and the student’s own answers with the key. From Thursday 7 AM IST.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "operationId": "getStudentWeeklyTestResults",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Weekly test id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad id"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "404": {
+            "description": "Not the student’s class and they did not take it"
+          },
+          "409": {
+            "description": "RESULTS_NOT_OUT"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/weekly-test/[id]/results/route.ts"
+      }
+    },
+    "/api/cron/weekly-test": {
+      "get": {
+        "tags": [
+          "Daily quiz"
+        ],
+        "summary": "Prepare, close and announce weekly tests",
+        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM), tells parents completed or missed, and sends \"results are out\" (Thursday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
+        "operationId": "getCronWeeklyTest",
+        "security": [
+          {
+            "cron": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "description": "Label only",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "503": {
+            "description": "CRON_SECRET not configured"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Cron",
+            "color": "#475569"
+          }
+        ],
+        "x-source-file": "app/api/cron/weekly-test/route.ts"
+      },
+      "post": {
+        "tags": [
+          "Daily quiz"
+        ],
+        "summary": "Prepare, close and announce weekly tests",
+        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM), tells parents completed or missed, and sends \"results are out\" (Thursday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
+        "operationId": "postCronWeeklyTest",
+        "security": [
+          {
+            "cron": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "description": "Label only",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "503": {
+            "description": "CRON_SECRET not configured"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Cron",
+            "color": "#475569"
+          }
+        ],
+        "x-source-file": "app/api/cron/weekly-test/route.ts"
       }
     }
   },

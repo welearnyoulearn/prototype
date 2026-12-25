@@ -14,6 +14,7 @@
 | Syllabus in full technical depth | [`docs/SYLLABUS-FEATURE-README.md`](../docs/SYLLABUS-FEATURE-README.md), [`features/syllabus-module-workflow.md`](features/syllabus-module-workflow.md) |
 | Authentication and sessions | [`features/auth.md`](features/auth.md) |
 | Platform Admin portal | [`features/platform-admin.md`](features/platform-admin.md) |
+| Help Centre (public how-to guides at `/help`) | [`features/help-centre.md`](features/help-centre.md) |
 | Backup and restore | [`features/backup-restore.md`](features/backup-restore.md) |
 | Decisions, changelog, known issues | [`docs/DECISIONS.md`](../docs/DECISIONS.md), [`docs/CHANGELOG.md`](../docs/CHANGELOG.md), [`docs/KNOWN_ISSUES.md`](../docs/KNOWN_ISSUES.md) |
 | API reference | `/api-docs` (source: [`docs/openapi.json`](../docs/openapi.json)) |

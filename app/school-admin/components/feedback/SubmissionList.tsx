@@ -9,6 +9,8 @@ import { useFeedbackFetch } from './useFeedbackFetch'
 import SubmissionDetailSheet from './SubmissionDetailSheet'
 import MoodFace from '@/app/feedback/[code]/MoodFace'
 import CategoryIcon from '@/app/feedback/[code]/CategoryIcon'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 import {
   Mood, RATING_FACE, Submission, avgRating, dayGroup, exactTime, hasOpenIssue, moodOf, ratingTint, timeAgo,
 } from './submissionUi'
@@ -22,16 +24,16 @@ type MoodFilter = 'all' | Mood | 'forms'
 type Sort = 'newest' | 'oldest' | 'lowest'
 
 // face: which MoodFace to show on the chip (none for All / Forms)
-const MOOD_FILTERS: { key: MoodFilter; label: string; face?: number }[] = [
+const MOOD_FILTERS: { key: MoodFilter; label: React.ReactNode; face?: number }[] = [
   { key: 'all', label: 'All' },
   { key: 'unhappy', label: 'Unhappy', face: 2 },
   { key: 'neutral', label: 'Neutral', face: 3 },
   { key: 'happy', label: 'Happy', face: 4 },
-  { key: 'forms', label: '📋 Form requests' },
+  { key: 'forms', label: <><Glyph name="list" /> Form requests</> },
 ]
 
 const chip = (on: boolean) =>
-  `inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${on ? 'border-[#245b46] bg-[#245b46] text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-[#9bb7a4]'}`
+  `inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${on ? 'border-primary bg-primary text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-primary/40'}`
 
 function searchText(s: Submission): string {
   const form = s.advanced_form_data ? Object.values(s.advanced_form_data).join(' ') : ''
@@ -119,16 +121,16 @@ export default function SubmissionList({ schoolId, source }: { schoolId: number;
   const filtersActive = role !== 'all' || mood !== 'all' || withComment || withVoice || !!q
   function clearFilters() { setRole('all'); setMood('all'); setWithComment(false); setWithVoice(false); setQuery('') }
 
-  if (loading && !response) return <div className="py-16 text-center text-sm text-gray-400">Loading…</div>
+  if (loading && !response) return <Loading />
   if (error) return (
     <div className="py-16 text-center text-sm text-red-500">
       {error}
-      <button type="button" onClick={reload} className="mt-2 block w-full font-semibold text-[#245b46] hover:underline">Retry</button>
+      <button type="button" onClick={reload} className="mt-2 block w-full font-semibold text-primary hover:underline">Retry</button>
     </div>
   )
   if (all.length === 0) return (
     <div className="rounded-2xl border border-gray-200 bg-white px-6 py-14 text-center" data-testid="feedback-submissions-empty">
-      <div className="text-5xl">📭</div>
+      <div className="text-5xl"><Glyph name="inbox" /></div>
       <p className="mt-3 text-base font-bold text-gray-900">No feedback in this folder yet</p>
       <p className="mt-1 text-sm text-gray-500">Share the QR poster — new submissions will appear here.</p>
     </div>
@@ -139,22 +141,22 @@ export default function SubmissionList({ schoolId, source }: { schoolId: number;
       {/* Summary */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="feedback-submissions-summary">
         <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
-          <div className="text-xl font-extrabold text-gray-900">💬 {response?.total ?? all.length}</div>
-          <div className="text-[11px] font-semibold text-gray-400">submissions{summary.forms ? ` · ${summary.forms} form${summary.forms === 1 ? '' : 's'}` : ''}</div>
+          <div className="text-xl font-extrabold text-gray-900"><Glyph name="message" /> {response?.total ?? all.length}</div>
+          <div className="text-xs font-semibold text-muted-foreground">submissions{summary.forms ? ` · ${summary.forms} form${summary.forms === 1 ? '' : 's'}` : ''}</div>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
-          <div className="text-xl font-extrabold text-gray-900">⭐ {summary.avg != null ? summary.avg.toFixed(1) : '—'}</div>
-          <div className="text-[11px] font-semibold text-gray-400">average rating</div>
+          <div className="text-xl font-extrabold text-gray-900"><Glyph name="star" /> {summary.avg != null ? summary.avg.toFixed(1) : '—'}</div>
+          <div className="text-xs font-semibold text-muted-foreground">average rating</div>
         </div>
         <div className="col-span-2 rounded-xl border border-gray-200 bg-white px-4 py-3 sm:col-span-1">
-          {summary.rated === 0 ? <div className="pt-1 text-xs text-gray-400">No ratings yet</div> : (
+          {summary.rated === 0 ? <div className="pt-1 text-xs text-muted-foreground">No ratings yet</div> : (
             <>
               <div className="flex h-2.5 overflow-hidden rounded-full bg-gray-100" role="img" aria-label={`${summary.moods.happy} happy, ${summary.moods.neutral} neutral, ${summary.moods.unhappy} unhappy`}>
                 <div style={{ width: `${(summary.moods.happy / summary.rated) * 100}%` }} className="bg-emerald-600" />
                 <div style={{ width: `${(summary.moods.neutral / summary.rated) * 100}%` }} className="border-x-2 border-white bg-gray-300" />
                 <div style={{ width: `${(summary.moods.unhappy / summary.rated) * 100}%` }} className="bg-rose-600" />
               </div>
-              <div className="mt-1.5 flex justify-between text-[11px] font-semibold text-gray-500">
+              <div className="mt-1.5 flex justify-between text-xs font-semibold text-gray-500">
                 <span className="inline-flex items-center gap-1"><MoodFace rating={4} size={14} />{summary.moods.happy}</span>
                 <span className="inline-flex items-center gap-1"><MoodFace rating={3} size={14} />{summary.moods.neutral}</span>
                 <span className="inline-flex items-center gap-1"><MoodFace rating={2} size={14} />{summary.moods.unhappy}</span>
@@ -163,12 +165,12 @@ export default function SubmissionList({ schoolId, source }: { schoolId: number;
           )}
         </div>
         <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
-          <div className="text-xl font-extrabold text-gray-900">📝 {summary.comments}</div>
-          <div className="text-[11px] font-semibold text-gray-400">with comments{summary.voice ? ` · 🎙️ ${summary.voice}` : ''}</div>
+          <div className="text-xl font-extrabold text-gray-900"><Glyph name="file" /> {summary.comments}</div>
+          <div className="text-xs font-semibold text-muted-foreground">with comments{summary.voice ? <> · <Glyph name="mic" /> {summary.voice}</> : ''}</div>
         </div>
         <div className={`rounded-xl border bg-white px-4 py-3 ${summary.flagged ? 'border-rose-200' : 'border-gray-200'}`}>
-          <div className={`text-xl font-extrabold ${summary.flagged ? 'text-rose-700' : 'text-gray-900'}`}>🚨 {summary.flagged}</div>
-          <div className="text-[11px] font-semibold text-gray-400">need attention</div>
+          <div className={`text-xl font-extrabold ${summary.flagged ? 'text-rose-700' : 'text-gray-900'}`}><Glyph name="alert" /> {summary.flagged}</div>
+          <div className="text-xs font-semibold text-muted-foreground">need attention</div>
         </div>
       </div>
 
@@ -176,13 +178,13 @@ export default function SubmissionList({ schoolId, source }: { schoolId: number;
       <div className="space-y-2.5 rounded-xl border border-gray-200 bg-white p-3">
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative min-w-[200px] flex-1">
-            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input
               data-testid="feedback-submissions-search"
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search comments, names, categories, answers…"
-              className="w-full rounded-md border border-gray-200 py-2 pl-8 pr-3 text-base sm:text-sm focus:border-[#245b46] focus:outline-none focus:ring-2 focus:ring-[#245b46]/20"
+              className="w-full rounded-md border border-gray-200 py-2 pl-8 pr-3 text-base sm:text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </label>
           <select
@@ -190,7 +192,7 @@ export default function SubmissionList({ schoolId, source }: { schoolId: number;
             onChange={e => setSort(e.target.value as Sort)}
             data-testid="feedback-submissions-sort"
             aria-label="Sort"
-            className="rounded-md border border-gray-200 bg-white px-3 py-2 text-base sm:text-sm text-gray-700 focus:border-[#245b46] focus:outline-none"
+            className="rounded-md border border-gray-200 bg-white px-3 py-2 text-base sm:text-sm text-gray-700 focus:border-primary focus:outline-none"
           >
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
@@ -202,8 +204,8 @@ export default function SubmissionList({ schoolId, source }: { schoolId: number;
             <button key={f.key} type="button" aria-pressed={mood === f.key} data-testid={`feedback-submissions-mood-${f.key}`} onClick={() => setMood(f.key)} className={chip(mood === f.key)}>{f.face && <MoodFace rating={f.face} size={16} />}{f.label}</button>
           ))}
           <span className="mx-1 h-5 w-px bg-gray-200" aria-hidden="true" />
-          <button type="button" aria-pressed={withComment} onClick={() => setWithComment(v => !v)} className={chip(withComment)}>📝 Has comment</button>
-          {summary.voice > 0 && <button type="button" aria-pressed={withVoice} onClick={() => setWithVoice(v => !v)} className={chip(withVoice)}>🎙️ Voice note</button>}
+          <button type="button" aria-pressed={withComment} onClick={() => setWithComment(v => !v)} className={chip(withComment)}><Glyph name="file" /> Has comment</button>
+          {summary.voice > 0 && <button type="button" aria-pressed={withVoice} onClick={() => setWithVoice(v => !v)} className={chip(withVoice)}><Glyph name="mic" /> Voice note</button>}
         </div>
         {roleCounts.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="feedback-submissions-role-filter">
@@ -226,7 +228,7 @@ export default function SubmissionList({ schoolId, source }: { schoolId: number;
           {response && response.total > all.length && <> (latest {all.length} of {response.total})</>}
         </span>
         {filtersActive && (
-          <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 font-semibold text-[#245b46] hover:underline">
+          <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
             <X size={12} aria-hidden="true" />Clear filters
           </button>
         )}
@@ -234,11 +236,11 @@ export default function SubmissionList({ schoolId, source }: { schoolId: number;
 
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed border-gray-300 py-12 text-center text-sm text-gray-500">
-          🔍 Nothing matches these filters.
+          <Glyph name="search" /> Nothing matches these filters.
         </div>
       ) : groups.map(g => (
         <section key={g.label}>
-          <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-400">{g.label} <span className="font-semibold">· {g.items.length}</span></h4>
+          <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">{g.label} <span className="font-semibold">· {g.items.length}</span></h4>
           <ul className="space-y-2">
             {g.items.map(s => <SubmissionCard key={s.id} s={s} onOpen={() => setSelected(s)} />)}
           </ul>
@@ -265,22 +267,22 @@ function SubmissionCard({ s, onOpen }: { s: Submission; onOpen: () => void }) {
         type="button"
         data-testid={`feedback-submission-row-${s.id}`}
         onClick={onOpen}
-        className={`flex w-full items-start gap-3 rounded-xl border bg-white p-4 text-left transition hover:-translate-y-px hover:shadow-md ${flagged ? 'border-rose-200' : 'border-gray-200 hover:border-[#9bb7a4]'}`}
+        className={`flex w-full items-start gap-3 rounded-xl border bg-white p-4 text-left transition hover:-translate-y-px hover:shadow-md ${flagged ? 'border-rose-200' : 'border-gray-200 hover:border-primary/40'}`}
       >
         <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-2xl ${avg != null ? ratingTint(avg).avatar : 'bg-violet-100'}`} aria-hidden="true">
-          {form ? form.icon : avg != null ? <MoodFace rating={avg} size={32} /> : '💬'}
+          {form ? form.icon : avg != null ? <MoodFace rating={avg} size={32} /> : <Glyph name="message" />}
         </span>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span className="font-bold text-gray-900">{s.is_anonymous ? '🔒 ' : ''}{name}</span>
+            <span className="font-bold text-gray-900">{s.is_anonymous ? <><Glyph name="lock" /> </> : ''}{name}</span>
             <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-1.5 py-0.5 font-semibold text-gray-600">
               {RoleIcon && <RoleIcon size={11} aria-hidden="true" />}{role?.label ?? s.role}
             </span>
-            <span className="text-gray-400" title={exactTime(s.created_at)}>{timeAgo(s.created_at)}</span>
-            {s.has_voice && <span className="rounded-md bg-sky-50 px-1.5 py-0.5 font-semibold text-sky-700">🎙️ Voice</span>}
-            {s.archived_at && <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-semibold text-gray-600">🗄️ from {s.qr_point_title ?? 'School-wide QR'}</span>}
-            {flagged && <span className="rounded-md bg-rose-100 px-1.5 py-0.5 font-bold text-rose-700">🚨 Needs attention</span>}
+            <span className="text-muted-foreground" title={exactTime(s.created_at)}>{timeAgo(s.created_at)}</span>
+            {s.has_voice && <span className="rounded-md bg-sky-50 px-1.5 py-0.5 font-semibold text-sky-700"><Glyph name="mic" /> Voice</span>}
+            {s.archived_at && <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-semibold text-gray-600"><Glyph name="archive" /> from {s.qr_point_title ?? 'School-wide QR'}</span>}
+            {flagged && <span className="rounded-md bg-rose-100 px-1.5 py-0.5 font-bold text-rose-700"><Glyph name="alert" /> Needs attention</span>}
           </div>
 
           {form ? (
@@ -303,15 +305,15 @@ function SubmissionCard({ s, onOpen }: { s: Submission; onOpen: () => void }) {
           )}
           {s.quick_pick_tags && (
             <div className="mt-2 flex flex-wrap gap-1">
-              {s.quick_pick_tags.split(',').map(t => <span key={t} className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600">{t}</span>)}
+              {s.quick_pick_tags.split(',').map(t => <span key={t} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{t}</span>)}
             </div>
           )}
         </div>
 
         {avg != null && (
           <span className="shrink-0 text-right">
-            <span className="block text-sm font-extrabold text-gray-900">⭐ {avg.toFixed(1)}</span>
-            <span className="block text-[10px] text-gray-400">{s.ratings.length} rating{s.ratings.length === 1 ? '' : 's'}</span>
+            <span className="block text-sm font-extrabold text-gray-900"><Glyph name="star" /> {avg.toFixed(1)}</span>
+            <span className="block text-xs text-muted-foreground">{s.ratings.length} rating{s.ratings.length === 1 ? '' : 's'}</span>
           </span>
         )}
       </button>

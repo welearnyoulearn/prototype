@@ -8,6 +8,7 @@ import type { FeeStats, GradeStat, PassoutData, PassoutStudent, RecentPayment } 
 import { LoadErrorBanner } from './LoadErrorBanner'
 import { useFeeStore } from '@/lib/stores/feeStore'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Glyph } from '@/components/ui/glyph'
 
 function fmt(n: number | string) {
   return `₹${Number(n).toLocaleString('en-IN')}`
@@ -102,7 +103,7 @@ export default function FeeOverviewTab({
         return (
           <div className="rounded-xl border border-red-100 overflow-hidden">
             <div className="bg-red-50 px-4 py-2 border-b border-red-100">
-              <p className="text-xs font-bold text-red-700 uppercase tracking-wide">⚠ Needs Attention</p>
+              <p className="text-xs font-bold text-red-700 uppercase tracking-wide"><Glyph name="warning" /> Needs Attention</p>
             </div>
             <div className="divide-y divide-gray-100">
               {actions.map((a, i) => (
@@ -114,7 +115,7 @@ export default function FeeOverviewTab({
                       if (a.tab === 'collect') onGoToCollect(); else onGoToYearEnd()
                       if (a.subView === 'online') useFeeStore.getState().requestCollectionView('online')
                     }}
-                    className="text-xs font-semibold text-blue-600 hover:text-blue-800 ml-4 flex-shrink-0"
+                    className="text-xs font-semibold text-primary hover:text-primary-strong ml-4 flex-shrink-0"
                   >
                     View →
                   </button>
@@ -130,7 +131,7 @@ export default function FeeOverviewTab({
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5" role="status" aria-live="polite" aria-busy="true">
           <span className="sr-only">Loading fee overview</span>
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="rounded-lg border border-gray-100 bg-white p-5">
+            <div key={i} className="rounded-2xl border border-border bg-white p-5 shadow-xs">
               <Skeleton className="mb-3 h-3 w-24" />
               <Skeleton className="mb-2 h-8 w-28" />
               <Skeleton className="h-3 w-20" />
@@ -143,7 +144,7 @@ export default function FeeOverviewTab({
           <PriorDuesBanner year={academicYear} current={stats.summary.total_outstanding} prior={stats.summary.prior_unresolved_outstanding} priorStudents={stats.summary.prior_unresolved_students} priorFrom={stats.summary.prior_unresolved_from} priorByYear={stats.summary.prior_unresolved_by_year} passout={stats.summary.passout_outstanding} passoutStudents={stats.summary.passout_students} />
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             {[
-              { label: 'Total Billed',  value: stats.summary.total_due,                                                                    sub: Number(stats.summary.carried_in_due) > 0 ? `${fmt(Number(stats.summary.total_due) - Number(stats.summary.carried_in_due))} this year + ${fmt(stats.summary.carried_in_due!)} carried from earlier years` : plural(stats.summary.total_students, 'student'),           border: 'border-gray-100',   text: 'text-gray-900',   sub_color: 'text-gray-400' },
+              { label: 'Total Billed',  value: stats.summary.total_due,                                                                    sub: Number(stats.summary.carried_in_due) > 0 ? `${fmt(Number(stats.summary.total_due) - Number(stats.summary.carried_in_due))} this year + ${fmt(stats.summary.carried_in_due!)} carried from earlier years` : plural(stats.summary.total_students, 'student'),           border: 'border-gray-100',   text: 'text-gray-900',   sub_color: 'text-muted-foreground' },
               { label: 'Collected',     value: stats.summary.total_collected,    sub: Number(stats.summary.carried_in_due) > 0
                 ? `${pct(thisYearFees(stats.summary).collected, thisYearFees(stats.summary).net)}% of this year's fees${Number(stats.summary.carried_in_collected) > 0 ? ` · ${fmt(stats.summary.carried_in_collected!)} on carried dues` : ''}`
                 : `${pct(thisYearFees(stats.summary).collected, thisYearFees(stats.summary).net)}% of net demand`, border: 'border-green-100',  text: 'text-green-700',  sub_color: 'text-green-500' },
@@ -152,7 +153,7 @@ export default function FeeOverviewTab({
               { label: 'Zero Payers',   value: stats.summary.defaulters_count,                                                              sub: 'students with no payment or waiver',                 border: 'border-orange-100', text: 'text-orange-600', sub_color: 'text-orange-400', isCount: true },
             ].map(card => (
               <div key={card.label} className={`bg-white rounded-xl border ${card.border} p-5`}>
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{card.label}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{card.label}</p>
                 <p className={`text-2xl font-bold mt-1 ${card.text}`}>
                   {card.isCount ? card.value : fmt(card.value)}
                 </p>
@@ -162,14 +163,14 @@ export default function FeeOverviewTab({
           </div>
 
           {/* ── Overall Progress Bar ── */}
-          <div className="bg-white rounded-xl border border-gray-100 p-5">
+          <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold text-gray-700">Overall Collection Progress — {academicYear}</h3>
               <span className="text-sm font-bold text-blue-600">{pct(thisYearFees(stats.summary).collected, thisYearFees(stats.summary).net)}%</span>
             </div>
             <div className="h-3 bg-gray-100 rounded-full overflow-hidden mb-3">
               <div
-                className="h-full rounded-full bg-[#245b46] transition-all duration-700"
+                className="h-full rounded-full bg-primary transition-all duration-700"
                 style={{ width: `${pct(thisYearFees(stats.summary).collected, thisYearFees(stats.summary).net)}%` }}
               />
             </div>
@@ -190,14 +191,14 @@ export default function FeeOverviewTab({
 
           {/* ── Details on demand: keeps the first load light ── */}
           {!detailsLoaded ? (
-            <div data-testid="overview-details-cta" className="bg-white rounded-xl border border-blue-100 p-8 text-center">
+            <div data-testid="overview-details-cta" className="bg-white rounded-2xl border border-blue-100 p-8 text-center shadow-xs">
               <p className="text-base font-semibold text-gray-800">Want the full picture?</p>
               <p className="text-sm text-gray-500 mt-1 mb-5 max-w-xl mx-auto">
                 Class-wise collection, fee-head health, top defaulters, recent payments, payment modes and passout dues.
                 They load only when you ask, so this page opens faster.
               </p>
               <button data-testid="btn-overview-load-details" onClick={onLoadDetails} disabled={detailsLoading}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl text-sm font-bold disabled:opacity-60">
+                className="bg-primary hover:bg-primary-strong text-white px-8 py-3 rounded-xl text-sm font-bold disabled:opacity-60">
                 {detailsLoading ? 'Loading details…' : 'View detailed breakdown'}
               </button>
             </div>
@@ -219,43 +220,43 @@ export default function FeeOverviewTab({
             const totStu = gradeStats.reduce((s, g) => s + Number(g.students), 0)
             const totDef = gradeStats.reduce((s, g) => s + Number(g.defaulter_students || 0), 0)
             return (
-              <div className="bg-white rounded-xl border border-gray-100 p-5">
+              <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-sm font-semibold text-gray-700">Class-wise Collection Analysis</h3>
                   <div className="flex items-center gap-3">
                     <a href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=ledger`} download
                       className="text-xs text-gray-500 hover:text-gray-700 border border-gray-200 px-2.5 py-1 rounded-lg">Export</a>
-                    <button data-testid="btn-overview-full-report" onClick={onGoToReports} className="text-xs text-blue-600 hover:text-blue-800">Full report →</button>
+                    <button data-testid="btn-overview-full-report" onClick={onGoToReports} className="text-xs text-primary hover:text-primary-strong">Full report →</button>
                   </div>
                 </div>
 
                 {/* Highlight cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
                   <div className="bg-green-50 border border-green-100 rounded-lg px-3 py-2.5">
-                    <p className="text-[10px] text-green-600 uppercase font-semibold tracking-wide">Best Class</p>
+                    <p className="text-[11px] text-green-600 uppercase font-semibold tracking-wide">Best Class</p>
                     {best ? (
                       <>
                         <p className="text-sm font-bold text-green-800 mt-0.5">{best.label}</p>
                         <p className="text-xs text-green-600">{best.rate}% collected</p>
                       </>
-                    ) : <p className="text-sm text-gray-400 mt-0.5">—</p>}
+                    ) : <p className="text-sm text-muted-foreground mt-0.5">—</p>}
                   </div>
                   <div className="bg-red-50 border border-red-100 rounded-lg px-3 py-2.5">
-                    <p className="text-[10px] text-red-500 uppercase font-semibold tracking-wide">Needs Focus</p>
+                    <p className="text-[11px] text-red-500 uppercase font-semibold tracking-wide">Needs Focus</p>
                     {worst && worst !== best ? (
                       <>
                         <p className="text-sm font-bold text-red-700 mt-0.5">{worst.label}</p>
                         <p className="text-xs text-red-500">{worst.rate}% collected</p>
                       </>
-                    ) : <p className="text-sm text-gray-400 mt-0.5">—</p>}
+                    ) : <p className="text-sm text-muted-foreground mt-0.5">—</p>}
                   </div>
                   <div className="bg-gray-50 border border-gray-100 rounded-lg px-3 py-2.5">
-                    <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">Avg / Student</p>
+                    <p className="text-xs text-muted-foreground uppercase font-semibold tracking-wide">Avg / Student</p>
                     <p className="text-sm font-bold text-gray-800 mt-0.5">{totStu > 0 ? fmt(Math.round(totCol / totStu)) : '₹0'}</p>
-                    <p className="text-xs text-gray-400">collected</p>
+                    <p className="text-xs text-muted-foreground">collected</p>
                   </div>
                   <div className="bg-amber-50 border border-amber-100 rounded-lg px-3 py-2.5">
-                    <p className="text-[10px] text-amber-600 uppercase font-semibold tracking-wide">Pending Payments</p>
+                    <p className="text-[11px] text-amber-600 uppercase font-semibold tracking-wide">Pending Payments</p>
                     <p className="text-sm font-bold text-amber-700 mt-0.5">{totDef} <span className="text-xs font-normal text-amber-500">of {totStu}</span></p>
                     <p className="text-xs text-amber-500">students owe</p>
                   </div>
@@ -264,7 +265,7 @@ export default function FeeOverviewTab({
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-xs text-gray-400 border-b border-gray-100">
+                      <tr className="text-xs text-muted-foreground border-b border-gray-100">
                         <th className="text-left font-semibold pb-2">Class</th>
                         <th className="text-right font-semibold pb-2">Students</th>
                         <th className="text-right font-semibold pb-2">Paid / Owe</th>
@@ -298,7 +299,7 @@ export default function FeeOverviewTab({
                                 <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
                                   <div className={`${color} h-full rounded-full transition-all`} style={{ width: `${p}%` }} />
                                 </div>
-                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${badge} w-10 text-center`}>{p}%</span>
+                                <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${badge} w-10 text-center`}>{p}%</span>
                               </div>
                             </td>
                           </tr>
@@ -332,10 +333,10 @@ export default function FeeOverviewTab({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
             {/* Fee Head Health */}
-            <div className="bg-white rounded-xl border border-gray-100 p-5">
+            <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
               <h3 className="text-sm font-semibold text-gray-700 mb-4">Fee Head Collection Health</h3>
               {stats.by_category.length === 0 ? (
-                <p className="text-sm text-gray-400">No fee heads configured yet.</p>
+                <p className="text-sm text-muted-foreground">No fee heads configured yet.</p>
               ) : (
                 <div className="space-y-4">
                   {[...stats.by_category].sort(carriedCategoriesLast).map((cat, idx, arr) => {
@@ -347,16 +348,16 @@ export default function FeeOverviewTab({
                     return (
                       <div key={cat.category_name}>
                         {firstCarried && (
-                          <p data-testid="overview-carried-heading" className="text-[10px] font-semibold uppercase tracking-wide text-amber-700 border-t border-amber-100 pt-3 -mt-1 mb-2">Carried from earlier years — not new fees</p>
+                          <p data-testid="overview-carried-heading" className="text-[11px] font-semibold uppercase tracking-wide text-amber-700 border-t border-amber-100 pt-3 -mt-1 mb-2">Carried from earlier years — not new fees</p>
                         )}
                         <div className="flex justify-between items-center mb-1.5">
                           <div>
                             <span className="text-sm font-medium text-gray-700">{cat.category_name}</span>
-                            <span className="text-xs text-gray-400 ml-2 capitalize">{cat.frequency.replace('_', ' ')}</span>
+                            <span className="text-xs text-muted-foreground ml-2 capitalize">{cat.frequency.replace('_', ' ')}</span>
                           </div>
                           <div className="text-right">
                             <span className="text-xs font-bold text-gray-700">{p}%</span>
-                            <span className="text-xs text-gray-400 ml-1">{fmt(collected)} / {fmt(due)}</span>
+                            <span className="text-xs text-muted-foreground ml-1">{fmt(collected)} / {fmt(due)}</span>
                           </div>
                         </div>
                         <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
@@ -364,10 +365,10 @@ export default function FeeOverviewTab({
                         </div>
                         <div className="flex items-center gap-3 mt-0.5">
                           {cat.total_outstanding != null && cat.total_outstanding > 0 && (
-                            <p className="text-[10px] text-red-500">Outstanding: {fmt(cat.total_outstanding)}</p>
+                            <p className="text-[11px] text-red-500">Outstanding: {fmt(cat.total_outstanding)}</p>
                           )}
                           {cat.overdue_count > 0 && (
-                            <p className="text-[10px] text-orange-500">{cat.overdue_count} overdue</p>
+                            <p className="text-[11px] text-orange-500">{cat.overdue_count} overdue</p>
                           )}
                         </div>
                       </div>
@@ -381,10 +382,10 @@ export default function FeeOverviewTab({
             <div className="space-y-4">
 
               {/* Highest Pending */}
-              <div className="bg-white rounded-xl border border-gray-100 p-5">
+              <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-sm font-semibold text-gray-700">Highest Pending</h3>
-                  <button data-testid="btn-overview-view-all-pending" onClick={onGoToCollect} className="text-xs text-blue-600 hover:text-blue-800">
+                  <button data-testid="btn-overview-view-all-pending" onClick={onGoToCollect} className="text-xs text-primary hover:text-primary-strong">
                     View all →
                   </button>
                 </div>
@@ -402,15 +403,15 @@ export default function FeeOverviewTab({
                         <span className="text-xs font-bold text-gray-300 w-4">{i + 1}</span>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-800 truncate">{d.student_name}</p>
-                          <p className="text-xs text-gray-400">Gr.{d.grade}{d.section}{rollLabel(d.school_roll_number) ? ` · ${rollLabel(d.school_roll_number)}` : ''}</p>
+                          <p className="text-xs text-muted-foreground">Gr.{d.grade}{d.section}{rollLabel(d.school_roll_number) ? ` · ${rollLabel(d.school_roll_number)}` : ''}</p>
                         </div>
                         <div className="text-right flex-shrink-0">
                           <p className="text-sm font-bold text-red-600">{fmt(d.outstanding)}</p>
                           {Number(d.carried_outstanding) > 0 && (
-                            <p className="text-[10px] text-amber-700">{fmt(Number(d.carried_outstanding))} from earlier years</p>
+                            <p className="text-[11px] text-amber-700">{fmt(Number(d.carried_outstanding))} from earlier years</p>
                           )}
                           {d.overdue_entries > 0 && (
-                            <p className="text-[10px] text-red-400">{d.overdue_entries} overdue</p>
+                            <p className="text-[11px] text-red-400">{d.overdue_entries} overdue</p>
                           )}
                         </div>
                       </div>
@@ -420,26 +421,26 @@ export default function FeeOverviewTab({
               </div>
 
               {/* Recent Payments */}
-              <div className="bg-white rounded-xl border border-gray-100 p-5">
+              <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-sm font-semibold text-gray-700">Recent Payments</h3>
-                  <button data-testid="btn-overview-goto-collect" onClick={onGoToCollect} className="text-xs text-blue-600 hover:text-blue-800">
+                  <button data-testid="btn-overview-goto-collect" onClick={onGoToCollect} className="text-xs text-primary hover:text-primary-strong">
                     Collect →
                   </button>
                 </div>
                 {recentPayments.length === 0 ? (
-                  <p className="text-sm text-gray-400">No payments recorded yet.</p>
+                  <p className="text-sm text-muted-foreground">No payments recorded yet.</p>
                 ) : (
                   <div className="space-y-2.5">
                     {recentPayments.map(p => (
                       <div key={p.id} className="flex items-center justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-gray-800 truncate">{p.student_name}</p>
-                          <p className="text-xs text-gray-400 truncate">{p.category_name} · {p.period_label}</p>
+                          <p className="text-xs text-muted-foreground truncate">{p.category_name} · {p.period_label}</p>
                         </div>
                         <div className="text-right flex-shrink-0 ml-3">
                           <p className="text-sm font-bold text-green-600">{fmt(p.amount)}</p>
-                          <p className="text-[10px] text-gray-400 uppercase">{p.payment_mode}</p>
+                          <p className="text-xs text-muted-foreground uppercase">{p.payment_mode}</p>
                         </div>
                       </div>
                     ))}
@@ -449,14 +450,14 @@ export default function FeeOverviewTab({
 
               {/* Payment Mode Breakdown */}
               {stats.by_payment_mode.length > 0 && (
-                <div className="bg-white rounded-xl border border-gray-100 p-5">
+                <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
                   <h3 className="text-sm font-semibold text-gray-700 mb-3">Payment Mode Breakdown</h3>
                   <div className="grid grid-cols-2 gap-2">
                     {stats.by_payment_mode.map(m => (
                       <div key={m.payment_mode} className="bg-gray-50 rounded-lg px-3 py-2">
-                        <p className="text-xs text-gray-400 uppercase font-medium">{m.payment_mode}</p>
+                        <p className="text-xs text-muted-foreground uppercase font-medium">{m.payment_mode}</p>
                         <p className="text-sm font-bold text-gray-800">{fmt(m.total)}</p>
-                        <p className="text-xs text-gray-400">{m.count} transactions</p>
+                        <p className="text-xs text-muted-foreground">{m.count} transactions</p>
                       </div>
                     ))}
                   </div>
@@ -465,17 +466,17 @@ export default function FeeOverviewTab({
 
               {/* Passout Students Pending Bills */}
               {passoutData && passoutData.summary.passout_students > 0 && (
-                <div className="bg-white rounded-xl border border-indigo-100 p-5">
+                <div className="bg-white rounded-2xl border border-indigo-100 p-5 shadow-xs">
                   <div className="flex items-center justify-between mb-3">
                     <div>
                       <h3 className="text-sm font-semibold text-indigo-700">Passout Students — Pending Bills</h3>
-                      <p className="text-xs text-gray-400 mt-0.5">{passoutData.summary.passout_students} student{passoutData.summary.passout_students > 1 ? 's' : ''} · open ledger</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{passoutData.summary.passout_students} student{passoutData.summary.passout_students > 1 ? 's' : ''} · open ledger</p>
                     </div>
                     <button
                       data-testid="btn-overview-passout-refresh"
                       onClick={onRetryPassout}
                       disabled={passoutLoading}
-                      className="text-xs text-indigo-600 hover:text-indigo-800"
+                      className="text-xs text-primary hover:text-primary-strong"
                     >
                       {passoutLoading ? '…' : '↻ Refresh'}
                     </button>
@@ -496,7 +497,7 @@ export default function FeeOverviewTab({
                       </div>
                     )}
                     <div className={`bg-gray-50 rounded-lg px-3 py-2 text-center ${passoutData.summary.total_waived > 0 ? '' : 'col-span-2'}`}>
-                      <p className="text-xs text-gray-400 mb-0.5">Net Pending</p>
+                      <p className="text-xs text-muted-foreground mb-0.5">Net Pending</p>
                       {/* total_outstanding (api/fees/passout GREATEST(due-waived-paid,0)) is
                           already net of collections — subtracting total_collected again here
                           double-counted it, understating (or even going negative on) this figure. */}
@@ -504,7 +505,7 @@ export default function FeeOverviewTab({
                     </div>
                   </div>
                   {passoutCollectError && (
-                    <p className="text-[10px] text-red-600 mb-1.5">{passoutCollectError}</p>
+                    <p className="text-[11px] text-red-600 mb-1.5">{passoutCollectError}</p>
                   )}
                   {passoutData.students.length > 0 && (
                     <div className="space-y-1.5 max-h-48 overflow-y-auto">
@@ -512,14 +513,14 @@ export default function FeeOverviewTab({
                         <div key={s.student_id} className="flex items-center justify-between py-1 gap-2">
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-medium text-gray-800 truncate">{s.student_name}</p>
-                            <p className="text-[10px] text-gray-400">Gr.{s.grade}{s.section} · Batch {s.passout_year}</p>
+                            <p className="text-xs text-muted-foreground">Gr.{s.grade}{s.section} · Batch {s.passout_year}</p>
                           </div>
                           <p className="text-xs font-bold text-red-600 flex-shrink-0">{fmt(s.outstanding)}</p>
                           <button
                             data-testid={`btn-passout-collect-${s.student_id}`}
                             onClick={() => onCollectPassout(s)}
                             disabled={passoutCollectLoading === s.student_id}
-                            className="flex-shrink-0 text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded font-medium hover:bg-indigo-700 disabled:opacity-50">
+                            className="flex-shrink-0 text-[11px] bg-primary text-white px-2 py-0.5 rounded font-medium hover:bg-primary-strong disabled:opacity-50">
                             {passoutCollectLoading === s.student_id ? '…' : 'Collect'}
                           </button>
                         </div>
@@ -554,11 +555,11 @@ export default function FeeOverviewTab({
             </svg>
           </div>
           <p className="text-gray-500 font-medium mb-1">No fee data for {academicYear}</p>
-          <p className="text-gray-400 text-sm mb-5">Set up fee heads, enter amounts, then generate bills to see collection data here.</p>
+          <p className="text-muted-foreground text-sm mb-5">Set up fee heads, enter amounts, then generate bills to see collection data here.</p>
           <button
             data-testid="btn-overview-goto-setup"
             onClick={onGoToSetup}
-            className="bg-blue-600 text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-700"
+            className="bg-primary text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-primary-strong"
           >
             Go to Fee Setup →
           </button>

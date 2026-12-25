@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { StudentGame, StudentGamesView } from '@/lib/games/service'
 import { StudentAlert, StudentEmptyState, StudentPageIntro, studentReveal } from './StudentExperience'
-import type { Tone } from './stickers'
+import { Sticker, type Tone } from './stickers'
+import InfiSays from './InfiSays'
 
 type Screen = { kind: 'loading' } | { kind: 'error' } | { kind: 'disabled' } | { kind: 'view'; view: StudentGamesView }
 
@@ -15,6 +17,7 @@ const TONE: Record<StudentGame['color'], Tone> = { sun: 'yellow', mint: 'mint', 
 
 export default function StudentGames() {
   const reduceMotion = useReducedMotion()
+  const router = useRouter()
   const [screen, setScreen] = useState<Screen>({ kind: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -47,10 +50,32 @@ export default function StudentGames() {
   }
 
   const { games, categories } = screen.view
+  const dailies = games.filter(g => g.dailyDone).length
+  const played = games.some(g => g.best !== null)
+  const surprise = () => router.push(`/student/games/${games[Math.floor(Math.random() * games.length)].key}`)
   return (
     <div className="mx-auto max-w-4xl space-y-10">
       <StudentPageIntro eyebrow="Play and stretch your brain" title="Games" sticker="soccer-ball" tone="mint"
         description="Short games to sharpen your memory. Play Classic as often as you like, or one Daily a day." />
+      {games.length > 0 && (
+        <section className="sb-card p-5" data-tone="blue" data-testid="games-dailies" data-done={dailies}>
+          <div className="flex flex-wrap items-center justify-between gap-5">
+            <InfiSays mood={dailies === games.length ? 'cheer' : played ? 'happy' : 'wave'}>
+              {dailies === games.length ? 'Every Daily done. You’re a champion!' : !played ? 'Pick any game to start. I’ll cheer for you!' : dailies > 0 ? `${games.length - dailies} more ${games.length - dailies === 1 ? 'Daily' : 'Dailies'} to go today!` : 'Ready to beat your best?'}
+            </InfiSays>
+            <button type="button" onClick={surprise} className="sb-btn" data-tone="yellow" data-testid="games-surprise"><Sticker name="wrapped-gift" size="xs" />Surprise me!</button>
+          </div>
+          <p className="sb-display mt-5 text-lg">Today’s Daily stamps: {dailies} of {games.length}</p>
+          <ul className="mt-3 flex flex-wrap gap-3">
+            {games.map(g => (
+              <li key={g.key} className="sb-stamp" data-got={g.dailyDone || undefined}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- static game icon */}
+                <img src={g.icon} alt="" width={34} height={34} /><span className="sr-only">{g.title}: {g.dailyDone ? 'Daily done' : 'Daily not played yet'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {categories.map(cat => (
         <section key={cat.key} aria-labelledby={`games-cat-${cat.key}`} data-testid={`games-category-${cat.key}`}>
           <h2 id={`games-cat-${cat.key}`} className="sb-display text-2xl">{cat.title}</h2>

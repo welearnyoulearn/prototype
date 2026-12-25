@@ -3,8 +3,9 @@ import pool, { ensureDB } from '@/lib/db'
 import { requireSchoolAdmin, generateTempPassword, hashPassword, revokePortalSessions } from '@/lib/auth'
 import { sendStudentWelcomeEmail, sendChildCredentialsToParentEmail } from '@/lib/email'
 import { removeStudentDevices } from '@/lib/portalSessionPolicy'
+import { auditedSchool } from '@/lib/school/audit'
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await ensureDB()
   const admin = await requireSchoolAdmin()
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -71,3 +72,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   return NextResponse.json({ temp_password: tempPassword })
 }
+
+export const POST = auditedSchool(handlePOST)

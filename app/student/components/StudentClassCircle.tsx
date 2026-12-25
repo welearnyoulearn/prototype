@@ -6,6 +6,7 @@ import { Check, ChevronDown, X } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StudentEmptyState, StudentPageIntro, studentReveal } from './StudentExperience'
 import { Sticker, type Tone } from './stickers'
+import { celebrate } from './celebrate'
 
 type Wish = { wisherName: string; message: string; createdAt: string }
 type Post = {
@@ -50,6 +51,7 @@ export default function StudentClassCircle() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to send wish')
       setJustWished(postId)
+      celebrate('Your wish is on its way!')
       window.setTimeout(() => setJustWished(current => current === postId ? null : current), 1600)
       load()
     } catch (err: unknown) {
@@ -85,7 +87,7 @@ export default function StudentClassCircle() {
 
       {posts.length === 0 ? (
         loadFailed
-          ? <StudentEmptyState sticker="thinking-face" title="Class Circle is unavailable" description="We couldn’t check today’s class celebrations." action={{ label: 'Try again', onClick: load }} />
+          ? <StudentEmptyState sticker="thinking-face" mood="think" title="Class Circle is unavailable" description="We couldn’t check today’s class celebrations." action={{ label: 'Try again', onClick: load }} />
           : <StudentEmptyState sticker="balloon" tone="pink" title="No birthdays in your class today" description="When someone in your grade has a birthday, their card shows up here so you can send a wish." />
       ) : (
         <div className="space-y-10 pt-3">

@@ -1,0 +1,12 @@
+# gitleaks findings checked by hand and confirmed not to be secrets.
+# Format: commit:file:rule:line (the Fingerprint gitleaks prints with -v).
+#
+# Commented example in .env.example: the private key is "-----BEGIN PRIVATE KEY-----\n...\n", a placeholder (#406).
+db654846f72f617f79779b1461487227bcac9114:.env.example:private-key:33
+# Fake push token 'tok-1234567890123456789' used by lib/pushClient.test.ts (#406).
+db654846f72f617f79779b1461487227bcac9114:lib/pushClient.test.ts:generic-api-key:56
+db654846f72f617f79779b1461487227bcac9114:lib/pushClient.test.ts:generic-api-key:68
+# The same three placeholders as they appear in the qa to prod squash of v6 (#427).
+1f3030208a831b749f0ca7a117f44e4c31be5484:.env.example:private-key:33
+1f3030208a831b749f0ca7a117f44e4c31be5484:lib/pushClient.test.ts:generic-api-key:56
+1f3030208a831b749f0ca7a117f44e4c31be5484:lib/pushClient.test.ts:generic-api-key:68

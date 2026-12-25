@@ -52,11 +52,11 @@ export function BulkImportPanel({
         <div className="text-sm font-medium flex items-center gap-2" style={{ color: INK }}>
           <Upload size={14} style={{ color: PURPLE }} /> {title}
         </div>
-        <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-400" aria-label="Close import panel">
+        <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-muted-foreground" aria-label="Close import panel">
           <X size={15} />
         </button>
       </div>
-      <div className="text-xs text-gray-400">{hint}</div>
+      <div className="text-xs text-muted-foreground">{hint}</div>
 
       {prompt && (
         <div className="flex items-center gap-2 flex-wrap rounded-lg px-3 py-2.5" style={{ background: CREAM }}>
@@ -94,7 +94,7 @@ export function BulkImportPanel({
       />
 
       {error && (
-        <div className="flex items-start gap-1.5 text-xs rounded-lg px-2.5 py-2" style={{ background: '#FCEBEB', color: '#791F1F' }}>
+        <div className="flex items-start gap-1.5 text-xs rounded-lg px-2.5 py-2" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>
           <AlertTriangle size={13} className="mt-0.5 shrink-0" /> {error}
         </div>
       )}
@@ -113,7 +113,7 @@ export function BulkImportPanel({
           onChange={handleFileSelected}
           className="hidden"
         />
-        {fileName && <span className="text-xs text-gray-400 truncate max-w-[10rem]">{fileName}</span>}
+        {fileName && <span className="text-xs text-muted-foreground truncate max-w-[10rem]">{fileName}</span>}
         <button
           onClick={() => { setText(example); setFileName('') }}
           className="text-xs px-3 py-1.5 rounded-lg border font-medium hover:bg-gray-50"

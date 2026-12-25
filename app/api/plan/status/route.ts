@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getSession, getTeacherSession, getStudentSession, getParentSession } from '@/lib/auth'
+import { schoolCan } from '@/lib/school/roles'
 import { planStatus, isLockedStatus, GRACE_DAYS } from '@/lib/planExpiry'
 import { STAFF_ROLES } from '@/lib/staffAccounts'
 
@@ -34,7 +35,7 @@ export async function GET() {
       grace_ends: state.grace_ends, grace_days: GRACE_DAYS,
       locked: isLockedStatus(state.status),
       renewal_requested_at: req?.created_at ?? null,
-      can_manage: role === 'school_admin' || role === 'principal',
+      can_manage: schoolCan(role, 'plan'),
     })
   } catch (err) {
     console.error('[plan/status]', err)

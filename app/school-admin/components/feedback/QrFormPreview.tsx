@@ -23,10 +23,10 @@ export default function QrFormPreview({
   const activeRole = role && roles.includes(role) ? role : roles[0]
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-[#f5f7f3] p-4" data-testid="feedback-qr-point-form-preview">
+    <div className="rounded-xl border border-gray-200 bg-muted p-4" data-testid="feedback-qr-point-form-preview">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-sm font-bold text-gray-800">
-          <Eye size={16} className="text-[#245b46]" aria-hidden="true" />What people will see
+          <Eye size={16} className="text-primary" aria-hidden="true" />What people will see
         </p>
         {formType === 'rating' && roles.length > 1 && (
           <div className="flex flex-wrap gap-1">
@@ -35,7 +35,7 @@ export default function QrFormPreview({
                 key={r}
                 type="button"
                 onClick={() => setRole(r)}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${activeRole === r ? 'bg-[#245b46] text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${activeRole === r ? 'bg-primary text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
               >
                 As {QR_POINT_ROLES.find(x => x.key === r)?.label.toLowerCase()}
               </button>
@@ -51,7 +51,7 @@ export default function QrFormPreview({
             : <AdvancedPreview key={formType} type={formType} />}
         </div>
       </div>
-      <p className="mt-2 text-center text-[11px] text-gray-400">Try it — tap around. Nothing here is submitted.</p>
+      <p className="mt-2 text-center text-xs text-muted-foreground">Try it — tap around. Nothing here is submitted.</p>
     </div>
   )
 }
@@ -80,7 +80,7 @@ function RatingPreview({ role, categories, pinnedIds }: { role: FeedbackRole | u
   const [ratings, setRatings] = useState<Record<string, number>>({})
 
   if (!role || categories.length === 0) {
-    return <p className="py-12 text-center text-xs text-gray-400">No active categories for this audience yet — add some in the Categories tab.</p>
+    return <p className="py-12 text-center text-xs text-muted-foreground">No active categories for this audience yet — add some in the Categories tab.</p>
   }
 
   const toRate = pinned.length > 0 ? pinned : categories.filter(c => picked.includes(c.key))
@@ -102,7 +102,7 @@ function RatingPreview({ role, categories, pinnedIds }: { role: FeedbackRole | u
   return (
     <div>
       {pinned.length > 0 && (
-        <p className="mb-3 rounded-lg bg-[#edf2eb] px-3 py-2 text-center text-[11px] font-medium text-[#173e2f]">
+        <p className="mb-3 rounded-lg bg-muted px-3 py-2 text-center text-[11px] font-medium text-primary-strong">
           This QR asks about: {pinned.map(c => `${c.icon ?? ''} ${c.label}`).join(' · ')}
         </p>
       )}
