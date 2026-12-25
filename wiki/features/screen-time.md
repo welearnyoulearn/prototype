@@ -31,11 +31,11 @@ A parent sets a daily screen time limit for their child and chooses how eye prot
 ## Screens
 
 - **Parent portal → Screen Time** (Learning group; hidden when `screen-time` is off): today's use and what is left, a 7-day bar chart, the daily limit, eye protection (Evenings / Always / Off), Save.
-- **Student portal** (no menu item): `ScreenTimeGuard` reports active time once a minute while the tab is visible and was touched in the last two minutes, shows a toast at 5 minutes left, the full-screen "That's your screen time for today" break screen (Sign out only) when the limit is used, the warm filter when eye protection is on, and the "Rest your eyes" card with a 20-second countdown.
+- **Student portal** (no menu item): `ScreenTimeGuard` reports active time once a minute while the tab is visible and was touched in the last two minutes, shows a toast at 5 minutes left, the full-screen (keyboard focus stays on it) "That's your screen time for today" break screen (Sign out only) when the limit is used, the warm filter when eye protection is on, and the "Rest your eyes" card with a 20-second countdown.
 
 ## How time is counted
 
-- The portal or app reports seconds (at most 120 per report) to `POST /api/student/screen-time/tick`.
+- The portal reports seconds (at most 120 per report) to `POST /api/student/screen-time/tick` once a minute, and again when the page is hidden, refreshed or closed (`sendBeacon`), so a refresh never skips time.
 - The server counts no more than the time since the last counted report plus 10 seconds, with the day's row locked, so two tabs, or a tab and the app, never count the same minute twice.
 - Time is not added past the limit. The day is the India-time calendar day.
 - When the school switches the feature off, every endpoint answers `enabled: false` and nothing is limited or counted.

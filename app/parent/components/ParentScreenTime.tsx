@@ -102,7 +102,7 @@ export default function ParentScreenTime({ studentId, studentName }: { studentId
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-xs text-gray-500">Only time with WLYL open and in use is counted, on the website and the app. What your child opens is not recorded.</p>
+            <p className="mt-2 text-xs text-gray-500">Only time with the WLYL website open and in use is counted for now; the phone app will count too once it is updated. What your child opens is not recorded.</p>
           </section>
 
           <section className="space-y-4 rounded-2xl border bg-white p-4 shadow-xs">

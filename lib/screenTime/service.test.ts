@@ -71,6 +71,14 @@ test('two tabs reporting at the same moment count the minute once', opts, async 
   assert.equal(Math.max(...both.map(s => s.usedSeconds)), 120)
 })
 
+test('reports sent on each refresh (every 50 seconds) all count', opts, async () => {
+  const { child } = await family()
+  const t0 = new Date('2026-12-24T05:00:00Z')
+  let s = await recordUse(pool, child, 50, t0)
+  for (let i = 1; i <= 2; i++) s = await recordUse(pool, child, 50, new Date(t0.getTime() + i * 50_000))
+  assert.equal(s.usedSeconds, 150)
+})
+
 test('turning the feature off shows no limit and no use', opts, async () => {
   const { parentId, child } = await family()
   await saveSettings(pool, parentId, child, { limitMinutes: 15, eyeMode: 'always' })
