@@ -28,7 +28,7 @@ Finance, onboarding, support, content and technical do not see the Sales section
 2. **Approval**: a special discount above the approval limit (default 10%) must be approved by a sales manager before the quote can be shared. Nobody can go above the highest discount (default 20%). Changing an approved quote sends it back for approval.
 3. **Share**: print or save as PDF, send on WhatsApp, or copy the message. Marking it sent starts the validity period (default 15 days).
 4. **Result**: mark it won or lost (with a reason). A lost quote can be reopened.
-5. **Onboard**: on a won quote, **Add school** opens the 7-step Add School wizard filled in from the quote; the school is linked to the quote and the salesperson becomes its sales owner. **Set plan from this quote** (people who can set plans) applies the quoted plan, term and price.
+5. **Onboard**: on a won quote, **Add school** opens the 7-step Add School wizard filled in from the quote; the school is linked to the quote and the salesperson becomes its sales owner. **Set plan from this quote** (people who can set plans) applies the quoted plan, term and price. For a yearly plan it makes the plan bill, and **Get pay link and QR for the plan bill** gives the Cashfree UPI link and QR to send the school by WhatsApp or email, or show on screen (#650).
 
 Price order: list price → yearly or 3-year discount → special discount (capped) → GST. One-time charges get no discount and carry their own GST. Three years = the yearly price × 3. Amounts round to the rupee.
 
@@ -77,6 +77,7 @@ Schema 92 (`lib/sales/schema.ts`).
 | Date | Change | Issue |
 |------|--------|-------|
 | 2026-12-23 | Initial build: quotes, approvals, onboarding from a quote, sales kit, sales manager role | #597 |
+| 2026-12-26 | Pay link and QR for the plan bill after Set plan | #650 |
 
 ## Known issues
 

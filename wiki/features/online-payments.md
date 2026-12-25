@@ -23,7 +23,7 @@ Parents (pay/report), school admin (verify).
 
 ## Rules and limits
 
-- **There is no payment gateway**: no order creation, no webhook, no automatic confirmation. Gateway tables exist only as scaffolding.
+- **There is no payment gateway for fees yet**: no order creation, no webhook, no automatic confirmation. Gateway tables exist only as scaffolding. (WLYL's own bills to schools are paid through Cashfree since #650: see platform-admin.md. Fees are the next step.)
 - Payment-gateway secrets would need field-level encryption first (planned).
 
 ## Code evidence

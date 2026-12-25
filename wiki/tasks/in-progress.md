@@ -4,6 +4,18 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Cashfree payments, one place at a time (#650)
+**Type:** Feature
+**Portals:** Platform Admin, School Admin
+**Branch:** `feature/650-cashfree-bill-pay-links`
+**Started:** 2026-12-25
+**Summary:** Connect WLYL's Cashfree account: first WLYL's bills to schools (pay link + QR, bill marks itself paid), then school fees, then sales quotes. See [platform-admin.md](../features/platform-admin.md).
+**Progress:**
+- [x] Step 1: pay links and QR on school bills, sandbox only
+- [ ] Review, PR, merge; set the Cashfree keys; switch on live payments
+- [ ] Step 2: school fees
+- [ ] Step 3: sales quotes
+
 ### Student portal: Infi and celebrations (#642)
 **Type:** Feature
 **Portals:** Student (website)
