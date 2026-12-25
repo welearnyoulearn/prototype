@@ -51,6 +51,8 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
 
   // Student memory games (#582). Seeded OFF at every tier in lib/db.ts.
   { key: 'student-games',       label: 'Student Games',                   category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
+  // Screen Time and eye protection (#647): a parent's daily limit and a warm evening screen. Seeded OFF in lib/screenTime/schema.ts.
+  { key: 'screen-time',         label: 'Screen Time & Eye Protection',    category: 'Learning', portals: ['student', 'parent'] },
 
   // ── Analytics & Intelligence ─────────────────────────────────────────────────
 

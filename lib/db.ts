@@ -3,6 +3,7 @@ import { matchTeacher } from './matchTeacher'
 import { buildFeedbackCategoryBackfillAllQuery } from './feedback-defaults'
 import { ensureNewspaperSchema } from './newspaperSchema'
 import { ensureWeeklyTestSchema } from './weeklyTest/schema'
+import { ensureScreenTimeSchema } from './screenTime/schema'
 import { ensureStudentSearchSchema } from './studentSearch/schema'
 import { ensureTeacherChatSchema } from './teacherChat/schema'
 import { ensureHelpSchema } from './help/schema'
@@ -103,7 +104,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 95  // 95: reward_items, reward_runs, reward_orders (#486); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
+const SCHEMA_VERSION = 95  // 95: reward_items, reward_runs, reward_orders (#486); 94: screen time tables (#647); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4663,6 +4664,8 @@ async function runIncrementalMigrations() {
   // Weekly Test: one 30-question test per class per week, feature seeded OFF.
   await ensureWeeklyTestSchema(pool)
 
+  // Screen Time and eye protection (#647): a parent's settings and each child's daily total, feature seeded OFF.
+  await ensureScreenTimeSchema(pool)
   // Rewards Marketplace (#486): school store on reward points, catalog, delivery runs, feature seeded OFF.
   await ensureMarketplaceSchema(pool)
 }
