@@ -65,6 +65,7 @@ const TutorSearchSwitch = dynamic(() => import('./components/TutorSearchSwitch')
 const StudentAiHub      = dynamic(() => import('./components/StudentAiHub'),     { loading: () => <ModuleSkeleton /> })
 const StudentDailyQuiz  = dynamic(() => import('./components/StudentDailyQuiz'), { loading: () => <ModuleSkeleton /> })
 const StudentClassCircle = dynamic(() => import('./components/StudentClassCircle'), { loading: () => <ModuleSkeleton /> })
+const StudentWeeklyTest = dynamic(() => import('./components/StudentWeeklyTest'), { loading: () => <ModuleSkeleton /> })
 const StudentNewspaper  = dynamic(() => import('./components/StudentNewspaper'),  { loading: () => <ModuleSkeleton /> })
 const TeacherChat       = dynamic(() => import('@/components/teacherChat/TeacherChat'), { loading: () => <ModuleSkeleton /> })
 const StudentSearch     = dynamic(() => import('./components/StudentSearch'),     { loading: () => <ModuleSkeleton /> })
@@ -86,6 +87,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { key: 'dashboard', label: 'Overview', sticker: 'house' },
       { key: 'daily-quiz', label: 'Daily quiz', sticker: 'brain' },
+      { key: 'weekly-test', label: 'Weekly test', sticker: 'trophy' },
       { key: 'teacher-chat', label: 'Ask your teacher', sticker: 'speech-balloon' },
       { key: 'announcements', label: 'Announcements', sticker: 'megaphone' },
       { key: 'syllabus', label: 'Syllabus', sticker: 'graduation-cap' },
@@ -198,6 +200,7 @@ function StudentPortal() {
     if (key === 'ai-hub') return aiAccessTier === 'ai_basic' || aiAccessTier === 'ai_pro'
     // Off by default for every plan, so it stays hidden until the school is confirmed to have it.
     if (key === 'daily-quiz') return enabledFeatures?.has('daily-quiz') ?? false
+    if (key === 'weekly-test') return enabledFeatures?.has('weekly-test') ?? false
     if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (key === 'newspaper') return enabledFeatures?.has('daily-newspaper') ?? false
     if (key === 'games') return enabledFeatures?.has(PORTAL_NAV_KEY_ALIASES.games) ?? false
@@ -408,6 +411,7 @@ function StudentPortal() {
             {switchScreen && <TutorSearchSwitch active={switchScreen} aiLabel={aiAccessTier === 'ai_pro' ? 'AI Tutor' : 'AI Hub'} onSelect={navigateTo} />}
             {visitedNav.has('dashboard')   && <div hidden={activeNav !== 'dashboard'}><SectionBoundary><StudentDashboard student={student} classId={classId} schoolId={student.school_id} onNavigate={navigateTo} isNavItemVisible={isNavItemVisible} /></SectionBoundary></div>}
             {visitedNav.has('daily-quiz') && isNavItemVisible('daily-quiz') && <div hidden={activeNav !== 'daily-quiz'}><SectionBoundary><StudentDailyQuiz doubtsEnabled={enabledFeatures?.has('student-doubts') ?? false} tutorEnabled={aiAccessTier === 'ai_pro'} chatEnabled={isNavItemVisible('teacher-chat')} /></SectionBoundary></div>}
+            {visitedNav.has('weekly-test') && isNavItemVisible('weekly-test') && <div hidden={activeNav !== 'weekly-test'}><SectionBoundary><StudentWeeklyTest /></SectionBoundary></div>}
             {visitedNav.has('teacher-chat') && isNavItemVisible('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><SectionBoundary><TeacherChat role="student" active={activeNav === 'teacher-chat'} /></SectionBoundary></div>}
             {visitedNav.has('announcements') && <div hidden={activeNav !== 'announcements'}><SectionBoundary><NoticeCenter schoolId={student.school_id} experience="student" mode="page" /></SectionBoundary></div>}
             {visitedNav.has('newspaper') && isNavItemVisible('newspaper') && <div hidden={activeNav !== 'newspaper'}><SectionBoundary><StudentNewspaper /></SectionBoundary></div>}

@@ -296,8 +296,8 @@ Measured after merging `dev` as of 24 December 2026 (sales portal, error handlin
 - `components/ui/select.tsx`
 - `components/ui/sheet.tsx`
 - `components/ui/tooltip.tsx`
-- `docs/design/DESIGN_SYSTEM.md` (new)
-- `docs/design/REDESIGN_REPORT.md` (new)
+- `DOCS/design/DESIGN_SYSTEM.md` (new)
+- `DOCS/design/REDESIGN_REPORT.md` (new)
 - `wiki/features/feedback-management.md`
 - `wiki/tasks/completed.md`
 

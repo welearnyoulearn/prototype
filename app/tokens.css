@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════
    WLYL design tokens: the single source for colour, type, radius, depth
    and motion on the web. The three mobile apps carry the same values in
-   their own src/global.css. See docs/design/DESIGN_SYSTEM.md.
+   their own src/global.css. See DOCS/design/DESIGN_SYSTEM.md.
 
    Two rules keep the family coherent:
    1. ACTION is always `primary` (WLYL teal; purple inside the student portal).

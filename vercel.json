@@ -79,6 +79,34 @@
     {
       "path": "/api/cron/daily-quiz?run=close",
       "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=prepare",
+      "schedule": "35 0 * * 0"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=morning",
+      "schedule": "31 1 * * 0-2"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=afternoon",
+      "schedule": "31 10 * * 0-2"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=evening",
+      "schedule": "31 14 * * 0-2"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=close",
+      "schedule": "1 16 * * 2"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=results",
+      "schedule": "31 1 * * 4"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=backup",
+      "schedule": "1 2 * * 0,4"
     }
   ]
 }

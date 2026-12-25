@@ -492,7 +492,7 @@ export async function startAttempt(studentId: number, schoolId: number, quizId: 
       let position = 0
       for (const item of items) {
         const level = levels.get(item.school_subject_id) ?? START_LEVEL
-        const drawn = await drawQuestion(client, studentId, item.topic_ids, item.source === 'revision', level)
+        const drawn = await drawQuestion(client, studentId, quiz.class_id, item.topic_ids, item.source === 'revision', level)
         if (!drawn) continue // every question on these topics was pulled since the quiz was posted
         position++
         await client.query(
@@ -567,8 +567,9 @@ async function updateSubjectLevels(client: PoolClient, attemptId: number, studen
  * One active question for the student from the class topics. Revision: topics this student got wrong first,
  * then the topics they were asked least recently. Always: questions they haven't seen first, then the
  * student's level in this subject, then the nearest level (#633), then random.
+ * A question in the class's weekly test is used only when there is no other, because the daily quiz shows its answer.
  */
-async function drawQuestion(client: PoolClient, studentId: number, topicIds: number[], revision: boolean, level: number): Promise<{ questionId: number; topicId: number } | null> {
+async function drawQuestion(client: PoolClient, studentId: number, classId: number, topicIds: number[], revision: boolean, level: number): Promise<{ questionId: number; topicId: number } | null> {
   const { rows: [q] } = await client.query<{ id: number; topic_id: number }>(`
     SELECT q.id, st.id AS topic_id
     FROM school_topics st
@@ -578,12 +579,14 @@ async function drawQuestion(client: PoolClient, studentId: number, topicIds: num
     ORDER BY
       CASE WHEN $3::boolean THEN m.last_wrong_at IS NULL ELSE FALSE END,
       CASE WHEN $3::boolean THEN m.last_seen_at END ASC NULLS FIRST,
+      EXISTS (SELECT 1 FROM class_weekly_test_questions wq JOIN class_weekly_tests w ON w.id = wq.test_id
+              WHERE wq.question_id = q.id AND w.class_id = $4 AND w.results_at > NOW()),
       EXISTS (SELECT 1 FROM daily_quiz_answers a JOIN daily_quiz_attempts t ON t.id = a.attempt_id
               WHERE t.student_id = $2 AND a.question_id = q.id),
-      ABS(CASE q.difficulty WHEN 'easy' THEN 1 WHEN 'hard' THEN 3 ELSE 2 END - $4::int),
+      ABS(CASE q.difficulty WHEN 'easy' THEN 1 WHEN 'hard' THEN 3 ELSE 2 END - $5::int),
       random()
     LIMIT 1
-  `, [topicIds, studentId, revision, level])
+  `, [topicIds, studentId, revision, classId, level])
   return q ? { questionId: q.id, topicId: q.topic_id } : null
 }
 

@@ -7,7 +7,7 @@ const jobs = [
   '/api/cron/exam-reminders', '/api/cron/exam-status-sweep', '/api/cron/fee-year-end-reminders',
   '/api/cron/newspaper?run=build', '/api/cron/notification-retention', '/api/cron/plan-expiry',
   '/api/cron/push-dispatch', '/api/cron/quiz-bank', '/api/cron/syllabus-coverage-snapshot',
-  '/api/cron/teacher-chat?run=summary', '/api/cron/usage-digest',
+  '/api/cron/teacher-chat?run=summary', '/api/cron/usage-digest', '/api/cron/weekly-test',
 ]
 
 test.describe('Scheduled jobs refuse callers without the cron secret', () => {
