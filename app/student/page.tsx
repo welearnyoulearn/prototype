@@ -29,6 +29,7 @@ import { useOutfitOwner } from './components/outfitStore'
 import StudentProfile from './components/StudentProfile'
 import Infi from './components/Infi'
 import { CelebrationHost } from './components/celebrate'
+import ScreenTimeGuard from './components/ScreenTimeGuard'
 import { unregisterPushDevice } from '@/lib/pushClient'
 import SectionBoundary from '@/components/SectionBoundary'
 import { toast } from 'sonner'
@@ -452,6 +453,8 @@ function StudentPortal() {
       </nav>
 
       <CelebrationHost />
+
+      <ScreenTimeGuard enabled={enabledFeatures?.has('screen-time') ?? false} onSignOut={handleLogout} />
 
       {enabledFeatures !== null && (
         <StudentDial

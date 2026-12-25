@@ -147,6 +147,13 @@
       "lib/games/GameShell.tsx"
     ]
   },
+  "screen-time": {
+    "doc": "wiki/features/screen-time.md",
+    "ui": [
+      "app/parent/components/ParentScreenTime.tsx",
+      "app/student/components/ScreenTimeGuard.tsx"
+    ]
+  },
   "announcements": {
     "doc": "wiki/features/announcements.md",
     "ui": [
