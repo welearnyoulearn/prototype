@@ -43,7 +43,7 @@ All were redesigned except the student ones.
 - **Parent:** child picker, overview, attendance, results, exams, fees, syllabus, library, daily report, weekly test, teacher chats, calendar, search, announcements, profile, help.
 - **Platform admin:** overview, schools and school page, curriculum, library, audit, billing, plans, features, logs, usage, support, team, security, renewals, question bank, newspaper, daily quiz, demo, sales (quotes, new quote, kit, settings), help.
 - **Public:** home, all sign-in and password pages, pricing, contact, terms, privacy, refunds, help, setup, feedback form.
-- **Parent app:** home, attendance, exams, exam result, fees, more, activity, birthday, book, calendar, change and forgot password, chat, search, daily report, homework, leave, library, sign-in, notices, notifications, profile, rewards, settings, syllabus, teacher chat, timetable, transport, help.
+- **Parent app:** home, attendance, exams, exam result, fees, more, birthday, book, calendar, change and forgot password, chat, search, daily report, library, sign-in, notices, notifications, profile, settings, syllabus, teacher chat, help.
 - **Teacher app:** home, attendance, attendance sheet, student attendance, classes, class view, class analytics, exam, enter and review marks, syllabus, more, announcements, birthday, calendar, change and forgot password, doubts, exam schedule, library, sign-in, my students, student, notifications, profile, quiz questions, settings, help.
 - **Student (unchanged):** dashboard, daily quiz, teacher chat, newspaper, games, search, class circle, attendance, calendar, marks, syllabus, library, profile, AI hub, announcements, help.
 
@@ -66,8 +66,8 @@ Measured after merging `dev` as of 25 December 2026 (sales portal, error handlin
 | Unit test files under `lib` (68, before Weekly Test was merged) | `staff/roles` fails | 67 pass, `staff/roles` fails |
 | ESLint errors, web | 92 | 92 |
 | TypeScript, all three changed repos | – | Clean |
-| Parent app tests / lint | – | 48 pass / clean |
-| Teacher app tests / lint | – | 21 pass / clean |
+| Parent app tests / lint | – | 66 pass / clean |
+| Teacher app tests / lint | – | 39 pass / clean |
 
 - The same 35 browser tests fail on both. Causes seen include test data that validation now rejects, tests written for an older home page, and undocumented API routes.
 - Student portal against the original, 15 screens at 1440 and 390: at most 36 pixels differ on any screen.
@@ -76,7 +76,7 @@ Measured after merging `dev` as of 25 December 2026 (sales portal, error handlin
 
 - The apps were checked as browser builds. Run them on a real Android phone and iPhone before release.
 - Platform admin, school page: plan cards and the feature table are cramped at 390.
-- Activity, homework, leave, rewards, timetable and transport in the Parent app show "Not available yet", because the server has no routes for them. This was already so.
+- `dev` removed the Parent app's placeholder screens (activity, homework, rewards, timetable, transport), so they are not part of the redesign any more.
 - 35 failing browser tests and the `staff/roles` unit test, as above.
 - The older `UI_PROGRESS.md` asked for fee management to be left alone. This redesign covered it, as every portal screen was in scope; its look changed, not its logic.
 - No GitHub issue was opened for this work, which the repository workflow asks for.
@@ -304,7 +304,7 @@ Measured after merging `dev` as of 25 December 2026 (sales portal, error handlin
 
 </details>
 
-<details><summary>wlyl-parent-mobile (21)</summary>
+<details><summary>wlyl-parent-mobile (19)</summary>
 
 - `package.json`
 - `pnpm-lock.yaml`
@@ -313,16 +313,14 @@ Measured after merging `dev` as of 25 December 2026 (sales portal, error handlin
 - `src/app/(tabs)/index.tsx`
 - `src/app/(tabs)/more.tsx`
 - `src/app/_layout.tsx`
-- `src/app/activity.tsx`
 - `src/app/exam/[id].tsx`
 - `src/app/forgot-password.tsx`
-- `src/app/homework.tsx`
 - `src/app/login.tsx`
 - `src/app/profile.tsx`
-- `src/app/rewards.tsx`
 - `src/app/settings.tsx`
 - `src/components/auth-shell.tsx`
 - `src/components/child-header.tsx`
+- `src/components/error-boundary.tsx`
 - `src/components/quick-links.tsx`
 - `src/components/ui.tsx`
 - `src/components/wlyl-help.tsx`
