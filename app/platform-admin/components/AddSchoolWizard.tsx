@@ -14,6 +14,8 @@ import { Loading } from '@/components/ui/loading'
 // year (default June–May) are created too. The plan is set as before (its price and bill: the school's page).
 
 type Created = { id: number; name: string; email: string; emailSent: boolean }
+/** Values to start from, e.g. a won sales quote (#597). Everything stays editable. */
+export type WizardPrefill = { form?: Partial<Form>; details?: Partial<DetailsForm>; note?: string }
 type Form = { name: string; type: string; adminName: string; email: string; mobile: string; tier: '' | 'none' | 'basic' | 'standard' | 'premium' }
 const EMPTY: Form = { name: '', type: 'Private', adminName: '', email: '', mobile: '', tier: '' }
 const STEPS = ['School', 'Tax', 'Profile', 'Contacts', 'Size & needs', 'Plan', 'Review'] as const
@@ -24,11 +26,11 @@ const field = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-g
 const label = 'block text-sm font-medium text-gray-700 mb-1'
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
 
-export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (s: Created) => void }) {
+export default function AddSchoolWizard({ onClose, onCreated, prefill }: { onClose: () => void; onCreated: (s: Created) => void; prefill?: WizardPrefill }) {
   const [step, setStep] = useState(0)
-  const [f, setF] = useState<Form>(EMPTY)
+  const [f, setF] = useState<Form>({ ...EMPTY, ...prefill?.form })
   const canPlan = useStaff().can('schools.plan')
-  const [d, setD] = useState<DetailsForm>(EMPTY_DETAILS)
+  const [d, setD] = useState<DetailsForm>({ ...EMPTY_DETAILS, ...prefill?.details })
   const [plans, setPlans] = useState<PlanRow[] | null>(null)
   const [owners, setOwners] = useState<{ id: number; name: string }[]>([])
   const [error, setError] = useState('')
@@ -101,6 +103,7 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
 
         <div className="px-6 py-5 space-y-4">
           {error && <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert" data-testid="wizard-error">{error}</p>}
+          {prefill?.note && step === 0 && <p className="text-sm bg-purple-50 text-purple-900 rounded-lg px-3 py-2" data-testid="wizard-prefill-note">{prefill.note}</p>}
 
           {step === 0 && <div className="grid sm:grid-cols-[1fr_10rem] gap-3">
             <div><label className={label} htmlFor="w-name">School name *</label>

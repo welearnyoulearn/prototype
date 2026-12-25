@@ -9,6 +9,7 @@ import { INK, TEAL, BORDER, SURFACE } from '@/app/components/ulearn/theme'
 import { useConfirm } from '@/components/ui/use-confirm'
 import { InlineLoader } from '@/components/loaders'
 import { Loading } from '@/components/ui/loading'
+import { readJson } from '@/lib/network/readJson'
 
 type Props = {
   schoolId: number
@@ -195,7 +196,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
   // Fetch academic years on mount
   useEffect(() => {
     fetch(`/api/academic-years?school_id=${schoolId}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(data => {
         if (Array.isArray(data)) {
           setAcademicYears(data)
@@ -226,7 +227,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
   // rather than silently selecting something the dropdown doesn't offer.
   useEffect(() => {
     fetch(`/api/schools/${schoolId}`)
-      .then(r => r.json())
+      .then(readJson)
       .then((d: { board?: string | null }) => {
         if (d.board && VALID_CURRICULUM_BOARDS.includes(d.board)) {
           setFilterBoard(d.board)
@@ -266,7 +267,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
     if (!isNewestYear || !prior) { setCarryForwardCandidates([]); setPriorYearLabel(''); return }
     setPriorYearLabel(prior.label)
     fetch(`/api/school/subjects?school_id=${schoolId}&academic_year=${prior.label}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(data => {
         const priorSubjects: Subject[] = data.subjects || []
         const currentKeys = new Set(subjects.map(s => `${s.grade}::${s.subject_name}`))
@@ -360,7 +361,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
   // Load school classes on mount
   useEffect(() => {
     fetch(`/api/classes?school_id=${schoolId}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(data => {
         if (Array.isArray(data)) {
           setClasses(data)
@@ -391,7 +392,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
       subject_name: activeSubject.subject_name,
     })
     fetch(`/api/school/subjects/materials?${params}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(data => setMaterials(Array.isArray(data) ? data : []))
       .catch(() => setMaterials([]))
   }, [activeSubject, schoolId])
@@ -403,7 +404,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
     if (!activeSubject) { setSetupStatusRows([]); setSetupStatusTotals(null); return }
     setSetupStatusLoading(true)
     fetch(`/api/syllabus/setup/status?school_id=${schoolId}&school_subject_id=${activeSubject.id}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(data => {
         setSetupStatusRows(Array.isArray(data.classes) ? data.classes : [])
         setSetupStatusTotals(

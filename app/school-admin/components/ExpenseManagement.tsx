@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { Glyph } from '@/components/ui/glyph'
 import { Loading } from '@/components/ui/loading'
+import { toast } from 'sonner'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -201,9 +202,10 @@ function DashboardView({ schoolId, refreshKey }: { schoolId: number; refreshKey:
 
   const load = useCallback(async () => {
     setLoading(true)
-    const r = await fetch(`/api/expenses/metrics?school_id=${schoolId}&from=${from}&to=${to}`)
-    if (r.ok) setMetrics(await r.json())
-    setLoading(false)
+    try {
+      const r = await fetch(`/api/expenses/metrics?school_id=${schoolId}&from=${from}&to=${to}`)
+      if (r.ok) setMetrics(await r.json())
+    } finally { setLoading(false) }
   }, [schoolId, from, to])
 
   useEffect(() => {
@@ -354,9 +356,10 @@ function ExpensesListView({ schoolId, categories, adminName, adminId, onCategori
     if (filterMode === 'month') params.set('month', filterMonth)
     if (filterCategory) params.set('category_id', filterCategory)
     if (filterPayee) params.set('payee', filterPayee)
-    const r = await fetch(`/api/expenses?${params}`)
-    if (r.ok) setData(await r.json())
-    setLoading(false)
+    try {
+      const r = await fetch(`/api/expenses?${params}`)
+      if (r.ok) setData(await r.json())
+    } finally { setLoading(false) }
   }, [schoolId, page, filterMode, filterDate, filterFrom, filterTo, filterMonth, filterCategory, filterPayee])
 
   useEffect(() => {
@@ -637,10 +640,11 @@ function ExpenseFormModal({ schoolId, categories, adminName, adminId, editing, o
     const uploadData = await uploadRes.json()
     if (!uploadRes.ok) throw new Error('File upload failed')
 
-    await fetch(`/api/expenses/${expenseId}/attachments`, {
+    const saved = await fetch(`/api/expenses/${expenseId}/attachments`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ file_url: uploadData.secure_url, file_name: file.name, bytes: uploadData.bytes }),
     })
+    if (!saved.ok) throw new Error('File upload failed')
   }
 
   async function handleSubmit() {
@@ -664,9 +668,11 @@ function ExpenseFormModal({ schoolId, categories, adminName, adminId, editing, o
       if (!res.ok) throw new Error(data.error || 'Failed to save expense')
 
       const expenseId = editing ? editing.id : data.id
+      const notUploaded: string[] = []
       for (const f of files) {
-        await uploadFile(f, expenseId).catch(() => { /* one failed file shouldn't block the rest */ })
+        await uploadFile(f, expenseId).catch(() => { notUploaded.push(f.name) }) // one failed file shouldn't block the rest
       }
+      if (notUploaded.length > 0) toast.error(`The expense was saved, but these files were not uploaded: ${notUploaded.join(', ')}. Edit the expense to add them again.`, { duration: 12_000 })
       onSaved()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save expense')
@@ -805,7 +811,8 @@ ${expense.notes ? `<div class="val" style="margin-top:8px"><span class="lbl">Not
   }
 
   async function removeAttachment(attId: number) {
-    await fetch(`/api/expenses/attachments/${attId}`, { method: 'DELETE' })
+    const res = await fetch(`/api/expenses/attachments/${attId}`, { method: 'DELETE' })
+    if (!res.ok) { toast.error('The attachment was not removed. Please try again.'); return }
     setExpense(prev => prev ? { ...prev, attachments: prev.attachments.filter(a => a.id !== attId) } : prev)
   }
 

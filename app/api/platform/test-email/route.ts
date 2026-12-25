@@ -13,7 +13,7 @@ async function handlePOST(req: NextRequest) {
   if (!to) return NextResponse.json({ error: 'to is required' }, { status: 400 })
 
   const config = {
-    RESEND_API_KEY: process.env.RESEND_API_KEY ? '****' + process.env.RESEND_API_KEY.slice(-4) : '(not set)',
+    RESEND_API_KEY: process.env.RESEND_API_KEY ? '(set)' : '(not set)',
     EMAIL_FROM: process.env.EMAIL_FROM || '(not set)',
   }
 

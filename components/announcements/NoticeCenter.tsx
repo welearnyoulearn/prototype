@@ -7,6 +7,7 @@ import NoticeModal from './NoticeModal'
 import { localised, type Lang, type NoticeItem } from './types'
 import { AlertTriangle, ArrowUpRight, CalendarDays, FileText, Megaphone, Pin, Search } from 'lucide-react'
 import { Sticker, type Tone } from '@/app/student/components/stickers'
+import { toast } from 'sonner'
 
 const TX = {
   en: { title: 'School notices', newCount: (n: number) => `${n} new`, viewAll: 'View all notices', search: 'Search notices…', all: 'All', unread: 'Unread', pinned: 'Pinned', action: 'Action needed', past: 'Past', none: 'No notices found', new: 'NEW', actionTag: 'Action needed', urgent: 'Urgent', back: 'Close', of: (a: number, b: number) => `Showing ${a} of ${b}` },
@@ -97,15 +98,21 @@ export default function NoticeCenter({
 
   async function acknowledge(id: number) {
     patch(id, { acked: true, seen: true })
-    fetch(withReader(`/api/announcements/${id}/ack`), { method: 'POST' }).then(() => announceChange()).catch(() => {})
+    const res = await fetch(withReader(`/api/announcements/${id}/ack`), { method: 'POST' })
+    if (!res.ok) { patch(id, { acked: false }); toast.error('Your confirmation was not sent. Please try again.'); return }
+    announceChange()
   }
 
   function closeModal() {
     setOpenId(null)
   }
 
+  // The dashboard card is for what still needs the reader: notices they have not opened yet, ones that still need
+  // acknowledging, and pinned ones. Once a notice is read (and acknowledged, if it asks for that) it leaves the card
+  // and stays in the Announcements tab and in "View all".
+  const cardItems = useMemo(() => items.filter(n => !n.seen || (n.requires_ack && !n.acked) || n.pinned), [items])
   const unread = items.filter(n => !n.seen).length
-  const urgent = items.filter(n => n.priority === 'urgent').length
+  const urgent = items.filter(n => n.priority === 'urgent' && !n.seen).length
 
   const filtered = useMemo(() => {
     const base = filter === 'past' ? (past ?? []) : mode === 'page' && filter === 'all' ? [...items, ...(past ?? [])] : items
@@ -121,7 +128,7 @@ export default function NoticeCenter({
   }, [items, past, filter, query, lang, mode])
 
   if (!loaded) return null
-  if (items.length === 0 && !active && mode === 'card') return null
+  if (cardItems.length === 0 && !active && mode === 'card') return null
 
   const noteTone = (n: NoticeItem): Tone => {
     if (n.priority === 'urgent') return 'coral'
@@ -211,7 +218,7 @@ export default function NoticeCenter({
 
   return (
     <>
-      {items.length > 0 && isStudent && (
+      {cardItems.length > 0 && isStudent && (
         <section data-testid="notice-center" className="sb-board" aria-labelledby="notice-center-title">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -224,11 +231,11 @@ export default function NoticeCenter({
               {tx.viewAll}{items.length > preview ? ` (${items.length})` : ''}<ArrowUpRight size={15} aria-hidden="true" />
             </button>
           </div>
-          <div className="sb-board-notes">{items.slice(0, preview).map(pinNote)}</div>
+          <div className="sb-board-notes">{cardItems.slice(0, preview).map(pinNote)}</div>
         </section>
       )}
 
-      {items.length > 0 && !isStudent && (
+      {cardItems.length > 0 && !isStudent && (
         <section data-testid="notice-center" className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs" aria-labelledby="notice-center-title">
           <div className="px-5 py-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -238,7 +245,7 @@ export default function NoticeCenter({
               {urgent > 0 && <span className="text-[10px] bg-red-100 text-red-700 font-bold px-2 py-0.5 rounded-full">{urgent} {tx.urgent}</span>}
             </div>
           </div>
-          <div className="divide-y divide-gray-50">{items.slice(0, preview).map(row)}</div>
+          <div className="divide-y divide-gray-50">{cardItems.slice(0, preview).map(row)}</div>
           <button data-testid="notice-viewall" onClick={() => setShowAll(true)}
             className="w-full px-4 py-2.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 border-t border-gray-100 transition-colors">
             {tx.viewAll}{items.length > preview ? ` (${items.length})` : ''} →

@@ -11,7 +11,7 @@ import { BookOpen, CalendarCheck, ChevronLeft, ChevronRight, Loader2, MessageCir
 import { QUIZ_STATUS_TEXT, REPORT_MAX_DAYS_BACK, type AttendanceDay, type QuizDayStatus } from '@/lib/parentDailyReportRules'
 import type { DailyReport } from '@/lib/parentDailyReport'
 
-const ATTENDANCE_TEXT: Record<AttendanceDay, string> = { present: 'Present', absent: 'Absent', late: 'Late', not_marked: 'Not marked yet' }
+const ATTENDANCE_TEXT: Record<AttendanceDay, string> = { present: 'Present', absent: 'Absent', late: 'Late', not_marked: 'Not marked yet', holiday: 'Holiday' }
 const GOOD = 'bg-emerald-50 text-emerald-800 border-emerald-200'
 const WARN = 'bg-amber-50 text-amber-800 border-amber-200'
 const BAD = 'bg-red-50 text-red-800 border-red-200'
@@ -19,7 +19,7 @@ const PLAIN = 'bg-gray-50 text-gray-700 border-gray-200'
 const QUIZ_TONE: Record<QuizDayStatus, string> = {
   completed: GOOD, completed_late: GOOD, in_progress: WARN, not_started: WARN, missed: BAD, not_open_yet: PLAIN, no_quiz: PLAIN,
 }
-const ATTENDANCE_TONE: Record<AttendanceDay, string> = { present: GOOD, late: WARN, absent: BAD, not_marked: PLAIN }
+const ATTENDANCE_TONE: Record<AttendanceDay, string> = { present: GOOD, late: WARN, absent: BAD, not_marked: PLAIN, holiday: PLAIN }
 
 function shiftDate(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`)
@@ -104,7 +104,7 @@ export default function ParentDailyReport({ studentId, studentName }: { studentI
             )}
             {report.quiz && (
               <Tile icon={<Brain className="h-4 w-4" aria-hidden="true" />} title="Daily quiz" value={QUIZ_STATUS_TEXT[report.quiz.status]} tone={QUIZ_TONE[report.quiz.status]} testId="daily-report-quiz">
-                {report.quiz.status === 'missed' && <p className="mt-1 text-xs">It can still be taken late for 7 days.</p>}
+                {report.quiz.canTakeLate && <p className="mt-1 text-xs">It can still be taken late until {shortDay(shiftDate(report.date, 7))}.</p>}
                 {report.quiz.subjects.length > 0 && <p className="mt-1 text-xs opacity-80">{report.quiz.subjects.join(' · ')}</p>}
               </Tile>
             )}

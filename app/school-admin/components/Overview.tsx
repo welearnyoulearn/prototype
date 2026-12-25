@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ArrowRight, BookOpenCheck, CalendarCheck, CalendarDays, GraduationCap, IndianRupee, RefreshCw, School, UserPlus, Users, UsersRound } from 'lucide-react'
 import { PageHeader, Panel } from '@/components/portal/PageHeader'
 import { CountUp, RingGauge, StatTile } from '@/components/portal/StatTile'
+import { todayIST } from '@/lib/attendanceRules'
 
 type Props = { schoolId: number; onNavigate?: (key: string) => void }
 
@@ -38,11 +39,15 @@ export default function Overview({ schoolId, onNavigate }: Props) {
   const [feeOutstanding, setFeeOutstanding]   = useState(0)
   const [loading, setLoading]                 = useState(true)
   const [currentYear, setCurrentYear]         = useState<string | null>(null)
+  const [loadFailed, setLoadFailed]           = useState(false)
 
   const load = useCallback(async (year?: string) => {
     setLoading(true)
-    const todayStr = new Date().toISOString().split('T')[0]
-    const yearToUse = year ?? currentYear ?? '2025-26'
+    // The school's date: the UTC date is yesterday's before 05:30 IST.
+    const todayStr = todayIST()
+    // With no year known, let the server work out the current one rather than
+    // asking for a fixed old year's fees.
+    const yearToUse = year ?? currentYear
 
     // Build features list for batched API — only request what's enabled
     const featuresList = [
@@ -53,10 +58,11 @@ export default function Overview({ schoolId, onNavigate }: Props) {
 
     try {
       const res = await fetch(
-        `/api/admin/overview?school_id=${schoolId}&features=${featuresList}&date=${todayStr}&year=${yearToUse}`
+        `/api/admin/overview?school_id=${schoolId}&features=${featuresList}&date=${todayStr}${yearToUse ? `&year=${encodeURIComponent(yearToUse)}` : ''}`
       )
       if (!res.ok) throw new Error('overview fetch failed')
       const d = await res.json()
+      setLoadFailed(false)
 
       // Core
       setStats({
@@ -73,6 +79,9 @@ export default function Overview({ schoolId, onNavigate }: Props) {
         setFeeOverdue(Number(d.fees?.overdue_count) || 0)
         setFeeOutstanding(Number(d.fees?.total_outstanding) || 0)
       }
+    } catch {
+      // Without this the zeros left in state read as "All clear today".
+      setLoadFailed(true)
     } finally {
       setLoading(false)
     }
@@ -119,7 +128,7 @@ export default function Overview({ schoolId, onNavigate }: Props) {
       <PageHeader
         eyebrow={todayLabel}
         title="School overview"
-        description={loading ? 'Checking today…' : alertCount > 0 ? `${alertCount} item${alertCount > 1 ? 's need' : ' needs'} attention` : 'All clear today'}
+        description={loading ? 'Checking today…' : loadFailed ? "Couldn't load today's numbers" : alertCount > 0 ? `${alertCount} item${alertCount > 1 ? 's need' : ' needs'} attention` : 'All clear today'}
         actions={(
           <button onClick={() => load()} aria-label="Refresh school overview" className="wl-topchip !min-h-10 !px-4">
             <RefreshCw size={15} aria-hidden="true" className={loading ? 'animate-spin' : ''} /><span className="hidden sm:inline">Refresh</span>
@@ -176,12 +185,12 @@ export default function Overview({ schoolId, onNavigate }: Props) {
             <>
               {hasAttendance && (
                 <StatTile icon={<CalendarCheck />} label="Today's Attendance" tone={attTone} meter={attPct}
-                  value={attPct !== null ? `${attPct}%` : '—'} hint={attPct !== null ? `${attPresent} of ${attStudents} present` : 'Not yet marked'}
+                  value={attPct !== null ? `${attPct}%` : '—'} hint={loadFailed ? "Couldn't load" : attPct !== null ? `${attPresent} of ${attStudents} present` : attHoliday ? (attHoliday.kind === 'holiday' ? 'Holiday' : 'Weekly off') : 'Not yet marked'}
                   onClick={() => go('attendance')} testId="overview-stat-attendance" />
               )}
               {hasFeeManagement && (
                 <StatTile icon={<IndianRupee />} label="Fee Outstanding" tone={feeOverdue > 0 ? 'danger' : 'neutral'}
-                  value={<CountUp value={feeOutstanding} format={inr} />} hint={feeOverdue > 0 ? `${feeOverdue} overdue entr${feeOverdue > 1 ? 'ies' : 'y'}` : 'Fee Management · nothing overdue'}
+                  value={loadFailed ? '—' : <CountUp value={feeOutstanding} format={inr} />} hint={loadFailed ? "Couldn't load" : feeOverdue > 0 ? `${feeOverdue} overdue entr${feeOverdue > 1 ? 'ies' : 'y'}` : 'Fee Management · nothing overdue'}
                   onClick={() => go('fee-management')} testId="overview-stat-fees" />
               )}
               <StatTile icon={<UsersRound />} tone="role" label="Students" value={<CountUp value={stats.students} />} hint="Enrolled" onClick={() => go('students')} testId="overview-stat-students" />
@@ -243,7 +252,7 @@ export default function Overview({ schoolId, onNavigate }: Props) {
                   <div className="wl-rows">
                     {upcomingExams.map(e => {
                       const d = new Date(e.exam_date)
-                      const isToday = e.exam_date.slice(0, 10) === new Date().toISOString().slice(0, 10)
+                      const isToday = e.exam_date.slice(0, 10) === todayIST()
                       return (
                         <div key={e.id} className="wl-row">
                           <span className={`grid w-12 shrink-0 place-items-center rounded-xl py-1.5 leading-none ${isToday ? 'bg-role text-white' : 'bg-role-soft text-role-deep'}`} aria-hidden="true">

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { GRADE_SEQUENCE, FINAL_GRADE } from '@/lib/grades'
 import { Glyph } from '@/components/ui/glyph'
 import { Loading } from '@/components/ui/loading'
+import { readJson } from '@/lib/network/readJson'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -98,11 +99,11 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
     setLoading(true)
     try {
       const [yr, gr, rd, st, cl] = await Promise.all([
-        fetch(`/api/academic-years?school_id=${schoolId}`).then(r => r.json()),
-        fetch(`/api/students/promote?school_id=${schoolId}`).then(r => r.json()),
+        fetch(`/api/academic-years?school_id=${schoolId}`).then(readJson),
+        fetch(`/api/students/promote?school_id=${schoolId}`).then(readJson),
         fetch(`/api/academic-years/rollover?school_id=${schoolId}&readiness=1`).then(r => r.ok ? r.json() : null),
-        fetch(`/api/students?school_id=${schoolId}`).then(r => r.ok ? r.json() : []),
-        fetch(`/api/classes?school_id=${schoolId}`).then(r => r.ok ? r.json() : []),
+        fetch(`/api/students?school_id=${schoolId}`).then(readJson),
+        fetch(`/api/classes?school_id=${schoolId}`).then(readJson),
       ])
       setRoster(Array.isArray(st) ? st : [])
       setClasses(Array.isArray(cl) ? cl : [])

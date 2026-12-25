@@ -78,6 +78,8 @@
 }
 
 body {
+  /* Room for the connection notice, so it never hides the end of a page. */
+  padding-bottom: var(--connection-bar, 0px);
   background: var(--workspace-canvas);
   color: var(--foreground);
   font-family: var(--font-sans);

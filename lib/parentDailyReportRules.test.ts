@@ -16,9 +16,22 @@ test('quiz day status for the parent', () => {
   assert.equal(quizDayStatus({ quiz, attempt: { status: 'submitted', isLate: true } }, at('2026-10-30T12:00:00Z')), 'completed_late')
 })
 
+test('a quiz posted after its close was never open, so the child did not miss it', () => {
+  const postedLate = { ...quiz, postedLate: true }
+  assert.equal(quizDayStatus({ quiz: postedLate, attempt: null }, at('2026-10-29T17:00:00Z')), 'no_quiz')
+  assert.equal(quizDayStatus({ quiz: postedLate, attempt: { status: 'submitted', isLate: true, answered: 2, total: 2 } }, at('2026-10-30T12:00:00Z')), 'completed_late', 'taken late anyway: say so')
+})
+
+test('a quiz closed with questions left unanswered is not "completed"', () => {
+  assert.equal(quizDayStatus({ quiz, attempt: { status: 'submitted', isLate: false, answered: 1, total: 5 } }, at('2026-10-29T16:00:00Z')), 'in_progress')
+  assert.equal(quizDayStatus({ quiz, attempt: { status: 'submitted', isLate: false, answered: 5, total: 5 } }, at('2026-10-29T16:00:00Z')), 'completed')
+})
+
 test('attendance: one word for the day', () => {
   assert.equal(attendanceDay([]), 'not_marked')
   assert.equal(attendanceDay(['present', 'present']), 'present')
   assert.equal(attendanceDay(['present', 'late']), 'late')
   assert.equal(attendanceDay(['late', 'absent']), 'absent')
+  assert.equal(attendanceDay([], { nonWorking: true }), 'holiday', 'a holiday is not "not marked yet"')
+  assert.equal(attendanceDay(['absent'], { nonWorking: true }), 'holiday', 'a stray row on a holiday is ignored, as on the Attendance tab')
 })

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
-import OfflineBanner from "./components/OfflineBanner";
+import ConnectionNotice from "./components/ConnectionNotice";
 import { Toaster } from "@/components/ui/sonner";
 import MotionPreferences from "./components/MotionPreferences";
 
@@ -36,7 +36,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
       <body className="min-h-screen bg-canvas antialiased" suppressHydrationWarning>
-        <OfflineBanner />
+        <ConnectionNotice />
         <MotionPreferences>{children}</MotionPreferences>
         <Toaster />
       </body>

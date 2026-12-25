@@ -60,25 +60,17 @@ async function run(req: NextRequest) {
         )
         const label = `Grade ${cls?.grade}-${cls?.section}`
 
-        if (cls?.class_teacher_id) {
-          await pool.query(`
-            INSERT INTO notifications (school_id, recipient_teacher_id, type, title, message, data)
-            VALUES ($1, $2, 'exam_entry_open', $3, $4, $5)
-          `, [
-            exam.school_id, cls.class_teacher_id,
-            `Marks entry open — ${exam.exam_name}`,
-            `Marks entry is now open for ${exam.exam_name} (${label}). Subject teachers have been notified — you can track submissions from this exam's page.`,
-            JSON.stringify({ exam_id: exam.id, class_id: exam.class_id }),
-          ])
-          notified++
-        }
-
-        const { rows: subjectTeachers } = await pool.query(
-          `SELECT DISTINCT teacher_id, subject_name FROM exam_subjects WHERE exam_id = $1 AND teacher_id IS NOT NULL`,
+        // Subject teachers first, so the class teacher's note can say what really happened.
+        const { rows: subjects } = await pool.query(
+          `SELECT teacher_id, subject_name FROM exam_subjects WHERE exam_id = $1`,
           [exam.id]
         )
-        for (const st of subjectTeachers) {
-          if (st.teacher_id === cls?.class_teacher_id) continue // already notified above
+        const unassigned = subjects.filter(st => st.teacher_id == null).length
+        let teachersTold = 0
+        let teachersMissed = 0
+        const toldIds = new Set<number>()
+        for (const st of subjects) {
+          if (st.teacher_id == null || st.teacher_id === cls?.class_teacher_id) continue // class teacher hears below
           try {
             await pool.query(`
               INSERT INTO notifications (school_id, recipient_teacher_id, type, title, message, data)
@@ -90,7 +82,28 @@ async function run(req: NextRequest) {
               JSON.stringify({ exam_id: exam.id, class_id: exam.class_id }),
             ])
             notified++
-          } catch { /* non-critical */ }
+            if (!toldIds.has(st.teacher_id)) { toldIds.add(st.teacher_id); teachersTold++ }
+          } catch { teachersMissed++ }
+        }
+
+        if (cls?.class_teacher_id) {
+          // This used to say "Subject teachers have been notified" before any were, and
+          // even when subjects had no teacher at all.
+          const parts = [`Marks entry is now open for ${exam.exam_name} (${label}).`]
+          if (teachersTold > 0) parts.push(`${teachersTold} subject teacher${teachersTold === 1 ? ' has' : 's have'} been told to enter marks.`)
+          if (teachersMissed > 0) parts.push(`${teachersMissed} subject teacher notice${teachersMissed === 1 ? '' : 's'} could not be sent.`)
+          if (unassigned > 0) parts.push(`${unassigned} subject${unassigned === 1 ? ' has' : 's have'} no teacher yet, so nobody was told about ${unassigned === 1 ? 'it' : 'them'}.`)
+          parts.push(`You can track submissions from this exam's page.`)
+          await pool.query(`
+            INSERT INTO notifications (school_id, recipient_teacher_id, type, title, message, data)
+            VALUES ($1, $2, 'exam_entry_open', $3, $4, $5)
+          `, [
+            exam.school_id, cls.class_teacher_id,
+            `Marks entry open — ${exam.exam_name}`,
+            parts.join(' '),
+            JSON.stringify({ exam_id: exam.id, class_id: exam.class_id }),
+          ])
+          notified++
         }
       } catch { /* non-critical */ }
     }

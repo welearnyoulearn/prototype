@@ -7,6 +7,7 @@ import { INK, TEAL, GOLD, CORAL, GREEN, BORDER, SURFACE, CREAM } from '@/app/com
 import { UlearnCard } from '@/app/components/ulearn/primitives'
 import NotificationBell from '../../components/NotificationBell'
 import { Loading } from '@/components/ui/loading'
+import { readJson } from '@/lib/network/readJson'
 
 // ── Types — matches GET /api/syllabus/analytics's extended response ────────
 
@@ -110,7 +111,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
   // labeled, most-recent-first. Switching years is a full data reload. ──
   useEffect(() => {
     fetch(`/api/academic-years?school_id=${schoolId}`)
-      .then(r => r.json())
+      .then(readJson)
       .then((rows: AcademicYearOption[]) => {
         if (!Array.isArray(rows)) return
         setYears(rows)
@@ -151,7 +152,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
     setTrendLoading(true)
     const param = mode === 'class' ? `class_id=${id}` : `teacher_id=${id}`
     fetch(`/api/syllabus/analytics/trend?school_id=${schoolId}&${param}&academic_year=${encodeURIComponent(selectedYear)}`)
-      .then(r => r.json())
+      .then(readJson)
       .then((d: TrendResponse) => setTrend(d))
       .catch(() => setTrend(null))
       .finally(() => setTrendLoading(false))

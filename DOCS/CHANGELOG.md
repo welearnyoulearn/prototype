@@ -2,6 +2,40 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Sales portal (#597)
+
+### Added
+- **Platform Admin → Sales**: quotes with a live price (plan, term, staff logins, add-ons, one-time charges, special discount, GST), shared by PDF or WhatsApp, marked won or lost. Replaces the separate wlyl-quotes tool. Doc: `wiki/features/sales-portal.md`.
+- Discounts above the approval limit wait for a sales manager; nobody can quote above the highest discount. The server checks every price again.
+- On a won quote, **Add school** opens the Add School wizard filled in from the quote and links the school; **Set plan from this quote** applies the quoted plan and price.
+- **Sales kit** (deck, leaflet, posters, videos, playbook, printable price sheet) and **Quote settings** (GST, term discounts, discount limits, validity, add-ons, one-time charges).
+- New staff role **sales manager**. Sales and sales manager start on Sales. Only sales, sales manager, senior manager and founder see the section.
+- API: `/api/platform/sales/config`, `/settings`, `/quotes`, `/quotes/{id}`, `/quotes/{id}/status`, `/quotes/{id}/school`, `/quotes/{id}/plan`, `/kit`, `/kit/{id}`. Upload folder `sales-kit`.
+- Schema 92: `sales_settings`, `sales_quotes`, `sales_kit_items`.
+
+### Changed
+- Manager now runs the onboarding and support teams; sales people are managed by the sales manager.
+
+### Tests
+- `lib/sales/calc.test.ts`, `lib/sales/quotes.test.ts`; `lib/staff/roles.test.ts` covers who sees Sales.
+
+## [Unreleased] - Errors and bad internet handled everywhere (#628)
+
+### Added
+- Every `/api` call goes through `lib/network/safeFetch.ts` (installed by `instrumentation-client.ts`): loads are retried and wait while offline, saves are never repeated, and server or database text is replaced with a plain message.
+- One slim connection notice (offline, back online, slow, some information not loaded), replacing the full-screen offline cover.
+- Error pages (`app/error.tsx`, `global-error.tsx`, `not-found.tsx`); in the staff and student portals a crash in one section leaves the rest usable. An open tab reloads once after a release when an old page file is gone.
+- Teachers see attendance waiting on the device and can send it again (#525).
+
+### Fixed
+- A server failure at start no longer signs people out, says "No Plan Assigned" or mentions PostgreSQL; it offers a retry.
+- Parent: a fee payment that was not recorded showed nothing; it now says so, and trying again cannot record it twice. Fees that failed to load no longer read "No fee entries". An account with no child linked was an empty page.
+- Saves that failed silently: fee heads, expenses attachments, exam mark set-up, textbook library, attendance reports, feedback, notices, Watchline switch. Sign-out says so when it did not happen.
+- API routes that returned raw database messages.
+
+### Tests
+- `lib/network/safeFetch.test.ts`, `e2e/error-handling.spec.ts` (no database needed).
+
 ## [Unreleased] - New school roles (#626)
 
 ### Added

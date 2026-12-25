@@ -6,6 +6,7 @@ import NotificationBell from '../../components/NotificationBell'
 import ParentAckTracker from '@/app/components/ParentAckTracker'
 import { Glyph } from '@/components/ui/glyph'
 import { Loading } from '@/components/ui/loading'
+import { readJson } from '@/lib/network/readJson'
 
 type ClassOption = { id: number; grade: string; section: string }
 type ClassSubject = { id: number; subject_name: string; teacher_name: string | null }
@@ -71,7 +72,7 @@ export default function ExamSchedule({ schoolId }: Props) {
 
   useEffect(() => {
     fetch(`/api/classes?school_id=${schoolId}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(data => setClasses(Array.isArray(data) ? data : []))
       .catch(() => {})
   }, [schoolId])
@@ -143,7 +144,7 @@ function NotificationSettings({ schoolId }: { schoolId: number }) {
   const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
-    fetch(`/api/exam-notification-settings?school_id=${schoolId}`).then(r => r.json())
+    fetch(`/api/exam-notification-settings?school_id=${schoolId}`).then(readJson)
       .then(data => setSettings(data))
       .catch(() => {})
   }, [schoolId])
@@ -313,7 +314,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
       const cls = classes.find(c => c.id === selectedClasses[0])
       if (!cls) return
       fetch(`/api/students?school_id=${schoolId}&grade=${encodeURIComponent(cls.grade)}&section=${encodeURIComponent(cls.section)}`)
-        .then(r => r.json())
+        .then(readJson)
         .then(data => setClassRoster(Array.isArray(data) ? data : (Array.isArray(data?.students) ? data.students : [])))
         .catch(() => setClassRoster([]))
     }, 0)
@@ -364,7 +365,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
   async function loadPreview(classId: number) {
     setSubjectPreviews(prev => ({ ...prev, [classId]: 'loading' }))
     try {
-      const data = await fetch(`/api/classes/${classId}?school_id=${schoolId}`).then(r => r.json())
+      const data = await fetch(`/api/classes/${classId}?school_id=${schoolId}`).then(readJson)
       setSubjectPreviews(prev => ({ ...prev, [classId]: Array.isArray(data.subjects) ? data.subjects : [] }))
     } catch {
       setSubjectPreviews(prev => ({ ...prev, [classId]: 'error' }))
@@ -376,7 +377,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
   async function loadClassExams(classId: number) {
     setClassExams(prev => ({ ...prev, [classId]: 'loading' }))
     try {
-      const data = await fetch(`/api/exams?school_id=${schoolId}&class_id=${classId}`).then(r => r.json())
+      const data = await fetch(`/api/exams?school_id=${schoolId}&class_id=${classId}`).then(readJson)
       const rows = Array.isArray(data) ? data.filter((e: ClassExamRow) => e.status !== 'cancelled') : []
       setClassExams(prev => ({ ...prev, [classId]: rows }))
     } catch {
@@ -1311,7 +1312,7 @@ function EditExamModal({ exam, schoolId, onClose, onSaved, onConflict }: {
     // list query — long free text, not needed to browse the table); fetch
     // the full detail once when the edit modal opens so an edit never
     // silently blanks out existing instructions.
-    fetch(`/api/exams/${exam.id}?school_id=${schoolId}`).then(r => r.json())
+    fetch(`/api/exams/${exam.id}?school_id=${schoolId}`).then(readJson)
       .then(data => {
         setForm(f => ({ ...f, instructions: data.instructions ?? '' }))
         setDetailLoaded(true)

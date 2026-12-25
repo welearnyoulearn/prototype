@@ -17,6 +17,7 @@ import { attendancePercent, attendanceBand, todayIST } from '@/lib/attendanceRul
 import { examInsights, dailyAttendance, type ExamInsights, type ReleasedExamMarks } from '@/lib/classInsights'
 import { Glyph } from '@/components/ui/glyph'
 import { Loading } from '@/components/ui/loading'
+import { readJson } from '@/lib/network/readJson'
 
 type Subject = {
   id: number
@@ -54,6 +55,7 @@ type ClassDetail = {
   section: string
   class_teacher_name: string | null
   class_teacher_id: number | null
+  academic_year_label?: string | null
   subjects: Subject[]
 }
 
@@ -78,6 +80,7 @@ type SessionSummaryItem = {
 type SessionSummary = {
   morning?: SessionSummaryItem
   afternoon?: SessionSummaryItem
+  nonWorking?: { kind: 'holiday' | 'weekly_off'; title: string } | null
 }
 
 export type TeacherObj = {
@@ -134,7 +137,7 @@ function SubjectTeacherOverview({
   useEffect(() => {
     // Exams where this teacher has a subject in this class
     fetch(`/api/exams?school_id=${schoolId}&class_id=${classId}&teacher_id=${teacher.id}`)
-      .then(r => r.json()).catch(() => [])
+      .then(readJson).catch(() => [])
       .then((examsData) => {
         setMyExams(Array.isArray(examsData) ? examsData : [])
         setLoading(false)
@@ -679,7 +682,7 @@ export function SyllabusTracking({
     if (!selectedSubject) { setMaterials([]); return }
     const params = new URLSearchParams({ school_id: String(schoolId), grade, subject_name: selectedSubject })
     fetch(`/api/school/subjects/materials?${params}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(data => setMaterials(Array.isArray(data) ? data : []))
       .catch(() => setMaterials([]))
   }, [schoolId, grade, selectedSubject])
@@ -2201,10 +2204,12 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
 
   // Today's attendance (for the overview card)
   const [todayAtt, setTodayAtt] = useState<AttendanceRecord[]>([])
+  const [todayOff, setTodayOff] = useState<SessionSummary['nonWorking']>(null)
 
   // Attendance tab state
   const [attView, setAttView] = useState<'day' | 'monthly'>('day')
-  const [attDate, setAttDate] = useState(new Date().toISOString().split('T')[0])
+  // The school's date, not the browser's UTC date (which is yesterday before 05:30 IST).
+  const [attDate, setAttDate] = useState(todayIST)
   const [attDayData, setAttDayData] = useState<AttendanceRecord[]>([])
   const [attDayLoading, setAttDayLoading] = useState(false)
   const [attDaySummary, setAttDaySummary] = useState<SessionSummary>({})
@@ -2221,14 +2226,19 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
     setLoading(true)
     const todayStr = todayIST()
     Promise.all([
-      fetch(`/api/classes/${classId}`).then(r => r.json()),
-      fetch(`/api/students?school_id=${schoolId}&grade=${encodeURIComponent(grade)}&section=${encodeURIComponent(section)}`).then(r => r.json()),
-      fetch(`/api/attendance?class_id=${classId}&date=${todayStr}&school_id=${schoolId}`).then(r => r.json()),
+      fetch(`/api/classes/${classId}`).then(readJson),
+      fetch(`/api/students?school_id=${schoolId}&grade=${encodeURIComponent(grade)}&section=${encodeURIComponent(section)}`).then(readJson),
+      fetch(`/api/attendance?class_id=${classId}&date=${todayStr}&school_id=${schoolId}`).then(readJson),
     ]).then(([cls, studs, att]) => {
       setClassDetail(cls)
       setStudents(Array.isArray(studs) ? studs.filter((s: Student) => !s.status || s.status === 'active') : [])
       setTodayAtt(Array.isArray(att) ? att : [])
     }).finally(() => setLoading(false))
+    // Whether today is a holiday or weekly off, so the card doesn't say "Not marked yet" on one.
+    fetch(`/api/attendance?class_id=${classId}&school_id=${schoolId}&date=${todayStr}&summary=true`)
+      .then(r => (r.ok ? r.json() : null))
+      .then((d: SessionSummary | null) => setTodayOff(d?.nonWorking ?? null))
+      .catch(() => setTodayOff(null))
   }, [classId, schoolId, grade, section])
 
   // Fetch attendance for selected date (Attendance tab - day-wise)
@@ -2236,8 +2246,8 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
     if (activeTab !== 'Attendance' || attView !== 'day') return
     setAttDayLoading(true)
     Promise.all([
-      fetch(`/api/attendance?class_id=${classId}&date=${attDate}&school_id=${schoolId}`).then(r => r.json()),
-      fetch(`/api/attendance?class_id=${classId}&school_id=${schoolId}&date=${attDate}&summary=true`).then(r => r.json()),
+      fetch(`/api/attendance?class_id=${classId}&date=${attDate}&school_id=${schoolId}`).then(readJson),
+      fetch(`/api/attendance?class_id=${classId}&school_id=${schoolId}&date=${attDate}&summary=true`).then(readJson),
     ]).then(([att, summary]) => {
       setAttDayData(Array.isArray(att) ? att : [])
       setAttDaySummary(summary && typeof summary === 'object' && !Array.isArray(summary) ? summary : {})
@@ -2249,13 +2259,13 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
     if (activeTab !== 'Attendance' || attView !== 'monthly') return
     setMonthlyLoading(true)
     fetch(`/api/attendance?class_id=${classId}&month=${attMonth}&school_id=${schoolId}`)
-      .then(r => r.json())
+      .then(readJson)
       .then(data => setMonthlyData(Array.isArray(data) ? data : []))
       .finally(() => setMonthlyLoading(false))
     // The percentages come from the shared rules (holidays excluded, late = attended) so they match
     // what the admin, the parent and the student see.
     fetch(`/api/attendance?view=class-month&class_id=${classId}&month=${attMonth}&school_id=${schoolId}`)
-      .then(r => r.json())
+      .then(readJson)
       .then((d: { students?: { id: number; pct: number | null }[] }) => {
         const m: Record<number, number | null> = {}
         for (const s of d.students ?? []) m[s.id] = s.pct
@@ -2342,7 +2352,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
   async function loadAnalytics() {
     setAnalyticsLoading(true)
     try {
-      const examList = await fetch(`/api/exams?school_id=${schoolId}&class_id=${classId}`).then(r => r.json()).catch(() => [])
+      const examList = await fetch(`/api/exams?school_id=${schoolId}&class_id=${classId}`).then(readJson).catch(() => [])
       const released = (Array.isArray(examList) ? examList : []).filter((e: { status: string }) => e.status === 'released')
 
       const perExam: ClassAnalytics['perExam'] = []
@@ -2350,7 +2360,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
       let classPctSum = 0, classPctCount = 0, overallPass = 0, overallFail = 0
 
       for (const exam of released) {
-        const data = await fetch(`/api/exams/${exam.id}/marks?school_id=${schoolId}`).then(r => r.json()).catch(() => null)
+        const data = await fetch(`/api/exams/${exam.id}/marks?school_id=${schoolId}`).then(readJson).catch(() => null)
         if (!data?.students) continue
         const pcts = data.students.filter((s: { percentage: number | null }) => s.percentage !== null).map((s: { percentage: number }) => s.percentage)
         const examAvg = pcts.length > 0 ? pcts.reduce((a: number, b: number) => a + b, 0) / pcts.length : null
@@ -2437,7 +2447,8 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
               )}
             </div>
             <p className="text-sm text-gray-500">
-              Academic Year {new Date().getFullYear()}-{String(new Date().getFullYear() + 1).slice(2)} &middot; {students.length} Students &middot; {subjects.length} Subjects
+              {/* The school's current academic year; the calendar year was wrong from January to the year's start. */}
+              {classDetail?.academic_year_label ? <>Academic Year {classDetail.academic_year_label} &middot; </> : null}{students.length} Students &middot; {subjects.length} Subjects
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -2511,7 +2522,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                           </div>
                         </>
                       ) : (
-                        <p className="text-xs font-semibold text-orange-700 mt-1">Not marked yet</p>
+                        <p className="text-xs font-semibold text-orange-700 mt-1">{todayOff ? (todayOff.kind === 'holiday' ? `Holiday${todayOff.title ? ` · ${todayOff.title}` : ''}` : 'Weekly off') : 'Not marked yet'}</p>
                       )}
                     </div>
                   )
@@ -2536,7 +2547,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                           </div>
                         </>
                       ) : (
-                        <p className="text-xs font-semibold text-indigo-700 mt-1">Not marked yet</p>
+                        <p className="text-xs font-semibold text-indigo-700 mt-1">{todayOff ? (todayOff.kind === 'holiday' ? `Holiday${todayOff.title ? ` · ${todayOff.title}` : ''}` : 'Weekly off') : 'Not marked yet'}</p>
                       )}
                     </div>
                   )
@@ -2769,7 +2780,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
               </button>
             </div>
             {attView === 'day' && (
-              <input type="date" value={attDate} max={new Date().toISOString().split('T')[0]}
+              <input type="date" value={attDate} max={todayIST()}
                 onChange={e => setAttDate(e.target.value)}
                 className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
             )}
@@ -2788,7 +2799,9 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {(['morning', 'afternoon'] as const).map(sess => {
                   const info = attDaySummary[sess]
-                  const sessAtt = sess === 'morning' ? morningAtt : afternoonAtt
+                  // The chosen date's records — this used to show today's, so every past
+                  // date displayed today's present/absent marks under that date's header.
+                  const sessAtt = attDayData.filter(a => sess === 'morning' ? (!a.session || a.session === 'morning') : a.session === 'afternoon')
                   const markedTime = info?.marked_at
                     ? new Date(info.marked_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
                     : null
@@ -2839,7 +2852,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                             </div>
                           </>
                         ) : (
-                          <p className="text-sm text-muted-foreground mt-1">Attendance not marked yet</p>
+                          <p className="text-sm text-muted-foreground mt-1">{attDaySummary.nonWorking ? (attDaySummary.nonWorking.kind === 'holiday' ? `Holiday${attDaySummary.nonWorking.title ? ` · ${attDaySummary.nonWorking.title}` : ''}, nothing to mark` : 'Weekly off, nothing to mark') : 'Attendance not marked yet'}</p>
                         )}
                       </div>
 

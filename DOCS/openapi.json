@@ -203,6 +203,10 @@
     {
       "name": "Support Tickets",
       "description": "Tickets from schools, teachers, parents and students to the WLYL team."
+    },
+    {
+      "name": "Sales",
+      "description": "Quotes, approvals, onboarding from a quote, sales kit (#597)."
     }
   ],
   "x-tagGroups": [
@@ -57968,6 +57972,804 @@
           }
         },
         "x-source-file": "app/api/platform/ai-reports/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/config": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Quote builder setup",
+        "description": "Active plans with prices, the quote settings and what the caller may do.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.quotes`, `sales.quotes.all` or `sales.kit`.",
+        "operationId": "getSalesConfig",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/config/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/settings": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Quote settings",
+        "description": "GST, term discounts, discount limits, validity, add-ons and one-time charges.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.settings`.",
+        "operationId": "getSalesSettings",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/settings/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Change quote settings",
+        "description": "Replaces the quote settings. Recorded in the audit log. Quotes already made keep their prices.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.settings`.",
+        "operationId": "putSalesSettings",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Invalid settings"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/settings/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/quotes": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "List quotes",
+        "description": "Views: open, pending, won, lost, all; `mine=1` for own quotes. Includes counts for the month.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.quotes` (own) or `sales.quotes.all`.",
+        "operationId": "listSalesQuotes",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Make a quote",
+        "description": "School and contact details plus the quote input. The price is worked out on the server.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.quotes`; discount not above the highest allowed.",
+        "operationId": "createSalesQuote",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Invalid quote"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/quotes/{id}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Read a quote",
+        "description": "One quote with its totals, status and linked school.\n\n**Who can call:** Platform admin.\n\n**Checks:** owner, or `sales.quotes.all`.",
+        "operationId": "getSalesQuote",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Change a quote",
+        "description": "Re-prices the quote. A changed quote that needs approval goes back to draft.\n\n**Who can call:** Platform admin.\n\n**Checks:** owner or `sales.quotes.all`; not won or lost.",
+        "operationId": "patchSalesQuote",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Invalid quote"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Quote is closed"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Delete a quote",
+        "description": "Deletes a quote that has no school.\n\n**Who can call:** Platform admin.\n\n**Checks:** owner or `sales.quotes.all`.",
+        "operationId": "deleteSalesQuote",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "School already added"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/quotes/{id}/status": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Move a quote on",
+        "description": "Actions: submit, approve, reject, sent, won, lost, reopen.\n\n**Who can call:** Platform admin.\n\n**Checks:** owner for most actions; `sales.approve` to approve or reject.",
+        "operationId": "postSalesQuoteStatus",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Not allowed now"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Changed meanwhile"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/status/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/quotes/{id}/school": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Link the added school",
+        "description": "Links a school added in the last day to a won quote; one school per quote.\n\n**Who can call:** Platform admin.\n\n**Checks:** owner or `sales.quotes.all`, and `schools.add`.",
+        "operationId": "postSalesQuoteSchool",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Already linked"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/school/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/quotes/{id}/plan": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Record plan set from a quote",
+        "description": "Marks that the quoted plan was applied, after checking the school has that plan.\n\n**Who can call:** Platform admin.\n\n**Checks:** `schools.plan`.",
+        "operationId": "postSalesQuotePlan",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Plan does not match"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/quotes/[id]/plan/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/kit": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Sales kit",
+        "description": "Deck, leaflet, posters, videos, playbook and other links.\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.kit` or `sales.kit.edit`.",
+        "operationId": "listSalesKit",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/kit/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Add a kit item",
+        "description": "Adds a link (https only).\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.kit.edit`.",
+        "operationId": "createSalesKitItem",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Invalid item"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/kit/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      }
+    },
+    "/api/platform/sales/kit/{id}": {
+      "patch": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Change a kit item",
+        "description": "\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.kit.edit`.",
+        "operationId": "patchSalesKitItem",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Invalid item"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/kit/[id]/route.ts",
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#6d28d9"
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Remove a kit item",
+        "description": "\n\n**Who can call:** Platform admin.\n\n**Checks:** `sales.kit.edit`.",
+        "operationId": "deleteSalesKitItem",
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-source-file": "app/api/platform/sales/kit/[id]/route.ts",
         "x-badges": [
           {
             "name": "Platform admin",

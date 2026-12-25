@@ -19,11 +19,13 @@ The WLYL team's console: create schools, set plans, switch features per plan and
 | Audit Log | `audit/` | `/api/platform/audit` |
 | Home | `home/` | `/api/platform/overview` |
 | Demo School | `demo/` | `/api/platform/demo` |
+| Sales | `sales/`, `sales/kit`, `sales/settings` ([doc](sales-portal.md)) | `/api/platform/sales/*` |
 | Team | `team/` | `/api/platform/admins`, `/admins/{id}`, `/admins/{id}/reset`, `/api/platform/me` |
 
 ## Rules
 
-- **Staff roles** (#594, `lib/staff/roles.ts`, [plan](../../DOCS/WLYL-TEAMS-PLAN.md)): founder, senior manager, manager, sales, onboarding, support, finance, content, technical. Each sees only its own menu and starts on its own page; every platform API checks a named permission, and an account without a role can do nothing. Roles are given in **Team**: nobody can give access they do not have, change themselves, or manage their own level (founders excepted). Changes work on the person's next click.
+- **Staff roles** (#594, `lib/staff/roles.ts`, [plan](../../DOCS/WLYL-TEAMS-PLAN.md)): founder, senior manager, manager, sales manager, sales, onboarding, support, finance, content, technical. Each sees only its own menu and starts on its own page; every platform API checks a named permission, and an account without a role can do nothing. Roles are given in **Team**: nobody can give access they do not have, change themselves, or manage their own level (founders excepted). Changes work on the person's next click.
+- **Sales** (#597, [doc](sales-portal.md)): quotes with a live price, approval of bigger discounts by a sales manager, share by PDF or WhatsApp, won or lost, then Add School filled in from the quote. Also the sales kit and Quote settings. Only sales, sales manager, senior manager and founder see it.
 - **Home** (founder, senior manager, manager): decisions passed up to them, tickets per team with late ones (no progress for 48 hours, 24 when urgent), plans ending in 30 days, schools without teachers or students.
 - **Two-step sign-in** (#620, `lib/staff/totp.ts`, `lib/staff/twoStep.ts`, `security/`): each staff member can turn it on from the menu (Two-step sign-in) with any authenticator app: scan the QR code, enter a code, save 8 recovery codes (shown once, stored as hashes). After that, signing in asks for the 6-digit code or a recovery code after the password (`/api/auth/platform-two-step`, with a 5-minute ticket from `/api/auth/login`). A code works once, wrong codes are rate limited, turning it off or making new recovery codes needs a current code. **Send a new sign-in link** in Team also clears it, for someone who lost their phone and codes. `PLATFORM_REQUIRE_TWO_STEP=true` makes it compulsory: until it's on, every Platform API refuses and every page shows a "Turn on two-step sign-in first" screen. Secrets are encrypted with a key made from `JWT_SECRET`.
 

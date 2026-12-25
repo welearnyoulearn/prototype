@@ -308,7 +308,8 @@ async function handlePOST(req: NextRequest) {
         }
       } catch (e) {
         await client.query('ROLLBACK TO SAVEPOINT dup_cleanup')
-        errors.push({ dup_id: dupId, reason: e instanceof Error ? e.message : 'Failed to merge/delete' })
+        console.error('[students/duplicates/cleanup]', dupId, e)
+        errors.push({ dup_id: dupId, reason: 'Could not be merged. Please try again.' })
       }
     }
 

@@ -38,12 +38,12 @@ async function run(req: NextRequest) {
     if (mode === 'build') return NextResponse.json({ ok: true, build: await buildEditions(deps) })
 
     // notify: make sure every band has an edition first, then send the one reminder.
-    const build = await buildEditions(deps).catch(err => ({ error: (err as Error).message }))
+    const build = await buildEditions(deps).catch(err => { console.error('[cron/newspaper] build', err); return { error: 'Build failed' } })
     const notify = await notifyNewEditions({ db: pool, schoolHasFeature: (schoolId, key) => schoolHasFeature(schoolId, key) })
     if (notify.notices > 0) after(() => drainPendingPushes())
     return NextResponse.json({ ok: true, build, notify })
   } catch (err) {
     console.error('[cron/newspaper]', err)
-    return NextResponse.json({ error: (err as Error).message }, { status: 500 })
+    return NextResponse.json({ error: 'Newspaper run failed' }, { status: 500 })
   }
 }
