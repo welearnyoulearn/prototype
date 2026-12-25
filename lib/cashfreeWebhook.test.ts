@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BILL_LINK_ID, cashfreeSignature, verifyCashfreeSignature, webhookLinkId } from './cashfreeWebhook'
+import { BILL_LINK_ID, FEE_LINK_ID, cashfreeSignature, feeLinkSchoolId, verifyCashfreeSignature, webhookLinkId } from './cashfreeWebhook'
 
 const SECRET = 'test-secret-not-real'
 
@@ -29,4 +29,15 @@ test('only our own bill links match', () => {
   assert.ok(!BILL_LINK_ID.test('wlyl-bill-12-A1B2C3D4E5'))
   assert.ok(!BILL_LINK_ID.test('other-link'))
   assert.ok(!BILL_LINK_ID.test('wlyl-bill-x-a1b2c3d4e5'))
+})
+
+test('fee links name their school, and bill and fee links never match each other', () => {
+  assert.equal(feeLinkSchoolId('wlyl-fee-7-1234-a1b2c3d4'), 7)
+  assert.equal(feeLinkSchoolId('wlyl-fee-7-a1b2c3d4'), null)
+  assert.equal(feeLinkSchoolId('wlyl-bill-7-a1b2c3d4'), null)
+  assert.equal(feeLinkSchoolId(null), null)
+  assert.ok(FEE_LINK_ID.test('wlyl-fee-12-99-a1b2c3d4e5'))
+  assert.ok(!FEE_LINK_ID.test('wlyl-fee-12-99-A1B2C3D4E5'))
+  assert.ok(!BILL_LINK_ID.test('wlyl-fee-12-99-a1b2c3d4e5'))
+  assert.ok(!FEE_LINK_ID.test('wlyl-bill-12-a1b2c3d4e5'))
 })

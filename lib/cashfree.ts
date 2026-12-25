@@ -1,5 +1,8 @@
-// WLYL's own Cashfree account: payment links for the bills WLYL sends schools (#650).
-// Keys come from env vars only and are never stored, logged or returned:
+// Cashfree payment links. Two kinds of account use this file:
+//  - WLYL's own account, for the bills WLYL sends schools (#650): cashfreeConfig() below, keys from env vars.
+//  - Each school's own account, for parents' fees (#652): lib/schoolCashfree.ts, keys entered by the school
+//    and stored encrypted.
+// WLYL's keys come from env vars only and are never stored, logged or returned:
 //   CASHFREE_APP_ID, CASHFREE_SECRET_KEY  — from the Cashfree dashboard (Developers → API keys)
 //   CASHFREE_ENV                           — 'production' for real money; anything else (or unset) = sandbox
 //   CASHFREE_BILL_PAYMENT_METHODS          — optional, Cashfree method codes for bills (default 'upi')
@@ -10,12 +13,16 @@ export type CashfreeConfig = { appId: string; secret: string; env: CashfreeEnv; 
 
 const API_VERSION = '2025-01-01'
 
+export function cashfreeBaseUrl(env: CashfreeEnv): string {
+  return env === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg'
+}
+
 export function cashfreeConfig(): CashfreeConfig | null {
   const appId = process.env.CASHFREE_APP_ID?.trim()
   const secret = process.env.CASHFREE_SECRET_KEY?.trim()
   if (!appId || !secret) return null
   const env: CashfreeEnv = process.env.CASHFREE_ENV?.trim() === 'production' ? 'production' : 'sandbox'
-  return { appId, secret, env, baseUrl: env === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg' }
+  return { appId, secret, env, baseUrl: cashfreeBaseUrl(env) }
 }
 
 export class CashfreeError extends Error {
@@ -69,12 +76,14 @@ export type NewLink = {
   notifyUrl: string | null
   returnUrl: string | null
   notes: Record<string, string>
+  // Cashfree method codes, comma separated. Default: CASHFREE_BILL_PAYMENT_METHODS, else 'upi'.
+  methods?: string
 }
 
 const istIso = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().replace(/\.\d{3}Z$/, '+05:30')
 
 export function createLink(cfg: CashfreeConfig, l: NewLink): Promise<CashfreeLink> {
-  const methods = process.env.CASHFREE_BILL_PAYMENT_METHODS?.trim() || 'upi'
+  const methods = l.methods || process.env.CASHFREE_BILL_PAYMENT_METHODS?.trim() || 'upi'
   return call<CashfreeLink>(cfg, 'POST', '/links', {
     link_id: l.linkId,
     link_amount: l.amount,
@@ -102,6 +111,11 @@ export const getLink = (cfg: CashfreeConfig, linkId: string) =>
 
 export const getPaidLinkOrders = (cfg: CashfreeConfig, linkId: string) =>
   call<CashfreeLinkOrder[]>(cfg, 'GET', `/links/${encodeURIComponent(linkId)}/orders?status=PAID`)
+
+// For checking a school's keys: an order id that can't exist. Cashfree answers 404 when the keys are good
+// and 401 when they are not.
+export const getOrder = (cfg: CashfreeConfig, orderId: string) =>
+  call<{ order_id: string }>(cfg, 'GET', `/orders/${encodeURIComponent(orderId)}`)
 
 export const cancelLink = (cfg: CashfreeConfig, linkId: string) =>
   call<CashfreeLink>(cfg, 'POST', `/links/${encodeURIComponent(linkId)}/cancel`)

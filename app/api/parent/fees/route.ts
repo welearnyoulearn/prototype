@@ -4,6 +4,7 @@ import { getParentSession, schoolHasFeature } from '@/lib/auth'
 import { resolveAcademicYear } from '@/lib/academicYear'
 import { claimIdempotencyKey, saveIdempotentResponse } from '@/lib/idempotency'
 import { oldestBillFirstSql } from '@/lib/feeBillOrder'
+import { schoolCashfreeStatus } from '@/lib/schoolCashfree'
 
 // GET /api/parent/fees?school_id=X&student_id=Y&academic_year=2025-26
 export async function GET(req: NextRequest) {
@@ -134,7 +135,11 @@ export async function GET(req: NextRequest) {
       const total_waived      = (waivers as Array<{waiver_amount: number}>).reduce((s, r) => s + Number(r.waiver_amount), 0)
       const overdue_count     = ledger.filter(r => r.status === 'overdue').length
 
-      return NextResponse.json({ ledger, payments, waivers, prior_dues, summary: { total_due, total_paid, total_outstanding, carried_outstanding, total_waived, overdue_count } })
+      // The school takes fees online through its own Cashfree account (#652): the parent pays on Cashfree's page and
+      // the payment is recorded by itself. Otherwise the parent pays by UPI QR and the school checks it.
+      const pay_online = await schoolCashfreeStatus(Number(school_id)).then(s => s.ready).catch(() => false)
+
+      return NextResponse.json({ ledger, payments, waivers, prior_dues, pay_online, summary: { total_due, total_paid, total_outstanding, carried_outstanding, total_waived, overdue_count } })
     } catch (e) { console.error(e); return NextResponse.json({ error: 'Failed' }, { status: 500 }) }
 } catch (err: unknown) {
     console.error('[API]', err)

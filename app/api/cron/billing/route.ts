@@ -7,6 +7,7 @@ import { cronAuthResponse } from '@/lib/cronAuth'
 import { NextRequest, NextResponse } from 'next/server'
 import { applyStartingTerms, runMonthlyBills, sendOverdueReminders, todayIST } from '@/lib/bills'
 import { syncOpenPayLinks } from '@/lib/billPayLinks'
+import { syncOpenFeePayLinks } from '@/lib/feePayLinks'
 
 export async function GET(req: NextRequest) {
   const denied = cronAuthResponse(req, 'cron/billing')
@@ -20,7 +21,9 @@ export async function GET(req: NextRequest) {
     // Before reminders, so a bill paid online but not yet recorded isn't chased.
     const payLinks = await syncOpenPayLinks().catch(err => { console.error('[cron/billing] pay links', err); return null })
     const reminders = await sendOverdueReminders()
-    return NextResponse.json({ ok: true, bills, termsStarted, payLinks, reminders })
+    // Parents' online fee payments into each school's own Cashfree account (#652): catches a missed webhook.
+    const feeLinks = await syncOpenFeePayLinks().catch(err => { console.error('[cron/billing] fee pay links', err); return null })
+    return NextResponse.json({ ok: true, bills, termsStarted, payLinks, reminders, feeLinks })
   } catch (err) {
     console.error('[cron/billing]', err)
     return NextResponse.json({ error: 'Billing run failed' }, { status: 500 })

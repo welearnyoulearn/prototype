@@ -113,8 +113,8 @@ Platform Admin is served on `admin.welearnyoulearn.com` subdomain only — block
 - Excel template served from `/api/students/template` via ExcelJS
 
 ### Encryption
-- Not yet built — `lib/encryption.ts` does not exist in the repo. `ENCRYPTION_KEY` (64-char hex = 32 bytes) is reserved for it.
-- Planned use: AES-256-GCM at rest for the Cashfree secret key and WhatsApp access token once those integrations are built — `school_payment_config`/`payment_transactions`/`payment_webhook_log` (`lib/db.ts`) are schema-only scaffolding today; no route creates a Cashfree order or handles its webhook. The only working "online payment" path is a manual UPI-QR + parent self-report + admin-approve flow (`app/api/fees/upi-*`, `app/api/parent/fees` POST, `app/api/fees/payments/verify`), which stores no secret needing encryption.
+- `lib/encryption.ts` (#652): AES-256-GCM under `ENCRYPTION_KEY` (64-char hex = 32 bytes). Used for each school's Cashfree secret key in `school_payment_config.cashfree_secret_encrypted`; the WhatsApp access token is still to come. Without the key nothing can be saved; changing it makes stored secrets unreadable.
+- Parents' online fees (#652): `lib/schoolCashfree.ts` (school keys, test/live), `lib/feePayLinks.ts` (payment links, recording paid orders into `fee_payments` with receipts, `fee_pay_orders` guard), `payment_transactions` holds one row per link. The manual UPI-QR + parent self-report + admin-approve flow (`app/api/fees/upi-*`, `app/api/parent/fees` POST, `app/api/fees/payments/verify`) stays for schools without Cashfree.
 
 ### Branch Strategy
 - `wlylV1` — dev/testing branch (Vercel preview)
@@ -140,6 +140,8 @@ CASHFREE_APP_ID       # Cashfree pay links on WLYL bills (#650); unset = online 
 CASHFREE_SECRET_KEY   # Cashfree secret; also checks webhook signatures
 CASHFREE_ENV          # 'production' = real money; anything else = sandbox
 CASHFREE_BILL_PAYMENT_METHODS # optional, default 'upi'
+CASHFREE_SCHOOL_LIVE  # 'true' lets schools use their live Cashfree keys for parents' fees (#652); else test mode only
+CASHFREE_FEE_PAYMENT_METHODS  # optional, default 'upi', for parents' fee links
 ```
 
 <!-- BEGIN:nextjs-agent-rules -->

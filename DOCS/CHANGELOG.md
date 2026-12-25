@@ -2,6 +2,22 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Parents pay school fees through the school's own Cashfree account (#652)
+
+### Added
+- Fees → Fee Plan → **Online fee payments with Cashfree**: a five-step guide from opening the school's Cashfree account to the first test payment. The school admin pastes the App ID and Secret key and confirms with their password; WLYL checks the keys with Cashfree before saving, stores the secret encrypted (`lib/encryption.ts`, `ENCRYPTION_KEY`) and never shows it again. Switch on / off, **Check keys**, and the latest online payments with any refund due.
+- Test mode (Cashfree sandbox) by default. Live mode for schools only once `CASHFREE_SCHOOL_LIVE=true`.
+- Parent portal → Fees: **Pay ₹X online (UPI)** opens Cashfree's page for the chosen bills and amount (`POST /api/parent/fees/pay-online`). The UPI QR stays as a second choice.
+- A paid link is recorded by itself as completed fee payments: one receipt, split oldest bill first, ledger updated, "Payment Confirmed" email. Triggered by Cashfree's webhook (checked with that school's secret), the return page `/pay/done` and the daily billing cron; what is paid always comes from Cashfree's API, and each Cashfree order is recorded once (`fee_pay_orders`).
+- Money a bill can no longer take is kept as a refund due and shown to the school.
+- `GET/PUT/POST /api/fees/cashfree` (changes need the `settings` permission); `GET /api/parent/fees` gains `pay_online`; `GET /api/payments/cashfree/link-status` answers fee links too.
+- Activity log: `fees.online_keys` when the keys or on/off change (never the keys themselves).
+- Env vars: `ENCRYPTION_KEY` (64 hex characters), `CASHFREE_SCHOOL_LIVE`, optional `CASHFREE_FEE_PAYMENT_METHODS`.
+- Schema 97: columns on `payment_transactions` and `school_payment_config`, new `fee_pay_orders`.
+
+### Tests
+- `lib/encryption.test.ts`, `lib/feePayAllocate.test.ts`, `lib/cashfreeWebhook.test.ts` (fee link ids), `lib/school/apiAccess.test.ts` (only the school admin changes the keys).
+
 ## [Unreleased] - Cashfree pay links on school bills (#650)
 
 ### Added

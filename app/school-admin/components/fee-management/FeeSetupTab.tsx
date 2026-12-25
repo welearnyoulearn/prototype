@@ -6,6 +6,7 @@ import { GRADE_SEQUENCE } from '@/lib/grades'
 import AmendFeeDialog, { type AmendRequest } from './AmendFeeDialog'
 import type { FeeCategory, FeeStructure, StructureLock, Amendment, ApplStudent, ApplCategory, FeeStats } from './types'
 import { LoadErrorBanner } from './LoadErrorBanner'
+import CashfreeFeeSettings from './CashfreeFeeSettings'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFeeStore } from '@/lib/stores/feeStore'
 import { Glyph, type GlyphName } from '@/components/ui/glyph'
@@ -856,6 +857,9 @@ export default function FeeSetupTab({
               )}
             </div>
           )}
+
+          {/* ── The school's own Cashfree account: parents pay online and it records itself (#652) ── */}
+          {hasOnlinePayments && <CashfreeFeeSettings schoolId={schoolId} />}
 
           {/* ── Lock banner ── */}
           {structureLock ? (

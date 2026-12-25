@@ -172,7 +172,9 @@
   "online-payments": {
     "doc": "wiki/features/online-payments.md",
     "ui": [
-      "app/school-admin/components/fee-management/FeeCollectTab.tsx"
+      "app/school-admin/components/fee-management/FeeCollectTab.tsx",
+      "app/school-admin/components/fee-management/CashfreeFeeSettings.tsx",
+      "app/parent/page.tsx"
     ]
   },
   "expenses": {
