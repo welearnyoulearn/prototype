@@ -4,6 +4,8 @@ import type { ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
 import { Sticker, type StickerName, type Tone } from './stickers'
+import PlaySticker from './PlaySticker'
+import Infi, { type InfiMood } from './Infi'
 
 const ease = [0.16, 1, 0.3, 1] as const
 
@@ -27,7 +29,7 @@ export function StudentPageIntro({ eyebrow, title, description, aside, sticker, 
         <span className="sb-kicker" data-tone={tone}>{eyebrow}</span>
         <div className="sb-page-head-title">
           <h1>{title}</h1>
-          {sticker && <Sticker name={sticker} size="xl" tilt={8} className="mt-2 hidden sm:inline-block" />}
+          {sticker && <PlaySticker name={sticker} size="xl" tilt={8} className="mt-2 hidden sm:inline-block" />}
         </div>
         <p className="sb-page-desc">{description}</p>
       </div>
@@ -59,8 +61,9 @@ export function StudentProgressTrack({ value, label, tone = 'yellow', size }: {
   )
 }
 
-export function StudentEmptyState({ sticker, title, description, action, tone = 'paper' }: {
+export function StudentEmptyState({ sticker, mood = 'sleepy', title, description, action, tone = 'paper' }: {
   sticker: StickerName
+  mood?: InfiMood
   title: string
   description: string
   action?: { label: string; onClick: () => void }
@@ -68,7 +71,7 @@ export function StudentEmptyState({ sticker, title, description, action, tone = 
 }) {
   return (
     <div className="sb-card sb-empty" data-tone={tone}>
-      <Sticker name={sticker} size="hero" tilt={-6} />
+      <span className="infi-with-sticker"><Infi mood={mood} size={132} /><Sticker name={sticker} size="hero" tilt={-6} /></span>
       <h2>{title}</h2>
       <p>{description}</p>
       {action && (

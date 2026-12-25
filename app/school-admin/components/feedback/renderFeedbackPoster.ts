@@ -1,4 +1,4 @@
-import { TEAL, INK, GOLD, BORDER, CORAL } from '@/app/components/ulearn/theme'
+import { TEAL, INK, GOLD, BORDER, CORAL } from '@/app/feedback/[code]/palette'
 
 // Draws the printable feedback QR poster straight onto a <canvas> rather
 // than screenshotting DOM with html2canvas — html2canvas 1.4 can't parse the

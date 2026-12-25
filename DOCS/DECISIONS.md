@@ -11,6 +11,156 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-24 — Network failures are handled once, around fetch (#628)
+
+**Context:** About 240 saves and many more loads each handled failures their own way, or not at all: endless spinners, empty screens, database text, people sent to the login page.
+
+**Decision:** Wrap `window.fetch` for our own `/api/` calls before the app starts. Loads (GET) are retried twice and wait while offline. Saves are never repeated automatically, because a payment or message could go twice; a lost save comes back as a normal failed reply (503, `code: 'NETWORK'`) so each screen's existing failure path runs, plus one toast. Only 401 or 404 on "who am I" leads to sign-in.
+
+**Alternatives considered:** A new client function used by every screen (hundreds of edits, and new code would forget it); a data library such as TanStack Query (rewrites every screen); queueing all saves offline (conflicts and double payments; only attendance is queued).
+
+**Consequences:** New screens get this without doing anything, but must still check `res.ok` on a save (`saveFailed()` shows the reason) and use `readJson` for loads. The portals still need internet to open. Bars pinned to the bottom use `bottom: var(--connection-bar, 0px)`.
+
+## 2026-12-23 — Accountant, receptionist and academic coordinator, enforced by area (#626)
+
+**Context:** Schools wanted logins for the fee desk, the front office and the academic coordinator without handing them the whole portal. Kowsik approved the three roles as drafted.
+
+**Decision:** The permission table gains day-to-day areas (`students.edit`, `teachers.edit`, `academics`, `fees.collect`, `fees.manage`, `fees.waive`, `fees.reports`, `expenses`, `notices`, `export`). The school admin, principal and vice principal have all of them, so nothing changes for them. Accountant: fee collection, fee reports, expenses. Receptionist: students, fee collection, notices. Academic coordinator: academics. `lib/school/apiAccess.ts` maps each API path and method to an area. Looking is open to every school role unless a rule says otherwise (expenses and reports are closed); a change with no rule needs `portal`, which the new roles don't have, so an unlisted route stays closed to them. `proxy.ts` answers 403 from the cookie's role, and the staff session check repeats it with the database role using a path that the proxy stamps on every request (overwriting any browser value; the matcher now covers every `/api` path). A role change signs the person out, so the two always agree.
+
+**Consequences:** A new school route is closed to the newer roles until it is added to the list. Buttons inside a screen are not yet hidden per role; the server refuses them with a clear message. Vice principals keep waivers, as they had them before.
+
+## 2026-12-23 — School audit trail as a wrapper on named routes (#624)
+
+**Context:** Schools could not see who edited a student, changed marks after results went out, corrected attendance or reset a login.
+
+**Decision:** `school_audit_log` holds one line per successful change. Routes opt in with `auditedSchool(handler)`; `lib/school/auditPath.ts` lists which method and path is which action, so a route that is not listed is never recorded by accident. The actor is the school staff member, teacher or WLYL staff member whose session made the change (the page decides when a browser holds several logins). Marks saved on a released exam are flagged. The school admin and the principal read it under Tools → Activity log (`audit` permission).
+
+**Consequences:** Adding a route to the trail is one line in the list and one wrapper. Fee waivers and payments keep their own records. Retention is not set yet; it belongs with the retention jobs in phase 5.
+
+## 2026-12-23 — One permission table for school staff, role read on every request (#622)
+
+**Context:** The school portal checked roles with copied lists in about 20 places, and took the role from the sign-in cookie, so a change of role waited for the next sign-in. Settings and re-sending staff invites were hidden in the menu but allowed by the server.
+
+**Decision:** `lib/school/roles.ts` holds the school roles and their permissions, like `lib/staff/roles.ts` does for WLYL staff. Server checks (`schoolCan`, `requireSchoolPermission`) and the portal menu (`permissions` from `/api/auth/me`) read the same table. Today's three roles are mapped as they behaved; the session takes the role and school from `users` on every request.
+
+**Consequences:** New school roles (accountant, front office, coordinator) become rows in one table. Someone whose account is no longer a school role is signed out at their next request.
+
+## 2026-12-23 — Two-step sign-in for WLYL staff with authenticator apps (#620)
+
+**Context.** Platform Admin can change every school's plan, data and staff and was protected by a password alone.
+
+**Decision.** Standard time-based codes (RFC 6238, 6 digits, 30 seconds), so any authenticator app works and nothing is sent by SMS or email. The code is written in `lib/staff/totp.ts` with `node:crypto` instead of adding a package. Secrets are stored AES-256-GCM encrypted with a key derived from `JWT_SECRET`; recovery codes as SHA-256 hashes. A code's time step is saved when it is used, and a recovery code is removed, in the same UPDATE, so neither works twice. The password step returns a 5-minute ticket for the code step instead of a session. It is opt-in per person, and `PLATFORM_REQUIRE_TWO_STEP=true` makes it compulsory by refusing the session in `getPlatformSession()` except for the setup screen.
+
+**Consequences.** Rotating `JWT_SECRET` means everyone sets it up again. Someone who loses both phone and recovery codes needs a manager to send a new sign-in link from Team, which clears it. School portals and the apps are not covered yet.
+
+## 2026-12-23 — Every Platform Admin change is audited by one wrapper (#618)
+
+**Context.** Only about a third of the Platform write routes wrote to `platform_audit_log`, each by hand. With nine staff roles, changes to the syllabus, quiz bank, help guides, tickets, renewals and feature overrides could not be traced to a person, and sign-ins were not recorded.
+
+**Decision.** `audited(handler)` wraps POST/PUT/PATCH/DELETE on every Platform route that does not already write its own line. After a response under 400 it records the staff member, `<method> <path with :id>`, the first numeric id and the status. Hand-written lines stay where they exist, so nothing is logged twice. Platform sign-ins write `sign_in` with the IP and browser.
+
+**Consequences.** New Platform write routes must use `audited()` or call `auditStaff()` themselves. The generic lines say what was touched, not the before and after values; routes that need that keep a detailed line. The audit write never changes the response.
+
+## 2026-12-23 — Backups encrypted in the app with AES-256-GCM, key opt-in (#616)
+
+**Context:** Daily backups hold every table, personal data and password hashes, as plain gzip in R2. R2's own at-rest encryption does not help if the R2 keys or a file leak.
+
+**Decision:** `lib/backupCrypto.ts` wraps the gzip stream as `WLYLENC1 | IV | AES-256-GCM ciphertext | tag` when `BACKUP_ENCRYPTION_KEY` (32 bytes) is set. Restore checks the marker, so plain and encrypted files both work. A malformed key fails the backup instead of writing it plain. The object name stays `.jsonl.gz` so the key check, `latest.json` and pruning are unchanged.
+
+**Alternatives considered:** Age or GPG public-key encryption (stronger split: the server could not read old backups; rejected for now, it needs a tool to restore outside the app); R2 server-side encryption with a customer key (rejected: the key travels with every request from the same server, so a leak of the server leaks both); key required from day one (rejected: would stop backups on deploy until the key is set).
+
+**Consequences:** Losing the key makes the encrypted backups unreadable, so it must be kept outside Vercel. Rotating the key means old backups need the old key until they age out of the 14 kept.
+
+## 2026-12-23 — Expense bills as authenticated Cloudinary files behind a checked route (#614)
+
+**Context:** Bills were public Cloudinary uploads. Anyone with a link could open a school's bills, which can show vendor bank details and GST numbers.
+
+**Decision:** `/api/upload/sign` signs `type: authenticated` for the `expense-bills` purpose. The expense screen opens a bill through `GET /api/expenses/attachments/{id}`, which runs `requireFeeAccess` for the expense's school and redirects to `cloudinary.utils.private_download_url` with a 10-minute `expires_at`. The stored `file_url` keeps the secure URL Cloudinary returned; `lib/expenseBills.ts` turns it back into public id and format.
+
+**Alternatives considered:** Signed delivery URLs (`sign_url`) with no expiry (rejected: a leaked link works forever); Cloudinary token-based access (rejected: a paid add-on); converting old bills now (deferred: needs the Admin API per file and a check that nothing else links to them).
+
+**Consequences:** Bills uploaded before this change stay public until converted. A new place that shows bills must link to the route, not to `file_url`.
+
+## 2026-12-23 — Verify the database certificate when configured; reset tokens digest-only (#612)
+
+**Context:** The pool connected with `rejectUnauthorized: false` (encrypted, but anyone in the network path could pose as the database), and reset-token lookups still matched a plaintext token from before tokens were hashed.
+
+**Decision:** Opt-in `PG_CA_CERT`: when set, TLS uses that CA with `rejectUnauthorized: true`; unset keeps today's behaviour so a deploy can't break the database connection. Reset-token lookups match only the SHA-256 digest; every insert already stores the digest, and plaintext rows expired long ago.
+
+**Alternatives considered:** Verifying always with a bundled Supabase CA (rejected: a wrong or rotated CA would take every portal down on deploy; set it per environment and check first).
+
+**Consequences:** Set `PG_CA_CERT` on wlyl-dev first, confirm the app connects, then on production.
+
+## 2026-12-23 — Phones sign out after 90 unused days; login limits per device, network and account (#610)
+
+**Context:** Mobile sessions had no idle limit (50 years), so a lost or handed-down phone kept a child's or teacher's data open indefinitely. The login limiter counted 8 attempts per address and per account: a school on one connection was locked out by 8 typos, anyone could lock an account with 8 wrong tries, and a success cleared the address counter (a reset an attacker with one valid account could use).
+
+**Decision:** Mobile idle limit 90 days, sliding (each request moves it), cap still 50 years; a family that opens the app once a quarter never sees it. Limiter: a device+account counter at the old limit, plus looser per-address (100) and per-account (30) counters; success clears device+account only. `STRICT_LIMIT` keeps the old rule for the one-off setup secret.
+
+**Alternatives considered:** A hard 90-day cap (rejected: logs out daily users, which the "stay signed in like a chat app" decision for #424/#552 rules out); CAPTCHA after N failures (needs a third-party widget in three apps; later).
+
+**Consequences:** Supersedes the "stays signed in for life" trade-off in the #424 and teacher-app entries. A "sign out of all my devices" button for parents, teachers and students is still to come.
+
+## 2026-12-23 — Browser security headers on every response (#608)
+
+**Context:** No response set framing, sniffing, referrer or permissions headers, so any site could frame the portals and ids in URLs leaked through the Referer.
+
+**Decision:** `next.config.mjs` `headers()` adds `X-Frame-Options: SAMEORIGIN`, a CSP of only `frame-ancestors 'self'; object-src 'none'; base-uri 'self'`, `nosniff`, `strict-origin-when-cross-origin`, a Permissions-Policy that keeps camera, microphone (feedback voice notes), location and payment for our own pages and turns off USB, serial, Bluetooth and ad topics, and HSTS; `X-Powered-By` is off. Framing is `self`, not `none`, because the textbook viewer frames our own PDFs.
+
+**Alternatives considered:** A full script/style/connect CSP now (rejected: it needs an inventory of every third-party script, Cloudinary, YouTube and fonts, and a wrong list blanks pages; do it later in report-only mode first).
+
+**Consequences:** Another site can no longer show WLYL in a frame. A future feature that needs a new browser permission must be added to the Permissions-Policy.
+
+## 2026-12-23 — Platform Admin only on its own host (#605)
+
+**Context:** Platform Admin can act on every school, but it signed in and worked on www, admin and every Vercel preview URL alike; the admin subdomain was only a redirect.
+
+**Decision:** An opt-in `PLATFORM_ADMIN_HOST`. When set, the login route refuses a platform account on any other host (after the password check, so it doesn't reveal which emails are platform accounts), `proxy.ts` returns 404 for `/api/platform/*` and redirects Platform Admin pages to that host, and `getPlatformSession()` returns null elsewhere. The platform cookie is host-only, so it is never sent to www in the first place; the session check covers cookies issued before the change.
+
+**Alternatives considered:** Hard-coding `admin.` in the host check (breaks dev and preview, and `admin.` is a prefix anyone can put on a look-alike domain); a separate deployment for Platform Admin (more to run for the same result).
+
+**Consequences:** Dev keeps working with the variable unset. Production needs `PLATFORM_ADMIN_HOST=admin.welearnyoulearn.com` in the `prototype` Vercel project; until then nothing changes.
+
+## 2026-12-23 — Every scheduled job fails closed; restore has its own secret (#603)
+
+**Context:** Some cron routes skipped their check when `CRON_SECRET` was unset ("open in local dev"), so a deploy that lost the variable left billing, notification purges and digests callable by anyone. Restore writes to the live database but shared the daily jobs' secret and read any key in the backup bucket.
+
+**Decision:** All jobs use `lib/cronAuth.ts`: no secret means 503, a wrong header means 401, and the header is compared with `timingSafeEqual`. Restore uses `RESTORE_SECRET`, falling back to `CRON_SECRET` with a logged warning until it is set, and accepts only keys matching `db/supabase-<time>.jsonl.gz` (also checked on the `latest.json` pointer).
+
+**Alternatives considered:** Requiring `RESTORE_SECRET` at once (rejected: restore would stop working on deploy until someone sets it, and it's the tool you need in an emergency); leaving local dev open (rejected: the same code runs in preview and production).
+
+**Consequences:** Running a job locally now needs `CRON_SECRET` in `.env.local`. Once `RESTORE_SECRET` is set in Vercel the fallback can be removed.
+
+## 2026-12-23 — Supabase's public API roles get no table access (#599)
+
+**Context:** Supabase grants `anon` and `authenticated` full rights on every `public` table by default, and RLS was off everywhere, so the publishable key could read and write every row through `/rest/v1`. WLYL never uses the Data API: the web app talks to Postgres through `lib/db.ts`, and the apps call the website.
+
+**Decision:** `ensureSecurityLockdown()` in `lib/db.ts` revokes every `anon`/`authenticated` privilege on the tables and sequences the app's role owns, and removes them from the schema's default privileges, once per database (marker `security_lockdown_v1` in `app_bootstrap_state`). It is separate from `SCHEMA_VERSION`, so open PRs that bump the version can't skip it, and it logs instead of throwing.
+
+**Alternatives considered:** Enabling RLS with no policies on every table (also blocks the API, but depends on the app's role owning every table to keep bypassing RLS; can be added later); changing grants by hand in the Supabase dashboard (not repeatable across dev, qa and prod).
+
+**Consequences:** Any future feature that wants the Supabase Data API or Realtime must add explicit grants and RLS policies for that table. Supabase's advisor will still list "RLS disabled" until RLS is turned on.
+
+## 2026-12-22 — One Platform Admin with staff roles, not a website per team (#594)
+
+**Context:** Every WLYL login could do everything. The company is adding sales, onboarding, support, finance and content teams with managers above them.
+
+**Decision:** Keep one system. `users.role` stays `platform_admin` for all WLYL staff and `users.platform_role` says which team; `lib/staff/roles.ts` maps each role to permissions. `requirePlatformAdmin(permission)` makes the permission a required argument, so a new route cannot forget it, and the role is read from the database on every request rather than from the sign-in token. Existing admins became founders, so nobody lost access.
+
+**Alternatives considered:** a separate app or address per team now (rejected: the teams share the same schools, and every copy needs its own sign-in and switch-off); permissions editable on a screen (deferred: nine fixed roles are easier to check and test); new values in `users.role` (rejected: 'platform_admin' is checked in the Edge proxy and in many queries).
+
+**Consequences:** Changing what a role may do is a code change. Staff are not yet limited to their own schools. An admin row written without `platform_role` can do nothing until a founder gives it a role.
+
+## 2026-12-19 — Help Centre: guides in the database, searched in the browser (#590)
+
+**Context:** Schools, teachers and parents keep asking how to do routine things; a new hire must be able to own the answers.
+
+**Decision:** Guides live in `help_guides` and are edited in Platform Admin (screenshots through the existing Cloudinary signed upload), so no developer or deploy is needed to change one. `/help` is public. All published guides are sent with the page and searched in the browser with a small word matcher plus a per-guide *keywords* field (the plain words people type), so results appear on every keystroke with no server round-trip; a search is logged only after a 1.5 s pause. An Ask button (not every keystroke) sends the question and only the three best-matching guides to the existing `completeOnce` helper, which must answer from them or say `NO_ANSWER`; anything else falls back to the search results, so the page works with AI off.
+
+**Alternatives considered:** Markdown files in the repo (every edit needs a developer); Postgres full-text search per keystroke (more moving parts for a few dozen guides); an AI call on every keystroke (cost, and a public endpoint), or sending all guides to the AI (cost grows with guides; search already picks the relevant ones).
+
+**Consequences:** Searching in the browser is fine to a few hundred guides; past that, move search to Postgres FTS. Seed guides are inserted once per slug and never overwrite an edit.
+
 ## 2026-10-27 — AI tutor metered as questions (limit) and tokens (cost) (#441)
 
 **Context:** The student AI tutor only logged its tokens. We need a per-school monthly limit and to know what each school costs us.

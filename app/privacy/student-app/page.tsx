@@ -8,7 +8,7 @@ import { legalInfo } from '@/lib/legalInfo'
 // (wlyl-student-mobile: store/listing.md).
 export const metadata: Metadata = { title: 'WLYL Student app — Privacy Policy · WeLearnYouLearn' }
 
-const UPDATED = '28 November 2026'
+const UPDATED = '22 December 2026'
 
 export default function StudentAppPrivacyPage() {
   const info = legalInfo()
@@ -45,10 +45,12 @@ export default function StudentAppPrivacyPage() {
 
       <h2>What the app collects and why</h2>
       <ul>
-        <li><strong>Sign-in details.</strong> The Student ID and password, sent to the WLYL platform to sign in. The app does not store the password. After sign-in, the phone keeps a session cookie so the student stays signed in until they sign out.</li>
+        <li><strong>Sign-in details.</strong> The Student ID and password, sent to the WLYL platform to sign in. The app does not store the password. After sign-in, the phone keeps a session cookie so the student stays signed in until they sign out, or until the app has not been opened for 90 days.</li>
         <li><strong>The student&apos;s profile</strong>, as recorded by the school: name, class and section, Student ID, school, and where the school added them, the student&apos;s email, phone and their parent&apos;s contact details. The student can add or change their own date of birth, which their classmates see as a birthday greeting on the day.</li>
         <li><strong>Learning activity.</strong> Daily quiz answers and points, the newspaper question answer, doubts the student sends to a teacher (the quiz question and any note they write), reports of quiz questions or AI answers that look wrong, birthday wishes sent to classmates (a fixed message), and acknowledgements of school notices. These go to the school through the WLYL platform so teachers can help.</li>
         <li><strong>AI tutor and AI hints.</strong> Where the school has the AI tutor, the student&apos;s questions and the chat are saved on the WLYL platform and are visible to their parents. To write answers, questions are sent to AI services: language models from Anthropic and OpenAI (through an AI gateway), Google Gemini for short quiz explanations, and Cloudflare to match questions to textbook pages. These services process the question only to produce the answer. The student&apos;s name and contact details are not sent to them.</li>
+        <li><strong>Chats with teachers.</strong> Where the school has Teacher Chat, the messages between the student and their teachers are saved on the WLYL platform. The student&apos;s parents and the school can read them, and the student can report a message.</li>
+        <li><strong>WLYL Help.</strong> Questions typed in the help chat are sent to the AI services above, which answer from our help guides. If the student raises a support ticket, we keep the message, the help chat sent with it, and the student&apos;s name and school, so the WLYL team can solve the problem. We contact the parent or the school, not the child. A ticket is deleted with the account.</li>
         <li><strong>App usage.</strong> Which parts of the app are opened and how long the app is used, recorded on the WLYL platform so the school can see whether its tools are used. This is not shared with other companies.</li>
         <li><strong>Notification token.</strong> If the student allows notifications, a push token for the device, so the school can send results, replies from teachers and reminders. It is removed when the student signs out, and when the school switches the account off. Notifications are delivered through Expo&apos;s push service and Google Firebase Cloud Messaging, which receive the token and the notification&apos;s text only to deliver it.</li>
         <li><strong>Hosting.</strong> The WLYL platform runs on Vercel and keeps its data in a Supabase database. They store and process it only on our behalf.</li>

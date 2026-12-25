@@ -11,5 +11,5 @@ export default function StudentFontScope({ className, children }: { className: s
     return () => document.body.classList.remove(...classes)
   }, [className])
 
-  return <div className={`${className} contents`}>{children}</div>
+  return <div data-look="classic" className={`${className} contents`}>{children}</div>
 }

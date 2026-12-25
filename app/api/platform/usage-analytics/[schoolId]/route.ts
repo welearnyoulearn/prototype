@@ -21,7 +21,7 @@ const ACTIVE_DAYS = 7
 const COOLING_DAYS = 21
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ schoolId: string }> }) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('usage')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { schoolId: schoolIdParam } = await params

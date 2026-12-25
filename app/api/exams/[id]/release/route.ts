@@ -4,6 +4,7 @@ import pool, { ensureDB } from '@/lib/db'
 import { requireExamsAdmin, getApplicableExamStudentIds, hasNoClassTeacherReview, examMarkCoverage } from '@/lib/examsAuth'
 import { isPassing } from '@/lib/examGrading'
 import { awardPoints } from '@/lib/rewards'
+import { auditedSchool } from '@/lib/school/audit'
 
 // POST /api/exams/[id]/release   Body: { school_id, confirm_missing? }
 // A class with no class teacher is released straight from marks collection (#500). Students with no
@@ -15,7 +16,7 @@ import { awardPoints } from '@/lib/rewards'
 // only a straight release of whatever the class teacher already reviewed.
 // Terminal — there is no un-release, matching the old publish's
 // irreversibility.
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -157,3 +158,5 @@ export async function POST(
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+export const POST = auditedSchool(handlePOST)

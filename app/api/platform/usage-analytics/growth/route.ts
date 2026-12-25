@@ -17,7 +17,7 @@ import { requirePlatformAdmin } from '@/lib/auth'
 // data, not a bug — called out via `tracking_started` in the response so the
 // UI can grey out months that predate tracking instead of implying 0% churn.
 export async function GET(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('usage')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {

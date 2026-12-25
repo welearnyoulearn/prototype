@@ -7,7 +7,15 @@ export type DialToday = {
   opensAt: string | null
   closesAt: string | null
   holiday?: string
-  quiz: { phase: 'upcoming' | 'open' | 'closed'; closesAt: string; subjects: string[]; attempt: { status: 'in_progress' | 'submitted'; answered: number; total: number; correct: number | null; answersVisible: boolean } | null } | null
+  quiz: {
+    phase: 'upcoming' | 'open' | 'closed'
+    opensAt?: string
+    closesAt: string
+    subjects: string[]
+    /** No attempt yet and the quiz has closed, but it can still be taken late. */
+    canStartLate?: boolean
+    attempt: { status: 'in_progress' | 'submitted'; isLate?: boolean; answered: number; total: number; correct: number | null; answersVisible: boolean } | null
+  } | null
   late: unknown[]
 }
 
@@ -81,6 +89,14 @@ export function quizRing(today: DialToday | null): DialRing {
   return { done: a.answered, total: a.total, label: `${a.answered}/${a.total}` }
 }
 
+/** When today's quiz opens, if it hasn't opened yet and hasn't been started. */
+function quizOpensAt(today: DialToday): string | null {
+  if (today.status === 'upcoming' && today.opensAt) return today.opensAt
+  const quiz = today.quiz
+  if (quiz && !quiz.attempt && quiz.phase === 'upcoming') return quiz.opensAt ?? today.opensAt
+  return null
+}
+
 function quizTask(today: DialToday): DialTask | null {
   const late = today.late.length
   const lateNote = late > 0 ? ` · ${plural(late, 'missed quiz', 'missed quizzes')} to catch up` : ''
@@ -88,14 +104,22 @@ function quizTask(today: DialToday): DialTask | null {
   const a = quiz?.attempt ?? null
   const base = { key: 'quiz', navKey: 'daily-quiz' } as const
 
-  if (today.status === 'upcoming' && today.opensAt) {
-    return { ...base, title: 'Today’s quiz is coming', detail: `Opens at ${istTime(today.opensAt)}${lateNote}`, urgent: late > 0 }
+  const opensAt = quizOpensAt(today)
+  if (opensAt) {
+    return { ...base, title: 'Today’s quiz is coming', detail: `Opens at ${istTime(opensAt)}${lateNote}`, urgent: late > 0 }
   }
   if (quiz && !a && quiz.phase === 'open') {
     return { ...base, title: 'Start today’s quiz', detail: `${plural(quiz.subjects.length, 'question')} · closes ${istTime(quiz.closesAt)}${lateNote}`, urgent: true }
   }
+  // Missed today's quiz: it has closed, but it can still be taken late (lib/dailyQuiz.ts lateAllowed).
+  if (quiz && !a && quiz.phase === 'closed' && quiz.canStartLate) {
+    return { ...base, title: 'Take today’s quiz late', detail: `Closed at ${istTime(quiz.closesAt)} · you can still take it${lateNote}`, urgent: true }
+  }
   if (quiz && a?.status === 'in_progress') {
-    return { ...base, title: 'Finish today’s quiz', detail: `${a.total - a.answered} of ${a.total} left · closes ${istTime(quiz.closesAt)}${lateNote}`, urgent: true }
+    // A late attempt runs past the close (it ends after the late window), so the close time doesn't apply to it.
+    const lateAttempt = a.isLate === true || quiz.phase === 'closed'
+    const when = lateAttempt ? 'taking it late' : `closes ${istTime(quiz.closesAt)}`
+    return { ...base, title: 'Finish today’s quiz', detail: `${a.total - a.answered} of ${a.total} left · ${when}${lateNote}`, urgent: true }
   }
   // Answers show as soon as the quiz is finished (#450), so a finished quiz always links to them.
   if (a?.status === 'submitted') {
@@ -157,7 +181,14 @@ export function buildDialModel(input: DialInput): DialModel {
 
   const badge = tasks.filter(t => t.urgent).reduce((n, t) => n + (t.key === 'quiz' ? 1 + (input.today?.late.length ?? 0) : t.key === 'newspaper' ? 1 : countAnswered(input.doubtList)), 0)
   const todo = tasks.filter(t => t.urgent).length
-  const headline = todo > 0 ? (todo === 1 ? '1 thing to do' : `${todo} things to do`) : 'All done for today'
+  // "All done" only once every switched-on feature's data has loaded and nothing is still to come:
+  // before the quiz opens, or when the quiz, newspaper or doubts failed to load, it isn't known to be done.
+  const opensAt = input.dailyQuiz && input.today ? quizOpensAt(input.today) : null
+  const missing = (input.dailyQuiz && !input.today) || (!!input.newspaper && !input.newspaperView) || (input.doubts && !input.doubtList)
+  const headline = todo > 0 ? (todo === 1 ? '1 thing to do' : `${todo} things to do`)
+    : opensAt ? `Quiz opens at ${istTime(opensAt)}`
+    : missing ? 'Couldn’t load all of today'
+    : 'All done for today'
 
   return { ring: input.dailyQuiz ? quizRing(input.today) : { done: 0, total: 0, label: '–' }, badge, headline, tasks, stats, links }
 }

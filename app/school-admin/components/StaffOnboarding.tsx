@@ -5,6 +5,7 @@ import { isValidName } from '@/lib/nameValidation'
 import { GradesMultiSelect } from '@/components/ui/grades-multiselect'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { normalizeStaffInput } from '@/lib/staffValidation'
+import { Glyph } from '@/components/ui/glyph'
 
 type Props = { schoolId: number; onRefresh?: () => void }
 type SubjectOption = { name: string; source: 'master' | 'custom' }
@@ -202,7 +203,7 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
     }
   }
 
-  const inputCls = 'w-full border border-gray-200 rounded px-2 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-blue-300'
+  const inputCls = 'w-full border border-gray-200 rounded px-2 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-primary/25'
   const inputErrCls = 'w-full border border-red-300 rounded px-2 py-1.5 text-xs text-gray-900 bg-red-50 focus:outline-none focus:ring-1 focus:ring-red-300'
 
   function cellCls(row: TeacherRow, field: keyof TeacherRow) {
@@ -219,7 +220,7 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
       <div className="flex flex-col gap-4 mb-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-4">
           <div>
-            <h2 className="text-xl font-bold text-gray-900">Staff Onboarding</h2>
+            <h2 className="text-lg font-semibold text-gray-900">Staff Onboarding</h2>
             <p className="text-sm text-gray-500 mt-0.5">Assign class teachers from Class Management after onboarding</p>
           </div>
           {staffCount !== null && (
@@ -227,7 +228,7 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
               <span className="text-2xl font-semibold text-blue-600">{staffCount}</span>
               <div>
                 <p className="text-xs font-semibold text-blue-700 leading-none">Staff</p>
-                <button onClick={fetchStaffCount} className="text-xs text-blue-400 hover:text-blue-600">refresh</button>
+                <button onClick={fetchStaffCount} className="text-xs text-blue-400 hover:text-primary-strong">refresh</button>
               </div>
             </div>
           )}
@@ -257,7 +258,7 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
 
       {csvWarn && (
         <div role="status" aria-live="polite" className="mb-4 bg-amber-50 border border-amber-300 text-amber-800 px-4 py-3 rounded-lg flex justify-between text-sm">
-          <span>⚠ {csvWarn}</span>
+          <span><Glyph name="warning" /> {csvWarn}</span>
           <button onClick={() => setCsvWarn('')} className="text-amber-400 hover:text-amber-600 ml-4">✕</button>
         </div>
       )}
@@ -300,7 +301,7 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
         </DialogContent>
       </Dialog>
 
-        <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-gray-50 border-b border-gray-200">
@@ -367,7 +368,7 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
                             ? { ...item, staff_type: staffType, ...(staffType === 'non_teaching' ? { subject: '', teaches_grades: '' } : {}) }
                             : item))
                         }}
-                          className="w-full border border-gray-200 rounded px-1.5 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-blue-300">
+                          className="w-full border border-gray-200 rounded px-1.5 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-primary/25">
                           <option value="teaching">Teaching</option>
                           <option value="non_teaching">Non-Teaching</option>
                         </select>
@@ -385,7 +386,7 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
                             />
                             {!row.teaches_grades.trim() && row.name.trim() && (
                               <p className="text-xs text-amber-500 leading-tight">
-                                ⚠ No grades = teaches all
+                                <Glyph name="warning" /> No grades = teaches all
                               </p>
                             )}
                           </div>
@@ -417,7 +418,7 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
             </p>
           </div>
           <div className="px-4 py-3 border-t border-gray-100 flex flex-col gap-3 bg-gray-50 sm:flex-row sm:items-center sm:justify-between">
-            <button onClick={addRow} data-testid="staff-add-row" className="text-sm text-blue-600 hover:text-blue-800 font-medium">+ Add Row</button>
+            <button onClick={addRow} data-testid="staff-add-row" className="text-sm text-primary hover:text-primary-strong font-medium">+ Add Row</button>
             <div className="flex items-center gap-3">
               <span className="text-xs text-muted-foreground">{rows.filter(r => r.name.trim()).length} of {rows.length} rows ready</span>
               <button onClick={handleSubmit} disabled={submitting}

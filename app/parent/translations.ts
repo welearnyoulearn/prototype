@@ -22,7 +22,7 @@ const en = {
   grade: 'Grade',
   section: 'Section',
   roll: 'Roll',
-  resultsToSign: (n: number) => `${n} result${n > 1 ? 's' : ''} to sign ✍`,
+  resultsToSign: (n: number) => `${n} result${n > 1 ? 's' : ''} to sign`,
   feeOverdue: (n: number) => `${n} fee overdue`,
   switchChild: 'Switch child',
 
@@ -30,6 +30,7 @@ const en = {
   nav: {
     overview:     'Overview',
     'daily-quiz': 'Daily Report',
+    'weekly-test': 'Weekly Test',
     'teacher-chat': 'Teacher Chats',
     announcements: 'Announcements',
     syllabus:     'Syllabus',
@@ -44,6 +45,7 @@ const en = {
     'ai-chats':   'AI Chat History',
     search:       'Search',
     profile:      'Profile',
+    help:         'WLYL Help',
   },
 
   // Language
@@ -184,7 +186,7 @@ const te: typeof en = {
   grade: 'తరగతి',
   section: 'విభాగం',
   roll: 'హాజరు సంఖ్య',
-  resultsToSign: (n: number) => `${n} ఫలితాలకు సంతకం అవసరం ✍`,
+  resultsToSign: (n: number) => `${n} ఫలితాలకు సంతకం అవసరం`,
   feeOverdue: (n: number) => `${n} రుసుము ఆలస్యం`,
   switchChild: 'వేరే పిల్లవాడు',
 
@@ -192,6 +194,7 @@ const te: typeof en = {
   nav: {
     overview:     'అవలోకనం',
     'daily-quiz': 'రోజువారీ నివేదిక',
+    'weekly-test': 'వారపు పరీక్ష',
     'teacher-chat': 'టీచర్ చాట్‌లు',
     announcements: 'ప్రకటనలు',
     syllabus:     'పాఠ్యక్రమం',
@@ -206,6 +209,7 @@ const te: typeof en = {
     'ai-chats':   'AI చాట్ చరిత్ర',
     search:       'శోధన',
     profile:      'ప్రొఫైల్',
+    help:         'WLYL సహాయం',
   },
 
   // Language

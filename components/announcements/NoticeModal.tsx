@@ -46,7 +46,7 @@ export default function NoticeModal({
         <div className="space-y-2">
           <p className="text-xs text-amber-700 text-center">{tx.needsAck}</p>
           <button data-testid="notice-ack" onClick={() => onAck?.(notice.id)}
-            className="w-full py-3 rounded-md bg-[#245b46] hover:bg-[#173e2f] text-white font-semibold text-sm transition-colors">
+            className="w-full py-3 rounded-md bg-[var(--look-action,#245b46)] hover:bg-[var(--look-action-strong,#173e2f)] text-white font-semibold text-sm transition-colors">
             {tx.ack}
           </button>
         </div>
@@ -73,7 +73,7 @@ export default function NoticeModal({
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-gray-100 text-gray-600">{TYPE_LABEL[notice.announcement_type] ?? notice.announcement_type}</span>
                 {notice.priority === 'urgent' && <span className="text-[10px] font-bold uppercase text-red-600">● {tx.urgent}</span>}
                 {notice.priority === 'high' && <span className="text-[10px] font-bold uppercase text-amber-600">● {tx.high}</span>}
-                {notice.pinned && <span className="text-xs font-semibold uppercase text-[#245b46]">{tx.pinned}</span>}
+                {notice.pinned && <span className="text-xs font-semibold uppercase text-[var(--look-action,#245b46)]">{tx.pinned}</span>}
               </div>
               {!template && <h2 className="text-lg font-extrabold text-gray-900 leading-snug">{title}</h2>}
               <p data-testid="notice-body" className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{content}</p>

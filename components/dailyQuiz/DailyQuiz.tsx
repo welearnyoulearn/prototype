@@ -8,6 +8,11 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { TODAY_SPREAD_MS, nextTodayRefreshMs } from '@/lib/dailyQuizRules'
+import Infi, { type InfiMood } from '@/app/student/components/Infi'
+import PlaySticker from '@/app/student/components/PlaySticker'
+import type { StickerName } from '@/app/student/components/stickers'
+import QuizBuddy from '@/app/student/components/QuizBuddy'
+import { celebrate } from '@/app/student/components/celebrate'
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, Loader2, PartyPopper, RotateCcw, XCircle } from 'lucide-react'
 
 export type QuizExperience = 'student' | 'parent'
@@ -146,7 +151,10 @@ export default function DailyQuiz({ experience, query, renderReviewActions, foot
 
   if (screen.kind === 'play') {
     return <Player experience={experience} attempt={screen.attempt} url={url}
-      onFinished={attempt => { onFinished?.(); setScreen({ kind: 'done', attempt }) }}
+      onFinished={attempt => {
+        onFinished?.(); setScreen({ kind: 'done', attempt })
+        if (experience === 'student' && atLeastHalf(attempt)) celebrate()
+      }}
       onExit={backHome} />
   }
   if (screen.kind === 'done') {
@@ -165,7 +173,7 @@ export default function DailyQuiz({ experience, query, renderReviewActions, foot
         <div className="flex items-center gap-2 text-sm text-gray-500" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading the quiz…</div>
       ) : (
         <>
-          <TodayPanel today={today} busy={busy} onOpen={open} />
+          <TodayPanel experience={experience} today={today} busy={busy} onOpen={open} />
           {today.late.length > 0 && (
             <section aria-labelledby="dq-late" className="space-y-2">
               <h3 id="dq-late" className="text-base font-extrabold">Missed quizzes — still open</h3>
@@ -209,20 +217,21 @@ export default function DailyQuiz({ experience, query, renderReviewActions, foot
 }
 
 // ── Today ─────────────────────────────────────────────────────────────────────
-function TodayPanel({ today, busy, onOpen }: { today: TodayView; busy: boolean; onOpen: (c: QuizCard) => void }) {
-  const message = (title: string, body: string) => (
-    <div className="rounded-3xl border-2 border-gray-900 bg-white p-6" data-testid="daily-quiz-today" data-status={today.status}>
+function TodayPanel({ experience, today, busy, onOpen }: { experience: QuizExperience; today: TodayView; busy: boolean; onOpen: (c: QuizCard) => void }) {
+  const message = (mood: InfiMood, title: string, body: string, sticker: StickerName = 'brain') => (
+    <div className={`rounded-3xl border-2 border-gray-900 p-6 ${experience === 'student' ? 'bg-sky-100 shadow-[4px_4px_0_#111]' : 'bg-white'}`} data-testid="daily-quiz-today" data-status={today.status}>
+      {experience === 'student' && <div className="mb-3 flex items-end gap-2"><Infi mood={mood} size={120} /><PlaySticker name={sticker} size="hero" tilt={8} /></div>}
       <h2 className="text-2xl font-extrabold">{title}</h2>
       <p className="mt-2 text-gray-700">{body}</p>
     </div>
   )
   switch (today.status) {
-    case 'no_class': return message('No class found', 'This student is not in a class yet, so there is no daily quiz. The school can fix this in Class Management.')
-    case 'grade_off': return message('No daily quiz for this grade', 'The daily quiz is not running for this grade.')
-    case 'out_of_season': return message('The quiz season is over', `The daily quiz runs from ${seasonLabel(today.seasonStart)} to ${seasonLabel(today.seasonEnd)}. See you then!`)
-    case 'holiday': return message('No quiz today', `${today.holiday ?? 'Holiday'} — enjoy the day off.`)
-    case 'no_questions': return message('No quiz today', 'There are no questions ready for this class today. Quizzes follow what the teachers cover in class.')
-    case 'upcoming': return message('Today’s quiz is coming', `It opens at ${istTime(today.opensAt!)} and stays open until ${istTime(today.closesAt!)}.`)
+    case 'no_class': return message('think', 'No class found', 'This student is not in a class yet, so there is no daily quiz. The school can fix this in Class Management.', 'magnifying-glass')
+    case 'grade_off': return message('think', 'No daily quiz for this grade', 'The daily quiz is not running for this grade.', 'books')
+    case 'out_of_season': return message('sleepy', 'The quiz season is over', `The daily quiz runs from ${seasonLabel(today.seasonStart)} to ${seasonLabel(today.seasonEnd)}. See you then!`, 'beach')
+    case 'holiday': return message('happy', 'No quiz today', `${today.holiday ?? 'Holiday'} — enjoy the day off.`, 'balloon')
+    case 'no_questions': return message('sleepy', 'No quiz today', 'There are no questions ready for this class today. Quizzes follow what the teachers cover in class.', 'sleeping-face')
+    case 'upcoming': return message('wave', 'Today’s quiz is coming', `It opens at ${istTime(today.opensAt!)} and stays open until ${istTime(today.closesAt!)}.`, 'hourglass')
   }
   const quiz = today.quiz!
   const a = quiz.attempt
@@ -316,6 +325,7 @@ function Player({ experience, attempt: initial, url, onFinished, onExit }: {
           </li>
         ))}
       </ol>
+      {experience === 'student' && <QuizBuddy answered={answered} total={attempt.questions.length} />}
 
       <div className="rounded-3xl border-2 border-gray-900 bg-white p-5 sm:p-6">
         <p className="text-xs font-extrabold uppercase tracking-wider text-gray-600">Question {index + 1} · {q.subject}</p>
@@ -360,11 +370,15 @@ function Player({ experience, attempt: initial, url, onFinished, onExit }: {
   )
 }
 
+/** The Student app celebrates from half right too; below that Infi still smiles, without the confetti. */
+const atLeastHalf = (a: AttemptView) => a.correct !== null && a.correct * 2 >= a.total
+
 // ── Finished ──────────────────────────────────────────────────────────────────
 function Completed({ experience, attempt, onReview, onHome }: { experience: QuizExperience; attempt: AttemptView; onReview: () => void; onHome: () => void }) {
   const wrong = attempt.correct === null ? null : attempt.total - attempt.correct
   return (
     <div className="mx-auto max-w-lg rounded-3xl border-2 border-gray-900 bg-emerald-50 p-8 text-center shadow-[4px_4px_0_#111]" data-testid="daily-quiz-completed">
+      {experience === 'student' && <Infi mood={atLeastHalf(attempt) ? 'cheer' : 'happy'} size={150} className="mx-auto mb-2" />}
       <CheckCircle2 className="mx-auto h-16 w-16 text-emerald-600" aria-hidden="true" />
       <h2 className="mt-4 text-3xl font-extrabold">Your quiz is completed!</h2>
       {attempt.correct !== null && (
@@ -396,6 +410,12 @@ function Review({ experience, attempt, onHome, renderActions }: { experience: Qu
         <span className="rounded-full border-2 border-gray-900 bg-yellow-200 px-4 py-1 font-extrabold" data-testid="daily-quiz-score">{attempt.correct} / {attempt.total} correct</span>
       </div>
       <p className="text-sm text-gray-600">{istDay(attempt.date)}{attempt.isLate && ' · taken late'}. Read the explanation for anything you got wrong.</p>
+      {experience === 'student' && attempt.correct !== null && (
+        <div className="flex items-center gap-4" data-testid="quiz-review-buddy">
+          <Infi mood={attempt.correct === attempt.total ? 'cheer' : atLeastHalf(attempt) ? 'happy' : 'think'} size={84} />
+          <p className="infi-bubble infi-bubble-sm" data-tail="left">{attempt.correct === attempt.total ? 'Every single one right. Wow!' : 'Every miss is one more thing you’ll know tomorrow.'}</p>
+        </div>
+      )}
       {attempt.questions.map((q, i) => (
         <article key={q.itemId} className={`rounded-3xl border-2 bg-white p-5 ${q.isCorrect ? 'border-emerald-500' : 'border-red-400'}`} data-testid={`daily-quiz-review-q-${i + 1}`}>
           <div className="flex items-center justify-between gap-2">

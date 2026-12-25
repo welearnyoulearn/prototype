@@ -1,7 +1,7 @@
 'use client'
 
 import { Check } from 'lucide-react'
-import { INK, TEAL, BORDER, SURFACE } from '@/app/components/ulearn/theme'
+import { INK, TEAL, BORDER, SURFACE } from '../palette'
 import { FeedbackCategory } from '../types'
 import { ROLE_VISUAL } from '../roleVisuals'
 import { PrimaryButton, SecondaryButton } from './WizardButtons'

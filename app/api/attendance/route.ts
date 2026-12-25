@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse, after } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
+import { auditedSchool } from '@/lib/school/audit'
 import { z } from 'zod'
 import pool, { ensureDB } from '@/lib/db'
 import { gradeOrderSql } from '@/lib/grades'
@@ -214,6 +215,7 @@ export async function GET(req: NextRequest) {
     // ── Summary: per-session counts + who marked, for one date
     if (p.get('summary') === 'true') {
       if (!date) return json('date required for summary', 400)
+      const nw = await nonWorkingDay(schoolId, date)
       const { rows } = await pool.query(
         `SELECT a.session,
                 COUNT(*) AS total,
@@ -234,6 +236,9 @@ export async function GET(req: NextRequest) {
           marked_by_name: r.marked_by_name, marked_at: r.marked_at,
         }
       }
+      // A holiday or weekly off has nothing to mark, so screens can say so
+      // instead of "not marked yet".
+      out.nonWorking = nw
       return NextResponse.json(out)
     }
 
@@ -308,21 +313,24 @@ async function handleSave(req: NextRequest, mode: 'mark' | 'edit') {
     const result = mode === 'mark' ? await markSession(actor, name, input) : await editSession(actor, name, input)
     if (!result.ok) return json(result.message, result.status, { code: result.code, ...(result.extra ?? {}) })
 
+    // Sent before responding so `notified` is the number of parent emails that actually went out:
+    // it used to be the count of newly absent students, which claimed parents were told on a past
+    // date (no mail is sent then) and for students with no parent email. notifyAbsentParents never
+    // throws for a failed mail; the attendance is already saved either way.
+    let notified = 0
     if (result.newlyAbsent.length > 0) {
-      after(async () => {
-        try {
-          await notifyAbsentParents({
-            schoolId: actor.schoolId, classId: input.classId, date: input.date,
-            session: input.session, studentIds: result.newlyAbsent,
-          })
-        } catch (err) { console.error('[attendance] notify', err) }
-      })
+      try {
+        notified = await notifyAbsentParents({
+          schoolId: actor.schoolId, classId: input.classId, date: input.date,
+          session: input.session, studentIds: result.newlyAbsent,
+        })
+      } catch (err) { console.error('[attendance] notify', err) }
     }
 
     return NextResponse.json({
       success: true,
       saved: result.saved,
-      notified: result.newlyAbsent.length,   // parents being told (email is sent after this response)
+      notified,   // parent emails sent for the new absences (field name kept for older apps)
       lock: {
         markedBy: result.lock.marked_by_name, markedAt: result.lock.marked_at,
         editedBy: result.lock.last_edited_by_name, editedAt: result.lock.last_edited_at,
@@ -334,5 +342,5 @@ async function handleSave(req: NextRequest, mode: 'mark' | 'edit') {
   }
 }
 
-export async function POST(req: NextRequest) { return handleSave(req, 'mark') }
-export async function PUT(req: NextRequest)  { return handleSave(req, 'edit') }
+export const POST = auditedSchool((req: NextRequest) => handleSave(req, 'mark'))
+export const PUT  = auditedSchool((req: NextRequest) => handleSave(req, 'edit'))

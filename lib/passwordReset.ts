@@ -4,8 +4,10 @@ import { generateResetToken, hashResetToken } from './auth'
 
 export type ResetRole = 'user' | 'teacher' | 'student' | 'parent'
 
-export function resetTokenValues(rawToken: string): [string, string] {
-  return [hashResetToken(rawToken), rawToken]
+// Tokens are stored only as their SHA-256 digest. Links from before hashing (plaintext rows)
+// stopped being accepted in #612; they had expired long before anyway.
+export function resetTokenDigest(rawToken: string): string {
+  return hashResetToken(rawToken)
 }
 
 export async function issueResetToken(role: ResetRole, actorId: number): Promise<string> {
@@ -43,15 +45,15 @@ export async function issueResetToken(role: ResetRole, actorId: number): Promise
 }
 
 export async function lockResetToken(client: PoolClient, rawToken: string, role: ResetRole) {
-  const [digest, legacyPlaintext] = resetTokenValues(rawToken)
+  const digest = resetTokenDigest(rawToken)
   if (role === 'user') {
     const result = await client.query(
       `SELECT t.* FROM password_reset_tokens t
        JOIN users u ON u.id = t.user_id
-       WHERE (t.token = $1 OR t.token = $2) AND t.used = FALSE AND t.expires_at > NOW()
+       WHERE t.token = $1 AND t.used = FALSE AND t.expires_at > NOW()
          AND COALESCE(u.status, 'active') = 'active'
        FOR UPDATE OF t`,
-      [digest, legacyPlaintext],
+      [digest],
     )
     return result.rows[0] ?? null
   }
@@ -62,10 +64,10 @@ export async function lockResetToken(client: PoolClient, rawToken: string, role:
   const result = await client.query(
     `SELECT t.* FROM password_reset_tokens t
      JOIN ${table} a ON a.id = t.reference_id
-     WHERE (t.token = $1 OR t.token = $2) AND t.role = $3 AND t.used = FALSE AND t.expires_at > NOW()
+     WHERE t.token = $1 AND t.role = $2 AND t.used = FALSE AND t.expires_at > NOW()
        ${activeClause}
      FOR UPDATE OF t`,
-    [digest, legacyPlaintext, role],
+    [digest, role],
   )
   return result.rows[0] ?? null
 }
@@ -82,13 +84,13 @@ export async function invalidateActorResetTokens(client: PoolClient, role: Reset
 }
 
 export async function isResetTokenValid(rawToken: string, role: ResetRole): Promise<boolean> {
-  const [digest, legacyPlaintext] = resetTokenValues(rawToken)
+  const digest = resetTokenDigest(rawToken)
   if (role === 'user') {
     const result = await pool.query(
       `SELECT 1 FROM password_reset_tokens t JOIN users u ON u.id = t.user_id
-       WHERE (t.token = $1 OR t.token = $2) AND t.used = FALSE AND t.expires_at > NOW()
+       WHERE t.token = $1 AND t.used = FALSE AND t.expires_at > NOW()
          AND COALESCE(u.status, 'active') = 'active'`,
-      [digest, legacyPlaintext],
+      [digest],
     )
     return result.rows.length > 0
   }
@@ -98,9 +100,9 @@ export async function isResetTokenValid(rawToken: string, role: ResetRole): Prom
     : role === 'student' ? `AND a.status = 'active'` : ''
   const result = await pool.query(
     `SELECT 1 FROM password_reset_tokens t JOIN ${table} a ON a.id = t.reference_id
-     WHERE (t.token = $1 OR t.token = $2) AND t.role = $3 AND t.used = FALSE AND t.expires_at > NOW()
+     WHERE t.token = $1 AND t.role = $2 AND t.used = FALSE AND t.expires_at > NOW()
        ${activeClause}`,
-    [digest, legacyPlaintext, role],
+    [digest, role],
   )
   return result.rows.length > 0
 }

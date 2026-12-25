@@ -45,7 +45,7 @@ export default function InfoTip({ text, label, tone = 'default', testId }: {
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onPointer) }
   }, [shown])
 
-  const icon = tone === 'onDark' ? 'text-white/80 hover:text-white focus-visible:text-white' : 'text-gray-400 hover:text-purple-700 focus-visible:text-purple-700'
+  const icon = tone === 'onDark' ? 'text-white/80 hover:text-white focus-visible:text-white' : 'text-muted-foreground hover:text-primary-strong focus-visible:text-purple-700'
   return (
     <span ref={root} className="relative inline-flex" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <button
@@ -57,7 +57,7 @@ export default function InfoTip({ text, label, tone = 'default', testId }: {
         onClick={() => setPinned(p => !p)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className={`inline-flex h-7 w-7 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-purple-400 ${icon}`}
+        className={`inline-flex h-7 w-7 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/25 ${icon}`}
       >
         <Info className="h-4 w-4" aria-hidden="true" />
       </button>

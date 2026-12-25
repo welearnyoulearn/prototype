@@ -118,6 +118,13 @@
       "app/platform-admin/newspaper/page.tsx"
     ]
   },
+  "weekly-test": {
+    "doc": "wiki/features/weekly-test.md",
+    "ui": [
+      "app/student/components/StudentWeeklyTest.tsx",
+      "app/parent/components/ParentWeeklyTest.tsx"
+    ]
+  },
   "student-search": {
     "doc": "wiki/features/student-search.md",
     "ui": [
@@ -220,6 +227,15 @@
       "ui": [
         "app/login",
         "app/school-admin/components/IdleSessionGuard.tsx"
+      ]
+    },
+    "help-centre": {
+      "doc": "wiki/features/help-centre.md",
+      "ui": [
+        "app/help",
+        "app/platform-admin/help",
+        "app/platform-admin/support",
+        "app/components/help"
       ]
     }
   }

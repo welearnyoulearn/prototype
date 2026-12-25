@@ -26,11 +26,11 @@ export default function StudentAttendanceModal({ studentId, name, onClose, onOpe
             <h3 className="truncate text-base font-semibold text-gray-900">{name}</h3>
             {onOpenProfile && (
               <button type="button" onClick={() => onOpenProfile(studentId)} data-testid="att-open-full-profile"
-                className="inline-flex min-h-9 flex-shrink-0 items-center gap-1.5 rounded-md border border-green-200 px-2.5 py-1 text-xs font-semibold text-green-700 transition-colors hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2">Full profile <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                className="inline-flex min-h-9 flex-shrink-0 items-center gap-1.5 rounded-md border border-green-200 px-2.5 py-1 text-xs font-semibold text-green-700 transition-colors hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:ring-offset-2">Full profile <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></button>
             )}
           </div>
           <button ref={closeButtonRef} type="button" onClick={onClose} aria-label="Close attendance details" data-testid="att-student-modal-close"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-200 hover:text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"><X className="h-5 w-5" aria-hidden="true" /></button>
+            className="inline-flex h-11 w-11 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-200 hover:text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:ring-offset-2"><X className="h-5 w-5" aria-hidden="true" /></button>
         </div>
         <AttendanceCalendar endpoint={`/api/attendance?view=student&student_id=${studentId}`} who="staff" />
       </div>

@@ -12,6 +12,7 @@ import FeedbackCategoryEditor from './feedback/FeedbackCategoryEditor'
 import FeedbackQrPoster from './feedback/FeedbackQrPoster'
 import FeedbackQrPointsTab, { QrPoint } from './feedback/FeedbackQrPointsTab'
 import { useFeedbackFetch } from './feedback/useFeedbackFetch'
+import { Glyph } from '@/components/ui/glyph'
 
 // Tabs whose data can be narrowed to one feedback source (see lib/feedback-source.ts).
 // Submissions uses folders (one per source) instead of this dropdown.
@@ -43,9 +44,9 @@ const TAB_GROUPS: { label: string; tabs: { key: TabKey; label: string; short?: s
 // Brand-green active pill; overrides the shadcn defaults via tailwind-merge
 const TRIGGER_CLS =
   'group h-9 flex-none min-w-0 max-sm:justify-start max-sm:gap-1.5 max-sm:px-2 max-sm:text-[13px] gap-2 rounded-lg px-3.5 text-sm font-semibold text-gray-600 transition-colors ' +
-  'hover:bg-[#edf2eb] hover:text-[#245b46] ' +
-  'focus-visible:ring-2 focus-visible:ring-[#245b46]/40 ' +
-  'data-[state=active]:bg-[#245b46] data-[state=active]:text-white data-[state=active]:shadow-sm data-[state=active]:hover:bg-[#245b46]'
+  'hover:bg-muted hover:text-primary ' +
+  'focus-visible:ring-2 focus-visible:ring-primary/40 ' +
+  'data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-sm data-[state=active]:hover:bg-primary'
 
 export default function FeedbackManagement({ schoolId }: { schoolId: number }) {
   const [tab, setTab] = useState<string>('dashboard')
@@ -100,7 +101,7 @@ export default function FeedbackManagement({ schoolId }: { schoolId: number }) {
               {TAB_GROUPS.map((group, gi) => (
                 <Fragment key={group.label}>
                   {gi > 0 && <span className="mx-1.5 h-6 w-px shrink-0 bg-gray-200 max-sm:hidden" aria-hidden="true" />}
-                  <span className="hidden px-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400 xl:inline" aria-hidden="true">{group.label}</span>
+                  <span className="hidden px-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground xl:inline" aria-hidden="true">{group.label}</span>
                   {group.tabs.map(({ key, label, short, Icon, badge }) => {
                     const b = badge ? badges[badge] : null
                     return (
@@ -131,18 +132,18 @@ export default function FeedbackManagement({ schoolId }: { schoolId: number }) {
             <div className="flex min-w-0 max-w-full items-center gap-1.5">
               <Select value={liveSource} onValueChange={setSource}>
                 <SelectTrigger
-                  className={`h-11 w-full min-w-0 rounded-xl sm:w-72 bg-white shadow-sm ${filtered ? 'border-[#245b46] ring-2 ring-[#245b46]/15' : 'border-gray-200'}`}
+                  className={`h-11 w-full min-w-0 rounded-xl sm:w-72 bg-white shadow-sm ${filtered ? 'border-primary ring-2 ring-primary/15' : 'border-gray-200'}`}
                   data-testid="feedback-source-filter"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <Filter size={15} className={filtered ? 'text-[#245b46]' : 'text-gray-400'} aria-hidden="true" />
-                    <span className="text-xs font-semibold text-gray-400">Showing:</span>
+                    <Filter size={15} className={filtered ? 'text-primary' : 'text-muted-foreground'} aria-hidden="true" />
+                    <span className="text-xs font-semibold text-muted-foreground">Showing:</span>
                     <span className="min-w-0 truncate text-sm font-semibold text-gray-800"><SelectValue /></span>
                   </span>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All feedback</SelectItem>
-                  <SelectItem value="general">🏫 School-wide QR only</SelectItem>
+                  <SelectItem value="general"><Glyph name="school" /> School-wide QR only</SelectItem>
                   {(points ?? []).map(p => (
                     <SelectItem key={p.id} value={String(p.id)}>
                       {QR_POINT_KINDS.find(k => k.key === p.kind)?.icon} {p.title}

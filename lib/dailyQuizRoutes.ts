@@ -17,7 +17,7 @@ export type QuizActor = { studentId: number; schoolId: number; parentId: number 
 
 
 /** The student this request acts for, or the error response to return. */
-export async function quizActor(req: NextRequest, portal: QuizPortal, feature: 'daily-quiz' | 'student-doubts' = 'daily-quiz'): Promise<QuizActor | NextResponse> {
+export async function quizActor(req: NextRequest, portal: QuizPortal, feature: 'daily-quiz' | 'student-doubts' | 'weekly-test' = 'daily-quiz'): Promise<QuizActor | NextResponse> {
   let actor: QuizActor
   if (portal === 'student') {
     const s = await getStudentSession()
@@ -34,7 +34,7 @@ export async function quizActor(req: NextRequest, portal: QuizPortal, feature: '
     actor = { studentId, schoolId: p.schoolId, parentId: p.parentId }
   }
   // Doubts sit on top of the quiz, so they need both features.
-  for (const key of feature === 'daily-quiz' ? ['daily-quiz'] : ['daily-quiz', 'student-doubts']) {
+  for (const key of feature === 'student-doubts' ? ['daily-quiz', 'student-doubts'] : [feature]) {
     // Checked on every quiz request; a switch made by Platform Admin reaches every instance within a minute.
     if (!await cached(`feature:${actor.schoolId}:${key}`, 60_000, () => schoolHasFeature(actor.schoolId, key))) return NextResponse.json({ error: 'Feature not enabled', code: 'FEATURE_DISABLED', feature: key }, { status: 403 })
   }

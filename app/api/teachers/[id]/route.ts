@@ -14,6 +14,7 @@ import { removeTeacherDevices } from '@/lib/portalSessionPolicy'
 import { invalidateCache } from '@/lib/responseCache'
 import { syncOpenExamSubjectTeachers } from '@/lib/classManagement'
 import { canonicalStaffSubject, getStaffSubjectOptions } from '@/lib/staffSubjectOptions'
+import { auditedSchool } from '@/lib/school/audit'
 
 const EDITABLE_FIELDS = new Set([
   'name', 'email', 'subject', 'phone', 'department', 'qualification',
@@ -29,7 +30,7 @@ type TeacherRecord = {
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    if (!await getPlatformSession() && !await requireSchoolAdmin()) {
+    if (!await getPlatformSession('schools.data') && !await requireSchoolAdmin()) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     const { id } = await params
@@ -79,8 +80,8 @@ async function removalConsequences(id: string) {
   return { subjects_teaching: subjects.rows, class_teacher_of: classes.rows }
 }
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!await getPlatformSession() && !await requireSchoolAdmin()) {
+async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!await getPlatformSession('schools.data') && !await requireSchoolAdmin()) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   const { id: rawId } = await params
@@ -279,9 +280,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 // GET /api/teachers/[id]?consequences=true  → preview impact before removal
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleDELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    if (!await getPlatformSession() && !await requireSchoolAdmin()) {
+    if (!await getPlatformSession('schools.data') && !await requireSchoolAdmin()) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     const { id } = await params
@@ -375,3 +376,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+export const PUT = auditedSchool(handlePUT)
+export const DELETE = auditedSchool(handleDELETE)

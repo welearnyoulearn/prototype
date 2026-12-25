@@ -164,7 +164,7 @@ export default function MyClasses({ teacher, schoolId, onViewClass, onGoToSyllab
                   <button
                     onClick={() => onGoToSyllabus(cls)}
                     title="Open Syllabus"
-                    className="px-3 py-2.5 border border-blue-200 text-blue-600 rounded-lg hover:bg-blue-50 transition-colors flex items-center justify-center"
+                    className="px-3 py-2.5 border border-primary/30 text-primary rounded-lg hover:bg-primary-soft transition-colors flex items-center justify-center"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
@@ -174,7 +174,7 @@ export default function MyClasses({ teacher, schoolId, onViewClass, onGoToSyllab
               </div>
             ) : (
               /* ── Other class card (Subject Teacher) ── */
-              <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="p-5">
                   <div className="flex items-start justify-between">
                     <div>
@@ -204,7 +204,7 @@ export default function MyClasses({ teacher, schoolId, onViewClass, onGoToSyllab
                   <div className="flex gap-2 mt-4">
                     <button
                       onClick={() => onViewClass(cls)}
-                      className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-2 rounded-lg transition-colors flex items-center justify-center gap-1.5"
+                      className="flex-1 bg-primary hover:bg-primary-strong text-white text-xs font-semibold py-2 rounded-lg transition-colors flex items-center justify-center gap-1.5"
                     >
                       <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -215,7 +215,7 @@ export default function MyClasses({ teacher, schoolId, onViewClass, onGoToSyllab
                     <button
                       onClick={() => onGoToSyllabus(cls)}
                       title="Open Syllabus"
-                      className="px-3 py-2 border border-indigo-200 text-indigo-600 text-xs font-medium rounded-lg hover:bg-indigo-50 transition-colors flex items-center gap-1"
+                      className="px-3 py-2 border border-primary/30 text-primary text-xs font-medium rounded-lg hover:bg-primary-soft transition-colors flex items-center gap-1"
                     >
                       <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />

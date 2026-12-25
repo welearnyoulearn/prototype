@@ -60,12 +60,12 @@ function GradesMultiSelect({
             isSm ? "min-w-[120px] px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm"
           )}
         >
-          <span className={cn("truncate", selected.length ? "font-medium text-gray-900" : "text-gray-400")}>
+          <span className={cn("truncate", selected.length ? "font-medium text-gray-900" : "text-muted-foreground")}>
             {label}
           </span>
           <ChevronDownIcon
             className={cn(
-              "shrink-0 text-gray-400 transition-transform",
+              "shrink-0 text-muted-foreground transition-transform",
               isSm ? "size-3.5" : "size-4"
             )}
           />
@@ -79,7 +79,7 @@ function GradesMultiSelect({
       >
         <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50 px-3 py-2">
           <span className="text-xs font-semibold text-gray-600">Teaches Grades</span>
-          <span className={cn("text-gray-400", isSm ? "text-[10px]" : "text-[11px]")}>
+          <span className={cn("text-muted-foreground", isSm ? "text-[11px]" : "text-[11px]")}>
             {selected.length === 0 ? "All grades" : `${selected.length} selected`}
           </span>
         </div>
@@ -95,7 +95,7 @@ function GradesMultiSelect({
                   "rounded-lg font-semibold transition-colors",
                   isSm ? "h-8 text-xs" : "h-9 text-sm",
                   selected.includes(g)
-                    ? "bg-blue-600 text-white"
+                    ? "bg-primary text-white"
                     : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                 )}
               >
@@ -109,7 +109,7 @@ function GradesMultiSelect({
             <button
               type="button"
               onClick={() => onChange(ALL_GRADES.join(","))}
-              className={cn("font-medium text-blue-600 hover:text-blue-800", isSm ? "text-[11px]" : "text-xs")}
+              className={cn("font-medium text-primary hover:text-primary-strong", isSm ? "text-[11px]" : "text-xs")}
             >
               Select all
             </button>
@@ -123,7 +123,7 @@ function GradesMultiSelect({
           </div>
           <PopoverClose
             className={cn(
-              "rounded-md bg-blue-600 font-medium text-white hover:bg-blue-700",
+              "rounded-md bg-primary font-medium text-white hover:bg-primary-strong",
               isSm ? "px-3 py-1 text-[11px]" : "px-3 py-1 text-xs"
             )}
           >

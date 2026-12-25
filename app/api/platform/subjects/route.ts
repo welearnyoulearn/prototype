@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getAnySession, requirePlatformAdmin } from '@/lib/auth'
+import { isSchoolRole } from '@/lib/school/roles'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // GET /api/platform/subjects?board=&grade=&category=&include_details=
 // Read-only master catalog shared across every school — not tenant-scoped
 // data. School management staff need the names for curriculum customization;
 // student and parent sessions must not receive the administrative catalog.
 export async function GET(req: NextRequest) {
-  const platformSession = await requirePlatformAdmin()
+  const platformSession = await requirePlatformAdmin('content')
   const anySession = platformSession ? null : await getAnySession()
-  const allowedSchoolRoles = ['school_admin', 'principal', 'vice_principal']
-  if (!platformSession && (!anySession || !allowedSchoolRoles.includes(anySession.role))) {
+  if (!platformSession && (!anySession || !isSchoolRole(anySession.role))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
@@ -87,8 +88,8 @@ export async function GET(req: NextRequest) {
 }
 
 // POST /api/platform/subjects
-export async function POST(req: NextRequest) {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+async function handlePOST(req: NextRequest) {
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const { board, grade, subject_name: rawSubjectName, category } = await req.json()
     const subject_name = typeof rawSubjectName === 'string' ? rawSubjectName.trim() : rawSubjectName
@@ -125,8 +126,8 @@ export async function POST(req: NextRequest) {
 }
 
 // DELETE /api/platform/subjects?id=
-export async function DELETE(req: NextRequest) {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+async function handleDELETE(req: NextRequest) {
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const id = req.nextUrl.searchParams.get('id')
   if (!id) {
     return NextResponse.json({ error: 'id required' }, { status: 400 })
@@ -140,3 +141,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to delete master subject' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)
+export const DELETE = audited(handleDELETE)

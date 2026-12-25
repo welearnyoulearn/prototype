@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { hashPassword, validateNewPassword } from '@/lib/auth'
 import { ensureDB } from '@/lib/db'
-import { checkAuthRateLimit, LOGIN_LIMIT } from '@/lib/authRateLimit'
+import { checkAuthRateLimit, STRICT_LIMIT } from '@/lib/authRateLimit'
 
 // POST /api/auth/setup-admin
 // Creates the first platform admin if none exists.
@@ -14,9 +14,9 @@ export async function POST(req: NextRequest) {
     const { email, password, secret } = await req.json()
 
     if (!process.env.SETUP_SECRET) {
-      return NextResponse.json({ error: 'Setup endpoint is disabled — SETUP_SECRET not configured' }, { status: 503 })
+      return NextResponse.json({ error: 'Setup is turned off' }, { status: 503 })
     }
-    if (!await checkAuthRateLimit(req, 'bootstrap-admin', 'setup', LOGIN_LIMIT)) {
+    if (!await checkAuthRateLimit(req, 'bootstrap-admin', 'setup', STRICT_LIMIT)) {
       return NextResponse.json({ error: 'Too many attempts. Please try again later.' }, { status: 429, headers: { 'Retry-After': '900' } })
     }
     if (secret !== process.env.SETUP_SECRET) {
@@ -38,8 +38,8 @@ export async function POST(req: NextRequest) {
 
     const hash = await hashPassword(password)
     const result = await pool.query(
-      `INSERT INTO users (email, password_hash, role, first_login, profile_completed)
-       VALUES ($1, $2, 'platform_admin', FALSE, FALSE) RETURNING id, email, role`,
+      `INSERT INTO users (email, password_hash, role, platform_role, first_login, profile_completed)
+       VALUES ($1, $2, 'platform_admin', 'founder', FALSE, FALSE) RETURNING id, email, role`,
       [email.toLowerCase(), hash]
     )
 

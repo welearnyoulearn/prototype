@@ -6,6 +6,8 @@
 //   ✓✓ grey  the other person's app has fetched it
 //   ✓✓ blue  the other person had the chat on screen
 
+import { celebrate } from '@/app/student/components/celebrate'
+import InfiSays from '@/app/student/components/InfiSays'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, CheckCheck, Clock, Flag, Send } from 'lucide-react'
 import {
@@ -22,7 +24,7 @@ const THREAD_POLL_MS = 5000
 function TickIcon({ tick }: { tick: Tick | 'pending' }) {
   if (tick === 'pending') return <Clock className="h-3.5 w-3.5" aria-label="Sending" role="img" />
   const Icon = tick === 'sent' ? Check : CheckCheck
-  return <Icon className={`h-3.5 w-3.5 ${tick === 'read' ? 'text-sky-500' : ''}`} aria-label={TICK_LABEL[tick]} role="img" />
+  return <Icon className={`h-3.5 w-3.5 ${tick === 'read' ? 'text-[var(--look-action,var(--color-sky-500))]' : ''}`} aria-label={TICK_LABEL[tick]} role="img" />
 }
 
 export default function ChatThread({ role, threadId, studentId, active, onBack, onChanged }: {
@@ -108,17 +110,18 @@ export default function ChatThread({ role, threadId, studentId, active, onBack, 
     setDraft('')
   }
 
-  async function act(url: string, body: object, done?: string) {
+  async function act(url: string, body: object, done?: string, onDone?: () => void) {
     setNotice(null)
     try {
       await call(url, { method: 'POST', body })
       if (done) setNotice(done)
+      onDone?.()
       await load()
       onChanged?.()
     } catch (e) { setNotice((e as Error).message) }
   }
 
-  const status = (action: string) => act(`${base}/status`, { action })
+  const status = (action: string, onDone?: () => void) => act(`${base}/status`, { action }, undefined, onDone)
   const other: ChatSender = role === 'teacher' ? 'student' : 'teacher'
   const delivered = new Set(view?.messages.map(m => m.clientMessageId))
   const max = role === 'student' ? MAX_STUDENT_MESSAGE : MAX_TEACHER_MESSAGE
@@ -128,7 +131,7 @@ export default function ChatThread({ role, threadId, studentId, active, onBack, 
   const mine = (m: { sender: ChatSender }) => m.sender === (role === 'teacher' ? 'teacher' : 'student')
 
   return (
-    <section className="flex min-h-[24rem] flex-col rounded-xl border bg-white text-gray-900" data-testid="chat-thread" aria-label="Chat">
+    <section className={`flex min-h-[24rem] flex-col rounded-xl border bg-white text-gray-900 ${role === 'student' ? 'sb-skin sb-skin-card' : ''}`} data-testid="chat-thread" aria-label="Chat">
       <header className="flex flex-wrap items-center gap-3 border-b p-3">
         <button type="button" onClick={onBack} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-sm font-semibold" data-testid="chat-back">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
@@ -199,6 +202,7 @@ export default function ChatThread({ role, threadId, studentId, active, onBack, 
             </div>
           </div>
         ))}
+        {role === 'student' && thread?.status === 'open' && view?.messages.at(-1)?.sender === 'student' && <div className="pt-3"><InfiSays size={64} mood="happy" testId="chat-infi-waiting">Sent! I’ll wait here with you for the reply.</InfiSays></div>}
         <div ref={bottom} />
       </div>
 
@@ -215,7 +219,7 @@ export default function ChatThread({ role, threadId, studentId, active, onBack, 
         <footer className="space-y-2 border-t p-3">
           {role === 'student' && thread?.status === 'answered' && view.canSend && (
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => status('understood')} className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-bold text-white" data-testid="chat-understood">I understand now</button>
+              <button type="button" onClick={() => status('understood', () => celebrate('You cracked it!'))} className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-bold text-white" data-testid="chat-understood">I understand now</button>
               <button type="button" onClick={() => status('still_unclear')} className="rounded-full border px-4 py-2 text-sm font-bold" data-testid="chat-still-unclear">Still not clear</button>
             </div>
           )}
@@ -235,7 +239,7 @@ export default function ChatThread({ role, threadId, studentId, active, onBack, 
               <textarea value={draft} onChange={e => setDraft(e.target.value)} maxLength={max} rows={2} aria-label="Message" placeholder="Type a message…"
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
                 className="min-w-0 flex-1 resize-none rounded-lg border bg-white px-3 py-2 text-sm text-gray-900" data-testid="chat-input" />
-              <button type="submit" disabled={!draft.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50" data-testid="chat-send">
+              <button type="submit" disabled={!draft.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--look-action,var(--color-sky-700))] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50" data-testid="chat-send">
                 <Send className="h-4 w-4" aria-hidden="true" /> Send
               </button>
             </form>

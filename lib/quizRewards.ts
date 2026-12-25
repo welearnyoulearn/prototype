@@ -49,6 +49,7 @@ async function classQuizzes(db: Db, classId: number, studentId: number, upToDate
            EXISTS (SELECT 1 FROM daily_quiz_attempts t WHERE t.quiz_id = z.id AND t.student_id = $2 AND t.status = 'submitted') AS done
     FROM daily_quizzes z
     WHERE z.class_id = $1 AND z.quiz_date <= $3::date
+      AND z.created_at < z.closes_at -- a quiz posted after its close was never open: it can't break a streak
     ORDER BY z.quiz_date DESC
     LIMIT 200
   `, [classId, studentId, upToDate])
@@ -165,15 +166,21 @@ export async function classWeek(cls: ClassCtx, now: Date = new Date()) {
     .filter((r): r is { studentId: number; name: string; gain: number } => r.gain !== null && r.gain > 0)
     .sort((a, b) => b.gain - a.gain)
 
-  const { rows: [g] } = await pool.query<{ quizzes: number; finished: number }>(`
-    SELECT COUNT(DISTINCT z.id)::int AS quizzes,
-           COUNT(t.id) FILTER (WHERE t.status = 'submitted' AND NOT t.is_late)::int AS finished
+  // quizzes / finished: only quizzes that have closed, so a quiz still running isn't counted as missed and
+  // "finished X of Y" (weekly report) compares like with like. opened: every quiz open so far, for the
+  // student's own week card, which counts today's quiz as soon as it is finished. A quiz posted after its
+  // close was never open, so it is left out of all three.
+  const { rows: [g] } = await pool.query<{ quizzes: number; opened: number; finished: number }>(`
+    SELECT COUNT(DISTINCT z.id) FILTER (WHERE z.closes_at <= $5)::int AS quizzes,
+           COUNT(DISTINCT z.id)::int AS opened,
+           COUNT(t.id) FILTER (WHERE z.closes_at <= $5 AND t.status = 'submitted' AND NOT t.is_late)::int AS finished
     FROM daily_quizzes z LEFT JOIN daily_quiz_attempts t ON t.quiz_id = z.id AND t.student_id = ANY($4::int[])
     WHERE z.class_id = $1 AND z.quiz_date >= $2::date AND z.quiz_date < $3::date AND z.opens_at <= $5
+      AND z.created_at < z.closes_at
   `, [cls.id, ws, we, ids, now])
   const pct = participationPct(g.finished, g.quizzes, students.length)
   return {
-    weekStart: ws, board, improved, cur, classSize: students.length,
+    weekStart: ws, board, improved, cur, classSize: students.length, quizzesOpened: g.opened,
     classGoal: { pct, goal: CLASS_GOAL_PCT, met: pct !== null && pct >= CLASS_GOAL_PCT, quizzes: g.quizzes },
   }
 }
@@ -247,7 +254,7 @@ export async function progressView(studentId: number, schoolId: number, viewer: 
     streak: await studentStreak(cls.id, studentId, now),
     badges,
     week: {
-      weekStart: week.weekStart, quizzes: week.classGoal.quizzes, finished: done.n,
+      weekStart: week.weekStart, quizzes: week.quizzesOpened, finished: done.n,
       accuracy: mine.total ? Math.round((mine.correct / mine.total) * 100) : null,
       strongest: strengths.strongest, weakest: strengths.weakest, subjects: strengths.subjects,
     },

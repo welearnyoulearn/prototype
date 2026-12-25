@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
+import { schoolCan } from '@/lib/school/roles'
 import { getBills } from '@/lib/bills'
 
 // GET /api/billing/invoices — every bill of the signed-in school admin / principal's own school.
@@ -7,7 +8,7 @@ import { getBills } from '@/lib/bills'
 export async function GET() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!['school_admin', 'principal'].includes(session.role) || !session.schoolId) {
+  if (!schoolCan(session.role, 'plan') || !session.schoolId) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
   try {

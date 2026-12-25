@@ -8,6 +8,10 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, Loader2, Star } from 'lucide-react'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
+import { EmptyState } from '@/components/ui/empty-state'
+import { CircleCheckBig } from 'lucide-react'
 
 const LETTERS = ['A', 'B', 'C', 'D']
 
@@ -44,10 +48,10 @@ export default function TeacherDoubts() {
         )}
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
-      {!data && !error && <p className="text-sm text-gray-500" role="status">Loading…</p>}
+      {!data && !error && <Loading inline />}
       {data && (
         <>
-          <section aria-labelledby="misc-title" className="rounded-xl border bg-white p-4">
+          <section aria-labelledby="misc-title" className="rounded-2xl border bg-white p-4 shadow-xs">
             <h2 id="misc-title" className="font-semibold text-gray-900">Class misconceptions</h2>
             <p className="text-sm text-gray-600">The most-missed questions in your subjects from each class’s latest quiz. Explain one in class, then tap “Covered in class”.</p>
             {data.misconceptions.length === 0 ? (
@@ -61,7 +65,7 @@ export default function TeacherDoubts() {
 
           <section aria-labelledby="doubt-title" className="space-y-3">
             <h2 id="doubt-title" className="font-semibold text-gray-900">Doubts from students</h2>
-            {data.clusters.length === 0 && <p className="rounded-xl border bg-white p-4 text-sm text-gray-500">No doubts waiting. 🎉</p>}
+            {data.clusters.length === 0 && <EmptyState icon={CircleCheckBig} className="rounded-2xl border border-border bg-card py-14 shadow-xs" title="No doubts waiting." />}
             {data.clusters.map(c => <ClusterCard key={c.key} c={c} onDone={load} />)}
           </section>
         </>
@@ -113,7 +117,7 @@ function ClusterCard({ c, onDone }: { c: Cluster; onDone: () => void }) {
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   return (
-    <article className="rounded-xl border bg-white p-4" data-testid={`doubt-cluster-${c.classId}-${c.questionId}`}>
+    <article className="rounded-2xl border bg-white p-4 shadow-xs" data-testid={`doubt-cluster-${c.classId}-${c.questionId}`}>
       <p className="text-xs font-semibold uppercase text-gray-500">{c.className} · <span className="capitalize">{c.subject}</span>{c.topic ? ` · ${c.topic}` : ''}</p>
       <p className="mt-1 font-medium text-gray-900">{c.stem}</p>
       <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
@@ -139,7 +143,7 @@ function ClusterCard({ c, onDone }: { c: Cluster; onDone: () => void }) {
         <div className="mt-3 space-y-2">
           <label htmlFor={`reply-${c.key}`} className="block text-sm font-medium text-gray-700">Your answer {open.length > 1 && `(goes to all ${open.length} students)`}</label>
           <textarea id={`reply-${c.key}`} rows={3} maxLength={2000} value={reply} onChange={e => setReply(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" data-testid={`doubt-reply-${c.classId}-${c.questionId}`} />
-          <button type="button" disabled={busy || reply.trim().length < 2} onClick={send} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" data-testid={`doubt-send-${c.classId}-${c.questionId}`}>
+          <button type="button" disabled={busy || reply.trim().length < 2} onClick={send} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" data-testid={`doubt-send-${c.classId}-${c.questionId}`}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Send answer
           </button>
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
