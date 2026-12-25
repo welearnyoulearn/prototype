@@ -3,7 +3,7 @@
 **Platform Admin feature key:** `rewards-marketplace`
 **Portal:** Student, Parent, School Admin (Platform Admin runs it)
 **Status:** Partial. Built end to end (catalog, ordering by students and parents, monthly run, Sent, Parcel arrived, Collected, Can't deliver, order alert email, all four screens). OFF at every tier until a platform admin switches it on.
-**Last updated:** 2026-10-29
+**Last updated:** 2026-12-26
 
 ---
 
@@ -32,7 +32,7 @@ Students and parents spend reward points on simple stationery. WLYL owns the cat
 | Points held and refunded under a per-student lock | `lib/pointsLedger.ts` |
 | Shop (student portal and parent portal) | `app/components/rewards/RewardsShop.tsx`, `app/student/components/StudentRewards.tsx` |
 | School Admin → Rewards delivery | `app/school-admin/components/RewardsDelivery.tsx` |
-| Platform Admin → Rewards (runs, parcels, totals, catalog) | `app/platform-admin/rewards/page.tsx` |
+| Platform Admin → Rewards (runs, parcels, totals, catalog; needs the `rewards` staff permission: founder, senior manager, manager) | `app/platform-admin/rewards/page.tsx` |
 
 ## API endpoints
 

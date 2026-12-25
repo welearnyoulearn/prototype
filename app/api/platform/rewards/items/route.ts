@@ -19,7 +19,7 @@ const bodySchema = z.object({
 // never be ordered). Changes apply to new orders only. Platform admins only.
 export async function POST(req: Request) {
   try {
-    if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!await requirePlatformAdmin('rewards')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const body = bodySchema.safeParse(await req.json().catch(() => null))
     if (!body.success) return NextResponse.json({ error: `Check the item: points 1 to ${MONTHLY_REDEEM_LIMIT}, a name and an emoji.` }, { status: 400 })
     const b = body.data

@@ -9,7 +9,7 @@ import { closeRun, listItems, markSent, platformOverview } from '@/lib/marketpla
 // (Ordered · Sent · At school · Collected · Waiting), totals and the catalog. Platform admins only.
 export async function GET() {
   try {
-    if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!await requirePlatformAdmin('rewards')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const [overview, items] = await Promise.all([platformOverview(pool), listItems(pool)])
     return NextResponse.json({ ...overview, items }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (err) {
@@ -28,7 +28,7 @@ const bodySchema = z.discriminatedUnion('action', [
 //   { action: "mark_sent", run_id, school_id }   WLYL sent that school's parcel; the school and families are told
 export async function POST(req: Request) {
   try {
-    if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!await requirePlatformAdmin('rewards')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const body = bodySchema.safeParse(await req.json().catch(() => null))
     if (!body.success) return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
     if (body.data.action === 'close_run') {

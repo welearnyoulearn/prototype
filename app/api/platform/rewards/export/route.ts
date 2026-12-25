@@ -7,7 +7,7 @@ import { runCsv } from '@/lib/marketplace/service'
 // packing each school's parcel. Platform admins only.
 export async function GET(req: NextRequest) {
   try {
-    if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!await requirePlatformAdmin('rewards')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const runId = Number(req.nextUrl.searchParams.get('run_id'))
     if (!Number.isInteger(runId) || runId <= 0) return NextResponse.json({ error: 'run_id required' }, { status: 400 })
     return new NextResponse(await runCsv(pool, runId), {
