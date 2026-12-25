@@ -59,7 +59,14 @@ export async function GET(req: NextRequest) {
 
       const { rows: ledger } = await pool.query(
         `SELECT l.*, fc.name AS category_name, fc.frequency,
-                 GREATEST(l.amount_due - COALESCE(l.waiver_amount, 0) - l.amount_paid, 0) AS balance
+                 GREATEST(l.amount_due - COALESCE(l.waiver_amount, 0) - l.amount_paid, 0) AS balance,
+                 -- Payments the parent already submitted for this bill that the school hasn't verified
+                 -- yet. balance only drops on approval, so without this the app kept asking the parent
+                 -- to pay a bill they had just paid (POST below refuses that second payment anyway).
+                 COALESCE((
+                   SELECT SUM(fp.amount) FROM fee_payments fp
+                   WHERE fp.ledger_id = l.id AND fp.payment_status = 'pending_verification'
+                 ), 0)::float8 AS pending_amount
          FROM student_fee_ledger l
          JOIN fee_categories fc ON fc.id = l.fee_category_id
          WHERE l.school_id = $1 AND l.student_id = $2 AND l.academic_year = $3
