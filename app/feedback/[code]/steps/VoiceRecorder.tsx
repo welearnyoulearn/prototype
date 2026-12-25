@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Mic, RotateCcw, Square, Trash2, X } from 'lucide-react'
-import { INK, TEAL, BORDER, SURFACE, CORAL } from '@/app/components/ulearn/theme'
+import { INK, TEAL, BORDER, SURFACE, CORAL } from '../palette'
 import { VOICE_LIMIT_ADJ, VOICE_LIMIT_LABEL, VOICE_LIMIT_SHORT, VOICE_MAX_SECONDS, VOICE_MIN_SECONDS, VoiceContentType } from '@/lib/feedback-defaults'
 
 const WARN_AT = 10 // seconds left when the bar turns amber and a countdown shows

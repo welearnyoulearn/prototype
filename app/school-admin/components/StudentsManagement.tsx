@@ -7,6 +7,8 @@ import { isValidName, NAME_INVALID_MESSAGE } from '@/lib/nameValidation'
 import { EMAIL_RE, INDIAN_MOBILE_RE, parsePositiveInteger } from '@/lib/studentValidation'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useConfirm } from '@/components/ui/use-confirm'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 type Props = { schoolId: number; refreshKey?: number }
 
@@ -253,7 +255,7 @@ function DuplicatesPanel({
                 <span>✗</span> Deleting {dupConfirm === 'all' ? dupTotalCount : selectedDupCount} newer duplicate{(dupConfirm === 'all' ? dupTotalCount : selectedDupCount) !== 1 ? 's' : ''}
               </p>
               <p className="flex items-center gap-2 text-amber-700">
-                <span>⚠</span> Fee records will be reassigned to the kept record
+                <span><Glyph name="warning" /></span> Fee records will be reassigned to the kept record
               </p>
             </div>
             <div className="flex gap-3 justify-end">
@@ -522,7 +524,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
 
   const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
 
-  if (initialLoading) return <div className="py-12 text-center text-muted-foreground">Loading students...</div>
+  if (initialLoading) return <Loading label="Loading students…" />
 
   return (
     <div className="flex flex-col xl:flex-row gap-6">
@@ -531,7 +533,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
       {/* Left: List */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-gray-900">Students</h2>
+          <h2 className="text-lg font-semibold text-gray-900">Students</h2>
           <div className="flex items-center gap-3 flex-wrap justify-end">
             <span className="text-sm text-muted-foreground">{counts.total} total · {counts.active} active · {counts.inactive} removed</span>
             <button onClick={reloadStudents} disabled={loading}
@@ -622,7 +624,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
 
         {filtered.length > 0 && (
           <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500" data-testid="students-row-hint">
-            <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" /><b className="font-semibold text-violet-700">Profile</b> opens the full student profile</span>
+            <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" /><b className="font-semibold text-indigo-700">Profile</b> opens the full student profile</span>
             <span className="inline-flex items-center gap-1"><Pencil className="h-3.5 w-3.5 text-green-700" aria-hidden="true" /><b className="font-semibold text-green-700">Edit</b> changes this student&apos;s details</span>
             <span className="inline-flex items-center gap-1"><ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />Click anywhere on a row for a quick view</span>
           </p>

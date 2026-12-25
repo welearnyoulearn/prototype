@@ -15,6 +15,8 @@ import { syllabusPrompt, SYLLABUS_EXAMPLE } from '@/lib/syllabus/chatgpt-prompt'
 import StudentDetail from './StudentDetail'
 import { attendancePercent, attendanceBand, todayIST } from '@/lib/attendanceRules'
 import { examInsights, dailyAttendance, type ExamInsights, type ReleasedExamMarks } from '@/lib/classInsights'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 type Subject = {
   id: number
@@ -1155,7 +1157,7 @@ export function SyllabusTracking({
   if (loading) return (
     <div className="py-16 text-center">
       <Loader2 size={22} className="animate-spin mx-auto mb-3" style={{ color: GOLD }} />
-      <p className="text-muted-foreground text-sm">Loading syllabus...</p>
+      <Loading label="Loading syllabus…" inline />
     </div>
   )
 
@@ -1287,7 +1289,7 @@ export function SyllabusTracking({
           </div>
           <div className="p-5 space-y-3">
             {previewLoading || !previewTree ? (
-              <p className="text-xs text-muted-foreground py-4">Loading…</p>
+              <Loading inline />
             ) : (() => {
               const active = previewTree.filter(ch => ch.is_active).sort((a, b) => a.chapter_order - b.chapter_order)
               const inactive = previewTree.filter(ch => !ch.is_active).sort((a, b) => a.chapter_order - b.chapter_order)
@@ -1355,7 +1357,7 @@ export function SyllabusTracking({
           {setupLoading || !setupTree ? (
             <div className="bg-white rounded-2xl border py-10 text-center shadow-xs" style={{ borderColor: BORDER }}>
               <Loader2 size={20} className="animate-spin mx-auto mb-2" style={{ color: PURPLE }} />
-              <p className="text-muted-foreground text-sm">Loading syllabus setup…</p>
+              <Loading label="Loading syllabus setup…" inline />
             </div>
           ) : (
             <div className="bg-white rounded-lg border " style={{ borderColor: PURPLE }}>
@@ -1650,7 +1652,7 @@ export function SyllabusTracking({
             )}
           </div>
           {inactiveChaptersLoading ? (
-            <p className="text-sm text-muted-foreground py-4">Loading…</p>
+            <Loading inline />
           ) : (() => {
             const inactive = (inactiveChaptersTree ?? []).filter(ch => !ch.is_active).sort((a, b) => a.chapter_order - b.chapter_order)
             if (inactive.length === 0) {
@@ -2288,7 +2290,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
   }, [monthlyData])
 
   if (loading) {
-    return <div className="flex items-center justify-center h-64"><p className="text-muted-foreground">Loading class data...</p></div>
+    return <div className="flex items-center justify-center h-64"><Loading label="Loading class data…" inline /></div>
   }
 
   const className = `Class ${grade}${section}`
@@ -2431,7 +2433,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
             <div className="flex items-center gap-3 mb-1">
               <h1 className="text-2xl font-bold text-gray-900">{className}</h1>
               {isClassTeacher && (
-                <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-700 text-xs font-semibold px-3 py-1 rounded-full">★ Class Teacher</span>
+                <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-700 text-xs font-semibold px-3 py-1 rounded-full"><Glyph name="star" /> Class Teacher</span>
               )}
             </div>
             <p className="text-sm text-gray-500">
@@ -2496,7 +2498,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                   return (
                     <div className="bg-orange-50 rounded-lg px-3 py-2.5 border border-orange-100">
                       <div className="flex items-center gap-1.5 mb-1">
-                        <span className="text-sm">🌅</span>
+                        <span className="text-sm"><Glyph name="sunrise" /></span>
                         <p className="text-xs font-semibold text-orange-700">Morning</p>
                       </div>
                       {s.total > 0 ? (
@@ -2521,7 +2523,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                   return (
                     <div className="bg-purple-50 rounded-lg px-3 py-2.5 border border-purple-100">
                       <div className="flex items-center gap-1.5 mb-1">
-                        <span className="text-sm">🌆</span>
+                        <span className="text-sm"><Glyph name="sunset" /></span>
                         <p className="text-xs font-semibold text-purple-700">Afternoon</p>
                       </div>
                       {s.total > 0 ? (
@@ -2781,7 +2783,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
           {/* ── DAY-WISE VIEW — Morning + Afternoon session cards ── */}
           {attView === 'day' && (
             attDayLoading ? (
-              <div className="py-16 text-center text-muted-foreground text-sm">Loading attendance data...</div>
+              <Loading label="Loading attendance data…" />
             ) : (
               <div className="grid grid-cols-2 gap-4">
                 {(['morning', 'afternoon'] as const).map(sess => {
@@ -2805,7 +2807,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                           : 'bg-gray-50 border-b border-gray-100'
                       }`}>
                         <div className="flex items-center gap-2.5 mb-2">
-                          <span className="text-xl">{isMorning ? '🌅' : '🌆'}</span>
+                          <span className="text-xl">{isMorning ? <Glyph name="sunrise" /> : <Glyph name="sunset" />}</span>
                           <p className={`font-bold text-sm ${isMorning ? 'text-orange-800' : 'text-purple-800'}`}>
                             {isMorning ? 'Morning Session' : 'Afternoon Session'}
                           </p>
@@ -2879,7 +2881,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
           {/* ── MONTHLY VIEW ───────────────────────────────────────────────── */}
           {attView === 'monthly' && (
             monthlyLoading ? (
-              <div className="py-16 text-center text-muted-foreground text-sm">Loading monthly data...</div>
+              <Loading label="Loading monthly data…" />
             ) : (
               <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
@@ -2991,7 +2993,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
       )}
       {activeTab === 'Marks & Results' && !teacher && (
         <div className="bg-white rounded-2xl border border-border py-10 text-center shadow-xs">
-          <p className="text-sm text-muted-foreground">Loading teacher info...</p>
+          <Loading label="Loading teacher info…" inline />
         </div>
       )}
 

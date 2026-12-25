@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { SESSION_LABEL, longDate, timeOf, type OverviewClass, type Session, type Sheet } from './types'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Glyph } from '@/components/ui/glyph'
 
 // Read-only look-back: pick a class and a past date, see Morning and Afternoon — who marked
 // each, and who was absent or late. Any teacher can look; nothing here can change a record.
@@ -60,7 +61,7 @@ export default function HistoryView({ classes, today }: { classes: OverviewClass
 
       {!loading && nw && (
         <div data-testid="att-history-holiday" className="bg-red-50 border border-red-200 rounded-2xl px-4 py-4 text-sm text-red-800">
-          🎉 {longDate(date)} was {nw.kind === 'holiday' ? `a holiday — ${nw.title}` : 'a weekly off'}. No attendance was taken.
+          <Glyph name="party" /> {longDate(date)} was {nw.kind === 'holiday' ? `a holiday — ${nw.title}` : 'a weekly off'}. No attendance was taken.
         </div>
       )}
 
@@ -71,9 +72,9 @@ export default function HistoryView({ classes, today }: { classes: OverviewClass
         return (
           <div key={s} className="bg-white border border-gray-200 rounded-2xl p-4" data-testid={`att-history-${s}`}>
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <p className="text-sm font-bold text-gray-900">{s === 'morning' ? '🌅' : '🌆'} {SESSION_LABEL[s]}</p>
+              <p className="text-sm font-bold text-gray-900">{s === 'morning' ? <Glyph name="sunrise" /> : <Glyph name="sunset" />} {SESSION_LABEL[s]}</p>
               {sh.lock
-                ? <p className="text-xs text-gray-500">🔒 {sh.lock.byMe ? 'You' : sh.lock.markedBy} · {timeOf(sh.lock.markedAt)}{sh.lock.editedBy ? ` · corrected by ${sh.lock.editedBy}` : ''}</p>
+                ? <p className="text-xs text-gray-500"><Glyph name="lock" /> {sh.lock.byMe ? 'You' : sh.lock.markedBy} · {timeOf(sh.lock.markedAt)}{sh.lock.editedBy ? ` · corrected by ${sh.lock.editedBy}` : ''}</p>
                 : <p className="text-xs text-muted-foreground">Not marked</p>}
             </div>
             {sh.lock && (

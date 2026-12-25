@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { DEMO_ROLE_LABEL, DEMO_SIGN_IN_PATH, type Demo } from '@/lib/staff/demo'
 import { SUPPORT_ROLES, type SupportRole } from '@/lib/support/rules'
 import { useStaff } from '../components/StaffContext'
+import { Loading } from '@/components/ui/loading'
 
 // Platform Admin → Demo School: sign in to a school with invented data on the test website and see what the customer sees.
 
@@ -55,12 +56,12 @@ function DemoSchool() {
   const logins = [...(demo?.logins ?? [])].sort((a, b) => Number(b.role === first) - Number(a.role === first))
 
   return (
-    <div className="max-w-4xl p-6" data-testid="demo-school">
+    <div className="mx-auto w-full max-w-6xl p-6" data-testid="demo-school">
       <h1 className="text-xl font-bold text-gray-900">Demo School</h1>
       <p className="mt-1 text-sm text-gray-500">A school with invented data on our test website. Sign in as the same kind of person who asked, do what they did, and see the problem yourself.</p>
       {error && <p role="alert" data-testid="demo-error" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-      {demo === undefined ? !error && <p className="mt-6 text-sm text-gray-500">Loading…</p> : form ? (
+      {demo === undefined ? !error && <Loading inline /> : form ? (
         <form onSubmit={save} className="mt-5 space-y-4 rounded-2xl border border-border bg-white p-5 shadow-xs" data-testid="demo-form">
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Everyone in support, sales, onboarding and technical can read these passwords. Use a demo school only, never a real school’s sign-in.</p>
           <label className="block text-sm">Test website address<Input required className="mt-1 bg-white" placeholder="https://" value={form.site_url} onChange={e => setForm({ ...form, site_url: e.target.value })} data-testid="demo-site" /></label>

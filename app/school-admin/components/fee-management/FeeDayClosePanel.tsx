@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { fmt, fmtDate, todayLocal } from './format'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 // End-of-day reconciliation: loads the day's collections, compares cash in hand, and locks the day.
 // Mounted by FeeCollectTab only while the Day Close view is open, so it loads fresh each time.
@@ -57,7 +59,7 @@ export default function FeeDayClosePanel({ schoolId, academicYear }: { schoolId:
           </div>
 
           {dayCloseLoading ? (
-            <div className="bg-white rounded-2xl border border-border p-12 text-center text-sm text-muted-foreground shadow-xs">Loading…</div>
+            <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
           ) : dayCloseData ? (
             <>
               <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
@@ -165,7 +167,7 @@ export default function FeeDayClosePanel({ schoolId, academicYear }: { schoolId:
 
               {dayCloseData.already_closed && (
                 <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-700">
-                  🔒 This day was already closed. Re-submitting will update the record.
+                  <Glyph name="lock" /> This day was already closed. Re-submitting will update the record.
                 </div>
               )}
               {dayCloseMsg && (

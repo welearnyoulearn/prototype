@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { todayIST, weekdayOf, monthBounds } from '@/lib/attendanceRules'
+import { Loading } from '@/components/ui/loading'
 import {
   CALENDAR_TYPE_UI, MONTH_NAMES, WEEKDAY_SHORT, eventCoversDate, fmtLong, fmtRange, useCalendarRange,
   type CalendarEvent,
@@ -308,7 +309,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter">
             {(['all', ...TYPES] as const).map(t => (
               <button key={t} type="button" onClick={() => setFilter(t)} data-testid={`cal-filter-${t}`} aria-pressed={filter === t}
-                className={`text-xs font-medium px-2.5 py-1 rounded-full border ${filter === t ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}>
+                className={`text-xs font-medium px-2.5 py-1 rounded-full border ${filter === t ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}>
                 {t === 'all' ? 'All' : CALENDAR_TYPE_UI[t].label}
               </button>
             ))}
@@ -330,7 +331,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
                     aria-label={`${fmtLong(d)}${evs.length ? ': ' + evs.map(e => e.title).join(', ') : ''}`}
                     className={`min-h-12 sm:min-h-20 rounded-lg sm:rounded-xl border p-1 sm:p-1.5 text-left flex flex-col transition ${
                       holiday ? CALENDAR_TYPE_UI.holiday.cell : off ? 'bg-slate-50 border-slate-100 text-slate-400' : 'bg-white border-gray-100 hover:border-gray-300'
-                    } ${d === today ? 'ring-2 ring-blue-500 ring-offset-1' : ''} ${selected === d ? 'outline outline-2 outline-gray-900' : ''}`}>
+                    } ${d === today ? 'ring-2 ring-primary/40 ring-offset-1' : ''} ${selected === d ? 'outline outline-2 outline-primary' : ''}`}>
                     <span className={`text-xs sm:text-sm font-semibold ${holiday ? 'text-red-700' : ''}`}>{Number(d.slice(8))}</span>
                     <span className="flex gap-0.5 mt-auto sm:hidden">
                       {evs.slice(0, 3).map(e => <span key={e.id} className={`w-1.5 h-1.5 rounded-full ${CALENDAR_TYPE_UI[e.event_type].dot}`} />)}
@@ -392,7 +393,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
               <p className="text-sm font-semibold text-gray-800">Coming up</p>
               <p className="text-xs text-muted-foreground">{holidaysThisYear} holiday{holidaysThisYear === 1 ? '' : 's'} in {year}</p>
             </div>
-            {cal.loading ? <p className="text-sm text-muted-foreground">Loading…</p>
+            {cal.loading ? <Loading inline />
               : upcoming.length === 0 ? <p className="text-sm text-muted-foreground">Nothing scheduled yet. Add the year&apos;s holidays so teachers and parents can plan.</p>
               : (
                 <ul className="divide-y divide-gray-100">
@@ -416,7 +417,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
                 <button key={label} type="button" aria-pressed={cal.ready && weeklyOff.includes(i)} data-testid={`weekly-off-${i}`}
                   disabled={!cal.ready}
                   onClick={() => setWeeklyDraft(w => { const cur = w ?? cal.weeklyOff; return cur.includes(i) ? cur.filter(x => x !== i) : [...cur, i] })}
-                  className={`disabled:opacity-40 text-xs font-semibold w-11 h-9 rounded-lg border ${weeklyOff.includes(i) ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}>{label}</button>
+                  className={`disabled:opacity-40 text-xs font-semibold w-11 h-9 rounded-lg border ${weeklyOff.includes(i) ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}>{label}</button>
               ))}
             </div>
             {weeklyError && <p role="alert" data-testid="weekly-off-error" className="text-xs text-red-600 mt-2">{weeklyError}</p>}

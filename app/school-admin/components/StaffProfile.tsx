@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Loading } from '@/components/ui/loading'
 
 const ROLE_LABELS: Record<string, string> = {
   principal: 'Principal',
@@ -47,7 +48,7 @@ export default function StaffProfile() {
     }
   }
 
-  if (!profile) return <div className="text-center py-12 text-muted-foreground text-sm">Loading…</div>
+  if (!profile) return <Loading />
 
   return (
     <div className="max-w-lg space-y-5">

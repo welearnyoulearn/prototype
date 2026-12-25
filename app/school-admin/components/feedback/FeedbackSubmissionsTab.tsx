@@ -9,6 +9,7 @@ import DeleteQrPointDialog from './DeleteQrPointDialog'
 import SubmissionList from './SubmissionList'
 import { ArchiveTools, ClearFolderDialog, DownloadButton } from './FolderMaintenance'
 import type { Submission } from './submissionUi'
+import { Glyph } from '@/components/ui/glyph'
 
 interface SubmissionsResponse { data: Submission[]; total: number }
 
@@ -46,7 +47,7 @@ function FolderHome({ schoolId, points, onOpen, onDelete }: { schoolId: number; 
               <FolderOpen size={22} className="hidden group-hover:block" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-bold text-gray-900">🏫 School-wide QR</div>
+              <div className="truncate text-sm font-bold text-gray-900"><Glyph name="school" /> School-wide QR</div>
               <div className="text-xs text-muted-foreground">General feedback from the main poster</div>
             </div>
             <ChevronRight size={16} className="text-gray-300" aria-hidden="true" />
@@ -105,7 +106,7 @@ function FolderHome({ schoolId, points, onOpen, onDelete }: { schoolId: number; 
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-200 text-gray-600"><Archive size={18} aria-hidden="true" /></span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold text-gray-800">🗄️ Archive</span>
+            <span className="block text-sm font-bold text-gray-800"><Glyph name="archive" /> Archive</span>
             <span className="block text-xs text-gray-500">Reviews moved out with &ldquo;Clear folder&rdquo; — read, download, restore or delete</span>
           </span>
           <span className="shrink-0 text-xs font-bold text-gray-600">{archived.total} review{archived.total === 1 ? '' : 's'}</span>
@@ -184,7 +185,7 @@ function FolderContents({
 }) {
   const point = points.find(p => String(p.id) === source)
   const isArchive = source === 'archived'
-  const folderName = isArchive ? '🗄️ Archive' : source === 'general' ? '🏫 School-wide QR' : point ? `${QR_POINT_KINDS.find(k => k.key === point.kind)?.icon ?? ''} ${point.title}` : 'Folder'
+  const folderName = isArchive ? 'Archive' : source === 'general' ? 'School-wide QR' : point ? `${QR_POINT_KINDS.find(k => k.key === point.kind)?.icon ?? ''} ${point.title}` : 'Folder'
   const [clearing, setClearing] = useState(false)
   const [notice, setNotice] = useState('')
   // Bumped after clear/restore/purge so the list re-fetches
@@ -243,10 +244,10 @@ function FolderContents({
           )}
         </div>
       </div>
-      {notice && <div className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800" data-testid="feedback-folder-notice">✅ {notice}</div>}
+      {notice && <div className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800" data-testid="feedback-folder-notice"><Glyph name="check" /> {notice}</div>}
       {isArchive && (
         <p className="mb-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600">
-          🗄️ Archived reviews are hidden from their folders, the Dashboard and the Issue Pipeline. Restore them to bring them back, or empty the archive to delete them for good.
+          <Glyph name="archive" /> Archived reviews are hidden from their folders, the Dashboard and the Issue Pipeline. Restore them to bring them back, or empty the archive to delete them for good.
         </p>
       )}
       {clearing && (
@@ -255,7 +256,7 @@ function FolderContents({
           source={source}
           folderName={folderName}
           onClose={() => setClearing(false)}
-          onDone={n => { setClearing(false); changed(`${n} review${n === 1 ? '' : 's'} moved to the 🗄️ Archive`) }}
+          onDone={n => { setClearing(false); changed(`${n} review${n === 1 ? '' : 's'} moved to the Archive`) }}
         />
       )}
       {point && (point.event_date || point.venue) && (

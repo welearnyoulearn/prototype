@@ -181,7 +181,7 @@ export default function MyStudents({ teacher, schoolId }: Props) {
             {classes.map(cls => (
               <button key={cls.id} onClick={() => setSelectedClass(cls)}
                 className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                  selectedClass?.id === cls.id ? 'bg-slate-800 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  selectedClass?.id === cls.id ? 'bg-primary text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}>
                 {cls.grade}-{cls.section}
               </button>
@@ -241,16 +241,16 @@ export default function MyStudents({ teacher, schoolId }: Props) {
                       {s.name.charAt(0).toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-900">{s.name}</p>
-                      <p className="text-xs text-muted-foreground">{s.roll_number || 'No roll no.'}{s.email ? ` · ${s.email}` : ''}</p>
+                      <p className="text-sm font-semibold text-gray-900 truncate">{s.name}</p>
+                      <p className="text-xs text-muted-foreground truncate">{s.roll_number || 'No roll no.'}{s.email ? ` · ${s.email}` : ''}</p>
                     </div>
                     {isClassTeacher && s.parent_phone && (
                       <a href={`tel:${s.parent_phone}`} onClick={e => e.stopPropagation()}
-                        className="text-xs text-muted-foreground hover:text-primary-strong flex items-center gap-1 flex-shrink-0">
+                        className="text-xs text-muted-foreground hover:text-primary-strong flex items-center justify-center gap-1 flex-shrink-0 max-sm:size-11 max-sm:rounded-full max-sm:bg-primary-soft max-sm:text-primary">
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                         </svg>
-                        {s.parent_phone}
+                        <span className="sr-only sm:not-sr-only">{s.parent_phone}</span>
                       </a>
                     )}
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${s.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>

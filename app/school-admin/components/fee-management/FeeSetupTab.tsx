@@ -8,6 +8,8 @@ import type { FeeCategory, FeeStructure, StructureLock, Amendment, ApplStudent, 
 import { LoadErrorBanner } from './LoadErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFeeStore } from '@/lib/stores/feeStore'
+import { Glyph, type GlyphName } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 const GRADES = GRADE_SEQUENCE
 function gradeLabel(g: string): string { return /^\d+$/.test(g) ? `Grade ${g}` : g }
@@ -30,15 +32,15 @@ const FREQ_PERIOD: Record<string, { per: string; bills: number }> = {
   monthly: { per: 'month', bills: 12 }, quarterly: { per: 'quarter', bills: 4 }, half_yearly: { per: 'half-year', bills: 2 },
   annual: { per: 'year', bills: 1 }, one_time: { per: 'one-time', bills: 1 },
 }
-const FEE_ICONS: Record<string, string> = {
-  tuition: '📘', transport: '🚌', exam: '📝', admission: '🎓', hostel: '🏠',
-  book: '📚', uniform: '👕', sport: '⚽', activity: '⚽', annual: '📅',
-  library: '📖', lab: '🔬', fine: '⚠️', late: '⚠️', misc: '📋',
+const FEE_ICONS: Record<string, GlyphName> = {
+  tuition: 'book', transport: 'bus', exam: 'file', admission: 'graduate', hostel: 'house',
+  book: 'book', uniform: 'shirt', sport: 'sport', activity: 'sport', annual: 'calendar',
+  library: 'book', lab: 'lab', fine: 'warning', late: 'warning', misc: 'list',
 }
-function feeIcon(name: string): string {
+function feeIcon(name: string): React.ReactNode {
   const n = name.toLowerCase()
-  for (const key of Object.keys(FEE_ICONS)) if (n.includes(key)) return FEE_ICONS[key]
-  return '💰'
+  const key = Object.keys(FEE_ICONS).find(k => n.includes(k))
+  return <Glyph name={key ? FEE_ICONS[key] : 'rupee'} />
 }
 
 const CATEGORY_SUGGESTIONS = [
@@ -859,7 +861,7 @@ export default function FeeSetupTab({
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="text-amber-600 text-lg">🔒</span>
+                  <span className="text-amber-600 text-lg"><Glyph name="lock" /></span>
                   <div>
                     <p className="text-sm font-semibold text-amber-800">Fee Plan Locked</p>
                     <p className="text-xs text-amber-600">Locked by <strong>{structureLock.locked_by}</strong> on {fmtDate(structureLock.locked_at)} · Changes need an Amendment with a reason</p>
@@ -880,7 +882,7 @@ export default function FeeSetupTab({
                   </button>
                   {(stats?.unbilled_no_plan?.count ?? 0) > 0 && (
                     <span data-testid="unbilled-no-plan" className="text-xs text-amber-700">
-                      ⚠ {stats!.unbilled_no_plan!.count} student(s) can&apos;t be billed — no fee amount set for grade {stats!.unbilled_no_plan!.grades.join(', ')}
+                      <Glyph name="warning" /> {stats!.unbilled_no_plan!.count} student(s) can&apos;t be billed — no fee amount set for grade {stats!.unbilled_no_plan!.grades.join(', ')}
                     </span>
                   )}
                   <button onClick={() => setShowAmendLog(p => !p)} className="text-xs text-amber-700 border border-amber-300 px-3 py-1.5 rounded-lg hover:bg-amber-100">
@@ -1096,7 +1098,7 @@ export default function FeeSetupTab({
           {/* ── Empty state ── */}
           {planView === 'heads' && (categories.filter(cat => !cat.is_system).length === 0 ? (
             <div className="bg-white rounded-xl border border-dashed border-gray-200 p-16 text-center">
-              <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">💰</div>
+              <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl"><Glyph name="rupee" /></div>
               <p className="text-gray-600 font-medium mb-1">No fee heads yet</p>
               <p className="text-muted-foreground text-sm mb-5">Start by adding what your school charges — Tuition, Transport, Exam Fee, etc.</p>
               <button onClick={() => { setShowAddFee(true); setAddFeeStep(1) }}
@@ -1139,11 +1141,11 @@ export default function FeeSetupTab({
                         <span className="text-gray-500">Amount set per student</span>
                       ) : (
                         <span className={amountsSet ? 'text-green-600' : 'text-amber-600'}>
-                          {amountsSet ? '✅ Amounts set' : '⚠ Amounts not set'}
+                          {amountsSet ? <><Glyph name="check" /> Amounts set</> : <><Glyph name="warning" /> Amounts not set</>}
                         </span>
                       )}
                       <span className={generated ? 'text-green-600' : 'text-muted-foreground'}>
-                        {generated ? '✅ Bills generated' : '◌ Bills not generated'}
+                        {generated ? <><Glyph name="check" /> Bills generated</> : '◌ Bills not generated'}
                       </span>
                       {/* Overdue date = academic year end */}
                       <span className="flex items-center gap-1 ml-auto text-muted-foreground">
@@ -1192,7 +1194,7 @@ export default function FeeSetupTab({
                     {structHistCatId === cat.id && (
                       <div className="mt-3 bg-indigo-50 rounded-lg p-2 text-[11px] max-h-40 overflow-y-auto">
                         <p className="font-semibold text-indigo-700 mb-1 uppercase tracking-wide">Amount Change History</p>
-                        {structHistLoading ? <p className="text-indigo-400">Loading…</p> :
+                        {structHistLoading ? <Loading inline /> :
                           structHistError ? <p className="text-red-500 text-[11px]">{structHistError}</p> :
                           !(structHistories[cat.id]?.length) ? <p className="text-muted-foreground italic">No changes recorded yet.</p> : (
                           <div className="space-y-1">
@@ -1218,7 +1220,7 @@ export default function FeeSetupTab({
                     {catChangelogId === cat.id && (
                       <div className="mt-3 bg-indigo-50 rounded-lg p-2 text-[11px] max-h-40 overflow-y-auto">
                         <p className="font-semibold text-indigo-700 mb-1 uppercase tracking-wide">Change History</p>
-                        {catChangelogLoading ? <p className="text-indigo-400">Loading…</p> :
+                        {catChangelogLoading ? <Loading inline /> :
                           catChangelogError ? <p className="text-red-500 text-[11px]">{catChangelogError}</p> :
                           !(catChangelogs[cat.id]?.length) ? <p className="text-muted-foreground italic">No changes recorded yet.</p> : (
                           <div className="space-y-1">
@@ -1318,7 +1320,7 @@ export default function FeeSetupTab({
                               return (
                                 <div data-testid={`notice-amount-for-${cat.id}`} role="note"
                                   className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
-                                  <span className="text-lg" aria-hidden="true">{FEE_ICONS[cat.name.toLowerCase().split(' ')[0]] || '💰'}</span>
+                                  <span className="text-lg" aria-hidden="true">{feeIcon(cat.name)}</span>
                                   <div className="min-w-0 text-xs text-amber-900">
                                     <p className="font-semibold">Setting amounts for: {cat.name}</p>
                                     <p>{FREQ_LABEL[cat.frequency]} billing — type the amount <strong>{unit}</strong>
@@ -1407,7 +1409,7 @@ export default function FeeSetupTab({
               <button data-testid="btn-lock-plan" onClick={lockStructure} disabled={lockingStructure || !anyBillsGenerated()}
                 title={!anyBillsGenerated() ? 'Generate bills before locking' : 'Lock the fee plan'}
                 className="text-sm bg-primary text-white px-5 py-2 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0">
-                {lockingStructure ? 'Locking…' : '🔒 Lock Fee Plan'}
+                {lockingStructure ? 'Locking…' : <><Glyph name="lock" /> Lock Fee Plan</>}
               </button>
             </div>
           )}
@@ -1422,7 +1424,7 @@ export default function FeeSetupTab({
             <div className="fixed inset-0 bg-black/40 z-[100] flex items-center justify-center p-4" onClick={() => setPendingAmountWarning(null)}>
               <div className="bg-white rounded-2xl w-full max-w-md shadow-xl" onClick={e => e.stopPropagation()}>
                 <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-                  <p className="font-semibold text-amber-700">⚠ Existing bills at the old amount</p>
+                  <p className="font-semibold text-amber-700"><Glyph name="warning" /> Existing bills at the old amount</p>
                   <button onClick={() => setPendingAmountWarning(null)} className="text-muted-foreground hover:text-gray-600 text-xl leading-none">×</button>
                 </div>
                 <div className="p-5 space-y-3">

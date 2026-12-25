@@ -44,6 +44,8 @@ function fmtDate(d: string) {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 import dynamic from 'next/dynamic'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 export default function FeeManagement({
   schoolId, adminName, schoolName, schoolLogoUrl, schoolLogoAlign, schoolHeaderBlocks, onGoToYearRollover,
@@ -805,7 +807,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
             onClick={() => setActiveTab('collect' as Tab)}
             className="text-sm bg-primary text-white px-4 py-1.5 rounded-lg font-medium hover:bg-primary-strong flex items-center gap-1.5"
           >
-            💰 Collect
+            <Glyph name="rupee" /> Collect
             {pendingPayments.length > 0 && (
               <span className="text-xs bg-white/20 rounded-full px-1.5 py-0.5">{pendingPayments.length}</span>
             )}
@@ -834,7 +836,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
       {daysUntilYearEnd !== null && daysUntilYearEnd <= 15 && !closedYears.has(academicYear) && (
         daysUntilYearEnd < 0 ? (
           <div data-testid="year-end-banner" className="flex items-start gap-3 bg-red-50 border border-red-300 rounded-xl px-4 py-3">
-            <span className="text-red-500 text-lg mt-0.5">⚠</span>
+            <span className="text-red-500 text-lg mt-0.5"><Glyph name="warning" /></span>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-red-800">
                 {`Academic year ${academicYear} ended ${Math.abs(daysUntilYearEnd)} day${Math.abs(daysUntilYearEnd) === 1 ? '' : 's'} ago (${yearEndDate}) — please close it out`}
@@ -850,7 +852,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
           </div>
         ) : (
           <div data-testid="year-end-banner" className="flex items-start gap-3 bg-amber-50 border border-amber-300 rounded-xl px-4 py-3">
-            <span className="text-amber-500 text-lg mt-0.5">⚠</span>
+            <span className="text-amber-500 text-lg mt-0.5"><Glyph name="warning" /></span>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-amber-800">
                 {daysUntilYearEnd === 0
@@ -976,7 +978,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
               </button>
               {moreTabsOpen && (
                 <>
-                  <div role="menu" className="absolute left-0 top-full mt-1 z-50 w-52 bg-white border border-gray-200 rounded-xl shadow-lg py-1">
+                  <div role="menu" className="absolute left-0 max-sm:left-auto max-sm:right-0 top-full mt-1 z-50 w-52 bg-white border border-gray-200 rounded-xl shadow-lg py-1">
                     {moreTabs.map(t => (
                       <button
                         key={t.key}
@@ -1144,7 +1146,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                 {pbData && (
                   <button onClick={printPassbookStatement}
                     className="text-xs border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50">
-                    🖨 Statement
+                    <Glyph name="print" /> Statement
                   </button>
                 )}
                 <button onClick={() => { setShowPassbookModal(false); setPbData(null); setCancelPmtId(null) }}
@@ -1216,7 +1218,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
               {pbLoading ? (
                 <div className="flex flex-col items-center justify-center py-16 gap-3">
                   <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-                  <p className="text-sm text-muted-foreground">Loading payment history…</p>
+                  <Loading label="Loading payment history…" inline />
                 </div>
               ) : pbErr ? (
                 <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-600">{pbErr}</div>
@@ -1348,8 +1350,8 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                                     </div>
                                     <div className="bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
                                       {cancelMode === 'cancel'
-                                        ? <>⚠ Reverses <strong>{fmt(p.amount)}</strong> from the ledger. Receipt stays on record marked cancelled.</>
-                                        : <>⚠ Cancels {p.receipt_number} and records a new payment with the corrected amount.</>}
+                                        ? <><Glyph name="warning" /> Reverses <strong>{fmt(p.amount)}</strong> from the ledger. Receipt stays on record marked cancelled.</>
+                                        : <><Glyph name="warning" /> Cancels {p.receipt_number} and records a new payment with the corrected amount.</>}
                                     </div>
                                     {cancelMode === 'correct' && (
                                       <input data-testid={`input-modal-payment-correct-amount-${p.id}`} type="number" min="0" value={correctAmount} onChange={e => setCorrectAmount(e.target.value)}
@@ -1394,7 +1396,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                             </div>
                             {!r.cancelled && (
                               <button onClick={() => printReceiptByNumber(r.receipt_number)}
-                                className="text-xs border border-gray-200 text-gray-500 px-2.5 py-1 rounded-lg hover:bg-gray-50 flex-shrink-0">🖨 Print</button>
+                                className="text-xs border border-gray-200 text-gray-500 px-2.5 py-1 rounded-lg hover:bg-gray-50 flex-shrink-0"><Glyph name="print" /> Print</button>
                             )}
                           </div>
                         ))

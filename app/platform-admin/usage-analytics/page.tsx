@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import Pagination from '@/app/components/Pagination'
+import { Loading } from '@/components/ui/loading'
 
 type Trend = { day: string; login_count: number; unique_actors: number; total_duration_seconds: number }
 type RoleBreakdown = { actor_role: string; login_count: number; unique_actors: number; total_duration_seconds: number }
@@ -234,7 +235,7 @@ export default function UsageAnalyticsPage() {
             <div className="flex gap-1 bg-white border border-gray-200 rounded-lg p-1">
               {[7, 30, 90].map(d => (
                 <button key={d} onClick={() => { setDays(d); setByOffset(0); setHealthOffset(0) }}
-                  className={`text-xs font-medium px-3 py-1.5 rounded-md transition-colors ${days === d ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-50'}`}>
+                  className={`text-xs font-medium px-3 py-1.5 rounded-md transition-colors ${days === d ? 'bg-primary text-white' : 'text-gray-500 hover:bg-gray-50'}`}>
                   {d}d
                 </button>
               ))}
@@ -257,7 +258,7 @@ export default function UsageAnalyticsPage() {
         </div>
 
         {/* View switcher */}
-        <div className="flex gap-1 border-b border-gray-200">
+        <div className="flex gap-1 overflow-x-auto border-b border-gray-200">
           {([
             { key: 'overview', label: 'Overview' },
             { key: 'adoption', label: 'Feature Adoption' },
@@ -265,7 +266,7 @@ export default function UsageAnalyticsPage() {
             { key: 'growth', label: 'Growth & Retention' },
           ] as const).map(t => (
             <button key={t.key} onClick={() => setView(t.key)}
-              className={`px-4 py-2 text-sm font-medium transition-colors ${view === t.key ? 'border-b-2 border-gray-900 text-gray-900' : 'text-muted-foreground hover:text-gray-600'}`}>
+              className={`whitespace-nowrap px-4 py-2 text-sm font-medium transition-colors ${view === t.key ? 'border-b-2 border-primary text-primary' : 'text-muted-foreground hover:text-gray-600'}`}>
               {t.label}
             </button>
           ))}
@@ -273,7 +274,7 @@ export default function UsageAnalyticsPage() {
 
         {view === 'growth' ? (
           growthLoading ? (
-            <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
+            <Loading inline />
           ) : !growth ? (
             <div className="py-20 text-center text-muted-foreground text-sm">Failed to load growth analytics.</div>
           ) : !growth.tracking_started ? (
@@ -354,7 +355,7 @@ export default function UsageAnalyticsPage() {
           )
         ) : view === 'health' ? (
           healthLoading ? (
-            <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
+            <Loading inline />
           ) : !health ? (
             <div className="py-20 text-center text-muted-foreground text-sm">Failed to load school health.</div>
           ) : (
@@ -422,7 +423,7 @@ export default function UsageAnalyticsPage() {
           )
         ) : view === 'adoption' ? (
           adoptionLoading ? (
-            <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
+            <Loading inline />
           ) : !adoption ? (
             <div className="py-20 text-center text-muted-foreground text-sm">Failed to load feature adoption.</div>
           ) : (
@@ -433,12 +434,12 @@ export default function UsageAnalyticsPage() {
                 </p>
                 <div className="flex gap-1 flex-wrap">
                   <button onClick={() => setCategoryFilter(null)}
-                    className={`text-xs font-medium px-2.5 py-1 rounded-md transition-colors ${categoryFilter === null ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
+                    className={`text-xs font-medium px-2.5 py-1 rounded-md transition-colors ${categoryFilter === null ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
                     All
                   </button>
                   {[...new Set(adoption.map(f => f.category))].map(cat => (
                     <button key={cat} onClick={() => setCategoryFilter(cat)}
-                      className={`text-xs font-medium px-2.5 py-1 rounded-md transition-colors ${categoryFilter === cat ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
+                      className={`text-xs font-medium px-2.5 py-1 rounded-md transition-colors ${categoryFilter === cat ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
                       {cat}
                     </button>
                   ))}
@@ -486,7 +487,7 @@ export default function UsageAnalyticsPage() {
             </>
           )
         ) : loading ? (
-          <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
+          <Loading inline />
         ) : !overview ? (
           <div className="py-20 text-center text-muted-foreground text-sm">Failed to load usage analytics.</div>
         ) : (
@@ -572,7 +573,7 @@ export default function UsageAnalyticsPage() {
                     </a>
                   </>
                 ) : (
-                  <p className="text-sm text-gray-500">Not set up: add NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN</p>
+                  <p className="text-sm text-gray-500">Website visitor tracking isn’t switched on for this site yet.</p>
                 )}
               </div>
             </div>
@@ -651,7 +652,7 @@ export default function UsageAnalyticsPage() {
 
             <div className="p-6 space-y-6">
               {detailLoading ? (
-                <div className="py-16 text-center text-muted-foreground text-sm">Loading…</div>
+                <Loading />
               ) : !detail ? (
                 <div className="py-16 text-center text-muted-foreground text-sm">Failed to load school detail.</div>
               ) : (

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SESSION_LABEL, longDate, timeOf, type Session, type Sheet, type Status } from './types'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Glyph } from '@/components/ui/glyph'
 
 // Step 2 — one class, one date, one session.
 //   open        → mark everyone (all Present by default), tap the exceptions, review, submit
@@ -167,7 +168,7 @@ export default function MarkSheet({ classId, date, session: initialSession, onBa
         {(['morning', 'afternoon'] as Session[]).map(s => (
           <button key={s} type="button" role="tab" aria-selected={session === s} onClick={() => switchSession(s)} data-testid={`att-session-${s}`}
             className={`py-2 rounded-lg text-sm font-semibold transition ${session === s ? 'bg-white text-gray-900 ' : 'text-gray-500 hover:text-gray-700'}`}>
-            {s === 'morning' ? '🌅' : '🌆'} {SESSION_LABEL[s]}
+            {s === 'morning' ? <Glyph name="sunrise" /> : <Glyph name="sunset" />} {SESSION_LABEL[s]}
           </button>
         ))}
       </div>
@@ -197,7 +198,7 @@ export default function MarkSheet({ classId, date, session: initialSession, onBa
       {/* ── Holiday ── */}
       {sheet?.nonWorking && (
         <div data-testid="att-holiday" role="status" className="bg-red-50 border border-red-200 rounded-lg px-5 py-5 flex items-start gap-3">
-          <span className="text-3xl" aria-hidden>🎉</span>
+          <span className="text-3xl" aria-hidden><Glyph name="party" /></span>
           <div>
             <p className="text-base font-bold text-red-800">{sheet.nonWorking.kind === 'holiday' ? `Holiday — ${sheet.nonWorking.title}` : 'Weekly off'}</p>
             <p className="text-sm text-red-700 mt-0.5">Attendance is not taken on this day.</p>
@@ -230,7 +231,7 @@ export default function MarkSheet({ classId, date, session: initialSession, onBa
         <div data-testid="att-already-marked" role="status"
           className={`rounded-lg px-4 py-4 border ${sheet.lock.byMe ? 'bg-blue-50 border-blue-200' : 'bg-amber-50 border-amber-200'}`}>
           <p className={`text-sm font-bold ${sheet.lock.byMe ? 'text-blue-900' : 'text-amber-900'}`}>
-            🔒 {sheet.lock.byMe ? 'You marked this session' : `Already marked by ${sheet.lock.markedBy}`}
+            <Glyph name="lock" /> {sheet.lock.byMe ? 'You marked this session' : `Already marked by ${sheet.lock.markedBy}`}
             <span className="font-normal"> at {timeOf(sheet.lock.markedAt)}</span>
           </p>
           <p className={`text-xs mt-1 ${sheet.lock.byMe ? 'text-blue-800' : 'text-amber-800'}`}>

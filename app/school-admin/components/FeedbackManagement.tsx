@@ -12,6 +12,7 @@ import FeedbackCategoryEditor from './feedback/FeedbackCategoryEditor'
 import FeedbackQrPoster from './feedback/FeedbackQrPoster'
 import FeedbackQrPointsTab, { QrPoint } from './feedback/FeedbackQrPointsTab'
 import { useFeedbackFetch } from './feedback/useFeedbackFetch'
+import { Glyph } from '@/components/ui/glyph'
 
 // Tabs whose data can be narrowed to one feedback source (see lib/feedback-source.ts).
 // Submissions uses folders (one per source) instead of this dropdown.
@@ -142,7 +143,7 @@ export default function FeedbackManagement({ schoolId }: { schoolId: number }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All feedback</SelectItem>
-                  <SelectItem value="general">🏫 School-wide QR only</SelectItem>
+                  <SelectItem value="general"><Glyph name="school" /> School-wide QR only</SelectItem>
                   {(points ?? []).map(p => (
                     <SelectItem key={p.id} value={String(p.id)}>
                       {QR_POINT_KINDS.find(k => k.key === p.kind)?.icon} {p.title}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { SearchIcon } from 'lucide-react'
+import { Glyph } from '@/components/ui/glyph'
 
 type Result = {
   type: 'student' | 'teacher' | 'nav' | 'action'
@@ -39,11 +40,11 @@ const NAV_SEARCH: Result[] = [
   { type: 'nav', label: 'School Settings',  sub: 'Configuration',       nav: 'settings' },
 ]
 
-const TYPE_ICON: Record<string, string> = {
-  student: '🎓',
-  teacher: '👨‍🏫',
+const TYPE_ICON: Record<string, React.ReactNode> = {
+  student: <Glyph name="graduate" />,
+  teacher: <Glyph name="person" />,
   nav:     '→',
-  action:  '⚡',
+  action:  <Glyph name="action" />,
 }
 
 const TYPE_COLOR: Record<string, string> = {
@@ -237,7 +238,7 @@ export default function CommandBar({ schoolId, onNavigate }: Props) {
                   <button key={r.label} onClick={() => selectResult(r)} onMouseEnter={() => setCursor(idx)}
                     className={`w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${cursor === idx ? 'bg-blue-50' : 'hover:bg-gray-50'}`}
                   >
-                    <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0 ${TYPE_COLOR.action}`}>⚡</span>
+                    <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0 ${TYPE_COLOR.action}`}><Glyph name="action" /></span>
                     <div className="flex-1 min-w-0">
                       <div className={`text-sm font-medium ${cursor === idx ? 'text-blue-700' : 'text-gray-700'}`}>{r.label}</div>
                       {r.sub && <div className="text-xs text-muted-foreground">{r.sub}</div>}

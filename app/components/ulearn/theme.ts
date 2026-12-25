@@ -4,11 +4,11 @@
 
 export const INK = 'var(--foreground)'
 export const TEAL = 'var(--primary)'
-export const GOLD = 'var(--warning)'
+export const GOLD = 'var(--primary)'
 export const CREAM = 'var(--muted)'
-export const CORAL = 'var(--destructive)'
+export const CORAL = 'var(--primary)'
 export const GREEN = 'var(--success)'
-export const PURPLE = 'var(--muted-foreground)'
+export const PURPLE = 'var(--primary)'
 
 // Neutral borders / surfaces used throughout the prototype cards.
 export const BORDER = 'var(--border)'

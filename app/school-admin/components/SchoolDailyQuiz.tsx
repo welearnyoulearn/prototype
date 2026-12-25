@@ -5,6 +5,7 @@
 // follows the class's subjects and the published question banks.
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { Loading } from '@/components/ui/loading'
 
 type ClassRow = {
   classId: number; grade: string; section: string; students: number; quizzes: number
@@ -36,7 +37,7 @@ export default function SchoolDailyQuiz({ extra }: { extra?: ReactNode }) {
         </p>
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
-      {!report && !error && <p className="text-sm text-gray-500" role="status">Loading…</p>}
+      {!report && !error && <Loading inline />}
       {report && (
         <>
           <section className="overflow-x-auto rounded-2xl border bg-white shadow-xs" aria-labelledby="sdq-classes">

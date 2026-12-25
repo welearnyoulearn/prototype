@@ -9,6 +9,8 @@ import { Inbox, PanelRightOpen } from 'lucide-react'
 import { useFeedbackFetch } from './useFeedbackFetch'
 import SubmissionDetailSheet from './SubmissionDetailSheet'
 import type { Submission } from './submissionUi'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 interface Issue {
   id: number
@@ -96,10 +98,10 @@ export default function FeedbackIssueTable({ schoolId, source }: { schoolId: num
       </div>
 
       {actionError && <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600" data-testid="feedback-issue-error">{actionError}</div>}
-      {notice && <div className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">✅ {notice}</div>}
+      {notice && <div className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800"><Glyph name="check" /> {notice}</div>}
 
       {loading ? (
-        <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
+        <Loading />
       ) : error ? (
         <div className="py-16 text-center text-sm text-red-500">{error}</div>
       ) : rows.length === 0 ? (
@@ -122,7 +124,7 @@ export default function FeedbackIssueTable({ schoolId, source }: { schoolId: num
                 <TableRow key={issue.id} data-testid={`feedback-issue-row-${issue.id}`}>
                   <TableCell>
                     <div className="font-medium text-gray-800">{issue.category_label}</div>
-                    {issue.qr_point_title && <div className="mt-0.5 text-[11px] font-semibold text-amber-700">📍 {issue.qr_point_title}</div>}
+                    {issue.qr_point_title && <div className="mt-0.5 text-[11px] font-semibold text-amber-700"><Glyph name="place" /> {issue.qr_point_title}</div>}
                     {issue.free_text && <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{issue.free_text}</div>}
                   </TableCell>
                   <TableCell className="text-gray-600">{issue.department || '—'}</TableCell>

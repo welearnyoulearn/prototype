@@ -203,7 +203,7 @@ export default function NoticeCenter({
   if (mode === 'page') {
     return (
       <>
-        <div data-testid="announcements-tab" className="bg-white border border-gray-200 rounded-lg flex flex-col max-w-3xl mx-auto">{panelInner}</div>
+        <div data-testid="announcements-tab" className="bg-white border border-gray-200 rounded-lg flex flex-col max-w-3xl [html:not(:has([data-look=classic]))_&]:max-w-5xl mx-auto">{panelInner}</div>
         {active && <NoticeModal notice={active} schoolName={schoolName} lang={lang} onClose={closeModal} onAck={acknowledge} />}
       </>
     )

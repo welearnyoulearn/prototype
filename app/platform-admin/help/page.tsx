@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useConfirm } from '@/components/ui/use-confirm'
 import { APP_LABEL, AUDIENCE_LABEL, CATEGORY_LABEL, HELP_APPS, HELP_AUDIENCES, HELP_CATEGORIES, helpGuideInputSchema, type HelpGuideInput } from '@/lib/help/guides'
+import { Loading } from '@/components/ui/loading'
 
 type Guide = HelpGuideInput & { id: number; views: number; helpful_yes: number; helpful_no: number }
 type SearchCount = { query: string; count: number }
@@ -175,7 +176,7 @@ export default function HelpAdminPage() {
                 <Report title="Searches with no result — write these guides next" rows={data.noResultSearches} testid="help-admin-no-results" empty="Every search found a guide." />
               </div>
             )}
-            {!data && !error && <p className="text-sm text-gray-500">Loading…</p>}
+            {!data && !error && <Loading inline />}
             {data && (
               <div className="overflow-x-auto rounded-2xl border border-border bg-white shadow-xs">
                 <table className="w-full text-sm" data-testid="help-admin-guides">

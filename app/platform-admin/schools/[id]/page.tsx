@@ -12,6 +12,8 @@ import { planStatus, nextTerm, daysBetween, addDays } from '@/lib/planExpiry'
 import { todayIST } from '@/lib/istDate'
 import type { PlanRow, PlanTerm } from '@/lib/billingTypes'
 import { PLAN_STATUS_STYLE, planStatusLabel } from '@/lib/planStatusUi'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 type SchoolDetail = {
   id: number
@@ -436,7 +438,7 @@ export default function SchoolDetailPage() {
           <span className="text-gray-300">/</span>
           <span className="text-gray-800 font-medium text-sm">{school.name}</span>
         </div>
-        <span className="bg-purple-100 text-purple-700 text-xs font-medium px-3 py-1 rounded-full">Platform Admin</span>
+        <span className="bg-primary-soft text-primary-strong text-xs font-medium px-3 py-1 rounded-full">Platform Admin</span>
       </div>
 
       <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
@@ -515,7 +517,7 @@ export default function SchoolDetailPage() {
           ) : (
             <div className="px-6 py-5">
               <div className="flex items-start gap-4">
-                <div className="w-14 h-14 rounded-xl bg-purple-100 flex items-center justify-center text-purple-700 font-bold text-xl flex-shrink-0">
+                <div className="w-14 h-14 rounded-xl bg-primary-soft flex items-center justify-center text-primary-strong font-bold text-xl flex-shrink-0">
                   {school.name.charAt(0).toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -537,7 +539,7 @@ export default function SchoolDetailPage() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-5 pt-4 border-t border-gray-100">
                 <div>
                   <p className="text-xs text-muted-foreground">School ID</p>
-                  <code className="text-xs font-mono text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded mt-0.5 block truncate">{school.school_code || '—'}</code>
+                  <code className="text-xs font-mono text-primary-strong bg-primary-soft px-1.5 py-0.5 rounded mt-0.5 block truncate">{school.school_code || '—'}</code>
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Teachers</p>
@@ -580,7 +582,7 @@ export default function SchoolDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
               <div>
                 <p className="text-xs text-muted-foreground mb-1">School ID (reference only — not a login)</p>
-                <code className="text-sm font-mono text-purple-700 bg-purple-50 border border-purple-100 px-2 py-1 rounded block truncate">
+                <code className="text-sm font-mono text-primary-strong bg-primary-soft border border-primary/25 px-2 py-1 rounded block truncate">
                   {school.school_code || '—'}
                 </code>
               </div>
@@ -616,7 +618,7 @@ export default function SchoolDetailPage() {
 
           <div className="px-6 py-5">
             {featLoading ? (
-              <p className="text-muted-foreground text-sm">Loading plan features…</p>
+              <Loading label="Loading plan features…" inline />
             ) : (
               <div className="grid grid-cols-2 gap-4">
                 {TIER_META.map(tier => {
@@ -812,8 +814,8 @@ export default function SchoolDetailPage() {
                     <button
                       onClick={() => setPortalConfirm({ key, label, enabled: !enabled })}
                       disabled={savingPortal === key}
-                      data-testid={`portal-toggle-${key}`}
-                      className={`relative w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${enabled ? 'bg-purple-600' : 'bg-gray-300'}`}
+                      data-testid={`portal-toggle-${key}`} role="switch" aria-checked={enabled} aria-label={label}
+                      className={`relative w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${enabled ? 'bg-primary' : 'bg-gray-300'}`}
                     >
                       <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${enabled ? 'translate-x-5' : ''}`} />
                     </button>
@@ -947,7 +949,7 @@ export default function SchoolDetailPage() {
       {portalConfirm && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
-            <div className={`px-6 py-5 border-b ${portalConfirm.enabled ? 'bg-purple-50 border-purple-100' : 'bg-amber-50 border-amber-100'}`}>
+            <div className={`px-6 py-5 border-b ${portalConfirm.enabled ? 'bg-primary-soft border-primary/25' : 'bg-amber-50 border-amber-100'}`}>
               <h3 className="font-bold text-gray-900 text-base">
                 {portalConfirm.enabled ? 'Enable' : 'Disable'} {portalConfirm.label}?
               </h3>
@@ -1087,11 +1089,11 @@ function AiAccessCard({ schoolId, studentPortalEnabled }: { schoolId: string; st
 
       {!studentPortalEnabled ? (
         <div className="px-6 py-8 text-center" data-testid="ai-access-locked">
-          <p className="text-sm text-gray-500 font-medium">🔒 Enable Student Portal Access first</p>
+          <p className="text-sm text-gray-500 font-medium"><Glyph name="lock" /> Enable Student Portal Access first</p>
           <p className="text-xs text-muted-foreground mt-1">AI Access can only be assigned once students have portal logins.</p>
         </div>
       ) : loading ? (
-        <div className="px-6 py-5"><p className="text-muted-foreground text-sm">Loading…</p></div>
+        <div className="px-6 py-5"><Loading inline /></div>
       ) : (
         <div className="px-6 py-5">
           {error && <div className="mb-4 text-sm text-red-600">{error}</div>}
@@ -1104,12 +1106,12 @@ function AiAccessCard({ schoolId, studentPortalEnabled }: { schoolId: string; st
                   onClick={() => setSelectedTier(t.key)}
                   data-testid={`ai-access-option-${t.key}`}
                   className={`relative rounded-xl border-2 p-4 cursor-pointer transition-all hover:shadow-md ${
-                    isSelected ? 'border-purple-400 ring-2 ring-purple-300 bg-purple-50' : 'border-gray-200 bg-white'
+                    isSelected ? 'border-primary ring-2 ring-primary/25 bg-primary-soft' : 'border-gray-200 bg-white'
                   }`}
                 >
                   <div className="flex items-center gap-2 mb-1">
                     <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                      isSelected ? 'border-purple-500 bg-purple-500' : 'border-gray-300 bg-white'
+                      isSelected ? 'border-primary bg-primary' : 'border-gray-300 bg-white'
                     }`}>
                       {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                     </div>
@@ -1239,7 +1241,7 @@ function WatchlineCard({ schoolId, schoolName, portalOverrides }: { schoolId: st
             </a>
           </div>
           {errLoading ? (
-            <p className="text-xs text-muted-foreground">Loading…</p>
+            <Loading inline />
           ) : recentErrors.length === 0 ? (
             <p className="text-xs text-muted-foreground">No errors recorded for this school.</p>
           ) : (

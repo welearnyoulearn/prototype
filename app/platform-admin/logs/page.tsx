@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 type RequestRow = {
   id: number; school_id: number | null; school_name: string | null
@@ -222,7 +224,7 @@ export default function WatchlinePage() {
         <div className={`border-b px-6 py-3 ${healthBgClass}`}>
           <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="text-lg">{health.overall === 'critical' ? '🚨' : '⚠️'}</span>
+              <span className="text-lg">{health.overall === 'critical' ? <Glyph name="alert" /> : <Glyph name="warning" />}</span>
               <div>
                 <p className={`text-sm font-semibold ${health.overall === 'critical' ? 'text-red-800' : 'text-amber-800'}`}>
                   {health.overall === 'critical' ? 'Log storage is almost full' : 'Log storage is running high'}
@@ -272,7 +274,7 @@ export default function WatchlinePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4">
             <div className="flex items-center gap-3 mb-4">
-              <span className="text-2xl">🗑️</span>
+              <span className="text-2xl"><Glyph name="trash" /></span>
               <h2 className="text-lg font-bold text-gray-900">Download &amp; Clear all logs</h2>
             </div>
             <p className="text-sm text-gray-600 mb-4">
@@ -440,7 +442,7 @@ export default function WatchlinePage() {
         {/* Table */}
         <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           {loading ? (
-            <div className="py-16 text-center text-muted-foreground text-sm">Loading…</div>
+            <Loading />
           ) : rows.length === 0 ? (
             <div className="py-16 text-center text-muted-foreground text-sm">
               No {tab} data for the selected period.

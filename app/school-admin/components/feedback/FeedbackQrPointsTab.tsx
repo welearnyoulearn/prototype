@@ -13,6 +13,8 @@ import PosterShareCard from './PosterShareCard'
 import QrPointEditor, { type Draft } from './QrPointEditor'
 import DeleteQrPointDialog from './DeleteQrPointDialog'
 import { ClearFolderDialog } from './FolderMaintenance'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 export interface QrPoint {
   id: number
@@ -44,13 +46,13 @@ type Filter = 'all' | StatusKey
 
 // One-click starting points for the most common QR codes — each opens the
 // editor pre-filled (form + audience + kind), the admin just adds the details.
-const QUICK_STARTS: { emoji: string; label: string; template: Partial<Draft> }[] = [
-  { emoji: '🎉', label: 'Annual Day', template: { kind: 'event', title: 'Annual Day', form_type: 'event', roles: ['parent', 'student', 'teacher', 'visitor'] } },
-  { emoji: '👨‍👩‍👧', label: 'PTM', template: { kind: 'event', title: 'Parent–Teacher Meeting', form_type: 'ptm', roles: ['parent'] } },
-  { emoji: '👩‍🏫', label: 'Staff meeting', template: { kind: 'event', title: "Teachers' Meeting", form_type: 'staff_meeting', roles: ['teacher'] } },
-  { emoji: '🍽️', label: 'Canteen', template: { kind: 'place', title: 'School Canteen', form_type: 'rating', roles: ['student', 'teacher'] } },
-  { emoji: '🚌', label: 'School bus', template: { kind: 'place', title: 'School Bus', form_type: 'rating', roles: ['parent', 'student'] } },
-  { emoji: '📚', label: 'Library', template: { kind: 'place', title: 'Library', form_type: 'rating', roles: ['student', 'teacher'] } },
+const QUICK_STARTS: { emoji: React.ReactNode; label: string; template: Partial<Draft> }[] = [
+  { emoji: <Glyph name="party" />, label: 'Annual Day', template: { kind: 'event', title: 'Annual Day', form_type: 'event', roles: ['parent', 'student', 'teacher', 'visitor'] } },
+  { emoji: <Glyph name="people" />, label: 'PTM', template: { kind: 'event', title: 'Parent–Teacher Meeting', form_type: 'ptm', roles: ['parent'] } },
+  { emoji: <Glyph name="person" />, label: 'Staff meeting', template: { kind: 'event', title: "Teachers' Meeting", form_type: 'staff_meeting', roles: ['teacher'] } },
+  { emoji: <Glyph name="tag" />, label: 'Canteen', template: { kind: 'place', title: 'School Canteen', form_type: 'rating', roles: ['student', 'teacher'] } },
+  { emoji: <Glyph name="bus" />, label: 'School bus', template: { kind: 'place', title: 'School Bus', form_type: 'rating', roles: ['parent', 'student'] } },
+  { emoji: <Glyph name="book" />, label: 'Library', template: { kind: 'place', title: 'Library', form_type: 'rating', roles: ['student', 'teacher'] } },
 ]
 
 const KIND_BANNER: Record<QrPointKind, string> = {
@@ -182,10 +184,10 @@ export default function FeedbackQrPointsTab({
       {points.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            { emoji: '📍', value: points.length, label: 'QR codes' },
-            { emoji: '🟢', value: counts.active, label: 'accepting feedback' },
-            { emoji: '💬', value: totalResponses, label: 'responses' },
-            { emoji: '🚨', value: totalIssues, label: 'open issues', alert: totalIssues > 0 },
+            { emoji: <Glyph name="place" />, value: points.length, label: 'QR codes' },
+            { emoji: <Glyph name="dot" />, value: counts.active, label: 'accepting feedback' },
+            { emoji: <Glyph name="message" />, value: totalResponses, label: 'responses' },
+            { emoji: <Glyph name="alert" />, value: totalIssues, label: 'open issues', alert: totalIssues > 0 },
           ].map(s => (
             <div key={s.label} className={`rounded-xl border bg-white px-4 py-3 ${s.alert ? 'border-rose-200' : 'border-gray-200'}`}>
               <div className={`text-xl font-extrabold ${s.alert ? 'text-rose-600' : 'text-gray-900'}`}>{s.emoji} {s.value}</div>
@@ -197,7 +199,7 @@ export default function FeedbackQrPointsTab({
 
       {/* Quick start */}
       <div className="rounded-xl border border-dashed border-primary/40 bg-muted p-3">
-        <p className="mb-2 text-xs font-bold text-gray-600">⚡ Quick start — pick one and just add the date &amp; venue</p>
+        <p className="mb-2 text-xs font-bold text-gray-600"><Glyph name="action" /> Quick start — pick one and just add the date &amp; venue</p>
         <div className="flex flex-wrap gap-2">
           {QUICK_STARTS.map(t => (
             <button
@@ -216,12 +218,12 @@ export default function FeedbackQrPointsTab({
       {actionError && <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{actionError}</div>}
 
       {loading && points.length === 0 ? (
-        <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
+        <Loading />
       ) : error ? (
         <div className="py-16 text-center text-sm text-red-500">{error}</div>
       ) : points.length === 0 ? (
         <div className="rounded-2xl border border-border bg-white px-6 py-14 text-center shadow-xs" data-testid="feedback-qr-points-empty">
-          <div className="text-5xl">🏷️</div>
+          <div className="text-5xl"><Glyph name="tag" /></div>
           <p className="mt-3 text-base font-bold text-gray-900">No event or place QR codes yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-gray-500">Make one for your next event or a busy spot on campus — print the poster, stick it up, and its feedback lands in its own folder.</p>
           <button type="button" onClick={() => openCreate()} className="mt-5 inline-flex items-center gap-1.5 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-strong">
@@ -316,14 +318,14 @@ export default function FeedbackQrPointsTab({
                         })}
                       </div>
                       {closing && (
-                        <p className={`mt-2 text-[11px] font-semibold ${status === 'closed' ? 'text-rose-600' : 'text-amber-700'}`}>⏰ {closing}</p>
+                        <p className={`mt-2 text-[11px] font-semibold ${status === 'closed' ? 'text-rose-600' : 'text-amber-700'}`}><Glyph name="clock" /> {closing}</p>
                       )}
 
                       {/* Stats */}
                       <div className="mt-3 grid grid-cols-3 divide-x divide-gray-100 rounded-lg bg-gray-50 py-2 text-center">
-                        <div><div className="text-sm font-extrabold text-gray-900">💬 {p.response_count}</div><div className="text-xs text-muted-foreground">responses</div></div>
-                        <div><div className="text-sm font-extrabold text-gray-900">⭐ {p.avg_rating != null ? p.avg_rating.toFixed(1) : '—'}</div><div className="text-xs text-muted-foreground">avg rating</div></div>
-                        <div><div className={`text-sm font-extrabold ${p.open_issues > 0 ? 'text-rose-600' : 'text-gray-900'}`}>🚨 {p.open_issues}</div><div className="text-xs text-muted-foreground">open issues</div></div>
+                        <div><div className="text-sm font-extrabold text-gray-900"><Glyph name="message" /> {p.response_count}</div><div className="text-xs text-muted-foreground">responses</div></div>
+                        <div><div className="text-sm font-extrabold text-gray-900"><Glyph name="star" /> {p.avg_rating != null ? p.avg_rating.toFixed(1) : '—'}</div><div className="text-xs text-muted-foreground">avg rating</div></div>
+                        <div><div className={`text-sm font-extrabold ${p.open_issues > 0 ? 'text-rose-600' : 'text-gray-900'}`}><Glyph name="alert" /> {p.open_issues}</div><div className="text-xs text-muted-foreground">open issues</div></div>
                       </div>
 
                       {/* Actions */}

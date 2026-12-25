@@ -22,7 +22,7 @@ const en = {
   grade: 'Grade',
   section: 'Section',
   roll: 'Roll',
-  resultsToSign: (n: number) => `${n} result${n > 1 ? 's' : ''} to sign ✍`,
+  resultsToSign: (n: number) => `${n} result${n > 1 ? 's' : ''} to sign`,
   feeOverdue: (n: number) => `${n} fee overdue`,
   switchChild: 'Switch child',
 
@@ -185,7 +185,7 @@ const te: typeof en = {
   grade: 'తరగతి',
   section: 'విభాగం',
   roll: 'హాజరు సంఖ్య',
-  resultsToSign: (n: number) => `${n} ఫలితాలకు సంతకం అవసరం ✍`,
+  resultsToSign: (n: number) => `${n} ఫలితాలకు సంతకం అవసరం`,
   feeOverdue: (n: number) => `${n} రుసుము ఆలస్యం`,
   switchChild: 'వేరే పిల్లవాడు',
 

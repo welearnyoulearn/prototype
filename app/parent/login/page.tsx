@@ -7,6 +7,7 @@ import AuthShell, { THEMES, AuthError, PasswordField, AuthInput } from '@/app/co
 import { setUsageSessionId } from '@/lib/usageSession'
 import { ButtonLoader } from '@/components/loaders'
 import { CheckCircle2 } from 'lucide-react'
+import { Loading } from '@/components/ui/loading'
 
 function ParentLoginForm() {
   const router = useRouter()
@@ -97,7 +98,7 @@ function ParentLoginForm() {
 
 export default function ParentLoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-muted flex items-center justify-center"><div className="text-muted-foreground">Loading...</div></div>}>
+    <Suspense fallback={<div className="min-h-screen bg-muted flex items-center justify-center"><Loading inline /></div>}>
       <ParentLoginForm />
     </Suspense>
   )

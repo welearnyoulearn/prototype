@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { GRADE_SEQUENCE, FINAL_GRADE } from '@/lib/grades'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -235,13 +237,13 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
     }
   }
 
-  if (loading) return <div className="text-center py-12 text-muted-foreground text-sm">Loading…</div>
+  if (loading) return <Loading />
 
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="space-y-5 max-w-5xl">
       {/* Header */}
       <div>
-        <h2 className="text-lg font-bold text-gray-800">Academic Year Rollover</h2>
+        <h2 className="text-xl font-bold text-gray-900">Academic Year Rollover</h2>
         <p className="text-sm text-muted-foreground mt-0.5">
           Close the year for the whole school: students move up, and the new academic year becomes active everywhere. Fee year-end must be completed first.
         </p>
@@ -250,7 +252,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
       {/* How it works */}
       <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-5">
         <p className="text-xs font-bold text-indigo-700 uppercase tracking-widest mb-3">How this works (after Fee Year-End is closed)</p>
-        <div className="grid grid-cols-4 gap-3 text-center">
+        <div className="grid grid-cols-2 gap-3 text-center lg:grid-cols-4">
           {[
             { step: '1', label: 'Snapshot', desc: 'Every student\'s current grade is archived permanently under the current year' },
             { step: '2', label: 'Promote', desc: 'Each student\'s grade is incremented (6→7, 7→8, etc.) automatically' },
@@ -275,7 +277,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={() => setShowFeeGate(false)}>
           <div data-testid="fee-gate-modal" role="alertdialog" className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4" onClick={e => e.stopPropagation()}>
             <div className="flex items-start gap-3">
-              <span className="text-3xl">⚠️</span>
+              <span className="text-3xl"><Glyph name="warning" /></span>
               <div>
                 <h3 className="text-base font-bold text-gray-900">Complete the fee year-end first</h3>
                 <p className="text-sm text-gray-600 mt-1">
@@ -297,7 +299,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
       {/* ── DONE STATE ────────────────────────────────────────────── */}
       {step === 'done' && result && (
         <div className="bg-white border-2 border-green-200 rounded-2xl p-8 text-center space-y-5">
-          <div className="text-5xl">🎓</div>
+          <div className="text-5xl"><Glyph name="graduate" /></div>
           <h3 className="text-xl font-bold text-gray-800">Rollover Complete!</h3>
           <p className="text-sm text-gray-500">{result.message}</p>
           {((result.repeated ?? 0) > 0 || (result.moved ?? 0) > 0) && (
@@ -329,7 +331,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
           )}
           {result.errors.length > 0 && (
             <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 text-left max-w-lg mx-auto">
-              <p className="text-xs font-semibold text-amber-700 mb-2">⚠ {result.errors.length} warning(s):</p>
+              <p className="text-xs font-semibold text-amber-700 mb-2"><Glyph name="warning" /> {result.errors.length} warning(s):</p>
               {result.errors.slice(0, 5).map((e, i) => (
                 <p key={i} className="text-xs text-amber-600">{e}</p>
               ))}
@@ -343,7 +345,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
       )}
 
       {step !== 'done' && (
-        <div className="grid grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
 
           {/* LEFT: Academic Years panel */}
           <div className="space-y-4">
@@ -491,7 +493,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
                       <span className="text-xs text-muted-foreground">{g.student_count} students</span>
                       <span className="ml-auto flex items-center gap-1.5">
                         {g.isGrad ? (
-                          <span className="text-xs font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full">🎓 Graduate</span>
+                          <span className="text-xs font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full"><Glyph name="graduate" /> Graduate</span>
                         ) : g.to ? (
                           <>
                             <span className="text-muted-foreground text-xs">{g.grade}</span>
@@ -499,7 +501,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
                             <span className="text-indigo-700 font-bold text-xs">{g.to}</span>
                           </>
                         ) : (
-                          <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded-full">⚠ Not in sequence</span>
+                          <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded-full"><Glyph name="warning" /> Not in sequence</span>
                         )}
                       </span>
                     </div>
@@ -507,9 +509,9 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
                 </div>
               )}
               <div className="px-5 py-3 border-t border-gray-50 bg-gray-50/50 flex gap-4 text-xs text-gray-500">
-                <span>🔼 {promoteStudents} promoted</span>
-                <span>🎓 {gradStudents} graduate</span>
-                <span>📚 {totalStudents} history records</span>
+                <span><Glyph name="up" /> {promoteStudents} promoted</span>
+                <span><Glyph name="graduate" /> {gradStudents} graduate</span>
+                <span><Glyph name="book" /> {totalStudents} history records</span>
               </div>
             </div>
 
@@ -547,7 +549,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
                       </div>
                       <select data-testid={`exception-select-${st.id}`} value={value} onChange={e => setException(st.id, e.target.value)}
                         className="border border-gray-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-primary/25">
-                        <option value="default">{grad ? '🎓 Graduates' : target ? `Promote → ${target}-${st.section ?? ''}` : '⚠ Not in sequence'}</option>
+                        <option value="default">{grad ? 'Graduates' : target ? `Promote → ${target}-${st.section ?? ''}` : '⚠ Not in sequence'}</option>
                         <option value="repeat">↺ Repeat {st.grade}-{st.section ?? ''}</option>
                         {sections.map(sec => <option key={sec} value={`move:${sec}`}>Promote → {target}-{sec}</option>)}
                       </select>
@@ -573,7 +575,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
                 )}
                 {readiness && readiness.fee_gate_required && !readiness.fee_closed && currentYearObj && (
                   <div data-testid="fee-gate-banner" className="bg-red-50 border border-red-100 text-red-700 text-xs px-4 py-3 rounded-xl">
-                    ⚠ Fee year-end for <strong>{currentYearObj.label}</strong> is not completed. Finish it in Fee Management first.
+                    <Glyph name="warning" /> Fee year-end for <strong>{currentYearObj.label}</strong> is not completed. Finish it in Fee Management first.
                   </div>
                 )}
                 <button
@@ -591,7 +593,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
             ) : step === 'confirm' ? (
               <div className="bg-white border-2 border-red-200 rounded-xl p-5 space-y-4">
                 <div className="flex items-start gap-3">
-                  <span className="text-2xl">⚠️</span>
+                  <span className="text-2xl"><Glyph name="warning" /></span>
                   <div>
                     <p className="text-sm font-bold text-red-800">This cannot be undone</p>
                     <p className="text-xs text-red-600 mt-1">

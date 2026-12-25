@@ -9,6 +9,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { ROLES, can as roleCan, type StaffRole } from '@/lib/staff/roles'
 import { useStaff } from '../components/StaffContext'
 import { DESK_STATUS_LABEL, ESCALATION_LABEL, ESCALATION_LEVELS, SUPPORT_ROLES, TICKET_CATEGORY_LABEL, TICKET_TEAMS, TICKET_TEAM_LABEL, nextLevel, type EscalationLevel, type TicketTeam, type SupportRole, type TicketCategory, type TicketMessage, type TicketPriority, type TicketStatus } from '@/lib/support/rules'
+import { Loading } from '@/components/ui/loading'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Inbox } from 'lucide-react'
 
 // Platform Admin → Support Tickets: the queue, one ticket with who to contact, and reported AI answers.
 
@@ -93,7 +96,7 @@ function Desk() {
       {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       {tab === 'ai' ? (
-        !reports ? <p className="mt-6 text-sm text-gray-500">Loading…</p> : !reports.length ? <p className="mt-6 text-sm text-gray-500" data-testid="ai-reports-empty">No reported answers to check.</p> : (
+        !reports ? <Loading inline /> : !reports.length ? <p className="mt-6 text-sm text-gray-500" data-testid="ai-reports-empty">No reported answers to check.</p> : (
           <ul className="mt-5 space-y-3">{reports.map(r => (
             <li key={`${r.kind}-${r.id}`} className="rounded-2xl border border-border bg-white p-4 text-sm shadow-xs" data-testid={`ai-report-${r.kind}-${r.id}`}>
               <p className="text-gray-500"><b className="capitalize text-gray-900">{r.reason}</b> · {r.source === 'help' ? 'Help chat' : r.source === 'tutor' ? 'AI tutor' : 'Quiz hint'} · {r.role} · {r.school_name ?? 'No school'} · {when(r.created_at)}</p>
@@ -118,10 +121,10 @@ function Desk() {
             </select>}
           </div>
           <div className={`mt-4 grid items-start gap-4 ${openId ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}`}>
-            {!rows ? <p className="text-sm text-gray-500">Loading…</p> : !rows.length ? <p className="text-sm text-gray-500" data-testid="desk-empty">No tickets here.</p> : (
+            {!rows ? <Loading inline /> : !rows.length ? <EmptyState icon={Inbox} className="rounded-2xl border border-border bg-card py-14 shadow-xs" title="No tickets here." data-testid="desk-empty" /> : (
               <ul className={`space-y-2 ${openId ? 'hidden lg:block' : ''}`}>{rows.map(r => (
                 <li key={r.id}>
-                  <button type="button" onClick={() => setOpenId(r.id)} data-testid={`desk-ticket-${r.id}`} className={`w-full rounded-xl border bg-white p-4 text-left hover:border-purple-300 ${openId === r.id ? 'border-purple-500' : 'border-gray-200'}`}>
+                  <button type="button" onClick={() => setOpenId(r.id)} data-testid={`desk-ticket-${r.id}`} className={`w-full rounded-xl border bg-white p-4 text-left hover:border-primary/25 ${openId === r.id ? 'border-primary' : 'border-gray-200'}`}>
                     <span className="flex flex-wrap items-center gap-2 text-sm"><b>{r.no}</b><Status s={r.status} />{r.priority === 'urgent' && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-medium text-white">Urgent</span>}<Escalated to={r.escalated_to} /><span className="ml-auto text-xs text-gray-500">{when(r.updated_at)}</span></span>
                     <span className="mt-1 block font-medium text-gray-900">{r.subject}</span>
                     <span className="block text-sm text-gray-500">{r.school_name} · {ROLE_LABEL[r.role]}: {r.raised_by} · {TICKET_CATEGORY_LABEL[r.category]}</span>
@@ -234,7 +237,7 @@ function TicketPanel({ id, people, onClose, onChanged }: { id: number; people: P
 
 function Message({ name, at, body, team, internal }: { name: string; at: string; body: string; team?: boolean; internal?: boolean }) {
   return (
-    <li className={`rounded-lg p-3 ${internal ? 'border border-dashed border-amber-400 bg-amber-50' : team ? 'ml-6 bg-purple-50' : 'mr-6 bg-gray-100'}`}>
+    <li className={`rounded-lg p-3 ${internal ? 'border border-dashed border-amber-400 bg-amber-50' : team ? 'ml-6 bg-primary-soft' : 'mr-6 bg-gray-100'}`}>
       <p className="text-xs text-gray-500">{name} · {when(at)}{internal ? ' · Private note' : ''}</p>
       <p className="mt-0.5 whitespace-pre-wrap break-words">{body}</p>
     </li>

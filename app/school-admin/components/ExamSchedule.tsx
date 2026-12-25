@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import TestCalendar from '../../components/TestCalendar'
 import NotificationBell from '../../components/NotificationBell'
 import ParentAckTracker from '@/app/components/ParentAckTracker'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 type ClassOption = { id: number; grade: string; section: string }
 type ClassSubject = { id: number; subject_name: string; teacher_name: string | null }
@@ -76,12 +78,12 @@ export default function ExamSchedule({ schoolId }: Props) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-gray-900">Exam Schedule</h2>
+          <h2 className="text-xl font-bold text-gray-900">Exam Schedule</h2>
           <p className="text-sm text-gray-500">Schedule exams and automatically notify students, class teachers, and parents</p>
         </div>
-        <div className="flex gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center">
           <NotificationBell schoolId={schoolId} group="exams" />
           {([
             { key: 'calendar',  label: 'Calendar' },
@@ -92,7 +94,7 @@ export default function ExamSchedule({ schoolId }: Props) {
           ] as const).map(({ key, label }) => (
             <button key={key} data-testid={`exam-tab-${key}`}
               onClick={() => setView(key)}
-              className={`px-4 py-2 rounded-md text-sm font-semibold transition-colors ${view === key ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+              className={`whitespace-nowrap px-4 py-2 rounded-md text-sm font-semibold transition-colors ${view === key ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
               {label}
             </button>
           ))}
@@ -114,23 +116,23 @@ type NotifSettings = {
   notify_schedule_change: boolean; notify_cancelled: boolean; notify_marks_published: boolean
 }
 
-const NOTIF_GROUPS: { title: string; hint: string; toggles: { key: keyof NotifSettings; label: string; hint: string; icon: string }[] }[] = [
+const NOTIF_GROUPS: { title: string; hint: string; toggles: { key: keyof NotifSettings; label: string; hint: string; icon: React.ReactNode }[] }[] = [
   {
     title: 'Reminders',
     hint: 'Sent automatically in the run-up to an exam.',
     toggles: [
-      { key: 'remind_7_day',    label: '7 days before', hint: 'Upcoming Exam reminder', icon: '📢' },
-      { key: 'remind_1_day',    label: '1 day before',  hint: 'Exam Tomorrow reminder', icon: '🔔' },
-      { key: 'remind_exam_day', label: 'Exam day',      hint: 'Exam Today reminder',    icon: '📝' },
+      { key: 'remind_7_day',    label: '7 days before', hint: 'Upcoming Exam reminder', icon: <Glyph name="megaphone" /> },
+      { key: 'remind_1_day',    label: '1 day before',  hint: 'Exam Tomorrow reminder', icon: <Glyph name="bell" /> },
+      { key: 'remind_exam_day', label: 'Exam day',      hint: 'Exam Today reminder',    icon: <Glyph name="file" /> },
     ],
   },
   {
     title: 'Status Updates',
     hint: 'Sent the moment something about the exam changes.',
     toggles: [
-      { key: 'notify_schedule_change', label: 'Schedule changed',  hint: 'Reschedule, venue, or instruction updates', icon: '🔁' },
-      { key: 'notify_cancelled',       label: 'Exam cancelled',    hint: 'Exam Cancelled notice',                     icon: '❌' },
-      { key: 'notify_marks_published', label: 'Marks published',   hint: 'Results released notice',                  icon: '📊' },
+      { key: 'notify_schedule_change', label: 'Schedule changed',  hint: 'Reschedule, venue, or instruction updates', icon: <Glyph name="repeat" /> },
+      { key: 'notify_cancelled',       label: 'Exam cancelled',    hint: 'Exam Cancelled notice',                     icon: <Glyph name="cancel" /> },
+      { key: 'notify_marks_published', label: 'Marks published',   hint: 'Results released notice',                  icon: <Glyph name="chart" /> },
     ],
   },
 ]
@@ -169,7 +171,7 @@ function NotificationSettings({ schoolId }: { schoolId: number }) {
     } finally { setSaving(null) }
   }
 
-  if (!settings) return <div className="py-12 text-center text-muted-foreground text-sm">Loading reminder settings…</div>
+  if (!settings) return <Loading label="Loading reminder settings…" />
 
   return (
     <div className="max-w-2xl bg-white rounded-2xl border border-gray-200 p-6 space-y-5">
@@ -202,7 +204,7 @@ function NotificationSettings({ schoolId }: { schoolId: number }) {
                     className={`flex items-center gap-2 flex-shrink-0 disabled:opacity-50 ${isSaving ? 'cursor-wait' : 'cursor-pointer'}`}>
                     <span className={`text-[11px] font-bold w-7 text-right ${on ? 'text-emerald-600' : 'text-muted-foreground'}`}>{isSaving ? '…' : on ? 'On' : 'Off'}</span>
                     <span className={`w-11 h-6 rounded-full transition-colors relative ${on ? 'bg-emerald-500' : 'bg-gray-200'}`}>
-                      <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full transition-transform shadow ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                      <span className={`absolute left-0 top-0.5 w-5 h-5 bg-white rounded-full transition-transform shadow ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
                     </span>
                   </button>
                 </div>
@@ -552,7 +554,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
               }`}>
                 {step > n ? '✓' : n}
               </div>
-              <span className={`text-xs font-semibold whitespace-nowrap ${step === n ? 'text-indigo-700' : 'text-muted-foreground'}`}>{label}</span>
+              <span className={`text-xs font-semibold whitespace-nowrap ${step === n ? 'text-indigo-700' : 'text-muted-foreground max-sm:sr-only'}`}>{label}</span>
             </div>
           </div>
         ))}
@@ -745,7 +747,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                         <button onClick={() => toggleClass(id)} className="text-[11px] text-red-400 hover:text-red-600">remove</button>
                       </div>
                       {preview === 'loading' ? (
-                        <p className="text-xs text-gray-300">Loading…</p>
+                        <Loading inline />
                       ) : preview === 'error' ? (
                         <p className="text-xs text-red-400">Failed to load subjects</p>
                       ) : Array.isArray(preview) && preview.length === 0 ? (
@@ -825,7 +827,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                                   <div className="mt-1.5 mb-1.5 bg-gray-50 border border-gray-100 rounded-lg p-1.5">
                                     <p className="text-xs font-semibold text-muted-foreground uppercase mb-1">Scheduled on this date</p>
                                     {classExamRows === 'loading' ? (
-                                      <p className="text-xs text-gray-300">Loading…</p>
+                                      <Loading inline />
                                     ) : existingOnDate.length === 0 ? (
                                       <p className="text-xs text-gray-300">Nothing else scheduled</p>
                                     ) : (
@@ -899,7 +901,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
               </div>
               {studentScope === 'specific' && (
                 classRoster === 'loading' ? (
-                  <p className="text-xs text-gray-300">Loading students…</p>
+                  <Loading label="Loading students…" inline />
                 ) : Array.isArray(classRoster) ? (
                   <div className="max-h-48 overflow-y-auto border border-gray-100 rounded-xl divide-y divide-gray-50">
                     {classRoster.map(s => (
@@ -998,7 +1000,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
               ))}
             </div>
             {classesWithNoSubjects.length > 0 && (
-              <p className="text-xs text-amber-600 mt-2">⚠ {classesWithNoSubjects.map(classLabel).join(', ')} have no subjects assigned — they&rsquo;ll be created but can&rsquo;t collect marks until Class Management assigns subjects.</p>
+              <p className="text-xs text-amber-600 mt-2"><Glyph name="warning" /> {classesWithNoSubjects.map(classLabel).join(', ')} have no subjects assigned — they&rsquo;ll be created but can&rsquo;t collect marks until Class Management assigns subjects.</p>
             )}
           </div>
 
@@ -1171,7 +1173,7 @@ function ManageExams({ schoolId }: { schoolId: number }) {
       </div>}
 
       {loading ? (
-        <div className="py-12 text-center text-muted-foreground text-sm">Loading exams...</div>
+        <Loading label="Loading exams…" />
       ) : filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-border py-10 text-center shadow-xs">
           <p className="text-sm text-muted-foreground">No exams match these filters.</p>
@@ -1446,7 +1448,7 @@ function ResultsAndRelease({ schoolId }: { schoolId: number }) {
     <div className="flex flex-col gap-5 lg:flex-row">
       <div className="w-full flex-shrink-0 lg:w-60">
         {examsLoading ? (
-          <div className="py-12 text-center text-muted-foreground text-sm">Loading exams...</div>
+          <Loading label="Loading exams…" />
         ) : examList.length === 0 ? (
           <div className="bg-white rounded-2xl border border-border py-10 text-center shadow-xs">
             <p className="text-sm text-muted-foreground">No exams scheduled yet.</p>

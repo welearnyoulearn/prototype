@@ -34,6 +34,8 @@ import ParentDailyReport, { ParentDailyReportCard } from './components/ParentDai
 import ParentSearch from './components/ParentSearch'
 import PortalHelp from '@/app/components/help/PortalHelp'
 import TeacherChat from '@/components/teacherChat/TeacherChat'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 // Used by printParentReceipt below — fee category names (admin-set),
 // transaction references (parent-typed, directly attacker-controlled) and
@@ -928,7 +930,7 @@ function ParentDashboard() {
 
           {/* ── TEACHER CHATS: this child's chats, read only ──────────────── */}
           {visited.has('teacher-chat') && isNavItemVisible('teacher-chat') && (
-          <div hidden={activeNav !== 'teacher-chat'} className="max-w-3xl">
+          <div hidden={activeNav !== 'teacher-chat'} className="mx-auto w-full max-w-5xl">
             <TeacherChat key={student.id} role="parent" studentId={student.id} studentName={student.name} active={activeNav === 'teacher-chat'} />
           </div>
           )}
@@ -986,25 +988,25 @@ function ParentDashboard() {
               Month calendar, percentages and trend for THIS child only (the API refuses any
               student who is not linked to the logged-in parent). */}
           {visited.has('attendance') && (
-          <div hidden={activeNav !== 'attendance'} className="max-w-3xl space-y-5">
-            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">{T.nav.attendance} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="attendance" />}</h2>
+          <div hidden={activeNav !== 'attendance'} className="mx-auto w-full max-w-5xl space-y-5">
+            <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">{T.nav.attendance} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="attendance" />}</h2>
             <AttendanceCalendar key={student.id} endpoint={`/api/parent/attendance?student_id=${student.id}`} who="parent" />
           </div>
           )}
 
           {/* ── SCHOOL CALENDAR (read-only; the school admin manages it) ── */}
           {visited.has('calendar') && (
-          <div hidden={activeNav !== 'calendar'} className="max-w-3xl space-y-5">
-            <h2 className="text-base font-bold text-gray-800">{T.nav.calendar}</h2>
+          <div hidden={activeNav !== 'calendar'} className="mx-auto w-full max-w-5xl space-y-5">
+            <h2 className="text-xl font-bold text-gray-900">{T.nav.calendar}</h2>
             <SchoolCalendarView />
           </div>
           )}
 
           {/* ── FEES ───────────────────────────────────────────────────────── */}
           {visited.has('fees') && (
-          <div hidden={activeNav !== 'fees'} className="max-w-3xl space-y-5">
+          <div hidden={activeNav !== 'fees'} className="mx-auto w-full max-w-5xl space-y-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-gray-800">{T.feeDetails}</h2>
+              <h2 className="text-xl font-bold text-gray-900">{T.feeDetails}</h2>
               <div className="flex gap-2">
                 <select value={feeAcYear} onChange={e => { setFeeAcYear(e.target.value); loadFees(student, e.target.value); setSelectedLedgerIds(new Set()); setPayingLedger(null) }}
                   className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white">
@@ -1336,7 +1338,7 @@ function ParentDashboard() {
                         const isPending = ['pending','partial','overdue'].includes(entry.status)
                         const isSelected = selectedLedgerIds.has(entry.id)
                         return (
-                          <div key={entry.id} className={`px-4 py-3 flex items-center gap-3 hover:bg-gray-50 ${isSelected ? 'bg-blue-50' : ''}`}>
+                          <div key={entry.id} className={`px-4 py-3 flex items-center gap-2 sm:gap-3 hover:bg-gray-50 ${isSelected ? 'bg-blue-50' : ''}`}>
                             {hasOnlinePayments && isPending && !payingLedger && (
                               <input type="checkbox" checked={isSelected}
                                 onChange={e => {
@@ -1355,8 +1357,8 @@ function ParentDashboard() {
                               </p>
                               <p className="text-xs text-muted-foreground">{entry.period_label} · {T.dueDate} {entry.due_date}</p>
                             </div>
-                            <div className="flex items-center gap-3 flex-shrink-0">
-                              <div className="text-right">
+                            <div className="flex items-center gap-3 flex-shrink-0 max-sm:max-w-36 max-sm:flex-wrap max-sm:justify-end max-sm:gap-2">
+                              <div className="text-right max-sm:w-full">
                                 <p className="text-sm font-bold text-gray-800">{fmt(entry.amount_due)}</p>
                                 {Number(entry.balance) > 0 && <p className="text-xs text-red-500">{T.balance} {fmt(entry.balance)}</p>}
                               </div>
@@ -1457,8 +1459,8 @@ function ParentDashboard() {
 
           {/* ── EXAM CALENDAR ─────────────────────────────────────────────── */}
           {visited.has('exams') && (
-          <div hidden={activeNav !== 'exams'} className="max-w-3xl space-y-4">
-            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">{T.examCalendar} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="exams" />}</h2>
+          <div hidden={activeNav !== 'exams'} className="mx-auto w-full max-w-5xl space-y-4">
+            <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">{T.examCalendar} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="exams" />}</h2>
             <TestCalendar mode="parent" schoolId={student.school_id} studentId={student.id} />
             {summary?.upcoming_exams && summary.upcoming_exams.length > 0 ? (
               <div className="space-y-3">
@@ -1499,8 +1501,8 @@ function ParentDashboard() {
 
           {/* ── RESULTS ───────────────────────────────────────────────────── */}
           {visited.has('results') && (
-          <div hidden={activeNav !== 'results'} className="max-w-2xl space-y-4">
-            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">{T.nav.results} & {T.parentSignoff} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="marks" />}</h2>
+          <div hidden={activeNav !== 'results'} className="mx-auto w-full max-w-5xl space-y-4">
+            <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">{T.nav.results} & {T.parentSignoff} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="marks" />}</h2>
             {(!summary?.released_results || summary.released_results.length === 0) ? (
               <div className="bg-white rounded-2xl border border-border py-16 text-center shadow-xs">
                 <p className="text-muted-foreground text-sm">{T.noResults}</p>
@@ -1532,7 +1534,7 @@ function ParentDashboard() {
                   {expandedResultId === r.id && (
                     <div className="px-4 py-3 border-b border-gray-100 bg-gray-50/50">
                       {resultSubjects[r.id] === 'loading' ? (
-                        <p className="text-xs text-muted-foreground text-center py-2">Loading subjects…</p>
+                        <Loading label="Loading subjects…" inline />
                       ) : resultSubjects[r.id] === 'error' || !resultSubjects[r.id] ? (
                         <p className="text-xs text-red-500 text-center py-2">Couldn&rsquo;t load subject marks.</p>
                       ) : (
@@ -1587,7 +1589,7 @@ function ParentDashboard() {
                     ) : (
                       <button onClick={() => setAckingId(r.id)}
                         className="w-full flex items-center justify-center gap-2 border border-dashed border-amber-300 text-amber-700 text-xs font-semibold rounded-lg py-2 hover:bg-amber-50 transition-colors">
-                        ✍ {T.signoffHint}
+                        <Glyph name="pencil" /> {T.signoffHint}
                       </button>
                     )}
                   </div>

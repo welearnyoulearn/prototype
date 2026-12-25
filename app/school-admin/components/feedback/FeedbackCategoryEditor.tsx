@@ -11,6 +11,7 @@ import CategoryIcon from '@/app/feedback/[code]/CategoryIcon'
 import { useFeedbackFetch } from './useFeedbackFetch'
 import { useConfirm } from '@/components/ui/use-confirm'
 import type { QrPoint } from './FeedbackQrPointsTab'
+import { Loading } from '@/components/ui/loading'
 
 interface Category {
   id: number
@@ -334,7 +335,7 @@ export default function FeedbackCategoryEditor({ schoolId, points = [] }: { scho
           {error && <div className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-600">{error}</div>}
 
           {loading && !data ? (
-            <div className="py-10 text-center text-sm text-muted-foreground">Loading…</div>
+            <Loading />
           ) : loadError ? (
             <div className="py-10 text-center text-sm text-red-500">{loadError}</div>
           ) : (

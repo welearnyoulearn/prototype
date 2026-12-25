@@ -106,7 +106,7 @@ export default function BillingPage() {
               { label: 'Emails', value: qty(total('email.sent').quantity), sub: <>counted only</> },
               { label: 'Our service cost', value: usage?.ourCost == null ? '—' : inr(usage.ourCost, 0),
                 sub: usage?.ourCost == null
-                  ? <Link href="/platform-admin/plans" data-testid="usage-add-cost-link" className="text-purple-700 underline">Add our cost on Plans &amp; Pricing</Link>
+                  ? <Link href="/platform-admin/plans" data-testid="usage-add-cost-link" className="text-primary-strong underline">Add our cost on Plans &amp; Pricing</Link>
                   : <>vs {inr(usage.billedExtra, 0)} extra billed</> },
             ].map(m => (
               <div key={m.label} className="px-4 py-3 border-r border-gray-200 last:border-r-0">
@@ -213,7 +213,7 @@ function BillsTab({ data, loading, error, month, onReload }: { data: BillsRespon
     <div className="flex flex-wrap gap-2 mt-4">
       {STATUS_FILTERS.map(f => (
         <button key={f.key} data-testid={`bills-filter-${f.key}`} onClick={() => { setStatus(f.key); setOffset(0) }} aria-pressed={status === f.key}
-          className={`px-3 py-1 rounded-full text-xs border ${status === f.key ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{f.label}</button>
+          className={`px-3 py-1 rounded-full text-xs border ${status === f.key ? 'bg-primary text-white border-primary' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{f.label}</button>
       ))}
     </div>
 
@@ -247,7 +247,7 @@ function BillsTab({ data, loading, error, month, onReload }: { data: BillsRespon
                 </td>
               </tr>,
               paying === b.id && (
-                <tr key={`${b.id}-pay`} className="bg-purple-50/40">
+                <tr key={`${b.id}-pay`} className="bg-primary-soft/40">
                   <td colSpan={5} className="px-4 py-3">
                     <PaymentForm bill={b} left={left} onCancel={() => setPaying(null)} onSaved={() => { setPaying(null); onReload() }} />
                   </td>
@@ -471,7 +471,7 @@ function SchoolDrawer({ row, month, meters, inProgress, onChanged }: { row: Usag
             <div className="mt-2 flex items-end gap-0.5 h-20 border-b border-gray-200" aria-label={`Daily ${meter?.name ?? service}, ${monthLabel(month)}`}>
               {days.map((d, i) => (
                 <div key={d.day} title={`${dateIN(d.day)}: ${d.quantity.toLocaleString('en-IN')}`}
-                  className={`flex-1 rounded-t bg-purple-500 ${inProgress && i === days.length - 1 ? 'opacity-40' : ''}`} style={{ height: `${(d.quantity / max) * 100}%` }} />
+                  className={`flex-1 rounded-t bg-primary ${inProgress && i === days.length - 1 ? 'opacity-40' : ''}`} style={{ height: `${(d.quantity / max) * 100}%` }} />
               ))}
             </div>
             {inProgress && <p className="text-xs text-gray-500 mt-1">Today is partial.</p>}

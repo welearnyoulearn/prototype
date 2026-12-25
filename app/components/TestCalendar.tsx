@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Glyph } from '@/components/ui/glyph'
 
 type ExamItem = {
   id: number
@@ -206,7 +207,7 @@ export default function TestCalendar({ schoolId, classId, studentId, teacherId, 
           {todaysExams.map(e => (
             <div key={e.id} className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-bold text-red-800">📝 {e.exam_name} — {countdownLabel(e)}</p>
+                <p className="text-sm font-bold text-red-800"><Glyph name="file" /> {e.exam_name} — {countdownLabel(e)}</p>
                 <p className="text-xs text-red-600 mt-0.5">
                   {timeLabel(e.start_time) ?? ''}{e.end_time ? `–${timeLabel(e.end_time)}` : ''}{e.room ? ` · Room ${e.room}` : ''}
                 </p>
@@ -375,9 +376,9 @@ export default function TestCalendar({ schoolId, classId, studentId, teacherId, 
 
                       {(timeLabel(e.start_time) || e.room || durationLabel(e.start_time, e.end_time, e.duration_minutes)) && (
                         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-medium opacity-80 mb-2">
-                          {timeLabel(e.start_time) && <span>🕐 {timeLabel(e.start_time)}{e.end_time ? `–${timeLabel(e.end_time)}` : ''}</span>}
+                          {timeLabel(e.start_time) && <span><Glyph name="clock" /> {timeLabel(e.start_time)}{e.end_time ? `–${timeLabel(e.end_time)}` : ''}</span>}
                           {durationLabel(e.start_time, e.end_time, e.duration_minutes) && <span>⏱ {durationLabel(e.start_time, e.end_time, e.duration_minutes)}</span>}
-                          {e.room && <span>📍 Room {e.room}</span>}
+                          {e.room && <span><Glyph name="place" /> Room {e.room}</span>}
                         </div>
                       )}
 

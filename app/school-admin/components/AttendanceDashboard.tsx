@@ -9,6 +9,8 @@ import { EmptyState } from '@/components/ui/empty-state'
 import AttendanceOverviewDashboard from './AttendanceOverviewDashboard'
 import AttendanceAbsentees from './AttendanceAbsentees'
 import NotificationBell from '../../components/NotificationBell'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 type Props = { schoolId: number; onNavigate?: (key: string) => void }
 
@@ -67,7 +69,7 @@ function SessionCell({ total, present, absent, late, markedBy, markedAt, session
     return (
       <div className={`rounded-lg px-3 py-2 border ${session === 'morning' ? 'bg-orange-50/40 border-orange-100' : 'bg-purple-50/40 border-purple-100'}`}>
         <div className="flex items-center gap-1.5 mb-1">
-          <span className="text-xs">{session === 'morning' ? '🌅' : '🌆'}</span>
+          <span className="text-xs">{session === 'morning' ? <Glyph name="sunrise" /> : <Glyph name="sunset" />}</span>
           <span className={`text-[11px] font-semibold ${session === 'morning' ? 'text-orange-400' : 'text-purple-400'}`}>
             {session === 'morning' ? 'Morning' : 'Afternoon'}
           </span>
@@ -80,7 +82,7 @@ function SessionCell({ total, present, absent, late, markedBy, markedAt, session
   return (
     <div className={`rounded-lg px-3 py-2 border ${session === 'morning' ? 'bg-orange-50 border-orange-200' : 'bg-purple-50 border-purple-200'}`}>
       <div className="flex items-center gap-1.5 mb-1">
-        <span className="text-xs">{session === 'morning' ? '🌅' : '🌆'}</span>
+        <span className="text-xs">{session === 'morning' ? <Glyph name="sunrise" /> : <Glyph name="sunset" />}</span>
         <span className={`text-[11px] font-semibold ${session === 'morning' ? 'text-orange-600' : 'text-purple-600'}`}>
           {session === 'morning' ? 'Morning' : 'Afternoon'}
         </span>
@@ -166,8 +168,8 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
       {/* Offline banner */}
       {!isOnline && !modalClass && (
         <div className="mb-4 bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-amber-600 text-lg">📶</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-amber-600 text-lg"><Glyph name="wifi" /></span>
             <div>
               <p className="text-sm font-semibold text-amber-800">Offline mode — attendance will sync when reconnected</p>
               {queue.filter(q => q.status === 'pending').length > 0 && (
@@ -213,7 +215,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
           <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">Attendance <NotificationBell schoolId={schoolId} group="attendance" /></h2>
           <p className="text-sm text-gray-500 mt-0.5">School overview, class and student attendance, and the daily register</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {tab === 'daily' && (
             <>
               <input type="date" value={date} max={todayIST()}
@@ -284,7 +286,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
             <div className="grid grid-cols-2 gap-3">
               {/* Morning */}
               <div className={`rounded-xl border p-4 ${modalClass.morning_total ? 'bg-orange-50 border-orange-200' : 'bg-gray-50 border-gray-200'}`}>
-                <p className="text-sm font-bold text-gray-700 mb-2">🌅 Morning Session</p>
+                <p className="text-sm font-bold text-gray-700 mb-2"><Glyph name="sunrise" /> Morning Session</p>
                 {modalClass.morning_total ? (
                   <>
                     <div className="flex gap-4 mb-2">
@@ -303,7 +305,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
               </div>
               {/* Afternoon */}
               <div className={`rounded-xl border p-4 ${modalClass.afternoon_total ? 'bg-purple-50 border-purple-200' : 'bg-gray-50 border-gray-200'}`}>
-                <p className="text-sm font-bold text-gray-700 mb-2">🌆 Afternoon Session</p>
+                <p className="text-sm font-bold text-gray-700 mb-2"><Glyph name="sunset" /> Afternoon Session</p>
                 {modalClass.afternoon_total ? (
                   <>
                     <div className="flex gap-4 mb-2">
@@ -324,7 +326,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
 
             {/* Student list */}
             {modalLoading ? (
-              <div className="py-10 text-center text-muted-foreground text-sm">Loading student records...</div>
+              <Loading label="Loading student records…" />
             ) : modalRecords.length === 0 ? (
               <div className="py-10 text-center bg-gray-50 rounded-xl border border-gray-200">
                 <p className="text-muted-foreground text-sm">No attendance marked for this class on this date</p>
@@ -454,7 +456,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
       )}
 
       {loading ? (
-        <div className="bg-white border border-border rounded-2xl py-16 text-center text-muted-foreground shadow-xs">Loading...</div>
+        <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
       ) : data.length === 0 ? (
         <EmptyState
           icon={ClipboardList}

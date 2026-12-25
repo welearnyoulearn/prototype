@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import BirthdayField from '@/app/components/BirthdayField'
+import { Glyph } from '@/components/ui/glyph'
 
 type Teacher = {
   id: number
@@ -116,7 +117,7 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
   ]
 
   return (
-    <div className="max-w-2xl">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-bold text-gray-900">My Profile</h2>
@@ -301,7 +302,7 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
             </select>
             {selectedAcademicYear && selectedAcademicYear !== schoolCurrentYear && (
               <span className="text-xs px-3 py-1.5 rounded-full font-medium bg-amber-100 text-amber-700" data-testid="teacher-year-readonly-badge">
-                👁 View only — {selectedAcademicYear} is closed
+                <Glyph name="eye" /> View only — {selectedAcademicYear} is closed
               </span>
             )}
           </div>

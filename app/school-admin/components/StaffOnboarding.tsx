@@ -5,6 +5,7 @@ import { isValidName } from '@/lib/nameValidation'
 import { GradesMultiSelect } from '@/components/ui/grades-multiselect'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { normalizeStaffInput } from '@/lib/staffValidation'
+import { Glyph } from '@/components/ui/glyph'
 
 type Props = { schoolId: number; onRefresh?: () => void }
 type SubjectOption = { name: string; source: 'master' | 'custom' }
@@ -219,7 +220,7 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
       <div className="flex flex-col gap-4 mb-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-4">
           <div>
-            <h2 className="text-xl font-bold text-gray-900">Staff Onboarding</h2>
+            <h2 className="text-lg font-semibold text-gray-900">Staff Onboarding</h2>
             <p className="text-sm text-gray-500 mt-0.5">Assign class teachers from Class Management after onboarding</p>
           </div>
           {staffCount !== null && (
@@ -257,7 +258,7 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
 
       {csvWarn && (
         <div role="status" aria-live="polite" className="mb-4 bg-amber-50 border border-amber-300 text-amber-800 px-4 py-3 rounded-lg flex justify-between text-sm">
-          <span>⚠ {csvWarn}</span>
+          <span><Glyph name="warning" /> {csvWarn}</span>
           <button onClick={() => setCsvWarn('')} className="text-amber-400 hover:text-amber-600 ml-4">✕</button>
         </div>
       )}
@@ -385,7 +386,7 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
                             />
                             {!row.teaches_grades.trim() && row.name.trim() && (
                               <p className="text-xs text-amber-500 leading-tight">
-                                ⚠ No grades = teaches all
+                                <Glyph name="warning" /> No grades = teaches all
                               </p>
                             )}
                           </div>

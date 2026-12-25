@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Glyph } from '@/components/ui/glyph'
 
 // The school admin's "how is the day going?" panel at the top of the Attendance page:
 //  • a clear banner when the chosen date is a holiday / weekly off (nothing to mark),
@@ -73,7 +74,7 @@ export default function AttendanceTodayPanel({ overview, onNavigate, onOpenClass
       {nonWorking ? (
         <div data-testid="attendance-holiday-banner" className="bg-red-50 border border-red-200 rounded-2xl px-4 py-4 flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-start gap-3">
-            <span className="text-2xl" aria-hidden>🎉</span>
+            <span className="text-2xl" aria-hidden><Glyph name="party" /></span>
             <div>
               <p className="text-sm font-bold text-red-800">
                 {nonWorking.kind === 'holiday' ? `Holiday — ${nonWorking.title}` : 'Weekly off'}

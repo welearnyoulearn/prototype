@@ -10,6 +10,8 @@ import { LoadErrorBanner } from './LoadErrorBanner'
 import OpenDuesRegister from './OpenDuesRegister'
 import YearEndChecklist from './YearEndChecklist'
 import { buildChecklist } from '@/lib/feeYearEndChecklist'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 function fmt(n: number | string) {
   return `₹${Number(n).toLocaleString('en-IN')}`
@@ -386,11 +388,11 @@ export default function FeeYearEndTab({
       <div>
         <h2 className="text-base font-semibold text-gray-800">Year-End Closure — {academicYear}</h2>
         <p className="text-xs text-muted-foreground mt-0.5">Decide each student’s dues, then close the year. Once it is closed, run the Year Rollover tab to promote students and move the whole school to the new year.</p>
-        <p className="text-sm font-semibold text-indigo-600 mt-2" data-testid="year-end-follow-steps-hint">👇 Follow the steps below, in order</p>
+        <p className="text-sm font-semibold text-indigo-600 mt-2" data-testid="year-end-follow-steps-hint"><Glyph name="hand" /> Follow the steps below, in order</p>
       </div>
 
       {yearEndLoading && loadedYear !== academicYear ? (
-        <div className="bg-white rounded-2xl border border-border p-12 text-center text-sm text-muted-foreground shadow-xs">Loading…</div>
+        <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
       ) : !yearEnd ? (
         <div className="bg-white rounded-2xl border border-border p-8 text-center shadow-xs">
           <button onClick={loadYearEnd} className="text-sm bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-strong">Load Year-End Review</button>
@@ -423,10 +425,10 @@ export default function FeeYearEndTab({
 
           {/* Closed banner */}
           {yearEnd.is_closed && (
-            <div className="bg-gray-800 text-white rounded-xl px-5 py-4">
+            <div className="bg-role-deep text-white rounded-xl px-5 py-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-bold">🔒 {academicYear} is CLOSED</p>
+                  <p className="text-sm font-bold"><Glyph name="lock" /> {academicYear} is CLOSED</p>
                   <p className="text-xs text-gray-300 mt-0.5">
                     Closed by {yearEnd.close_record?.closed_by} on {yearEnd.close_record ? fmtDate(yearEnd.close_record.closed_at) : ''}
                     {' '}· Bills are locked. Dues left open can still be resolved below.
@@ -448,7 +450,7 @@ export default function FeeYearEndTab({
                 <div className="flex items-center gap-2 flex-wrap">
                   <a data-testid="btn-year-end-pack" href={`/api/fees/year-end/pack?school_id=${schoolId}&academic_year=${academicYear}`} download
                     title="Summary and reconciliation, carried dues, write-offs with approvals, passout moves and the Leave Open list"
-                    className="text-xs bg-white/10 border border-white/30 text-white px-3 py-1.5 rounded-lg hover:bg-white/20">⬇ Year-end pack</a>
+                    className="text-xs bg-white/10 border border-white/30 text-white px-3 py-1.5 rounded-lg hover:bg-white/20"><Glyph name="download" /> Year-end pack</a>
                   <button data-testid="btn-yearend-reopen" onClick={() => { setReopenReason(''); setShowReopenModal(true) }} disabled={yeClosing}
                     className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg hover:bg-primary-strong disabled:opacity-50">
                     {yeClosing ? 'Working…' : 'Reopen'}
@@ -574,7 +576,7 @@ export default function FeeYearEndTab({
                               <p className="text-sm font-medium text-gray-800">{s.student_name}</p>
                               <span className="text-xs text-muted-foreground">Gr.{s.grade}{s.section}{rollLabel(s.school_roll_number) ? ` · ${rollLabel(s.school_roll_number)}` : ''}</span>
                               {s.is_leaver && (
-                                <span className="text-[11px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-medium">⚠ {s.leaver_reason}</span>
+                                <span className="text-[11px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-medium"><Glyph name="warning" /> {s.leaver_reason}</span>
                               )}
                             </div>
                             <p className="text-xs text-muted-foreground mt-0.5">{s.bills.length} unpaid bill{s.bills.length > 1 ? 's' : ''}</p>
@@ -694,7 +696,7 @@ export default function FeeYearEndTab({
                       <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">✓ Year exists</span>
                     ) : (
                       <>
-                        <span data-testid="yearend-target-missing" className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">⚠ Not created yet — create it in the Year Rollover tab</span>
+                        <span data-testid="yearend-target-missing" className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium"><Glyph name="warning" /> Not created yet — create it in the Year Rollover tab</span>
                         <button data-testid="btn-yearend-open-year-rollover" onClick={onGoToYearRollover}
                           className="text-xs bg-primary text-white px-3 py-1 rounded-lg font-medium hover:bg-primary-strong">
                           Open Year Rollover →
@@ -742,13 +744,13 @@ export default function FeeYearEndTab({
               </p>
               <div className="flex items-center gap-2">
                 <button onClick={printYearEndStatement}
-                  className="text-sm border border-gray-200 text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-50">🖨 Print Statement</button>
+                  className="text-sm border border-gray-200 text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-50"><Glyph name="print" /> Print Statement</button>
                 <a href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=ledger`} download onClick={markStatementDone}
                   className="text-sm border border-gray-200 text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-50">Export Ledger CSV</a>
                 <button data-testid="btn-close-year" onClick={() => setShowCloseConfirm(true)}
                   disabled={yeClosing}
                   className="ml-auto text-sm bg-primary text-white px-5 py-2 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-50">
-                  {yeClosing ? 'Closing…' : `🔒 Close Financial Year ${academicYear}`}
+                  {yeClosing ? 'Closing…' : `Close Financial Year ${academicYear}`}
                 </button>
               </div>
             </div>

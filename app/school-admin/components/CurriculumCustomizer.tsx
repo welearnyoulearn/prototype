@@ -8,6 +8,7 @@ import {
 import { INK, TEAL, BORDER, SURFACE } from '@/app/components/ulearn/theme'
 import { useConfirm } from '@/components/ui/use-confirm'
 import { InlineLoader } from '@/components/loaders'
+import { Loading } from '@/components/ui/loading'
 
 type Props = {
   schoolId: number
@@ -830,7 +831,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
             {activeSubject && (
               <>
                 {/* Active Subscribed Subject Summary Card */}
-                <div className="rounded-2xl p-6 shadow-sm relative overflow-hidden" style={{ background: INK }}>
+                <div className="rounded-2xl p-6 shadow-sm relative overflow-hidden bg-role-deep">
                   <div className="absolute top-0 right-0 w-48 h-48 rounded-full blur-2xl" style={{ background: 'rgba(255,255,255,0.05)' }} />
                   <div className="flex items-start justify-between gap-4 flex-wrap">
                     <div>
@@ -873,7 +874,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                   <h5 className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1">Class Syllabus Setup</h5>
                   <p className="text-xs text-muted-foreground mb-3">Which classes have curated this subject for themselves — view only, set by each class&apos;s own teacher.</p>
                   {setupStatusLoading ? (
-                    <p className="text-xs text-muted-foreground py-2">Loading…</p>
+                    <Loading inline />
                   ) : setupStatusRows.length === 0 ? (
                     <p className="text-xs text-muted-foreground py-2">No classes found for Grade {activeSubject.grade}.</p>
                   ) : (
@@ -962,7 +963,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                         {selectedRow ? `Grade ${selectedRow.grade} – ${selectedRow.section}` : 'Class'}&apos;s Syllabus
                       </h5>
                       {classDetailLoading ? (
-                        <p className="text-xs text-muted-foreground">Loading selection…</p>
+                        <Loading label="Loading selection…" inline />
                       ) : tree.length === 0 ? (
                         <p className="text-xs text-muted-foreground">No chapters in this subject yet.</p>
                       ) : (

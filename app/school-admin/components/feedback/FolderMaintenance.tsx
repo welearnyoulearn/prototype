@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Archive, CheckCircle2, Download, RotateCcw, Trash2 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useFeedbackFetch } from './useFeedbackFetch'
+import { Glyph } from '@/components/ui/glyph'
 
 interface Preview { count: number; open_issues: number; oldest: string | null; newest: string | null }
 
@@ -167,7 +168,7 @@ export function ClearFolderDialog({
         <div className={`rounded-xl border p-3 ${downloaded ? 'border-gray-200' : 'border-dashed border-gray-200 opacity-60'}`}>
           <p className="text-sm font-bold text-gray-900">② Move to Archive</p>
           <p className="mt-0.5 text-xs text-gray-500">
-            The reviews leave this folder, the Dashboard and the Issue Pipeline. They are <b>not deleted</b> — open the 🗄️ Archive folder to read, restore or permanently delete them.
+            The reviews leave this folder, the Dashboard and the Issue Pipeline. They are <b>not deleted</b> — open the Archive folder to read, restore or permanently delete them.
           </p>
           <button
             type="button"
@@ -230,7 +231,7 @@ export function ArchiveTools({ schoolId, onChanged }: { schoolId: number; onChan
           <DialogContent className="sm:max-w-md" data-testid="feedback-archive-action-dialog">
             <DialogHeader>
               <DialogTitle className={mode === 'purge' ? 'text-rose-700' : ''}>
-                {mode === 'restore' ? '↩ Restore archived reviews?' : '⚠️ Empty the archive?'}
+                {mode === 'restore' ? '↩ Restore archived reviews?' : <><Glyph name="warning" /> Empty the archive?</>}
               </DialogTitle>
             </DialogHeader>
             {mode === 'restore' ? (

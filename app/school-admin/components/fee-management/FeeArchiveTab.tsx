@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LoadErrorBanner } from './LoadErrorBanner'
 import { plural } from './format'
+import { Loading } from '@/components/ui/loading'
 
 export type ArchiveYear = {
   academic_year: string
@@ -68,7 +69,7 @@ export default function FeeArchiveTab({
       </div>
 
       {archiveLoading && archiveYears.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-border p-12 text-center text-sm text-muted-foreground shadow-xs">Loading…</div>
+        <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
       ) : archiveYears.length === 0 ? (
         <div className="bg-white rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">No academic years yet.</div>
       ) : (

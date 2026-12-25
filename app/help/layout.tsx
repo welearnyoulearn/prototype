@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { LifeBuoy, Mail, Phone } from 'lucide-react'
+import { Mail, Phone } from 'lucide-react'
 import { legalInfo } from '@/lib/legalInfo'
+import { WlylTile } from '@/components/brand/WlylMark'
 import { loadGuides } from '@/lib/help/load'
 import HelpSidebar from './HelpSidebar'
 import HeaderSearch from './HeaderSearch'
@@ -17,7 +18,7 @@ export default async function HelpLayout({ children }: { children: ReactNode }) 
       <header className="sticky top-0 z-20 h-16 border-b border-border bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-full max-w-7xl items-center gap-4 px-4 sm:px-6">
           <Link href="/help" className="flex shrink-0 items-center gap-2.5" data-testid="help-centre-link">
-            <span className="grid size-8 place-items-center rounded-lg bg-primary text-white shadow-sm"><LifeBuoy className="size-4.5" aria-hidden /></span>
+            <WlylTile />
             <span className="leading-tight"><b className="block text-sm font-semibold tracking-tight">{info.brand}</b><span className="block text-xs text-muted-foreground">Help Centre</span></span>
           </Link>
           <HeaderSearch />

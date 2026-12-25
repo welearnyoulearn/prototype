@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState, useCallback, useRef } from 'react'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -119,7 +121,7 @@ export default function ExpenseManagement({ schoolId }: Props) {
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <h2 className="text-lg font-bold text-gray-800">Expenses</h2>
+          <h2 className="text-xl font-bold text-gray-900">Expenses</h2>
           <button
             onClick={() => setShowForm(true)}
             data-testid="expenses-quick-add-btn"
@@ -173,7 +175,7 @@ export default function ExpenseManagement({ schoolId }: Props) {
               t.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800'
             }`}
           >
-            <span className="text-base leading-none">{t.type === 'success' ? '✓' : '⚠'}</span>
+            <span className="text-base leading-none">{t.type === 'success' ? '✓' : <Glyph name="warning" />}</span>
             {t.message}
           </div>
         ))}
@@ -229,7 +231,7 @@ function DashboardView({ schoolId, refreshKey }: { schoolId: number; refreshKey:
         )}
       </div>
 
-      {loading && <div className="text-center py-12 text-muted-foreground text-sm">Loading…</div>}
+      {loading && <Loading />}
 
       {!loading && metrics && (
         <>
@@ -242,7 +244,7 @@ function DashboardView({ schoolId, refreshKey }: { schoolId: number; refreshKey:
             </div>
             <div className="bg-white border border-border rounded-2xl p-4 shadow-sm hover:shadow-md transition-shadow">
               <div className="flex items-center gap-2 mb-1">
-                <span className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center text-sm">🧾</span>
+                <span className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center text-sm"><Glyph name="receipt" /></span>
                 <p className="text-xs text-muted-foreground">Entries</p>
               </div>
               <p className="text-2xl font-bold text-gray-800">{metrics.entry_count}</p>
@@ -407,14 +409,14 @@ function ExpensesListView({ schoolId, categories, adminName, adminId, onCategori
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <a href={`/api/expenses/export?school_id=${schoolId}${filterMode === 'range' ? `&from=${filterFrom}&to=${filterTo}` : ''}${filterCategory ? `&category_id=${filterCategory}` : ''}`}
             className="text-xs border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50 text-center w-full sm:w-auto" data-testid="expenses-export-btn">
-            ⬇ Export CSV
+            <Glyph name="download" /> Export CSV
           </a>
         </div>
       </div>
 
       <div className="bg-white border border-border rounded-2xl shadow-sm overflow-hidden">
         {loading ? (
-          <div className="text-center py-12 text-muted-foreground text-sm">Loading…</div>
+          <Loading />
         ) : !data || data.expenses.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground text-sm">No expenses match these filters.</div>
         ) : (
@@ -439,7 +441,7 @@ function ExpensesListView({ schoolId, categories, adminName, adminId, onCategori
                     <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium border capitalize ${PAYMENT_MODE_COLORS[e.payment_mode] || 'bg-gray-50 text-gray-600 border-gray-200'}`}>
                       {e.payment_mode.replace('_', ' ')}
                     </span>
-                    {e.attachment_count > 0 && <span>📎 {e.attachment_count}</span>}
+                    {e.attachment_count > 0 && <span><Glyph name="attachment" /> {e.attachment_count}</span>}
                   </div>
                   <div className="flex items-center gap-2 mt-3">
                     <button onClick={() => { setEditing(e); setShowForm(true) }} className="flex-1 text-xs border border-gray-200 text-gray-600 py-2 rounded-lg hover:bg-gray-50 font-medium">Edit</button>
@@ -479,7 +481,7 @@ function ExpensesListView({ schoolId, categories, adminName, adminId, onCategori
                         </span>
                       </td>
                       <td className="px-4 py-2.5 text-right font-bold text-gray-800">{fmt(e.amount)}</td>
-                      <td className="px-4 py-2.5 text-center text-muted-foreground">{e.attachment_count > 0 ? `📎 ${e.attachment_count}` : '—'}</td>
+                      <td className="px-4 py-2.5 text-center text-muted-foreground">{e.attachment_count > 0 ? <><Glyph name="attachment" /> {e.attachment_count}</> : '—'}</td>
                       <td className="px-4 py-2.5 text-right" onClick={ev => ev.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
                           <button onClick={() => { setEditing(e); setShowForm(true) }} className="text-xs border border-gray-200 text-gray-500 px-2 py-1 rounded-lg hover:bg-gray-50">Edit</button>
@@ -574,7 +576,7 @@ function FileDropzone({ files, onChange }: { files: File[]; onChange: (files: Fi
           {files.map((f, i) => (
             <div key={`${f.name}-${i}`} className="flex items-center justify-between bg-gray-50 border border-gray-100 rounded-lg px-3 py-1.5">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-sm flex-shrink-0">📎</span>
+                <span className="text-sm flex-shrink-0"><Glyph name="attachment" /></span>
                 <span className="text-xs text-gray-700 truncate">{f.name}</span>
                 <span className="text-xs text-muted-foreground flex-shrink-0">{fileSizeLabel(f.size)}</span>
               </div>
@@ -712,7 +714,7 @@ function ExpenseFormModal({ schoolId, categories, adminName, adminId, editing, o
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-medium text-gray-600">🧑 Payee</label>
+              <label className="text-xs font-medium text-gray-600"><Glyph name="person" /> Payee</label>
               <input value={payee} onChange={e => setPayee(e.target.value)} placeholder="Who was paid"
                 className={`${inputBase} border-gray-200 focus:border-primary focus:ring-primary/25`} data-testid="expense-form-payee" />
             </div>
@@ -725,7 +727,7 @@ function ExpenseFormModal({ schoolId, categories, adminName, adminId, editing, o
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-medium text-gray-600">💳 Payment Mode</label>
+              <label className="text-xs font-medium text-gray-600"><Glyph name="card" /> Payment Mode</label>
               <select value={mode} onChange={e => setMode(e.target.value)}
                 className={`${inputBase} border-gray-200 focus:border-rose-400 focus:ring-rose-100`} data-testid="expense-form-mode">
                 {PAYMENT_MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
@@ -815,7 +817,7 @@ ${expense.notes ? `<div class="val" style="margin-top:8px"><span class="lbl">Not
           <button onClick={onClose} className="text-muted-foreground hover:text-gray-600 text-xl leading-none">×</button>
         </div>
         {!expense ? (
-          <div className="p-8 text-center text-muted-foreground text-sm">Loading…</div>
+          <Loading />
         ) : (
           <div className="p-6 space-y-3 text-sm">
             <div className="flex justify-between"><span className="text-muted-foreground">Voucher</span><span className="font-mono text-indigo-600">{expense.voucher_number}</span></div>
@@ -843,7 +845,7 @@ ${expense.notes ? `<div class="val" style="margin-top:8px"><span class="lbl">Not
             )}
 
             <button onClick={printVoucher} className="w-full mt-3 border border-primary/30 text-primary py-2 rounded-lg text-sm font-medium hover:bg-primary-soft" data-testid="expense-print-voucher">
-              🖨 Print Voucher
+              <Glyph name="print" /> Print Voucher
             </button>
           </div>
         )}
@@ -1017,7 +1019,7 @@ function AuditLogView({ schoolId }: { schoolId: number }) {
 
       <div className="bg-white border border-border rounded-2xl shadow-sm overflow-hidden">
         {loading ? (
-          <div className="text-center py-12 text-muted-foreground text-sm">Loading…</div>
+          <Loading />
         ) : error ? (
           <div className="text-center py-12 text-red-500 text-sm">{error}</div>
         ) : !data || data.rows.length === 0 ? (

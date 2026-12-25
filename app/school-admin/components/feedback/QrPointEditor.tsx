@@ -12,6 +12,7 @@ import { useFeedbackFetch } from './useFeedbackFetch'
 import QrFormPreview from './QrFormPreview'
 import CategoryIcon from '@/app/feedback/[code]/CategoryIcon'
 import type { QrPoint } from './FeedbackQrPointsTab'
+import { Glyph } from '@/components/ui/glyph'
 
 interface Category { id: number; role: FeedbackRole; key: string; label: string; icon: string | null; department: string | null; is_active: boolean }
 
@@ -66,8 +67,8 @@ const FORM_GRADIENT: Record<QrPointFormType, string> = {
 
 // audience: who each form is meant for — shown on its tile and used to
 // pre-fill "Who can fill it" when the form is picked (still editable).
-const FORM_OPTIONS: { key: QrPointFormType; icon: string; label: string; description: string; audience: FeedbackRole[] }[] = [
-  { key: 'rating', icon: '⭐', label: 'Rating form', description: 'Emoji ratings on your categories + comments & voice note', audience: ['parent', 'student', 'teacher', 'visitor'] },
+const FORM_OPTIONS: { key: QrPointFormType; icon: React.ReactNode; label: string; description: string; audience: FeedbackRole[] }[] = [
+  { key: 'rating', icon: <Glyph name="star" />, label: 'Rating form', description: 'Emoji ratings on your categories + comments & voice note', audience: ['parent', 'student', 'teacher', 'visitor'] },
   ...ADVANCED_FORM_TYPES,
 ]
 
@@ -84,7 +85,7 @@ const pillCls = (on: boolean) =>
 
 // Emoji tile used for both the kind and the form pickers; a check badge marks the choice.
 function ChoiceTile({ selected, onClick, emoji, title, subtitle, gradient, testId, tag }: {
-  selected: boolean; onClick: () => void; emoji: string; title: string; subtitle: string; gradient: string; testId: string; tag?: string
+  selected: boolean; onClick: () => void; emoji: React.ReactNode; title: string; subtitle: string; gradient: string; testId: string; tag?: string
 }) {
   return (
     <button
@@ -249,24 +250,24 @@ export default function QrPointEditor({
 
             <div className={`grid grid-cols-1 gap-3 ${isEvent ? 'sm:grid-cols-2' : ''}`}>
               <div>
-                <label className={label} htmlFor="qr-point-venue">{isEvent ? '📍 Venue' : '📍 Location detail'}</label>
+                <label className={label} htmlFor="qr-point-venue">{isEvent ? <><Glyph name="place" /> Venue</> : <><Glyph name="place" /> Location detail</>}</label>
                 <input id="qr-point-venue" data-testid="feedback-qr-point-venue-input" value={d.venue} maxLength={120} onChange={e => set('venue', e.target.value)} placeholder={isEvent ? 'e.g. Main Ground' : 'e.g. Ground floor, Block B'} className={inputCls} />
               </div>
               {isEvent && (
                 <div>
-                  <label className={label} htmlFor="qr-point-date">🗓️ Event date</label>
+                  <label className={label} htmlFor="qr-point-date"><Glyph name="calendar" /> Event date</label>
                   <input id="qr-point-date" type="date" data-testid="feedback-qr-point-date-input" value={d.event_date} onChange={e => set('event_date', e.target.value)} className={inputCls} />
                 </div>
               )}
             </div>
 
             <div>
-              <label className={label} htmlFor="qr-point-details">📝 Details <span className="font-normal text-muted-foreground">— printed on the poster</span></label>
+              <label className={label} htmlFor="qr-point-details"><Glyph name="file" /> Details <span className="font-normal text-muted-foreground">— printed on the poster</span></label>
               <textarea id="qr-point-details" data-testid="feedback-qr-point-details-input" value={d.details} maxLength={300} rows={2} onChange={e => set('details', e.target.value)} placeholder={isEvent ? 'e.g. Tell us how the celebration was — performances, seating, food stalls' : 'e.g. Tell us about food quality, hygiene and service'} className={`${inputCls} resize-none`} />
             </div>
 
             <div>
-              <label className={label} htmlFor="qr-point-quote">💬 Poster quote</label>
+              <label className={label} htmlFor="qr-point-quote"><Glyph name="message" /> Poster quote</label>
               <textarea
                 id="qr-point-quote"
                 data-testid="feedback-qr-point-quote-input"
@@ -314,7 +315,7 @@ export default function QrPointEditor({
                 <button type="button" onClick={() => setShowPreview(false)} className="text-xs font-semibold text-gray-500 hover:underline">Hide preview</button>
               </>
             ) : (
-              <button type="button" data-testid="feedback-qr-point-show-preview-btn" onClick={() => setShowPreview(true)} className="text-xs font-semibold text-primary hover:underline">👁 Show preview of this form</button>
+              <button type="button" data-testid="feedback-qr-point-show-preview-btn" onClick={() => setShowPreview(true)} className="text-xs font-semibold text-primary hover:underline"><Glyph name="eye" /> Show preview of this form</button>
             )}
           </Section>
 
@@ -338,7 +339,7 @@ export default function QrPointEditor({
 
             {d.form_type === 'rating' && (
               <div className="rounded-xl border border-gray-200 p-4">
-                <p className="text-sm font-semibold text-gray-800">⭐ Categories to rate</p>
+                <p className="text-sm font-semibold text-gray-800"><Glyph name="star" /> Categories to rate</p>
                 <p className="mb-3 text-xs text-gray-500">
                   Tick what this QR should ask about, or leave all unticked to let people choose from every category for their role.
                 </p>

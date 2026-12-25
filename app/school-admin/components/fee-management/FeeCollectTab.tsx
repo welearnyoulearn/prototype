@@ -10,6 +10,8 @@ import { LoadErrorBanner } from './LoadErrorBanner'
 import FeeDayClosePanel from './FeeDayClosePanel'
 import { fmt, fmtDate, todayLocal, rollLabel, plural } from './format'
 import { isCarriedEntry, carriedBalance, carriedBilled, carriedOriginYears, summarizeCarriedNotes } from './dues'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 const GRADES = GRADE_SEQUENCE
 function gradeLabel(g: string): string { return /^\d+$/.test(g) ? `Grade ${g}` : g }
@@ -654,7 +656,7 @@ export default function FeeCollectTab({
 
           {/* Student list */}
           {ledgerLoading ? (
-            <div className="bg-white rounded-2xl border border-border p-12 text-center text-sm text-muted-foreground shadow-xs">Loading…</div>
+            <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
           ) : collectionFiltered.length === 0 ? (
             <div className="bg-white rounded-2xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">
               No students found. Generate bills from Fee Plan first.
@@ -749,7 +751,7 @@ export default function FeeCollectTab({
                                 }
                                 printCounterReceipt(row, paySuccess, lines)
                               }}
-                                className="text-sm bg-white border border-green-300 text-green-700 px-4 py-1.5 rounded-lg font-medium hover:bg-green-50">🖨 Print Receipt</button>
+                                className="text-sm bg-white border border-green-300 text-green-700 px-4 py-1.5 rounded-lg font-medium hover:bg-green-50"><Glyph name="print" /> Print Receipt</button>
                               <button onClick={() => { setPaySuccess(null); setOpenStudentId(null); setPassoutOpenStudent(null) }}
                                 className="text-sm bg-primary text-white px-4 py-1.5 rounded-lg font-medium hover:bg-primary-strong">Done</button>
                             </div>
@@ -894,7 +896,7 @@ export default function FeeCollectTab({
                                 <input data-testid="input-pay-date" type="date" value={payDate} max={todayLocal()} onChange={e => setPayDate(e.target.value)}
                                   className={`w-full mt-1 border rounded-lg px-3 py-2 text-sm font-medium text-gray-900 ${payDate > todayLocal() ? 'border-red-300' : 'border-gray-200'}`} />
                                 {payDate > todayLocal() && (
-                                  <p className="text-xs text-red-600 mt-1">⚠ Future date — payments can&apos;t be backdated to the future.</p>
+                                  <p className="text-xs text-red-600 mt-1"><Glyph name="warning" /> Future date — payments can&apos;t be backdated to the future.</p>
                                 )}
                               </div>
                               <div>
@@ -1001,7 +1003,7 @@ export default function FeeCollectTab({
                                   {counterPmtError ? (
                                     <p className="text-xs text-red-500">{counterPmtError}</p>
                                   ) : counterPmtLoading ? (
-                                    <p className="text-xs text-muted-foreground">Loading…</p>
+                                    <Loading inline />
                                   ) : counterPayments.length === 0 ? (
                                     <p className="text-xs text-muted-foreground italic">No payments recorded yet.</p>
                                   ) : (
@@ -1043,8 +1045,8 @@ export default function FeeCollectTab({
                                               </div>
                                               <div className="bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
                                                 {cancelCorrect.mode === 'cancel'
-                                                  ? <>⚠ Reverses <strong>{fmt(p.amount)}</strong> from the ledger. Balance increases by {fmt(p.amount)}; receipt {p.receipt_number} stays on record as cancelled.</>
-                                                  : <>⚠ Cancels {p.receipt_number} ({fmt(p.amount)}) and issues a new receipt for <strong>{cancelCorrect.amount ? fmt(parseFloat(cancelCorrect.amount) || 0) : '₹0'}</strong>. Net change: {fmt((parseFloat(cancelCorrect.amount) || 0) - Number(p.amount))}.</>}
+                                                  ? <><Glyph name="warning" /> Reverses <strong>{fmt(p.amount)}</strong> from the ledger. Balance increases by {fmt(p.amount)}; receipt {p.receipt_number} stays on record as cancelled.</>
+                                                  : <><Glyph name="warning" /> Cancels {p.receipt_number} ({fmt(p.amount)}) and issues a new receipt for <strong>{cancelCorrect.amount ? fmt(parseFloat(cancelCorrect.amount) || 0) : '₹0'}</strong>. Net change: {fmt((parseFloat(cancelCorrect.amount) || 0) - Number(p.amount))}.</>}
                                               </div>
                                               {cancelCorrect.mode === 'correct' && (
                                                 <div>
@@ -1109,7 +1111,7 @@ export default function FeeCollectTab({
             <div className="text-sm px-4 py-3 rounded-lg bg-red-50 text-red-600 border border-red-200">{pendingError}</div>
           )}
           {pendingLoading ? (
-            <div className="bg-white rounded-2xl border border-border p-12 text-center text-sm text-muted-foreground shadow-xs">Loading…</div>
+            <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
           ) : !pendingError && pendingPayments.length === 0 ? (
             <div className="bg-white rounded-2xl border border-dashed border-border p-12 text-center">
               <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -1199,7 +1201,7 @@ export default function FeeCollectTab({
               }
               return true
             }).sort((a, b) => b.outstanding - a.outstanding)
-            if (ledgerLoading) return <div className="bg-white rounded-2xl border border-border p-12 text-center text-sm text-muted-foreground shadow-xs">Loading…</div>
+            if (ledgerLoading) return <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
             if (defaulters.length === 0) return (
               <div className="bg-white rounded-2xl border border-dashed border-border p-12 text-center">
                 <p className={(pendingSearch || pendingGrade) ? 'text-muted-foreground font-medium' : 'text-green-700 font-medium'}>

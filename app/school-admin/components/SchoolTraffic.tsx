@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { SchoolTrafficResponse } from '@/app/api/school-admin/traffic/route'
+import { Loading } from '@/components/ui/loading'
 
 const ROLE_LABEL: Record<string, string> = {
   school_admin: 'School admin', principal: 'Principal', vice_principal: 'Vice principal',
@@ -69,7 +70,7 @@ export default function SchoolTraffic() {
           <button type="button" data-testid="traffic-retry" onClick={load} className="text-sm font-medium underline">Try again</button>
         </div>
       ) : loading && !data ? (
-        <p className="text-sm text-muted-foreground" role="status">Loading…</p>
+        <Loading inline />
       ) : data && data.totals.logins === 0 && data.topFeatures.length === 0 ? (
         <p data-testid="traffic-empty" className="bg-white border border-border rounded-2xl p-8 text-sm text-muted-foreground text-center shadow-xs">
           No sign-ins in the last {data.days} days yet.

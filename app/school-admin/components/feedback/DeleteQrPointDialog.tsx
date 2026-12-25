@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { QR_POINT_KINDS } from '@/lib/feedback-defaults'
 import type { QrPoint } from './FeedbackQrPointsTab'
 import { downloadFeedbackExcel } from './FolderMaintenance'
+import { Glyph } from '@/components/ui/glyph'
 
 const CONFIRM_WORD = 'DELETE'
 
@@ -122,16 +123,16 @@ export default function DeleteQrPointDialog({
         {/* What goes */}
         {empty ? (
           <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
-            📭 This folder has no reviews. Deleting removes only the QR code — <b>printed posters will stop working</b> (&ldquo;form not available&rdquo;).
+            <Glyph name="inbox" /> This folder has no reviews. Deleting removes only the QR code — <b>printed posters will stop working</b> (&ldquo;form not available&rdquo;).
           </div>
         ) : (
           <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
             <p className="mb-1.5 font-bold">Deleting permanently removes:</p>
             <ul className="space-y-1 text-[13px]">
-              <li>🗂️ <b>{live}</b> review{live === 1 ? '' : 's'} in this folder, with ratings &amp; voice notes</li>
-              {archived > 0 && <li>🗄️ <b>{archived}</b> archived review{archived === 1 ? '' : 's'} that came from this folder</li>}
-              {point.open_issues > 0 && <li>🚨 <b>{point.open_issues}</b> open issue{point.open_issues === 1 ? '' : 's'} in the Issue Pipeline</li>}
-              <li>📍 The QR code — <b>printed posters will stop working</b></li>
+              <li><Glyph name="folder" /> <b>{live}</b> review{live === 1 ? '' : 's'} in this folder, with ratings &amp; voice notes</li>
+              {archived > 0 && <li><Glyph name="archive" /> <b>{archived}</b> archived review{archived === 1 ? '' : 's'} that came from this folder</li>}
+              {point.open_issues > 0 && <li><Glyph name="alert" /> <b>{point.open_issues}</b> open issue{point.open_issues === 1 ? '' : 's'} in the Issue Pipeline</li>}
+              <li><Glyph name="place" /> The QR code — <b>printed posters will stop working</b></li>
             </ul>
             <p className="mt-2 text-xs font-semibold">This cannot be undone.</p>
           </div>
@@ -185,21 +186,21 @@ export default function DeleteQrPointDialog({
                 <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-500"><Info size={13} aria-hidden="true" />What will happen</p>
                 <ul className="space-y-1.5 text-[13px] text-gray-700">
                   {confirming === 'pause' && <>
-                    <li>🚫 New scans of the poster show <b>&ldquo;Feedback for this event is closed&rdquo;</b>.</li>
-                    <li>🗂️ All <b>{live}</b> review{live === 1 ? '' : 's'} stay in this folder{archived > 0 ? ` (and ${archived} in the Archive)` : ''}.</li>
-                    <li>📊 The Dashboard and Issue Pipeline keep showing them.</li>
+                    <li><Glyph name="blocked" /> New scans of the poster show <b>&ldquo;Feedback for this event is closed&rdquo;</b>.</li>
+                    <li><Glyph name="folder" /> All <b>{live}</b> review{live === 1 ? '' : 's'} stay in this folder{archived > 0 ? ` (and ${archived} in the Archive)` : ''}.</li>
+                    <li><Glyph name="chart" /> The Dashboard and Issue Pipeline keep showing them.</li>
                     <li>▶️ Resume any time with the play button on its card in <b>Event &amp; Place QRs</b> — the same printed poster starts working again.</li>
                   </>}
                   {confirming === 'clear' && <>
-                    <li>⬇️ You&apos;ll first <b>download an Excel copy</b> — the next step stays locked until you do.</li>
-                    <li>🗄️ The <b>{live}</b> review{live === 1 ? '' : 's'} then move to the <b>Archive</b> — they are not deleted.</li>
-                    <li>📍 The QR code and folder stay; <b>new feedback keeps arriving</b> here.</li>
-                    <li>↩️ Restore them any time from the 🗄️ Archive folder in Submissions.</li>
+                    <li><Glyph name="download" /> You&apos;ll first <b>download an Excel copy</b> — the next step stays locked until you do.</li>
+                    <li><Glyph name="archive" /> The <b>{live}</b> review{live === 1 ? '' : 's'} then move to the <b>Archive</b> — they are not deleted.</li>
+                    <li><Glyph name="place" /> The QR code and folder stay; <b>new feedback keeps arriving</b> here.</li>
+                    <li>Restore them any time from the Archive folder in Submissions.</li>
                   </>}
                   {confirming === 'download' && <>
-                    <li>📄 An Excel file with 3 sheets: <b>Feedback</b> (one row per review), <b>Ratings</b> (one row per rating) and <b>Summary</b>.</li>
-                    <li>🔐 It includes names and phone numbers of people who didn&apos;t stay anonymous — store it safely.</li>
-                    <li>✅ Nothing in the folder is changed or deleted.</li>
+                    <li><Glyph name="file" /> An Excel file with 3 sheets: <b>Feedback</b> (one row per review), <b>Ratings</b> (one row per rating) and <b>Summary</b>.</li>
+                    <li><Glyph name="lock" /> It includes names and phone numbers of people who didn&apos;t stay anonymous — store it safely.</li>
+                    <li><Glyph name="check" /> Nothing in the folder is changed or deleted.</li>
                   </>}
                 </ul>
               </div>

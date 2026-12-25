@@ -6,6 +6,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsi
 import { INK, TEAL, GOLD, CORAL, GREEN, BORDER, SURFACE, CREAM } from '@/app/components/ulearn/theme'
 import { UlearnCard } from '@/app/components/ulearn/primitives'
 import NotificationBell from '../../components/NotificationBell'
+import { Loading } from '@/components/ui/loading'
 
 // ── Types — matches GET /api/syllabus/analytics's extended response ────────
 
@@ -44,11 +45,11 @@ function statusOf(pct: number | null): 'green' | 'amber' | 'red' {
   if (v >= 50) return 'amber'
   return 'red'
 }
-const STATUS_COLOR: Record<'green' | 'amber' | 'red', string> = { green: GREEN, amber: GOLD, red: CORAL }
+const STATUS_COLOR: Record<'green' | 'amber' | 'red', string> = { green: GREEN, amber: 'var(--warning)', red: 'var(--destructive)' }
 const STATUS_BG: Record<'green' | 'amber' | 'red', string> = { green: 'var(--success-soft)', amber: 'var(--warning-soft)', red: 'var(--destructive-soft)' }
 const STATUS_LABEL: Record<'green' | 'amber' | 'red', string> = { green: 'On track', amber: 'Watch', red: 'Behind' }
 
-const CHART_PALETTE = [TEAL, GOLD, 'var(--primary)', CORAL, GREEN, 'var(--info)']
+const CHART_PALETTE = ['#0d7d76', '#d98a0b', '#1e5aa8', '#b5365a', '#5b3fa0', '#0e8154']
 
 function PctBar({ pct }: { pct: number }) {
   const status = statusOf(pct)
@@ -251,7 +252,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
       {/* Header + year selector */}
       <div className="rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap" style={{ background: CREAM, border: `1px solid ${BORDER}` }}>
         <div>
-          <h2 className="text-lg font-semibold flex items-center gap-2" style={{ color: INK }}>Syllabus Tracking <NotificationBell schoolId={schoolId} group="syllabus" /></h2>
+          <h2 className="text-xl font-semibold flex items-center gap-2" style={{ color: INK }}>Syllabus Tracking <NotificationBell schoolId={schoolId} group="syllabus" /></h2>
           <p className="text-sm text-gray-500 mt-0.5">Coverage by class, subject and teacher — chapter-level, updated live.</p>
         </div>
         {years.length > 0 && (
@@ -269,7 +270,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
         )}
       </div>
 
-      {loading && <div className="text-center py-16 text-muted-foreground text-sm">Loading syllabus tracking data…</div>}
+      {loading && <Loading label="Loading syllabus tracking data…" />}
       {error && <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>{error}</div>}
 
       {!loading && data && (
@@ -287,7 +288,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
             </UlearnCard>
             <UlearnCard className="p-4" borderColor={BORDER}>
               <p className="text-xs text-muted-foreground font-medium mb-1">Classes behind</p>
-              <p className="text-2xl font-bold tabular-nums" style={{ color: kpis.behind > 0 ? CORAL : GREEN }}>{kpis.behind} <span className="text-sm text-muted-foreground font-medium">/ {kpis.totalClasses}</span></p>
+              <p className="text-2xl font-bold tabular-nums" style={{ color: kpis.behind > 0 ? 'var(--destructive)' : GREEN }}>{kpis.behind} <span className="text-sm text-muted-foreground font-medium">/ {kpis.totalClasses}</span></p>
               <p className="text-xs text-muted-foreground mt-1">below 50% coverage</p>
             </UlearnCard>
           </div>
@@ -520,7 +521,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
                   {trend && trend.weeks.length > 0 ? ` — last ${trend.weeks.length} week${trend.weeks.length === 1 ? '' : 's'}` : ''}
                 </p>
                 {trendLoading ? (
-                  <div className="h-56 flex items-center justify-center text-sm text-muted-foreground">Loading trend…</div>
+                  <Loading label="Loading trend…" inline />
                 ) : !trend || trend.weeks.length === 0 ? (
                   <div className="h-56 flex items-center justify-center text-sm text-muted-foreground text-center px-6">
                     No coverage history yet — weekly tracking snapshots build up over time, one point per week.

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import type { Catalog, CatalogEntry, ExportFormat, FilterDef } from '@/lib/dataExport/types'
 import ExportReportCards from './ExportReportCards'
 import { BookOpen, CalendarDays, DatabaseBackup, Download, GraduationCap, Megaphone, ReceiptIndianRupee, Search, ShieldCheck, UsersRound, WalletCards } from 'lucide-react'
+import { Loading } from '@/components/ui/loading'
 
 type LogRow = { id: number; export_key: string; format: string; filters: Record<string, string> | null; row_count: number; by_name: string | null; created_at: string }
 
@@ -190,7 +191,7 @@ export default function ExportCenter({ schoolId }: { schoolId: number }) {
 
       {tab === 'log' && (
         <div data-testid="export-log" className="bg-white border-y border-gray-200 overflow-x-auto">
-          {log === null ? <p className="p-6 text-sm text-muted-foreground">Loading…</p> : log.length === 0 ? <p className="p-8 text-sm text-muted-foreground text-center">Nothing has been downloaded yet.</p> : (
+          {log === null ? <Loading inline /> : log.length === 0 ? <p className="p-8 text-sm text-muted-foreground text-center">Nothing has been downloaded yet.</p> : (
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-gray-500 uppercase bg-gray-50"><th className="px-4 py-2">When</th><th className="px-4 py-2">Export</th><th className="px-4 py-2">By</th><th className="px-4 py-2">Format</th><th className="px-4 py-2 text-right">Rows</th></tr></thead>
               <tbody className="divide-y divide-gray-50">
@@ -212,10 +213,11 @@ export default function ExportCenter({ schoolId }: { schoolId: number }) {
       {tab === 'downloads' && (
         <>
           {error && <div className="bg-red-50 border border-red-100 text-red-700 text-sm px-4 py-3 rounded-xl">{error}</div>}
-          {!catalog && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
+          {!catalog && !error && <Loading inline />}
           {catalog && (
             <>
               <div className="flex flex-col gap-3 border-b border-gray-200 pb-4 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="flex gap-3 overflow-x-auto sm:contents [&>button]:shrink-0">
                 <button data-testid="export-group-all" onClick={() => setGroup('all')}
                   className={`min-h-10 border-b-2 px-2 text-sm font-semibold ${group === 'all' ? 'border-primary text-primary-strong' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>All</button>
                 {catalog.groups.map(g => (
@@ -224,6 +226,7 @@ export default function ExportCenter({ schoolId }: { schoolId: number }) {
                     {(() => { const Icon = GROUP_ICON[g.key] ?? BookOpen; return <Icon size={14} aria-hidden="true" /> })()} {g.label}
                   </button>
                 ))}
+                </div>
                 <label className="relative sm:ml-auto">
                   <span className="sr-only">Search downloads</span><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                   <input data-testid="export-search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search downloads…"

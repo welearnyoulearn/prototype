@@ -8,6 +8,7 @@ import type { FeeStats, GradeStat, PassoutData, PassoutStudent, RecentPayment } 
 import { LoadErrorBanner } from './LoadErrorBanner'
 import { useFeeStore } from '@/lib/stores/feeStore'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Glyph } from '@/components/ui/glyph'
 
 function fmt(n: number | string) {
   return `₹${Number(n).toLocaleString('en-IN')}`
@@ -102,7 +103,7 @@ export default function FeeOverviewTab({
         return (
           <div className="rounded-xl border border-red-100 overflow-hidden">
             <div className="bg-red-50 px-4 py-2 border-b border-red-100">
-              <p className="text-xs font-bold text-red-700 uppercase tracking-wide">⚠ Needs Attention</p>
+              <p className="text-xs font-bold text-red-700 uppercase tracking-wide"><Glyph name="warning" /> Needs Attention</p>
             </div>
             <div className="divide-y divide-gray-100">
               {actions.map((a, i) => (

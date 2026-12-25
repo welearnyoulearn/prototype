@@ -7,6 +7,8 @@ import { FEEDBACK_ROLES } from '@/lib/feedback-defaults'
 import { ROLE_VISUAL } from '@/app/feedback/[code]/roleVisuals'
 import { useFeedbackFetch } from './useFeedbackFetch'
 import MoodFace from '@/app/feedback/[code]/MoodFace'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 interface CategoryStat { category_key: string; category_label: string; count: number; avg_rating: number; negative_count: number }
 interface Stats {
@@ -80,7 +82,7 @@ function Delta({ now, before, suffix = '', prevLabel }: { now: number; before: n
   )
 }
 
-function Card({ title, action, children, className = '' }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+function Card({ title, action, children, className = '' }: { title: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <div className={`min-w-0 rounded-2xl border border-gray-200 bg-white p-5 ${className}`}>
       <div className="mb-4 flex items-center justify-between gap-2">
@@ -151,7 +153,7 @@ export default function FeedbackDashboardTab({
     </div>
   )
 
-  if (loading && !stats) return <div className="space-y-5">{header}<div className="py-16 text-center text-sm text-muted-foreground">Loading…</div></div>
+  if (loading && !stats) return <div className="space-y-5">{header}<Loading /></div>
   if (error || !stats) return (
     <div className="space-y-5">
       {header}
@@ -187,7 +189,7 @@ export default function FeedbackDashboardTab({
       {/* KPI tiles */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-5" data-testid="feedback-kpi-pulse">
-          {stats.pulse_score != null ? <PulseRing score={stats.pulse_score} /> : <div className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-gray-50 text-2xl">🌱</div>}
+          {stats.pulse_score != null ? <PulseRing score={stats.pulse_score} /> : <div className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-gray-50 text-2xl"><Glyph name="sprout" /></div>}
           <div className="min-w-0">
             <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">School pulse</div>
             {stats.pulse_score != null ? (
@@ -195,7 +197,7 @@ export default function FeedbackDashboardTab({
                 <div className="text-lg font-extrabold" style={{ color: pulseStatus(stats.pulse_score).color }}>
                   <span className="inline-flex items-center gap-1.5"><MoodFace rating={pulseStatus(stats.pulse_score).face} size={24} animated />{pulseStatus(stats.pulse_score).label}</span>
                 </div>
-                <div className="text-xs text-gray-500">avg ⭐ {stats.avg_rating?.toFixed(1)} of 5</div>
+                <div className="text-xs text-gray-500">avg <Glyph name="star" /> {stats.avg_rating?.toFixed(1)} of 5</div>
                 <Delta now={stats.pulse_score} before={stats.previous?.pulse_score} suffix=" pts" prevLabel={prevLabel} />
               </>
             ) : <div className="text-sm text-gray-500">No ratings yet</div>}
@@ -204,7 +206,7 @@ export default function FeedbackDashboardTab({
 
         <button type="button" onClick={() => onNavigate('submissions')} data-testid="feedback-kpi-total" className="group rounded-2xl border border-gray-200 bg-white p-5 text-left transition hover:border-primary/40 hover:shadow-md">
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-muted-foreground">
-            💬 Feedback received <ArrowRight size={13} className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
+            <Glyph name="message" /> Feedback received <ArrowRight size={13} className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
           </div>
           <div className="mt-1 text-3xl font-extrabold text-gray-900">{stats.total_feedback.toLocaleString()}</div>
           <div className="text-xs text-gray-500">{stats.total_ratings} rating{stats.total_ratings === 1 ? '' : 's'} · {stats.form_submissions} form request{stats.form_submissions === 1 ? '' : 's'}</div>
@@ -233,18 +235,18 @@ export default function FeedbackDashboardTab({
 
         <button type="button" onClick={() => onNavigate('issues')} data-testid="feedback-kpi-issues" className={`group rounded-2xl border bg-white p-5 text-left transition hover:shadow-md ${stats.open_issues_count > 0 ? 'border-rose-200 hover:border-rose-300' : 'border-gray-200 hover:border-primary/40'}`}>
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-muted-foreground">
-            🚨 Open issues <ArrowRight size={13} className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
+            <Glyph name="alert" /> Open issues <ArrowRight size={13} className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
           </div>
           <div className={`mt-1 text-3xl font-extrabold ${stats.open_issues_count > 0 ? 'text-rose-700' : 'text-gray-900'}`}>{stats.open_issues_count}</div>
           <div className="text-xs text-gray-500">
-            {stats.open_issues_count === 0 ? '🎉 All clear' : `${stats.high_priority_open_count} high priority · from 😭/😞 ratings`}
+            {stats.open_issues_count === 0 ? <><Glyph name="party" /> All clear</> : `${stats.high_priority_open_count} high priority · from 😭/😞 ratings`}
           </div>
         </button>
       </div>
 
       {empty ? (
         <div className="rounded-2xl border border-gray-200 bg-white px-6 py-14 text-center">
-          <div className="text-5xl">📭</div>
+          <div className="text-5xl"><Glyph name="inbox" /></div>
           <p className="mt-3 text-base font-bold text-gray-900">No feedback in this period</p>
           <p className="mt-1 text-sm text-gray-500">Try a longer time range, or share your QR posters to start collecting feedback.</p>
           <div className="mt-4 flex justify-center gap-4">
@@ -277,8 +279,8 @@ export default function FeedbackDashboardTab({
                         return (
                           <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-md">
                             <div className="font-bold text-gray-900">{fmtDay(d.date)}</div>
-                            <div className="text-gray-600">💬 {d.count} feedback</div>
-                            {d.avg_rating != null && <div className="text-gray-600">⭐ {d.avg_rating.toFixed(1)} avg</div>}
+                            <div className="text-gray-600"><Glyph name="message" /> {d.count} feedback</div>
+                            {d.avg_rating != null && <div className="text-gray-600"><Glyph name="star" /> {d.avg_rating.toFixed(1)} avg</div>}
                           </div>
                         )
                       }}
@@ -343,7 +345,7 @@ export default function FeedbackDashboardTab({
                         <div className="h-full rounded-full" style={{ width: `${(c.count / maxCategory) * 100}%`, background: BRAND }} />
                       </div>
                       <span className="w-6 shrink-0 text-right font-bold text-gray-900">{c.count}</span>
-                      <span className={`w-12 shrink-0 rounded-md px-1.5 py-0.5 text-center font-bold ${ratingTone(c.avg_rating)}`}>⭐{c.avg_rating.toFixed(1)}</span>
+                      <span className={`w-12 shrink-0 rounded-md px-1.5 py-0.5 text-center font-bold ${ratingTone(c.avg_rating)}`}><Glyph name="star" />{c.avg_rating.toFixed(1)}</span>
                     </li>
                   ))}
                 </ul>
@@ -353,31 +355,31 @@ export default function FeedbackDashboardTab({
 
           {/* Best vs needs attention — split at 3.5★ so the two never overlap */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card title="🥇 Doing well">
+            <Card title={<><Glyph name="medal" /> Doing well</>}>
               {stats.best_categories.length === 0 ? <p className="text-xs text-muted-foreground">No category is averaging 3.5★ or more yet.</p> : (
                 <ul className="divide-y divide-gray-100">
                   {stats.best_categories.map((c, i) => (
                     <li key={c.category_key} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="w-5 shrink-0 text-center">{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`}</span>
+                        <span className="w-5 shrink-0 text-center">{`${i + 1}.`}</span>
                         <span className="truncate font-medium text-gray-800">{c.category_label}</span>
                       </span>
                       <span className="shrink-0 text-xs text-gray-500">
-                        <span className={`mr-2 rounded-md px-1.5 py-0.5 font-bold ${ratingTone(c.avg_rating)}`}>⭐ {c.avg_rating.toFixed(1)}</span>{c.count} rating{c.count === 1 ? '' : 's'}
+                        <span className={`mr-2 rounded-md px-1.5 py-0.5 font-bold ${ratingTone(c.avg_rating)}`}><Glyph name="star" /> {c.avg_rating.toFixed(1)}</span>{c.count} rating{c.count === 1 ? '' : 's'}
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
             </Card>
-            <Card title="⚠️ Needs attention" action={stats.open_issues_count > 0 ? <LinkButton onClick={() => onNavigate('issues')} testId="feedback-attention-issues-link">View issues</LinkButton> : undefined}>
-              {stats.attention_categories.length === 0 ? <p className="text-xs text-gray-500">🎉 Nothing below 3.5★ — keep it up!</p> : (
+            <Card title={<><Glyph name="warning" /> Needs attention</>} action={stats.open_issues_count > 0 ? <LinkButton onClick={() => onNavigate('issues')} testId="feedback-attention-issues-link">View issues</LinkButton> : undefined}>
+              {stats.attention_categories.length === 0 ? <p className="text-xs text-gray-500"><Glyph name="party" /> Nothing below 3.5★ — keep it up!</p> : (
                 <ul className="divide-y divide-gray-100">
                   {stats.attention_categories.map(c => (
                     <li key={c.category_key} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                       <span className="truncate font-medium text-gray-800">{c.category_label}</span>
                       <span className="shrink-0 text-xs text-gray-500">
-                        <span className={`mr-2 rounded-md px-1.5 py-0.5 font-bold ${ratingTone(c.avg_rating)}`}>⭐ {c.avg_rating.toFixed(1)}</span>
+                        <span className={`mr-2 rounded-md px-1.5 py-0.5 font-bold ${ratingTone(c.avg_rating)}`}><Glyph name="star" /> {c.avg_rating.toFixed(1)}</span>
                         {c.negative_count > 0 ? <span className="font-semibold text-rose-700">{c.negative_count} unhappy</span> : `${c.count} rating${c.count === 1 ? '' : 's'}`}
                       </span>
                     </li>

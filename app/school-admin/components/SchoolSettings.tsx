@@ -12,6 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useConfirm } from '@/components/ui/use-confirm'
 import YearEndResponsibilities from './YearEndResponsibilities'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -589,23 +591,23 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
 
   // ── Tab config ─────────────────────────────────────────────────────────────
 
-  const TABS: { key: SettingsTab; label: string; icon: string }[] = [
-    { key: 'profile',        label: 'School Profile',   icon: '🏫' },
-    { key: 'academic-years', label: 'Academic Years',   icon: '📅' },
-    { key: 'plan',           label: 'Plan & Billing',   icon: '⭐' },
-    { key: 'staff',          label: 'Staff Accounts',   icon: '👥' },
-    { key: 'security',       label: 'Security',         icon: '🔒' },
+  const TABS: { key: SettingsTab; label: string; icon: React.ReactNode }[] = [
+    { key: 'profile',        label: 'School Profile',   icon: <Glyph name="school" /> },
+    { key: 'academic-years', label: 'Academic Years',   icon: <Glyph name="calendar" /> },
+    { key: 'plan',           label: 'Plan & Billing',   icon: <Glyph name="star" /> },
+    { key: 'staff',          label: 'Staff Accounts',   icon: <Glyph name="people" /> },
+    { key: 'security',       label: 'Security',         icon: <Glyph name="lock" /> },
   ]
 
-  if (loading) return <div className="text-center py-12 text-muted-foreground text-sm">Loading settings…</div>
+  if (loading) return <Loading label="Loading settings…" />
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="space-y-5 max-w-5xl">
       {ConfirmDialog}
 
       {/* Header */}
       <div>
-        <h2 className="text-lg font-bold text-gray-800">School Profile</h2>
+        <h2 className="text-xl font-bold text-gray-900">School Profile</h2>
         <p className="text-sm text-muted-foreground mt-0.5">Manage your school profile, academic years, plan and security</p>
       </div>
 
@@ -858,7 +860,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
             </div>
             {!showAddYear && !editingYear && (
               <button onClick={openAddYear}
-                className="px-4 py-2 bg-primary hover:bg-primary-strong text-white text-sm font-medium rounded-lg transition-colors">
+                className="shrink-0 whitespace-nowrap px-4 py-2 bg-primary hover:bg-primary-strong text-white text-sm font-medium rounded-lg transition-colors">
                 + Add Year
               </button>
             )}
@@ -951,7 +953,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
 
           {/* Years list */}
           {yearsLoading ? (
-            <div className="py-10 text-center text-muted-foreground text-sm">Loading…</div>
+            <Loading />
           ) : years.length === 0 ? (
             <div className="bg-white border border-dashed border-border rounded-2xl py-12 text-center">
               <p className="text-muted-foreground font-medium">No academic years set up</p>
@@ -1000,7 +1002,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                   {historyYearId === y.id && (
                     <div className="border-t border-gray-100 bg-gray-50 px-5 py-4">
                       {historyLoading ? (
-                        <p className="text-xs text-muted-foreground">Loading history…</p>
+                        <Loading label="Loading history…" inline />
                       ) : historySnapshots.length === 0 ? (
                         <p className="text-xs text-muted-foreground">No date changes recorded for this year yet.</p>
                       ) : (
@@ -1024,9 +1026,9 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                               </p>
                               <div className="flex gap-2 mt-2">
                                 <a href={`/api/academic-years/${y.id}/snapshot-export?school_id=${schoolId}&snapshot_id=${snap.id}&type=ledger`} download
-                                  className="text-primary hover:underline">⬇ Export Ledger (old data)</a>
+                                  className="text-primary hover:underline"><Glyph name="download" /> Export Ledger (old data)</a>
                                 <a href={`/api/academic-years/${y.id}/snapshot-export?school_id=${schoolId}&snapshot_id=${snap.id}&type=defaulters`} download
-                                  className="text-primary hover:underline">⬇ Export Defaulters (old data)</a>
+                                  className="text-primary hover:underline"><Glyph name="download" /> Export Defaulters (old data)</a>
                               </div>
                             </div>
                           ))}
@@ -1058,10 +1060,10 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
               {(yearConfirm.impact.will_become_overdue > 0 || yearConfirm.impact.will_revert_to_pending > 0) ? (
                 <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-800">
                   {yearConfirm.impact.will_become_overdue > 0 && (
-                    <p>⚠ {yearConfirm.impact.will_become_overdue} pending bill{yearConfirm.impact.will_become_overdue !== 1 ? 's' : ''} will become <strong>overdue</strong>.</p>
+                    <p><Glyph name="warning" /> {yearConfirm.impact.will_become_overdue} pending bill{yearConfirm.impact.will_become_overdue !== 1 ? 's' : ''} will become <strong>overdue</strong>.</p>
                   )}
                   {yearConfirm.impact.will_revert_to_pending > 0 && (
-                    <p>⚠ {yearConfirm.impact.will_revert_to_pending} overdue bill{yearConfirm.impact.will_revert_to_pending !== 1 ? 's' : ''} will revert to <strong>pending</strong>.</p>
+                    <p><Glyph name="warning" /> {yearConfirm.impact.will_revert_to_pending} overdue bill{yearConfirm.impact.will_revert_to_pending !== 1 ? 's' : ''} will revert to <strong>pending</strong>.</p>
                   )}
                 </div>
               ) : (
@@ -1104,7 +1106,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
       {tab === 'plan' && (
         <div className="space-y-4">
           {planLoading ? (
-            <div className="py-10 text-center text-muted-foreground text-sm">Loading plan details…</div>
+            <Loading label="Loading plan details…" />
           ) : (
             <>
               {/* Current plan card */}
@@ -1183,7 +1185,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                             return (
                               <div key={f.key} className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${on ? 'bg-green-50 text-green-800' : 'bg-gray-50 text-muted-foreground'}`}>
                                 <span className={`text-xs ${on ? 'text-green-500' : 'text-gray-300'}`}>
-                                  {on ? '✓' : '🔒'}
+                                  {on ? '✓' : <Glyph name="lock" />}
                                 </span>
                                 {f.label}
                               </div>
@@ -1252,7 +1254,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
 
           {/* Staff list */}
           {staffLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <Loading inline />
           ) : (
             <div className="space-y-2">
               {staffList.length === 0 && (
@@ -1260,13 +1262,13 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
               )}
               {staffList.map(s => (
                 <div key={s.id} className="bg-white border border-border rounded-2xl p-4 shadow-xs">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <div className="w-9 h-9 bg-indigo-100 rounded-full flex items-center justify-center flex-shrink-0">
                       <span className="text-indigo-600 text-sm font-bold">
                         {(s.full_name || s.email).charAt(0).toUpperCase()}
                       </span>
                     </div>
-                    <div className="flex-1 min-w-0">
+                    <div className="min-w-0 flex-1 basis-48">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-semibold text-gray-900">{s.full_name}</p>
                         <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${ROLE_COLORS[s.role] ?? 'bg-gray-100 text-gray-600'}`}>
@@ -1287,7 +1289,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                       </div>
                       <p className="text-xs text-muted-foreground truncate mt-0.5">{s.email}</p>
                     </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="flex items-center gap-2 flex-shrink-0 max-sm:ml-12">
                       {s.status === 'active' ? (
                         <>
                           <button onClick={() => resendCredentials(s.id)} disabled={resendingId === s.id}
@@ -1339,7 +1341,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                   </div>
                 ) : (
                   <form onSubmit={handleAddStaff} className="space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <input type="text" placeholder="Full name *" value={staffForm.full_name} required
                         onChange={e => setStaffForm(f => ({ ...f, full_name: e.target.value }))}
                         className="border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
@@ -1347,7 +1349,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                         onChange={e => setStaffForm(f => ({ ...f, email: e.target.value }))}
                         className="border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                     </div>
-                    <div className="flex gap-3">
+                    <div className="flex flex-col gap-3 sm:flex-row">
                       <select value={staffForm.role} onChange={e => setStaffForm(f => ({ ...f, role: e.target.value }))}
                         aria-label="Role" data-testid="staff-role"
                         className="flex-1 border border-gray-200 rounded-md px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/25">

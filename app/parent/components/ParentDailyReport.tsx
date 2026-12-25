@@ -74,7 +74,7 @@ export default function ParentDailyReport({ studentId, studentName }: { studentI
   const canForward = !!(shown && today && shown < today)
 
   return (
-    <div className="max-w-3xl space-y-5" data-testid="parent-daily-report">
+    <div className="mx-auto w-full max-w-5xl space-y-5" data-testid="parent-daily-report">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Daily Report</h1>

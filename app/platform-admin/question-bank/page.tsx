@@ -4,6 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowUp, ChevronDown } from 'lucide-react'
 import { useConfirm } from '@/components/ui/use-confirm'
 import InfoTip from '@/components/ui/InfoTip'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
+import { EmptyState } from '@/components/ui/empty-state'
+import { ListChecks } from 'lucide-react'
 
 // Platform Admin → Question Bank (#432): one-time preparation of the Daily Quiz MCQs per subject.
 // Pick board + grade → a subject → Prepare (optionally from its textbook; the cost is shown first) →
@@ -236,7 +240,7 @@ export default function QuestionBankPage() {
         {TABS.map(t => {
           const active = tab === t.key
           return (
-            <div key={t.key} className={`inline-flex items-center rounded-full border transition-colors ${active ? 'border-purple-600 bg-purple-600' : 'border-gray-300 bg-white hover:bg-gray-50'}`}>
+            <div key={t.key} className={`inline-flex items-center rounded-full border transition-colors ${active ? 'border-primary bg-primary' : 'border-gray-300 bg-white hover:bg-gray-50'}`}>
               <button role="tab" aria-selected={active} data-testid={`qbank-tab-${t.key}`} onClick={() => setTab(t.key)}
                 className={`rounded-l-full py-1.5 pl-4 pr-1 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/25 ${active ? 'text-white' : 'text-gray-700'}`}>
                 {t.label}
@@ -265,8 +269,8 @@ export default function QuestionBankPage() {
             </label>
           </div>
 
-          {loading ? <p className="mt-6 text-sm text-gray-500">Loading…</p>
-            : subjects.length === 0 ? <p className="mt-6 text-sm text-gray-500" data-testid="qbank-empty">No academic subjects for this board and grade yet. Add the syllabus in Master Syllabus first.</p>
+          {loading ? <Loading inline />
+            : subjects.length === 0 ? <EmptyState icon={ListChecks} className="rounded-2xl border border-border bg-card py-14 shadow-xs mt-6" title="No academic subjects for this board and grade yet. Add the syllabus in Master Syllabus first." data-testid="qbank-empty" />
             : (
               <div ref={listAnchor} className="mt-5 scroll-mt-20">
                 <p className="mb-2 text-xs text-gray-500">Click a subject to open its panel below: language, prepare or top up questions, publish, and every topic.</p>
@@ -294,7 +298,7 @@ export default function QuestionBankPage() {
                                 className="text-left font-semibold text-gray-900 outline-none hover:text-primary-strong focus-visible:underline">
                                 {s.subject_name}
                               </button>
-                              {s.has_textbook && <span className="ml-2 text-xs font-normal text-gray-500">📘 textbook</span>}
+                              {s.has_textbook && <span className="ml-2 text-xs font-normal text-gray-500"><Glyph name="book" /> textbook</span>}
                             </td>
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-2">
@@ -307,7 +311,7 @@ export default function QuestionBankPage() {
                             <td className="px-4 py-3 tabular-nums">{s.questions}</td>
                             <td className="px-4 py-3"><span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_BADGE[s.status]}`}>{STATUS_TEXT[s.status]}</span></td>
                             <td className="px-4 py-3">{s.published_at ? <span className="text-xs font-medium text-green-700">● Published</span> : <span className="text-xs text-muted-foreground">Not live</span>}</td>
-                            <td className="px-2 py-3 text-muted-foreground"><ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180 text-purple-600' : ''}`} aria-hidden="true" /></td>
+                            <td className="px-2 py-3 text-muted-foreground"><ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180 text-primary-strong' : ''}`} aria-hidden="true" /></td>
                           </tr>
                         )
                       })}
@@ -320,7 +324,7 @@ export default function QuestionBankPage() {
           {selected !== null && <div ref={detailAnchor} className="scroll-mt-20" />}
           {selected && !detail && (
             <div className="mt-6 min-h-[70vh] rounded-xl border border-dashed border-gray-200 bg-white/60 p-5" aria-busy="true">
-              <p className="text-sm text-gray-500">Loading subject…</p>
+              <Loading label="Loading subject…" inline />
             </div>
           )}
           {detail && (
@@ -361,7 +365,7 @@ export default function QuestionBankPage() {
               {detail.bank.last_error && <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-testid="qbank-last-error">{detail.bank.last_error}</p>}
 
               {!running(detail.bank.status) && (
-                <div className="mt-4 rounded-lg border border-purple-200 bg-purple-50/40 p-4" data-testid="qbank-prepare">
+                <div className="mt-4 rounded-lg border border-primary/25 bg-primary-soft/40 p-4" data-testid="qbank-prepare">
                   <p className="text-sm font-semibold text-gray-800">{allTopics.some(t => t.active > 0) ? 'Top up questions' : 'Prepare questions'}</p>
                   <p className="text-xs text-gray-500 mt-1">Only topics below {detail.target_per_topic} questions are sent. Questions typed into Master Syllabus are imported first.</p>
                   <div className="flex flex-wrap items-end gap-3 mt-3">
@@ -452,7 +456,7 @@ function TopicQuestions({ topicId, onChanged, onError }: { topicId: number; onCh
   }, [topicId, onError])
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load() }, [load])
-  if (!questions) return <p className="px-3 py-2 text-xs text-gray-500">Loading questions…</p>
+  if (!questions) return <Loading label="Loading questions…" inline />
   if (questions.length === 0) return <p className="px-3 py-2 text-xs text-gray-500" data-testid={`qbank-topic-empty-${topicId}`}>No questions yet.</p>
   return (
     <div className="px-3 pb-3 space-y-2" data-testid={`qbank-topic-questions-${topicId}`}>
@@ -488,15 +492,15 @@ function QuestionCard({ q, onSaved, onError }: { q: Question; onSaved: () => voi
               <li key={i} className={i === q.correct_index ? 'text-green-700 font-semibold' : 'text-gray-700'}>{LETTERS[i]}. {o}{i === q.correct_index ? ' ✓' : ''}</li>
             ))}
           </ol>
-          {q.explanation ? <p className="mt-1 text-xs text-gray-600">💡 {q.explanation}</p> : <p className="mt-1 text-xs text-muted-foreground">No explanation</p>}
+          {q.explanation ? <p className="mt-1 text-xs text-gray-600"><Glyph name="idea" /> {q.explanation}</p> : <p className="mt-1 text-xs text-muted-foreground">No explanation</p>}
           <p className="mt-1 text-xs text-gray-500">{q.difficulty} · {q.source === 'ai' ? 'AI, checked' : q.source === 'import' ? 'from Master Syllabus' : 'edited by admin'} · {q.status}</p>
           {q.open_reports.length > 0 && (
             <ul className="mt-1 text-xs text-red-700">
-              {q.open_reports.map((r, i) => <li key={i}>⚑ {REASON_TEXT[r.reason] ?? r.reason}{r.note ? ` — “${r.note}”` : ''}</li>)}
+              {q.open_reports.map((r, i) => <li key={i}><Glyph name="pin" /> {REASON_TEXT[r.reason] ?? r.reason}{r.note ? ` — “${r.note}”` : ''}</li>)}
             </ul>
           )}
           <div className="flex flex-wrap gap-2 mt-2">
-            <button data-testid={`qbank-edit-${q.id}`} onClick={() => setEditing(true)} disabled={busy} className="text-xs text-purple-700 underline disabled:opacity-60">Edit</button>
+            <button data-testid={`qbank-edit-${q.id}`} onClick={() => setEditing(true)} disabled={busy} className="text-xs text-primary-strong underline disabled:opacity-60">Edit</button>
             {q.status !== 'active' && <button data-testid={`qbank-restore-${q.id}`} onClick={() => save({ status: 'active' })} disabled={busy} className="text-xs text-green-700 underline disabled:opacity-60">Restore</button>}
             {q.status !== 'retired' && <button data-testid={`qbank-retire-${q.id}`} onClick={() => save({ status: 'retired' })} disabled={busy} className="text-xs text-gray-600 underline disabled:opacity-60">Retire</button>}
           </div>
@@ -543,7 +547,7 @@ function NeedsTab({ onError, onOpen }: { onError: (m: string) => void; onOpen: (
   }, [onError])
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load() }, [load])
-  if (!rows) return <p className="mt-6 text-sm text-gray-500">Loading…</p>
+  if (!rows) return <Loading inline />
   if (rows.length === 0) return <p className="mt-6 text-sm text-gray-500" data-testid="qbank-needs-empty">Every subject in Master Syllabus has questions.</p>
   return (
     <div className="mt-5 overflow-x-auto bg-white border border-border rounded-2xl shadow-xs" data-testid="qbank-needs">
@@ -576,7 +580,7 @@ function SchoolTopicsTab({ onError }: { onError: (m: string) => void }) {
   }, [onError])
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load() }, [load])
-  if (!rows) return <p className="mt-6 text-sm text-gray-500">Loading…</p>
+  if (!rows) return <Loading inline />
   if (rows.length === 0) return <p className="mt-6 text-sm text-gray-500" data-testid="qbank-schools-empty">No school has added its own topics yet.</p>
   return (
     <div className="mt-5 overflow-x-auto bg-white border border-border rounded-2xl shadow-xs" data-testid="qbank-schools">
@@ -608,7 +612,7 @@ function ReportsTab({ onError }: { onError: (m: string) => void }) {
   }, [onError])
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load() }, [load])
-  if (!questions) return <p className="mt-6 text-sm text-gray-500">Loading…</p>
+  if (!questions) return <Loading inline />
   if (questions.length === 0) return <p className="mt-6 text-sm text-gray-500" data-testid="qbank-reports-empty">No open reports from students.</p>
   return (
     <div className="mt-5 space-y-3" data-testid="qbank-reports">

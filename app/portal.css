@@ -360,7 +360,9 @@
   :where(html:not(:has([data-look="classic"]))) .wl-stat-value { font-size: 25px; }
   :where(html:not(:has([data-look="classic"]))) .portal-metric { padding: 16px; }
   :where(html:not(:has([data-look="classic"]))) .wl-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  :where(html:not(:has([data-look="classic"]))) .portal-main :where(button:not([role="switch"]):not([role="checkbox"]), input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), select) { min-height: 44px; }
+  :where(html:not(:has([data-look="classic"]))) .portal-main :where(button:not([role="switch"]):not([role="checkbox"]):not(.h-4):not(.h-5):not(.h-6):not(.h-7), input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), select) { min-height: 44px; }
+  :where(html:not(:has([data-look="classic"]))) .portal-main button:is(.h-4, .h-5, .h-6, .h-7):not(.absolute) { position: relative; }
+  :where(html:not(:has([data-look="classic"]))) .portal-main button:is(.h-4, .h-5, .h-6, .h-7)::after { content: ''; position: absolute; inset: -9px; }
   :where(html:not(:has([data-look="classic"]))) .portal-main :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size: 16px; }
   :where(html:not(:has([data-look="classic"]))) .auth-header { width: calc(100% - 32px); min-height: 60px; }
   :where(html:not(:has([data-look="classic"]))) .auth-layout { width: 100%; margin: 0; }
@@ -385,3 +387,8 @@
 :where(html:not(:has([data-look="classic"]))) .launcher-shine::before { content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 38%; background: linear-gradient(100deg, transparent 0%, rgb(255 255 255 / .3) 50%, transparent 100%); transform: translateX(-160%) skewX(-18deg); animation: launcher-shine 3.2s ease-in-out 1.2s 2; }
 @keyframes launcher-shine { 0% { transform: translateX(-160%) skewX(-18deg); } 38%, 100% { transform: translateX(380%) skewX(-18deg); } }
 @media (prefers-reduced-motion: reduce) { :where(html:not(:has([data-look="classic"]))) .launcher-shine { display: none; } }
+
+/* ── Page titles: one size and face on every screen ────── */
+:where(html:not(:has([data-look="classic"]))) .portal-main h1:is(.text-lg, .text-xl, .text-2xl),
+:where(html:not(:has([data-look="classic"]))) .portal-main h2:is(.text-xl, .text-2xl) { font-family: var(--font-display); font-size: clamp(1.375rem, 1.1rem + .8vw, 1.75rem); font-weight: 650; line-height: 1.15; letter-spacing: -.03em; }
+:where(html:not(:has([data-look="classic"]))) .portal-main :is([role="dialog"], [role="alertdialog"], .wl-hero, .fixed) :is(h1, h2) { font-size: 1.25rem; }

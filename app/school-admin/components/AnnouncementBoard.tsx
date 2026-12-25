@@ -6,6 +6,7 @@ import AnnouncementComposer, { type ClassRow } from '@/components/announcements/
 import NoticeModal from '@/components/announcements/NoticeModal'
 import type { NoticeItem } from '@/components/announcements/types'
 import { Archive, CheckCircle2, Clock3, Eye, FileText, Megaphone, Pencil, Pin, Plus, Send, Trash2, Undo2 } from 'lucide-react'
+import { Loading } from '@/components/ui/loading'
 
 type Tab = 'live' | 'scheduled' | 'drafts' | 'archive' | 'deleted'
 type Stats = {
@@ -176,7 +177,7 @@ export default function AnnouncementBoard({ schoolId, schoolName = 'Your School'
       <div className="flex gap-1.5 flex-wrap">
         {[{ key: 'all', label: 'All audiences' }, { key: 'teachers', label: 'Teachers' }, { key: 'students', label: 'Students' }, { key: 'parents', label: 'Parents' }].map(o => (
           <button key={o.key} onClick={() => setFilterAudience(o.key)}
-            className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${filterAudience === o.key ? 'bg-gray-800 border-gray-800 text-white' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
+            className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${filterAudience === o.key ? 'bg-primary border-primary text-white' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
             {o.label}
           </button>
         ))}
@@ -235,7 +236,7 @@ export default function AnnouncementBoard({ schoolId, schoolName = 'Your School'
                   {/* Who has seen it */}
                   {tab !== 'deleted' && a.status !== 'draft' && (
                     <div data-testid={`ann-stats-${a.id}`} className="border-l-2 border-border bg-muted p-4 space-y-3">
-                      {!st || st === 'loading' ? <p className="text-xs text-muted-foreground">Loading reach…</p> : (
+                      {!st || st === 'loading' ? <Loading label="Loading reach…" inline /> : (
                         <>
                           <div className="flex items-center justify-between text-sm">
                             <span data-testid={`ann-reach-${a.id}`} className="font-semibold text-gray-700">Seen by {st.seen} of {st.recipients}</span>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { Loading } from '@/components/ui/loading'
 
 // Platform Admin → Daily Quiz (#433): when the quiz runs. One global setting for every school, and an
 // optional override per school. Schools never see or change these. Whether a school has the quiz at all is
@@ -175,7 +176,7 @@ export default function DailyQuizSettingsPage() {
             <button type="button" onClick={saveGlobal} disabled={saving} data-testid="dq-global-save"
               className="mt-5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-strong disabled:opacity-50">Save for all schools</button>
           </>
-        ) : <p className="text-sm text-gray-500">Loading…</p>}
+        ) : <Loading inline />}
       </section>
 
       <section className="rounded-2xl border bg-white p-5 shadow-xs" aria-labelledby="dq-schools">

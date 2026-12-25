@@ -7,6 +7,7 @@ import {
   type Summary,
 } from '@/app/components/attendance-dashboard/parts'
 import type { AttendanceBand } from '@/lib/attendanceRules'
+import { Glyph } from '@/components/ui/glyph'
 
 // Student 360 — everything the school admin needs when a parent walks in, on one page:
 // who the student is, what to raise with the parent, attendance, marks, fees and engagement,
@@ -96,7 +97,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
         {/* Header */}
         <div className="sticky top-0 z-10 bg-white border-b border-gray-200 px-4 sm:px-6 py-3 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-violet-100 text-violet-700 font-black text-lg flex items-center justify-center flex-shrink-0" aria-hidden>
+            <div className="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-700 font-black text-lg flex items-center justify-center flex-shrink-0" aria-hidden>
               {(s?.name ?? '?').charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
@@ -168,7 +169,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
                     {data.parents.map((p, i) => (
                       <div key={i} className="bg-white border border-gray-200 rounded-2xl p-4" data-testid={`profile-parent-${i}`}>
                         <p className="text-sm font-semibold text-gray-900">{p.name || 'Parent'}</p>
-                        {p.phone && <p className="text-sm mt-1"><a href={`tel:${p.phone}`} className="text-blue-600 font-medium">📞 {p.phone}</a></p>}
+                        {p.phone && <p className="text-sm mt-1"><a href={`tel:${p.phone}`} className="text-blue-600 font-medium"><Glyph name="phone" /> {p.phone}</a></p>}
                         {p.email && <p className="text-sm mt-0.5"><a href={`mailto:${p.email}`} className="text-blue-600 break-all">✉ {p.email}</a></p>}
                       </div>
                     ))}
@@ -357,7 +358,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
                 </div>
                 {data.engagement.badges.length > 0 && (
                   <div className="flex flex-wrap gap-2" data-testid="profile-badges">
-                    {data.engagement.badges.map(b => <span key={b.type} className="text-xs font-semibold bg-violet-100 text-violet-700 rounded-full px-3 py-1">🏅 {label(b.type)}</span>)}
+                    {data.engagement.badges.map(b => <span key={b.type} className="text-xs font-semibold bg-indigo-100 text-indigo-700 rounded-full px-3 py-1"><Glyph name="medal" /> {label(b.type)}</span>)}
                   </div>
                 )}
               </Section>

@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react'
 import { Star } from 'lucide-react'
+import { Glyph } from '@/components/ui/glyph'
 
 type Report = {
   byTeacher: { teacher: string; open: number; overdue: number; explained: number; clarified: number }[]
@@ -55,7 +56,7 @@ export default function SchoolDoubts() {
         <p className="text-xs text-gray-500">WLYL Stars are earned when a student a teacher helped proves they understood.</p>
         {report.starTeachers.length === 0 ? <p className="mt-3 text-sm text-gray-500">No Stars yet this month.</p> : (
           <ol className="mt-3 space-y-1 text-sm">
-            {report.starTeachers.map((s, i) => <li key={s.teacher} className="flex justify-between"><span>{i + 1}. {s.teacher}</span><strong>{s.stars} ⭐</strong></li>)}
+            {report.starTeachers.map((s, i) => <li key={s.teacher} className="flex justify-between"><span>{i + 1}. {s.teacher}</span><strong>{s.stars} <Glyph name="star" /></strong></li>)}
           </ol>
         )}
       </section>

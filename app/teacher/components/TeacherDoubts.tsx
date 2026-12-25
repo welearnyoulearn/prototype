@@ -8,6 +8,10 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, Loader2, Star } from 'lucide-react'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
+import { EmptyState } from '@/components/ui/empty-state'
+import { CircleCheckBig } from 'lucide-react'
 
 const LETTERS = ['A', 'B', 'C', 'D']
 
@@ -44,7 +48,7 @@ export default function TeacherDoubts() {
         )}
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
-      {!data && !error && <p className="text-sm text-gray-500" role="status">Loading…</p>}
+      {!data && !error && <Loading inline />}
       {data && (
         <>
           <section aria-labelledby="misc-title" className="rounded-2xl border bg-white p-4 shadow-xs">
@@ -61,7 +65,7 @@ export default function TeacherDoubts() {
 
           <section aria-labelledby="doubt-title" className="space-y-3">
             <h2 id="doubt-title" className="font-semibold text-gray-900">Doubts from students</h2>
-            {data.clusters.length === 0 && <p className="rounded-2xl border bg-white p-4 text-sm text-gray-500 shadow-xs">No doubts waiting. 🎉</p>}
+            {data.clusters.length === 0 && <EmptyState icon={CircleCheckBig} className="rounded-2xl border border-border bg-card py-14 shadow-xs" title="No doubts waiting." />}
             {data.clusters.map(c => <ClusterCard key={c.key} c={c} onDone={load} />)}
           </section>
         </>

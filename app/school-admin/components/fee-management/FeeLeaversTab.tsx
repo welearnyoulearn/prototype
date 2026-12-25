@@ -3,6 +3,7 @@
 import { rollLabel } from './format'
 import { useCallback, useEffect, useState } from 'react'
 import { LoadErrorBanner } from './LoadErrorBanner'
+import { Loading } from '@/components/ui/loading'
 
 export type RemovedStudent = {
   student_id: number
@@ -108,7 +109,7 @@ export default function FeeLeaversTab({
       </div>
 
       {removedLoading && !removedData ? (
-        <div className="bg-white rounded-2xl border border-border p-10 text-center text-muted-foreground text-sm shadow-xs">Loading…</div>
+        <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
       ) : removedData && all.length === 0 ? (
         <div className="bg-white rounded-2xl border border-dashed border-border p-10 text-center">
           <p className="text-gray-500 text-sm">No removed students with outstanding dues.</p>

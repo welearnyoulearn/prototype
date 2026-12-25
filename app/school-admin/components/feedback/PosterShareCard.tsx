@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { renderFeedbackPoster, canvasToBlob, POSTER_WIDTH, POSTER_HEIGHT, PosterContent } from './renderFeedbackPoster'
+import { Glyph } from '@/components/ui/glyph'
 
 // Poster preview + PDF/PNG download + share (native sheet, WhatsApp, email,
 // copy) — shared by the school-wide QR (Settings & QR) and every event/place
@@ -130,7 +131,7 @@ export default function PosterShareCard({
       <h4 className="mt-5 mb-2 text-xs font-bold text-muted-foreground">Share</h4>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {canNativeShare && (
-          <button type="button" data-testid={`${testIdPrefix}-share-native-btn`} onClick={nativeShare} disabled={!posterUrl} className={shareBtn}>📤 Share</button>
+          <button type="button" data-testid={`${testIdPrefix}-share-native-btn`} onClick={nativeShare} disabled={!posterUrl} className={shareBtn}><Glyph name="share" /> Share</button>
         )}
         <a
           data-testid={`${testIdPrefix}-share-whatsapp-btn`}
@@ -139,7 +140,7 @@ export default function PosterShareCard({
           rel="noopener noreferrer"
           className={shareBtn}
         >
-          💬 WhatsApp
+          <Glyph name="message" /> WhatsApp
         </a>
         <a
           data-testid={`${testIdPrefix}-share-email-btn`}
@@ -148,7 +149,7 @@ export default function PosterShareCard({
         >
           ✉️ Email
         </a>
-        <button type="button" data-testid={`${testIdPrefix}-copy-message-btn`} onClick={copyMessage} className={shareBtn}>📋 Copy message</button>
+        <button type="button" data-testid={`${testIdPrefix}-copy-message-btn`} onClick={copyMessage} className={shareBtn}><Glyph name="list" /> Copy message</button>
       </div>
     </div>
   )

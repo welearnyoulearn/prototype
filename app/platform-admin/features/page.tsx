@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useConfirm } from '@/components/ui/use-confirm'
 import { overLimitSchoolsMessage } from '@/lib/planChangeMessage'
 import { CATEGORY_ORDER } from '@/lib/features'
+import { Loading } from '@/components/ui/loading'
 
 type Feature   = { key: string; label: string; category: string; portals: string[] }
 
@@ -161,7 +162,7 @@ export default function FeaturePlansPage() {
         </div>
 
         {loading ? (
-          <div className="py-20 text-center text-muted-foreground">Loading features…</div>
+          <Loading label="Loading features…" inline />
         ) : (
           <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
             {/* Header */}
@@ -216,6 +217,7 @@ export default function FeaturePlansPage() {
                         <div key={t.key} className="flex items-center justify-center py-3.5">
                           <button
                             onClick={() => toggle(feature.key, t.key)}
+                            role="checkbox" aria-checked={enabled} aria-label={`${feature.key} in ${t.label}`}
                             className={`w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all ${
                               enabled
                                 ? `${t.check} border-transparent`

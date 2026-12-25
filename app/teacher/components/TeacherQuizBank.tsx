@@ -1,6 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
+import { EmptyState } from '@/components/ui/empty-state'
+import { ListChecks } from 'lucide-react'
 
 // Teacher → Quiz Questions (#432): read-only view of the Daily Quiz questions for the subjects this teacher
 // teaches, with answers and explanations — so teachers know what their students are asked. In the pilot the
@@ -56,8 +60,8 @@ export default function TeacherQuizBank() {
         <p className="text-sm text-gray-500 mt-1">The Daily Quiz questions for the subjects you teach, with answers. Students get them on topics your class has covered.</p>
       </div>
       {error && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert">{error}</p>}
-      {subjects === null ? <p className="text-sm text-gray-500">Loading…</p>
-        : subjects.length === 0 ? <p className="text-sm text-gray-500" data-testid="teacher-quiz-bank-empty">No quiz questions are published yet for the subjects you teach.</p>
+      {subjects === null ? <Loading inline />
+        : subjects.length === 0 ? <EmptyState icon={ListChecks} className="rounded-2xl border border-border bg-card py-14 shadow-xs" title="No quiz questions are published yet for the subjects you teach." data-testid="teacher-quiz-bank-empty" />
         : (
           <>
             <div className="flex flex-wrap gap-3">
@@ -68,7 +72,7 @@ export default function TeacherQuizBank() {
               <input data-testid="teacher-quiz-bank-search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search questions or topics"
                 className="flex-1 min-w-[12rem] border border-gray-300 rounded-lg px-3 py-2 text-sm" />
             </div>
-            {rows === null ? <p className="text-sm text-gray-500">Loading questions…</p>
+            {rows === null ? <Loading label="Loading questions…" inline />
               : groups.length === 0 ? <p className="text-sm text-gray-500">No questions match.</p>
               : groups.map(g => (
                 <section key={g.key} className="bg-white border border-border rounded-2xl p-4 shadow-xs">
@@ -81,7 +85,7 @@ export default function TeacherQuizBank() {
                         <ul className="mt-1 grid sm:grid-cols-2 gap-x-4 text-sm">
                           {r.options.map((o, i) => <li key={i} className={i === r.correct_index ? 'text-green-700 font-semibold' : 'text-gray-700'}>{LETTERS[i]}. {o}{i === r.correct_index ? ' ✓' : ''}</li>)}
                         </ul>
-                        {r.explanation && <p className="mt-1 text-xs text-gray-600">💡 {r.explanation}</p>}
+                        {r.explanation && <p className="mt-1 text-xs text-gray-600"><Glyph name="idea" /> {r.explanation}</p>}
                         <p className="text-xs text-muted-foreground capitalize">{r.difficulty}</p>
                       </li>
                     ))}

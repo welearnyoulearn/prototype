@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { GradesMultiSelect } from '@/components/ui/grades-multiselect'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { normalizeStaffInput } from '@/lib/staffValidation'
+import { Loading } from '@/components/ui/loading'
 
 type Props = { schoolId: number; refreshKey?: number }
 type SubjectOption = { name: string; source: 'master' | 'custom' }
@@ -257,12 +258,12 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
   const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
 
 
-  if (loading) return <div className="py-12 text-center text-muted-foreground">Loading staff...</div>
+  if (loading) return <Loading label="Loading staff…" />
 
   return (
     <div>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-xl font-bold text-gray-900">Staff Directory</h2>
+        <h2 className="text-lg font-semibold text-gray-900">Staff Directory</h2>
         <div className="flex items-center gap-3">
           <span className="text-sm text-muted-foreground">{teachers.length} total staff</span>
           <button onClick={loadTeachers} disabled={loading}

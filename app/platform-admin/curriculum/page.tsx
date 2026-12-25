@@ -17,6 +17,7 @@ import { useToast } from '@/app/components/ulearn/useToast'
 import { syllabusPrompt, SYLLABUS_EXAMPLE } from '@/lib/syllabus/chatgpt-prompt'
 import { EXTRACTION_FORMAT_GUIDE } from '@/lib/syllabus/extraction-format-guide'
 import { parseSyllabusBulk } from '@/lib/syllabus/bulk-import-schema'
+import { Glyph } from '@/components/ui/glyph'
 
 // Downloads the folder-import JSON format spec as a .txt file the curator can
 // paste into whatever AI tool they use to extract a syllabus from a PDF.
@@ -1336,7 +1337,7 @@ export default function PlatformCurriculum() {
               )}
             </button>
             <span
-              className="text-xs font-semibold px-3 py-1 rounded-full"
+              className="hidden text-xs font-semibold px-3 py-1 rounded-full sm:inline"
               style={{ background: 'var(--primary-soft)', color: 'var(--primary-strong)' }}
             >
               Global Template Mode
@@ -2359,7 +2360,7 @@ export default function PlatformCurriculum() {
                                           <div className="flex flex-wrap gap-1.5 mt-2">
                                             {t.resources.map(r => (
                                               <span key={r.id} className="text-[11px] border px-2 py-0.5 rounded font-mono truncate max-w-[150px]" style={{ borderColor: BORDER, color: 'var(--muted-foreground)' }} title={`${r.title} (${r.resource_type})`}>
-                                                {r.resource_type === 'video' ? '📺' : '🔗'} {r.title}
+                                                {r.resource_type === 'video' ? <Glyph name="video" /> : <Glyph name="link" />} {r.title}
                                               </span>
                                             ))}
                                           </div>

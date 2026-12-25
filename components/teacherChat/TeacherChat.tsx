@@ -6,13 +6,14 @@
 //   3. one session (ChatThread)
 
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Bell, BellOff, ChevronRight, MessageCircle, Plus } from 'lucide-react'
+import { ArrowLeft, Bell, BellOff, ChevronRight, MessageCircle, MessagesSquare, Plus } from 'lucide-react'
 import { MAX_OPEN_THREADS, MAX_STUDENT_MESSAGE, STATUS_LABEL } from '@/lib/teacherChat/rules'
 import { CHAT_HANDOFF_EVENT, takeChatHandoff, type ChatHandoff } from '@/lib/teacherChat/handoff'
 import type { ChatList, Contact } from '@/lib/teacherChat/contacts'
 import ChatThread from './ChatThread'
 import { ParentChatAlerts, TeacherChatSettings } from './ChatSettings'
 import { ApiError, CHAT_API, call, messageId, usePoll, when } from './api'
+import { EmptyState } from '@/components/ui/empty-state'
 
 const LIST_POLL_MS = 30_000
 
@@ -147,7 +148,9 @@ export default function TeacherChat({ role, studentId, studentName, active }: Pr
       {role === 'parent' && studentId && <ParentChatAlerts studentId={studentId} />}
 
       {data && data.contacts.length === 0 && (role !== 'student' || data.setup?.available) && (
-        <p className="rounded-xl border bg-white p-4 text-sm text-gray-500" data-testid="chat-empty">No chats yet.</p>
+        role === 'student'
+          ? <p className="rounded-xl border bg-white p-4 text-sm text-gray-500" data-testid="chat-empty">No chats yet.</p>
+          : <EmptyState icon={MessagesSquare} className="rounded-2xl border border-border bg-card py-14 shadow-xs" title="No chats yet." data-testid="chat-empty" />
       )}
       <ul className="space-y-2">
         {data?.contacts.map(c => (

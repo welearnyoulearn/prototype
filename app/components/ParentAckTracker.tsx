@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { Glyph } from '@/components/ui/glyph'
 
 // Which parents have acknowledged a released exam's result for their child, and a Nudge button for
 // the ones who haven't. Shared by the class teacher (Teacher portal) and the school admin; the API
@@ -74,7 +75,7 @@ export default function ParentAckTracker({ examId, schoolId }: { examId: number;
         </span>
       </div>
       {data.unacknowledged === 0 && data.total > 0 && (
-        <div className="px-5 py-3 text-center text-sm text-emerald-600 font-medium border-b border-gray-50">Every parent has acknowledged this result 🎉</div>
+        <div className="px-5 py-3 text-center text-sm text-emerald-600 font-medium border-b border-gray-50">Every parent has acknowledged this result</div>
       )}
       <div className="max-h-96 overflow-y-auto divide-y divide-gray-50" data-testid="ack-tracker-list">
         {rows.map(s => {

@@ -27,7 +27,7 @@ export default function YearEndChecklist({ year, steps, ownerName, approverName,
         <div>
           <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Year-end checklist · {year}</p>
           <p data-testid="yearend-checklist-progress" className="text-sm font-semibold text-gray-800 mt-0.5">
-            {done} of {steps.length} done{next ? ` — next: ${next.label}` : ' — all done 🎉'}
+            {done} of {steps.length} done{next ? ` — next: ${next.label}` : ' — all done'}
           </p>
         </div>
         <div className="text-xs text-gray-500 text-right space-y-0.5">

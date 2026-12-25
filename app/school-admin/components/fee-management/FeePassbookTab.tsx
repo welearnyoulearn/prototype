@@ -5,6 +5,8 @@ import { rollLabel, classForYear } from './format'
 import { carriedBilled } from './dues'
 import { useCallback, useEffect, useState, Fragment, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { GRADE_SEQUENCE } from '@/lib/grades'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 import type {
   CancelCorrectBundle, PassbookData, PassbookReceipt, PassbookSearchResult,
   PassbookTimeline, PassbookYearGroup, PaymentRecord, WaiverCorrectBundle,
@@ -150,7 +152,7 @@ export default function FeePassbookTab({
           </div>
 
           {pbAllLoading ? (
-            <p className="text-sm text-muted-foreground py-8 text-center">Loading students…</p>
+            <Loading label="Loading students…" />
           ) : (() => {
             const q = pbSearch.trim().toLowerCase()
             const list = pbAllStudents.filter(s =>
@@ -204,7 +206,7 @@ export default function FeePassbookTab({
       )}
 
       {pbLoading ? (
-        <div className="bg-white rounded-2xl border border-border p-12 text-center text-sm text-muted-foreground shadow-xs">Loading passbook…</div>
+        <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading label="Loading passbook…" /></div>
       ) : pbData ? (
         <>
           <button data-testid="btn-passbook-back" onClick={onClose}
@@ -242,7 +244,7 @@ export default function FeePassbookTab({
                       </div>
                     </div>
                     <button onClick={onPrintStatement}
-                      className="text-sm border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50 flex-shrink-0">🖨 Print Statement</button>
+                      className="text-sm border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50 flex-shrink-0"><Glyph name="print" /> Print Statement</button>
                   </div>
                   <div data-testid="passbook-personal-details" className="mt-4 rounded-lg border border-gray-100 p-3">
                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-2">Personal details</p>
@@ -457,9 +459,9 @@ export default function FeePassbookTab({
                                   {/* Consequence preview */}
                                   <div className="bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
                                     {cancelCorrect.mode === 'cancel' ? (
-                                      <>⚠ This will reverse <strong>{fmt(p.amount)}</strong> from the student&apos;s ledger. The bill balance will increase by {fmt(p.amount)} and its status may revert to pending/overdue. Receipt {p.receipt_number} stays on record marked cancelled.</>
+                                      <><Glyph name="warning" /> This will reverse <strong>{fmt(p.amount)}</strong> from the student&apos;s ledger. The bill balance will increase by {fmt(p.amount)} and its status may revert to pending/overdue. Receipt {p.receipt_number} stays on record marked cancelled.</>
                                     ) : (
-                                      <>⚠ This cancels receipt {p.receipt_number} ({fmt(p.amount)}) and records a fresh payment of <strong>{cancelCorrect.amount ? fmt(parseFloat(cancelCorrect.amount) || 0) : '₹0'}</strong> with a new receipt number. Net ledger change: {fmt((parseFloat(cancelCorrect.amount) || 0) - Number(p.amount))}.</>
+                                      <><Glyph name="warning" /> This cancels receipt {p.receipt_number} ({fmt(p.amount)}) and records a fresh payment of <strong>{cancelCorrect.amount ? fmt(parseFloat(cancelCorrect.amount) || 0) : '₹0'}</strong> with a new receipt number. Net ledger change: {fmt((parseFloat(cancelCorrect.amount) || 0) - Number(p.amount))}.</>
                                     )}
                                   </div>
 
@@ -536,7 +538,7 @@ export default function FeePassbookTab({
                             <span className="text-xs bg-gray-200 text-gray-500 px-2 py-0.5 rounded-full font-medium">Cancelled</span>
                           ) : (
                             <button onClick={() => onPrintReceipt(r.receipt_number)} title="Print full receipt"
-                              className="text-xs border border-primary/30 text-primary px-2.5 py-1 rounded-lg hover:bg-primary-soft">🖨 Print</button>
+                              className="text-xs border border-primary/30 text-primary px-2.5 py-1 rounded-lg hover:bg-primary-soft"><Glyph name="print" /> Print</button>
                           )}
                         </td>
                       </tr>
@@ -665,7 +667,7 @@ export default function FeePassbookTab({
                   </thead>
                   <tbody>
                     {pbTimeline.map((t, i) => {
-                      const icon = t.type === 'bill' ? '📌' : t.type === 'payment' ? '💸' : t.type === 'waiver' ? '🎁' : '✏️'
+                      const icon = <Glyph name={t.type === 'bill' ? 'pin' : t.type === 'payment' ? 'cash' : t.type === 'waiver' ? 'gift' : 'pencil'} />
                       return (
                         <tr key={i} className="border-b border-gray-50 hover:bg-gray-50">
                           <td className="px-4 py-2.5 text-gray-500 text-xs whitespace-nowrap">{fmtDate(t.date)}</td>

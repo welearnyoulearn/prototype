@@ -9,6 +9,8 @@ import { useFeeStore } from '@/lib/stores/feeStore'
 import { LoadErrorBanner } from './LoadErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { buildFeeReportMonths } from '@/lib/feeReportMonths'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 const GRADES = GRADE_SEQUENCE
 function gradeLabel(g: string): string { return /^\d+$/.test(g) ? `Grade ${g}` : g }
@@ -300,9 +302,9 @@ export default function FeeReportsTab({
         {/* Format buttons */}
         <div className="flex items-center gap-2">
           <button data-testid="btn-audit-download-excel" onClick={() => downloadAuditExcel()} disabled={arScope === 'class' && !arGrade}
-            className="text-sm bg-primary text-white px-4 py-2 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-40">⬇ Excel (.xlsx)</button>
+            className="text-sm bg-primary text-white px-4 py-2 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-40"><Glyph name="download" /> Excel (.xlsx)</button>
           <button data-testid="btn-audit-print-pdf" onClick={() => printAuditPdf()} disabled={arBusy || (arScope === 'class' && !arGrade)}
-            className="text-sm bg-red-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-red-700 disabled:opacity-40">{arBusy ? 'Building…' : '🖨 PDF (Print)'}</button>
+            className="text-sm bg-red-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-red-700 disabled:opacity-40">{arBusy ? 'Building…' : <><Glyph name="print" /> PDF (Print)</>}</button>
           <span className="text-xs text-muted-foreground ml-2">Old CSVs:</span>
           <a data-testid="link-export-ledger-csv" href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=ledger`} download className="text-xs text-gray-500 underline">Ledger</a>
           <a data-testid="link-export-payments-csv" href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=payments`} download className="text-xs text-gray-500 underline">Payments</a>
@@ -560,7 +562,7 @@ export default function FeeReportsTab({
               </div>
               <div className="flex items-center gap-2">
                 <a data-testid="link-export-audit-csv" href={`/api/fees/audit-log?school_id=${schoolId}&academic_year=${academicYear}&format=csv&generated_by=${encodeURIComponent(adminName || 'Admin')}&limit=5000`} download
-                  className="text-sm border border-gray-800 text-gray-800 px-3 py-1.5 rounded-lg hover:bg-gray-100">⬇ Export Audit (CSV)</a>
+                  className="text-sm border border-gray-800 text-gray-800 px-3 py-1.5 rounded-lg hover:bg-gray-100"><Glyph name="download" /> Export Audit (CSV)</a>
                 {!showAuditLog ? (
                   <button data-testid="btn-view-audit-log" onClick={() => loadAuditLog()}
                     className="text-sm bg-primary text-white px-4 py-1.5 rounded-lg hover:bg-primary-strong">View Audit Log</button>
@@ -576,7 +578,7 @@ export default function FeeReportsTab({
             </div>
             {showAuditLog && (
               auditLoading ? (
-                <p className="text-sm text-muted-foreground p-8 text-center">Loading audit log…</p>
+                <Loading label="Loading audit log…" />
               ) : auditLogError ? (
                 <p className="text-sm text-red-500 p-8 text-center">{auditLogError}</p>
               ) : auditLog.length === 0 ? (

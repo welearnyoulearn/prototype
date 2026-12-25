@@ -204,7 +204,7 @@ export default function SchoolCalendarView({ experience = 'shared' }: { experien
   }
 
   return (
-    <div data-testid="school-calendar" className="space-y-5 max-w-4xl">
+    <div data-testid="school-calendar" className="space-y-5 max-w-4xl [html:not(:has([data-look=classic]))_&]:mx-auto [html:not(:has([data-look=classic]))_&]:max-w-5xl">
       <div className="flex items-center justify-between border-y border-gray-200 bg-white/65 px-3 py-2">
         <button type="button" onClick={() => go(-1)} aria-label="Previous month" data-testid="cal-prev"
           className="w-10 h-10 rounded-md text-gray-500 hover:bg-gray-100 text-lg">‹</button>

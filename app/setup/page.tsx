@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { FullPageLoader } from '@/components/loaders'
+import { WlylTile } from '@/components/brand/WlylMark'
 
 export default function SetupPage() {
   const router = useRouter()
@@ -42,17 +43,15 @@ export default function SetupPage() {
   if (exists === null) return <FullPageLoader portal="platform-admin" message="Checking setup status" />
 
   return (
-    <div className="min-h-screen bg-foreground flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-purple-600 rounded-2xl mb-4 shadow-lg">
-            <span className="text-white font-black text-2xl">W</span>
-          </div>
-          <h1 className="text-2xl font-bold text-white">WLYL Setup</h1>
-          <p className="text-slate-400 text-sm mt-1">First-time platform admin setup</p>
+          <WlylTile className="mx-auto mb-4 size-14!" />
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">WLYL Setup</h1>
+          <p className="text-muted-foreground text-sm mt-1">First-time platform admin setup</p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-2xl overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border shadow-md overflow-hidden">
           {exists ? (
             <div className="p-8 text-center">
               <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -79,9 +78,9 @@ export default function SetupPage() {
             </div>
           ) : (
             <>
-              <div className="bg-purple-600 px-8 py-5">
+              <div className="bg-[#2d3566] px-8 py-5">
                 <h2 className="text-white font-bold text-lg">Create Platform Admin</h2>
-                <p className="text-purple-200 text-sm mt-0.5">This page is only available once — before any admin exists.</p>
+                <p className="text-white/75 text-sm mt-0.5">This page is only available once — before any admin exists.</p>
               </div>
               <div className="px-8 py-6">
                 {error && (
@@ -120,7 +119,7 @@ export default function SetupPage() {
             </>
           )}
         </div>
-        <p className="text-center mt-4"><Link href="/" className="text-slate-500 text-xs hover:text-slate-300">← Back to home</Link></p>
+        <p className="text-center mt-4"><Link href="/" className="text-slate-500 text-xs hover:text-foreground">← Back to home</Link></p>
       </div>
     </div>
   )

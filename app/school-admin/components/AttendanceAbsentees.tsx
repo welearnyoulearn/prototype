@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Download, Phone, Printer, Sunrise, Sunset } from 'lucide-react'
+import { Loading } from '@/components/ui/loading'
 
 // The Day register's "Absentees" view: everyone absent in one session, class by class, on one page —
 // so the admin can phone home without opening each class.
@@ -74,7 +75,7 @@ export default function AttendanceAbsentees({ date, onOpenClass }: { date: strin
       </div>
 
       {error && <div className="bg-red-50 border border-red-100 text-red-700 text-sm px-4 py-3 rounded-xl">{error}</div>}
-      {loading && <p className="text-sm text-muted-foreground py-6 text-center">Loading…</p>}
+      {loading && <Loading inline />}
 
       {data && !loading && (
         data.non_working ? (

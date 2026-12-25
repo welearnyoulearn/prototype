@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { GRADE_SEQUENCE } from '@/lib/grades'
 import { useConfirm } from '@/components/ui/use-confirm'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 type Book = {
   id: number
@@ -201,9 +203,9 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
         <h4 className="font-semibold text-gray-800 mb-3 text-sm">How the AI uses uploaded textbooks</h4>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { icon: '📋', label: 'Lesson Plans', desc: 'Lesson plans built around textbook chapters' },
+            { icon: <Glyph name="list" />, label: 'Lesson Plans', desc: 'Lesson plans built around textbook chapters' },
           ].map(item => (
-            <div key={item.label} className="bg-white rounded-lg p-3 border border-violet-100">
+            <div key={item.label} className="bg-white rounded-lg p-3 border border-indigo-100">
               <p className="text-xl mb-1">{item.icon}</p>
               <p className="text-xs font-semibold text-gray-800">{item.label}</p>
               <p className="text-xs text-gray-500 mt-0.5">{item.desc}</p>
@@ -226,10 +228,10 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
         </div>
 
         {loading ? (
-          <div className="py-10 text-center text-muted-foreground text-sm">Loading...</div>
+          <Loading />
         ) : books.length === 0 ? (
           <div className="py-10 text-center text-muted-foreground text-sm">
-            <p className="text-3xl mb-2">📚</p>
+            <p className="text-3xl mb-2"><Glyph name="book" /></p>
             <p>No textbooks uploaded yet</p>
             <p className="text-xs text-gray-300 mt-1">Upload your first PDF above to get started</p>
           </div>
@@ -251,7 +253,7 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
                       <div>
                         <p className="font-medium text-gray-900 text-sm">{book.book_title || book.file_name}</p>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <span className="text-xs bg-violet-100 text-violet-700 px-2 py-0.5 rounded-full font-medium">{book.subject}</span>
+                          <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-medium">{book.subject}</span>
                           <span className="text-xs text-muted-foreground">{book.total_chunks} chunks · {fmt(book.total_chars)}</span>
                           {book.uploaded_by_name && (
                             <span className="text-xs text-muted-foreground">· by {book.uploaded_by_name}</span>

@@ -4,6 +4,7 @@ import { useRef, useState, useEffect, useCallback, useMemo } from 'react'
 import { parseCSV } from '@/lib/parseCSV'
 import { isValidName, NAME_INVALID_MESSAGE } from '@/lib/nameValidation'
 import { EMAIL_RE, INDIAN_MOBILE_RE } from '@/lib/studentValidation'
+import { Glyph } from '@/components/ui/glyph'
 
 type Props = { schoolId: number; onRefresh?: () => void }
 
@@ -437,7 +438,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-4 flex-wrap">
           <div>
-            <h2 className="text-xl font-bold text-gray-900">Student Onboarding</h2>
+            <h2 className="text-lg font-semibold text-gray-900">Student Onboarding</h2>
             <p className="text-sm text-gray-500 mt-0.5">Bulk enroll students — parent phone required, emails optional</p>
           </div>
           {studentCount !== null && (
@@ -492,7 +493,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
 
       {csvWarn && (
         <div className="mb-4 bg-amber-50 border border-amber-300 text-amber-800 px-4 py-3 rounded-lg flex justify-between text-sm">
-          <span>⚠ {csvWarn}</span>
+          <span><Glyph name="warning" /> {csvWarn}</span>
           <button onClick={() => setCsvWarn('')} className="text-amber-400 hover:text-amber-600 ml-4">✕</button>
         </div>
       )}

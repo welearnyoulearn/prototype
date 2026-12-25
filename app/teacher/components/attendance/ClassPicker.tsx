@@ -2,6 +2,7 @@
 
 import { SESSION_LABEL, longDate, timeOf, type Overview, type Session, type SessionState } from './types'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Glyph } from '@/components/ui/glyph'
 
 // Step 1 — every class in the school, with the state of its Morning and Afternoon attendance.
 // Any teacher can mark any class. A session that someone has already marked shows who did and
@@ -23,9 +24,9 @@ function SessionPill({ label, state, classId, session, onOpen, disabled }: {
           : 'bg-white border-dashed border-gray-300 hover:border-blue-400 hover:bg-primary-soft/40'}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-gray-800">{session === 'morning' ? '🌅' : '🌆'} {label}</span>
+        <span className="text-sm font-semibold text-gray-800">{session === 'morning' ? <Glyph name="sunrise" /> : <Glyph name="sunset" />} {label}</span>
         <span className={`text-xs font-semibold rounded-full px-2 py-0.5 ${marked ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-          {marked ? '🔒 Marked' : 'Not marked'}
+          {marked ? <><Glyph name="lock" /> Marked</> : 'Not marked'}
         </span>
       </div>
       {marked ? (
@@ -80,7 +81,7 @@ export default function ClassPicker({ overview, loading, error, date, minDate, t
 
       {nw && (
         <div data-testid="att-holiday" role="status" className="bg-red-50 border border-red-200 rounded-2xl px-5 py-5 flex items-start gap-3">
-          <span className="text-3xl" aria-hidden>🎉</span>
+          <span className="text-3xl" aria-hidden><Glyph name="party" /></span>
           <div>
             <p className="text-base font-bold text-red-800">{nw.kind === 'holiday' ? `${date === today ? 'Today is a holiday' : 'Holiday'} — ${nw.title}` : 'Weekly off'}</p>
             <p className="text-sm text-red-700 mt-0.5">There is no school on this day, so attendance is not taken.</p>
@@ -110,7 +111,7 @@ export default function ClassPicker({ overview, loading, error, date, minDate, t
 
       {!loading && !error && overview && overview.classes.length === 0 && (
         <div className="text-center py-14 bg-white border border-gray-200 rounded-2xl">
-          <p className="text-3xl mb-2" aria-hidden>🏫</p>
+          <p className="text-3xl mb-2" aria-hidden><Glyph name="school" /></p>
           <p className="text-sm font-semibold text-gray-700">No classes set up yet</p>
           <p className="text-xs text-muted-foreground mt-1">Ask the school admin to create classes first.</p>
         </div>

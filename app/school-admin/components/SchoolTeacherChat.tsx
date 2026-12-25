@@ -9,6 +9,7 @@ import { call, usePoll, when } from '@/components/teacherChat/api'
 import { STATUS_LABEL } from '@/lib/teacherChat/rules'
 import type { SchoolOverview, ThreadSummary } from '@/lib/teacherChat/service'
 import type { ChatHours } from '@/lib/teacherChat/hours'
+import { Loading } from '@/components/ui/loading'
 
 export default function SchoolTeacherChat({ active }: { active: boolean }) {
   const [data, setData] = useState<SchoolOverview | null>(null)
@@ -49,7 +50,7 @@ export default function SchoolTeacherChat({ active }: { active: boolean }) {
         <p className="mt-1 text-sm text-gray-600">Students ask teachers doubts; their parents can read along. Opening a chat here is recorded.</p>
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
-      {!data && !error && <p className="text-sm text-gray-500" role="status">Loading…</p>}
+      {!data && !error && <Loading inline />}
       {data && (
         <>
           <section className="rounded-2xl border bg-white p-4 shadow-xs" aria-labelledby="chat-reports">
@@ -118,7 +119,7 @@ function HoursForm({ hours, onSave }: { hours: ChatHours; onSave: (hours: ChatHo
       <div className="mt-2 flex flex-wrap items-end gap-3 text-sm">
         <label>From <input type="time" required value={opens} onChange={e => setOpens(e.target.value)} className={field} data-testid="school-chat-opens" /></label>
         <label>To <input type="time" required value={closes} onChange={e => setCloses(e.target.value)} className={field} data-testid="school-chat-closes" /></label>
-        <button type="submit" disabled={closes <= opens || (opens === hours.opens && closes === hours.closes)} className="rounded-lg bg-gray-900 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" data-testid="school-chat-hours-save">Save hours</button>
+        <button type="submit" disabled={closes <= opens || (opens === hours.opens && closes === hours.closes)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-white disabled:opacity-50" data-testid="school-chat-hours-save">Save hours</button>
       </div>
     </form>
   )
@@ -133,7 +134,7 @@ function Report({ r, onOpen, onResolve }: { r: SchoolOverview['reports'][number]
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" onClick={onOpen} className="rounded-lg border px-3 py-1.5 text-xs font-bold" data-testid={`school-chat-report-open-${r.id}`}>Read the chat</button>
         <input value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="What did you do?" aria-label="What did you do?" className="min-w-0 flex-1 rounded-lg border bg-white px-3 py-1.5 text-xs" data-testid={`school-chat-resolution-${r.id}`} />
-        <button type="button" disabled={note.trim().length < 3} onClick={() => onResolve(note.trim())} className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50" data-testid={`school-chat-resolve-${r.id}`}>Close report</button>
+        <button type="button" disabled={note.trim().length < 3} onClick={() => onResolve(note.trim())} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50" data-testid={`school-chat-resolve-${r.id}`}>Close report</button>
       </div>
     </li>
   )

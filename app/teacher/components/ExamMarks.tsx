@@ -1014,7 +1014,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
             <div className="flex items-center gap-2 px-5 py-3 border-b border-gray-100">
               {(['all', 'pass', 'fail', 'risk'] as const).map(f => (
                 <button key={f} onClick={() => setReviewFilter(f)}
-                  className={`text-xs px-3 py-1.5 rounded-lg font-medium transition-colors ${reviewFilter === f ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>
+                  className={`text-xs px-3 py-1.5 rounded-lg font-medium transition-colors ${reviewFilter === f ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>
                   {f === 'all' ? `All (${reviewData.students.length})` :
                    f === 'pass' ? `Pass (${reviewData.pass_count})` :
                    f === 'fail' ? `Fail (${reviewData.fail_count})` :
@@ -1025,7 +1025,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-900 text-white text-xs">
+                  <tr className="bg-role-deep text-white text-xs">
                     <th className="text-left px-4 py-3 font-semibold text-white">#</th>
                     <th className="text-left px-4 py-3 font-semibold text-white">Student</th>
                     {reviewData.subject_stats.map(s => (

@@ -5,6 +5,7 @@ import { useFeedbackFetch } from './useFeedbackFetch'
 import { useConfirm } from '@/components/ui/use-confirm'
 import { POSTER_QUOTE_MAX } from '@/lib/feedback-defaults'
 import PosterShareCard from './PosterShareCard'
+import { Loading } from '@/components/ui/loading'
 
 interface Settings {
   public_code: string
@@ -92,7 +93,7 @@ export default function FeedbackQrPoster({ schoolId }: { schoolId: number }) {
     }
   }
 
-  if (loading) return <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
+  if (loading) return <Loading />
   if (!settings) return <div className="py-16 text-center text-sm text-red-500">{loadError || 'Failed to load settings'}</div>
 
   return (
