@@ -110,7 +110,11 @@ export async function GET(req: NextRequest) {
           e.exam_type,
           TO_CHAR(e.exam_date, 'YYYY-MM-DD') AS exam_date,
           e.passing_pct,
-          COALESCE(SUM(CASE WHEN em.is_absent THEN 0 ELSE em.marks_obtained END), 0) AS total_obtained,
+          -- A total only once every subject of the exam has a mark or is marked
+          -- absent, as GET /api/students/[id]/exams does. Summing whatever rows
+          -- existed over the full total_max showed parents a low score (and a
+          -- fail) while some subjects' marks were still missing.
+          CASE WHEN mk.entered_count = subj.subject_count THEN COALESCE(mk.total_obtained, 0) ELSE NULL END AS total_obtained,
           subj.total_max,
           (
             SELECT pma.id IS NOT NULL
@@ -119,17 +123,27 @@ export async function GET(req: NextRequest) {
           ) AS parent_acknowledged
         FROM exam_records e
         JOIN classes c ON c.id = e.class_id
-        JOIN (SELECT exam_id, SUM(max_marks) AS total_max FROM exam_subjects GROUP BY exam_id) subj ON subj.exam_id = e.id
-        LEFT JOIN exam_marks em ON em.exam_id = e.id AND em.student_id = $1
+        JOIN (
+          SELECT exam_id, SUM(max_marks) AS total_max, COUNT(*)::int AS subject_count
+          FROM exam_subjects GROUP BY exam_id
+        ) subj ON subj.exam_id = e.id
+        CROSS JOIN LATERAL (
+          SELECT
+            COUNT(em.id)::int AS row_count,
+            (COUNT(DISTINCT es.subject_name) FILTER (WHERE em.is_absent OR em.marks_obtained IS NOT NULL))::int AS entered_count,
+            SUM(CASE WHEN em.is_absent THEN 0 ELSE em.marks_obtained END) FILTER (WHERE es.id IS NOT NULL) AS total_obtained
+          FROM exam_marks em
+          LEFT JOIN exam_subjects es ON es.exam_id = em.exam_id AND es.subject_name = em.subject_name
+          WHERE em.exam_id = e.id AND em.student_id = $1
+        ) mk
         WHERE e.class_id = $2 AND e.school_id = $3 AND e.status = 'released'
           AND (e.student_scope = 'all' OR EXISTS (
             SELECT 1 FROM exam_applicable_students eas WHERE eas.exam_id = e.id AND eas.student_id = $1
           ))
-        GROUP BY e.id, subj.total_max
-        -- An exam with no mark rows for this child (marks never entered for them)
-        -- is not a result: showing it as 0 / total and a fail told parents their
-        -- child failed an exam nobody had marked.
-        HAVING COUNT(em.id) > 0
+          -- An exam with no mark rows for this child (marks never entered for them)
+          -- is not a result: showing it as 0 / total and a fail told parents their
+          -- child failed an exam nobody had marked.
+          AND mk.row_count > 0
         ORDER BY e.released_at DESC
         LIMIT 5
       `, [sid, cid, scid])

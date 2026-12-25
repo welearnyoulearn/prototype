@@ -4,7 +4,7 @@ import { buildDialModel, quizRing, type DialInput, type DialToday } from './stud
 
 const CLOSES = '2026-10-28T15:30:00.000Z' // 9:00 PM IST
 
-const ready = (attempt: NonNullable<DialToday['quiz']>['attempt'], phase: 'open' | 'closed' = 'open', late = 0): DialToday => ({
+const ready = (attempt: NonNullable<DialToday['quiz']>['attempt'], phase: 'upcoming' | 'open' | 'closed' = 'open', late = 0): DialToday => ({
   status: 'ready', opensAt: null, closesAt: CLOSES, late: Array.from({ length: late }, () => ({})),
   quiz: { phase, closesAt: CLOSES, subjects: ['Maths', 'Science', 'English', 'Hindi', 'Social'], attempt },
 })
@@ -40,7 +40,7 @@ test('quiz in progress: says how many are left', () => {
 
 test('quiz finished: shown as done, not a to-do, and the headline is calm', () => {
   // Answers show on finishing (#450): a finished quiz goes straight to its score.
-  const done = buildDialModel(input({ today: ready({ status: 'submitted', answered: 5, total: 5, correct: 3, answersVisible: true }) }))
+  const done = buildDialModel(input({ today: ready({ status: 'submitted', answered: 5, total: 5, correct: 3, answersVisible: true }), doubtList: [] }))
   assert.equal(done.tasks[0].title, 'Quiz done: 3 of 5')
   assert.equal(done.tasks[0].urgent, false)
   assert.equal(done.badge, 0)
@@ -108,7 +108,7 @@ test('newspaper: unread or unanswered is a to-do with the points; answered shows
   assert.equal(question.tasks[0].title, 'Answer today’s newspaper question')
   assert.equal(question.tasks[0].urgent, true)
 
-  const done = buildDialModel(input({ newspaper: true, newspaperView: { state: 'done', result: { correct: true, pointsAwarded: 5 } } }))
+  const done = buildDialModel(input({ dailyQuiz: false, doubtList: [], newspaper: true, newspaperView: { state: 'done', result: { correct: true, pointsAwarded: 5 } } }))
   assert.equal(done.tasks[0].title, 'Newspaper done: +5 points')
   assert.equal(done.tasks[0].urgent, false)
   assert.equal(done.badge, 0)
@@ -127,4 +127,49 @@ test('newspaper sits after the quiz and both count in the badge', () => {
   assert.deepEqual(m.tasks.map(t => t.key), ['quiz', 'newspaper'])
   assert.equal(m.badge, 2)
   assert.equal(m.headline, '2 things to do')
+})
+
+const OPENS = '2026-10-28T02:30:00.000Z' // 8:00 AM IST
+
+test('before the quiz opens the headline says when it opens, not "All done"', () => {
+  const upcoming: DialToday = { status: 'upcoming', opensAt: OPENS, closesAt: CLOSES, quiz: null, late: [] }
+  const m = buildDialModel(input({ today: upcoming, doubtList: [] }))
+  assert.equal(m.tasks[0].title, 'Today’s quiz is coming')
+  assert.match(m.tasks[0].detail, /Opens at 8:00/i)
+  assert.match(m.headline, /^Quiz opens at 8:00/i)
+  assert.equal(m.badge, 0)
+  // A quiz row that exists but hasn't opened yet reads the same way.
+  const row = ready(null, 'upcoming')
+  const fromRow = buildDialModel(input({ today: { ...row, quiz: { ...row.quiz!, opensAt: OPENS } }, doubtList: [] }))
+  assert.equal(fromRow.tasks[0].title, 'Today’s quiz is coming')
+  assert.match(fromRow.headline, /^Quiz opens at 8:00/i)
+})
+
+test('a missed quiz that can still be taken late is a to-do, not "All done"', () => {
+  const row = ready(null, 'closed')
+  const m = buildDialModel(input({ today: { ...row, quiz: { ...row.quiz!, canStartLate: true } }, doubtList: [] }))
+  assert.equal(m.tasks[0].title, 'Take today’s quiz late')
+  assert.equal(m.tasks[0].urgent, true)
+  assert.equal(m.badge, 1)
+  assert.equal(m.headline, '1 thing to do')
+  // Past the late window: nothing left to do.
+  const gone = buildDialModel(input({ today: { ...row, quiz: { ...row.quiz!, canStartLate: false } }, doubtList: [] }))
+  assert.equal(gone.tasks.length, 0)
+  assert.equal(gone.headline, 'All done for today')
+})
+
+test('a late attempt in progress does not claim the quiz closes tonight', () => {
+  const late = buildDialModel(input({ today: ready({ status: 'in_progress', isLate: true, answered: 1, total: 5, correct: null, answersVisible: false }, 'closed') }))
+  assert.equal(late.tasks[0].title, 'Finish today’s quiz')
+  assert.doesNotMatch(late.tasks[0].detail, /closes/)
+  assert.match(late.tasks[0].detail, /4 of 5 left · taking it late/)
+  const onTime = buildDialModel(input({ today: ready({ status: 'in_progress', isLate: false, answered: 1, total: 5, correct: null, answersVisible: false }) }))
+  assert.match(onTime.tasks[0].detail, /closes 9:00/i)
+})
+
+test('"All done" only when everything switched on has loaded', () => {
+  assert.equal(buildDialModel(input({ today: null, doubtList: [] })).headline, 'Couldn’t load all of today', 'quiz data failed')
+  assert.equal(buildDialModel(input({ dailyQuiz: false, doubtList: null })).headline, 'Couldn’t load all of today', 'doubts failed')
+  assert.equal(buildDialModel(input({ dailyQuiz: false, doubtList: [], newspaper: true, newspaperView: null })).headline, 'Couldn’t load all of today', 'newspaper failed')
+  assert.equal(buildDialModel(input({ dailyQuiz: false, doubts: false })).headline, 'All done for today')
 })

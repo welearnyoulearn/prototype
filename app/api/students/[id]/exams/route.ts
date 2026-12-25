@@ -116,7 +116,13 @@ export async function GET(
         }
       })
 
-      const allEntered = marks.length === subjects.length
+      // Entered means a mark or an absent flag for every subject. Counting rows
+      // treated a row with no mark (marks_obtained NULL, not absent) as entered,
+      // so that subject scored 0 in the total and percentage.
+      const allEntered = subjects.every(s => {
+        const m = marksMap[s.subject_name]
+        return !!m && (m.is_absent || m.marks_obtained !== null)
+      })
       const totalPct = allEntered && totalMax > 0 ? Math.round((totalObtained / totalMax) * 1000) / 10 : null
 
       const ack = allAcknowledgements.find(item => Number(item.exam_id) === Number(exam.id))

@@ -30,6 +30,14 @@ function examTypeLabel(t: string) {
   return EXAM_TYPES.find(e => e.key === t)?.label ?? t
 }
 
+/** The calendar day after a YYYY-MM-DD date, e.g. "15 March". */
+function dayAfter(date: string) {
+  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return date
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+}
+
 function csvCell(value: string) {
   const safe = /^[=+\-@]/.test(value) ? `'${value}` : value
   return `"${safe.replace(/"/g, '""')}"`
@@ -684,7 +692,8 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
 
             {selectedExam.status === 'scheduled' && (
               <p className="mt-4 text-xs text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
-                Marks entry opens automatically on {selectedExam.exam_date ? new Date(selectedExam.exam_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }) : 'the exam date'}.
+                {/* The daily exam-status-sweep opens entry once exam_date < CURRENT_DATE (IST), i.e. early the next morning. */}
+                Marks entry opens the morning after the exam{selectedExam.exam_date ? ` (${dayAfter(selectedExam.exam_date)})` : ''}.
               </p>
             )}
           </div>
