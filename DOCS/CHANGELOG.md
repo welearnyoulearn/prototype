@@ -2,6 +2,23 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Cashfree pay links on school bills (#650)
+
+### Added
+- Every unpaid WLYL bill to a school can be paid by UPI through Cashfree: one link and QR code per bill, for the amount left to pay. Opening the link on a phone goes straight to the UPI app.
+- Platform Admin → Billing → a bill: **Get pay link and QR** (Copy, WhatsApp, Email, Download QR) and **Check Cashfree for payment**. Sales → a won quote, after **Set plan**: **Get pay link and QR for the plan bill**.
+- School admin → Settings → Plan → Bills → a bill: **Pay ₹X online**. Allowed for school administrators and principals (permission `plan`), also after the plan has ended.
+- The bill email and overdue reminders carry a **Pay now by UPI** button.
+- A payment marks the bill paid by itself: from Cashfree's webhook (`/api/payments/cashfree/webhook`, signature checked), from the payer's return page `/pay/done`, and from the daily billing cron as a fallback. Each Cashfree order is recorded once; what is paid always comes from Cashfree's API, never from the webhook body.
+- Paying more than is left becomes a credit on the next bill. A payment recorded by hand closes the bill's open link.
+- Records: `saas_payments` (method `cashfree`, reference = Cashfree order id), `platform_audit_log` (`cashfree_bill_payment`, `bill_pay_link`), `payment_webhook_log` for every Cashfree notice.
+- Env vars `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV` (sandbox unless `production`), optional `CASHFREE_BILL_PAYMENT_METHODS`. Unset = bills work exactly as before.
+- API: `POST /api/plan/bills/{id}/pay`, `POST /api/platform/sales/quotes/{id}/pay-link`, `GET /api/payments/cashfree/link-status`, `POST /api/payments/cashfree/webhook`; `POST /api/platform/billing/{id}` gains `pay_link` and `check_payment`.
+- Schema 96: `saas_bill_pay_links`, `saas_bill_pay_orders`.
+
+### Tests
+- `lib/cashfreeWebhook.test.ts`, `lib/school/apiAccess.test.ts`.
+
 ## [Unreleased] - Weekly Test & Class Ranking
 
 ### Added

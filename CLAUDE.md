@@ -136,6 +136,10 @@ RESEND_API_KEY        # Transactional email
 APP_URL               # Base URL for email links
 WHATSAPP_VERIFY_TOKEN # Meta webhook verification
 WHATSAPP_APP_SECRET   # Meta webhook HMAC secret
+CASHFREE_APP_ID       # Cashfree pay links on WLYL bills (#650); unset = online payment off
+CASHFREE_SECRET_KEY   # Cashfree secret; also checks webhook signatures
+CASHFREE_ENV          # 'production' = real money; anything else = sandbox
+CASHFREE_BILL_PAYMENT_METHODS # optional, default 'upi'
 ```
 
 <!-- BEGIN:nextjs-agent-rules -->

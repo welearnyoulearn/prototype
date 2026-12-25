@@ -63,3 +63,9 @@ test('everyone signs in, reads notifications and asks for help; nobody unlisted 
   assert.ok(!may('someone', '/api/students', 'POST'))
   assert.equal(schoolApiNeed('/api/notifications/nudge-teacher', 'POST'), 'academics')
 })
+
+test('paying a WLYL bill online needs the plan permission (#650)', () => {
+  assert.equal(schoolApiNeed('/api/plan/bills/7/pay', 'POST'), 'plan')
+  for (const role of ['school_admin', 'principal']) assert.ok(may(role, '/api/plan/bills/7/pay', 'POST'), role)
+  for (const role of ['vice_principal', 'accountant', 'receptionist']) assert.ok(!may(role, '/api/plan/bills/7/pay', 'POST'), role)
+})

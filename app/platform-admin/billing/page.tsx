@@ -6,8 +6,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import Pagination from '@/app/components/Pagination'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AT_CAP_LABEL, BillStatusChip, UsageBar, currentMonthIST, extraPrice, fetchJSON, monthLabel } from '@/components/billing/parts'
+import PayLinkPanel from '@/components/billing/PayLinkPanel'
 import { inr, qty } from '@/lib/billingFormat'
-import type { AtCap, Bill, BillAction, BillStatus, BillsResponse, Meter, SchoolOverride, SchoolUsageDetail, UsageResponse, UsageSchoolRow } from '@/lib/billingTypes'
+import type { AtCap, Bill, BillAction, BillStatus, BillsResponse, Meter, PayLinkView, SchoolOverride, SchoolUsageDetail, UsageResponse, UsageSchoolRow } from '@/lib/billingTypes'
 
 // Platform Admin → Billing: usage per school for a month, and the monthly bills. Bills are created
 // automatically on the 1st for the month before; the admin only records payments and corrections.
@@ -31,6 +32,7 @@ const sumRupees = (ns: number[]) => ns.reduce((s, n) => s + Math.round(n * 100),
 const METHODS: { key: Extract<BillAction, { action: 'record_payment' }>['method']; label: string }[] = [
   { key: 'bank_transfer', label: 'Bank transfer' }, { key: 'upi', label: 'UPI' }, { key: 'cheque', label: 'Cheque' }, { key: 'cash', label: 'Cash' },
 ]
+const methodLabel = (m: string) => m === 'cashfree' ? 'Paid online (Cashfree)' : METHODS.find(x => x.key === m)?.label ?? m
 
 export default function BillingPage() {
   const [tab, setTab] = useState<Tab>('usage')
@@ -312,6 +314,26 @@ function BillDrawer({ bill, gstPending, onChanged }: { bill: Bill; gstPending: b
   const [description, setDescription] = useState('')
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [link, setLink] = useState<PayLinkView | null>(null)
+  const [linkMsg, setLinkMsg] = useState<{ text: string; error: boolean } | null>(null)
+  const [linkBusy, setLinkBusy] = useState(false)
+
+  async function getLink() {
+    setLinkBusy(true); setLinkMsg(null)
+    try { setLink(await fetchJSON<PayLinkView>(`/api/platform/billing/${bill.id}`, { method: 'POST', body: JSON.stringify({ action: 'pay_link' } satisfies BillAction) })) }
+    catch (e) { setLinkMsg({ text: errMsg(e), error: true }) }
+    finally { setLinkBusy(false) }
+  }
+
+  async function checkPayment() {
+    setLinkBusy(true); setLinkMsg(null)
+    try {
+      const fresh = await fetchJSON<Bill>(`/api/platform/billing/${bill.id}`, { method: 'POST', body: JSON.stringify({ action: 'check_payment' } satisfies BillAction) })
+      if (fresh.paid > bill.paid) { setLinkMsg({ text: `Cashfree shows ${inr(fresh.paid - bill.paid)} paid. It’s now on this bill.`, error: false }); setLink(null); onChanged() }
+      else setLinkMsg({ text: 'No new payment on Cashfree yet.', error: false })
+    } catch (e) { setLinkMsg({ text: errMsg(e), error: true }) }
+    finally { setLinkBusy(false) }
+  }
 
   async function post(body: BillAction, done: string) {
     setBusy(true); setMsg(null)
@@ -363,10 +385,22 @@ function BillDrawer({ bill, gstPending, onChanged }: { bill: Bill; gstPending: b
           <p className="font-semibold text-gray-800">Payments</p>
           {bill.payments.map(p => (
             <div key={p.id} className="flex justify-between gap-3 mt-1">
-              <span className="text-gray-700">{dateIN(p.paidOn)} · {METHODS.find(m => m.key === p.method)?.label ?? p.method}{p.reference ? ` · ${p.reference}` : ''}<span className="block text-xs text-gray-500">by {p.recordedBy}</span></span>
+              <span className="text-gray-700">{dateIN(p.paidOn)} · {methodLabel(p.method)}{p.reference ? ` · ${p.reference}` : ''}<span className="block text-xs text-gray-500">by {p.recordedBy}</span></span>
               <span className="tabular-nums">{inr(p.amount)}</span>
             </div>
           ))}
+        </div>
+      )}
+      {bill.payOnline && (
+        <div className="border-t border-gray-200 pt-3 space-y-2" data-testid="bill-drawer-pay-online">
+          <p className="font-semibold text-gray-800">Collect by UPI</p>
+          {link ? <PayLinkPanel link={link} billTitle={bill.title} school={bill.schoolName} testid="bill-drawer-pay-link" />
+            : <p className="text-xs text-gray-500">Get a Cashfree link and QR code for {inr(bill.total - bill.paid)}. Send it to the school by WhatsApp or email, or show the QR for them to scan.</p>}
+          <div className="flex flex-wrap gap-2">
+            {!link && <button data-testid="bill-drawer-get-pay-link" disabled={linkBusy} onClick={getLink} className="px-3 py-1.5 rounded-lg text-xs bg-primary text-white hover:bg-primary-strong disabled:opacity-60">{linkBusy ? 'Getting link…' : 'Get pay link and QR'}</button>}
+            <button data-testid="bill-drawer-check-payment" disabled={linkBusy} onClick={checkPayment} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-60">Check Cashfree for payment</button>
+          </div>
+          {linkMsg && <p className={`text-xs ${linkMsg.error ? 'text-red-700' : 'text-green-700'}`} role={linkMsg.error ? 'alert' : 'status'} data-testid="bill-drawer-pay-link-message">{linkMsg.text}</p>}
         </div>
       )}
       <div className="border-t border-gray-200 pt-3 space-y-2" data-testid="bill-drawer-adjust-form">

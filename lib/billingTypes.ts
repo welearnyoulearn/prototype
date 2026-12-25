@@ -116,7 +116,10 @@ export type Bill = {
   payments: BillPayment[]
   billTo: { name: string; address: string; stateCode: string | null; gstin: string | null }
   gstLines: { label: string; amount: number }[]   // CGST+SGST (same state as WLYL), IGST, or one GST line if the state is unknown
+  payOnline: boolean       // Cashfree is set up and something is left to pay (#650)
 }
+// A Cashfree pay link for what is left on a bill, with a QR code of it (PNG data URL) (#650).
+export type PayLinkView = { url: string; amount: number; expiresAt: string; qr: string; phone?: string | null; email?: string | null }
 // GET /api/platform/billing?month=YYYY-MM  (bills dated in that month, plus every unpaid older bill)
 export type BillsResponse = {
   month: string
@@ -130,6 +133,8 @@ export type BillAction =
   | { action: 'record_payment'; amount: number; paidOn: string; method: 'bank_transfer' | 'upi' | 'cheque' | 'cash'; reference?: string }
   | { action: 'add_adjustment'; amount: number; description: string }   // goes on the school's next usage bill
   | { action: 'resend' }
+  | { action: 'pay_link' }        // → PayLinkView: the bill's Cashfree link + QR, to share with the school (#650)
+  | { action: 'check_payment' }   // → Bill: asks Cashfree for any payment not recorded yet
 
 // ── Plans (plan_pricing) and a school's plan terms ──────────────────────────
 export type PlanRow = {
