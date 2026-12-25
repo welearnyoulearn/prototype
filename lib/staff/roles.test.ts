@@ -21,7 +21,8 @@ test('nobody can hand out more access than they have, or manage their own level'
     assert.ok(ROLES[target].can.every(p => can(actor, p)), `${actor} → ${target}`)
   }
   assert.deepEqual(manageableRoles('founder'), [...STAFF_ROLES])
-  assert.deepEqual(manageableRoles('manager'), ['sales', 'onboarding', 'support'])
+  assert.deepEqual(manageableRoles('manager'), ['onboarding', 'support'])
+  assert.deepEqual(manageableRoles('sales_manager'), ['sales'])
   assert.deepEqual(manageableRoles('support'), [])
   assert.ok(!canManage('senior_manager', 'founder') && !canManage('senior_manager', 'senior_manager') && canManage('senior_manager', 'finance'))
 })
@@ -49,6 +50,16 @@ test('the demo school may never be the live website', () => {
   const demo = (site_url: string) => demoSchema.safeParse({ site_url, school_name: 'Demo', logins: [{ role: 'parent', login: 'a', password: 'b' }] })
   for (const bad of ['https://welearnyoulearn.com', 'https://WWW.welearnyoulearn.com/login', 'https://admin.welearnyoulearn.com.', 'http://test.example.com', 'javascript:alert(1)', 'x']) assert.ok(!demo(bad).success, bad)
   assert.equal(demo('https://test.example.com/a?b=1').data?.site_url, 'https://test.example.com')
+})
+
+test('the Sales section is only for sales, the sales manager and the people above them (#597)', () => {
+  for (const p of ['sales.quotes', 'sales.quotes.all', 'sales.approve', 'sales.kit', 'sales.kit.edit', 'sales.settings'] as const) {
+    assert.deepEqual(STAFF_ROLES.filter(r => can(r, p) && !['founder', 'senior_manager', 'sales_manager', 'sales'].includes(r)), [], p)
+  }
+  assert.ok(can('sales', 'sales.quotes') && !can('sales', 'sales.quotes.all') && !can('sales', 'sales.approve') && !can('sales', 'sales.kit.edit'))
+  assert.ok(can('sales_manager', 'sales.approve') && can('sales_manager', 'sales.quotes.all') && !can('sales_manager', 'sales.settings'))
+  assert.ok(canOpenPage('sales', '/platform-admin/sales/quotes/12') && canOpenPage('sales', '/platform-admin/sales/kit'))
+  assert.ok(!canOpenPage('sales', '/platform-admin/sales/settings') && !canOpenPage('finance', '/platform-admin/sales'))
 })
 
 test('sales adds schools but cannot edit them or open their records', () => {

@@ -9,6 +9,7 @@ import ClassDashboard from '@/app/components/attendance-dashboard/ClassDashboard
 import { useApi } from '@/app/components/attendance-dashboard/parts'
 import type { Overview, Session } from './attendance/types'
 import NotificationBell from '../../components/NotificationBell'
+import OfflineQueueNotice from './attendance/OfflineQueueNotice'
 
 // Teacher attendance. Any teacher can mark any class, Morning or Afternoon:
 //   1. pick a class + session (each shows if it is already marked, and by whom),
@@ -57,6 +58,7 @@ export default function Attendance({ teacherId, schoolId }: Props) {
 
   return (
     <div className="space-y-5 max-w-5xl" data-testid="teacher-attendance">
+      <OfflineQueueNotice />
       {!open && (
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>

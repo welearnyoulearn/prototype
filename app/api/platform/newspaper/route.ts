@@ -4,6 +4,7 @@ import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { buildEditions } from '@/lib/newspaper/build'
 import { groqModel } from '@/lib/newspaper/model'
+import { audited } from '@/lib/staff/auditedRoute'
 
 export const maxDuration = 300
 
@@ -34,7 +35,7 @@ const bodySchema = z.object({ action: z.literal('build') })
 
 // POST /api/platform/newspaper { action: "build" } — build any of today's editions that do not exist yet (the same
 // run the overnight job does). An edition that exists is never replaced; pull it instead.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const session = await requirePlatformAdmin('content')
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -45,6 +46,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, report })
   } catch (err) {
     console.error('[platform/newspaper POST]', err)
-    return NextResponse.json({ error: (err as Error).message }, { status: 500 })
+    return NextResponse.json({ error: 'The editions could not be built. Please try again.' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)

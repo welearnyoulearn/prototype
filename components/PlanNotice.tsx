@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
 // Plan-expiry notices, mounted once per portal layout. Driven entirely by GET /api/plan/status;
 // nothing here enforces anything (proxy.ts does).
@@ -178,7 +179,8 @@ export default function PlanNotice() {
 
   async function signOut() {
     const target = LOGOUT[info?.role ?? ''] ?? LOGOUT.school_admin
-    try { await fetch(target.api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }) } catch { /* leave anyway */ }
+    const res = await fetch(target.api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    if (!res.ok) { toast.error('You are still signed in. Please check your internet and sign out again.'); return }
     window.location.href = target.to
   }
 
@@ -238,7 +240,7 @@ export default function PlanNotice() {
     <>
       {barVisible && !(dismissible && dismissedBar) && (
         <div role="status" data-testid="plan-notice-bar"
-          className={`fixed bottom-0 inset-x-0 z-[60] px-4 py-2.5 text-sm flex items-center justify-center gap-3 flex-wrap border-t
+          className={`fixed bottom-[var(--connection-bar,0px)] inset-x-0 z-[60] px-4 py-2.5 text-sm flex items-center justify-center gap-3 flex-wrap border-t
             ${urgent ? 'bg-red-50 text-red-800 border-red-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
           <span>{message(info)}</span>
           {info.can_manage && (renewal.sent

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server'
+import { auditedSchool } from '@/lib/school/audit'
 import { z } from 'zod'
 import pool, { ensureDB } from '@/lib/db'
 import { gradeOrderSql } from '@/lib/grades'
@@ -214,6 +215,7 @@ export async function GET(req: NextRequest) {
     // ── Summary: per-session counts + who marked, for one date
     if (p.get('summary') === 'true') {
       if (!date) return json('date required for summary', 400)
+      const nw = await nonWorkingDay(schoolId, date)
       const { rows } = await pool.query(
         `SELECT a.session,
                 COUNT(*) AS total,
@@ -234,6 +236,9 @@ export async function GET(req: NextRequest) {
           marked_by_name: r.marked_by_name, marked_at: r.marked_at,
         }
       }
+      // A holiday or weekly off has nothing to mark, so screens can say so
+      // instead of "not marked yet".
+      out.nonWorking = nw
       return NextResponse.json(out)
     }
 
@@ -334,5 +339,5 @@ async function handleSave(req: NextRequest, mode: 'mark' | 'edit') {
   }
 }
 
-export async function POST(req: NextRequest) { return handleSave(req, 'mark') }
-export async function PUT(req: NextRequest)  { return handleSave(req, 'edit') }
+export const POST = auditedSchool((req: NextRequest) => handleSave(req, 'mark'))
+export const PUT  = auditedSchool((req: NextRequest) => handleSave(req, 'edit'))

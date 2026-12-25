@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool, { ensureDB } from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // AI answers people reported: the help assistant (help_ai_reports, any portal) and the student app's AI tutor and quiz
 // hints (ai_content_reports, #552). Google Play expects these reports to be read and acted on.
@@ -30,7 +31,7 @@ export async function GET() {
 const body = z.object({ kind: z.enum(['help', 'student']), id: z.number().int().positive().max(2147483647) })
 
 // PATCH /api/platform/ai-reports { kind, id } — mark a report as reviewed.
-export async function PATCH(req: NextRequest) {
+async function handlePATCH(req: NextRequest) {
   try {
     if (!await requirePlatformAdmin(['tickets.all', 'content'])) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const b = body.safeParse(await req.json().catch(() => null))
@@ -42,3 +43,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const PATCH = audited(handlePATCH)

@@ -3,10 +3,14 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { readJson } from '@/lib/network/readJson'
 
 const ROLE_LABELS: Record<string, string> = {
   principal: 'Principal',
   vice_principal: 'Vice Principal',
+  accountant: 'Accountant',
+  receptionist: 'Receptionist',
+  academic_coordinator: 'Academic Coordinator',
   school_admin: 'School Admin',
 }
 
@@ -19,7 +23,7 @@ export default function StaffProfile() {
   const [msg, setMsg]         = useState<{ ok: boolean; text: string } | null>(null)
 
   useEffect(() => {
-    fetch('/api/auth/me').then(r => r.json()).then(d => setProfile(d)).catch(() => {})
+    fetch('/api/auth/me').then(readJson).then(d => setProfile(d)).catch(() => {})
   }, [])
 
   async function handleChangePassword(e: React.FormEvent) {

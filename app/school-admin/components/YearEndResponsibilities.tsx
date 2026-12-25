@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 type Staff = { id: number; full_name: string | null; email: string; role: string }
 type Settings = { owner_user_id: number | null; approver_user_id: number | null; writeoff_limit: number; leave_open_days: number }
 
-const ROLE_LABELS: Record<string, string> = { school_admin: 'School Admin', principal: 'Principal', vice_principal: 'Vice Principal' }
+const ROLE_LABELS: Record<string, string> = { school_admin: 'School Admin', principal: 'Principal', vice_principal: 'Vice Principal', accountant: 'Accountant', receptionist: 'Receptionist', academic_coordinator: 'Academic Coordinator' }
 const who = (s: Staff) => `${s.full_name || s.email} (${ROLE_LABELS[s.role] ?? s.role})`
 
 // Fee year-end responsibilities, kept next to the staff logins they are chosen from.

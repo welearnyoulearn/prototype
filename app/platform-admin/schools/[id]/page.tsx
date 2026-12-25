@@ -12,6 +12,8 @@ import { planStatus, nextTerm, daysBetween, addDays } from '@/lib/planExpiry'
 import { todayIST } from '@/lib/istDate'
 import type { PlanRow, PlanTerm } from '@/lib/billingTypes'
 import { PLAN_STATUS_STYLE, planStatusLabel } from '@/lib/planStatusUi'
+import { readJson } from '@/lib/network/readJson'
+import { saveFailed } from '@/lib/network/saveFailed'
 
 type SchoolDetail = {
   id: number
@@ -1050,7 +1052,7 @@ function AiAccessCard({ schoolId, studentPortalEnabled }: { schoolId: string; st
 
   useEffect(() => {
     fetch(`/api/schools/${schoolId}/ai-access`)
-      .then(r => r.json())
+      .then(readJson)
       .then(d => { setTier(d.tier || 'none'); setSelectedTier(d.tier || 'none') })
       .catch(() => {})
       .finally(() => setLoading(false))
@@ -1182,6 +1184,7 @@ function WatchlineCard({ schoolId, schoolName, portalOverrides }: { schoolId: st
         body: JSON.stringify({ feature_key: 'api-monitoring', enabled: nextEnabled }),
       })
       if (res.ok) { setEnabled(nextEnabled); setSaved(true); setTimeout(() => setSaved(false), 3000) }
+      else await saveFailed(res, 'Monitoring was not changed. Please try again.')
     } finally { setSaving(false) }
   }
 

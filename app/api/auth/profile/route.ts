@@ -36,7 +36,7 @@ export async function PUT(req: NextRequest) {
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
       console.error('[auth/profile]', msg)
-      return NextResponse.json({ error: msg }, { status: 500 })
+      return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
     }
 } catch (err: unknown) {
     console.error('[API]', err)

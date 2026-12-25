@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback, useRef } from 'react'
+import { SCHOOL_ROLE_INFO, isSchoolRole } from '@/lib/school/roles'
 import { ExportButtons, useRenewalRequest } from '@/components/PlanNotice'
 import { useRouter } from 'next/navigation'
 import { ALL_FEATURES, CATEGORY_ORDER } from '@/lib/features'
@@ -63,11 +64,15 @@ type SettingsTab = 'profile' | 'academic-years' | 'plan' | 'staff' | 'security'
 
 const ROLE_LABELS: Record<string, string> = {
   school_admin: 'School Admin', principal: 'Principal', vice_principal: 'Vice Principal',
+  accountant: 'Accountant', receptionist: 'Receptionist', academic_coordinator: 'Academic Coordinator',
 }
 const ROLE_COLORS: Record<string, string> = {
   school_admin: 'bg-blue-100 text-blue-700',
   principal: 'bg-purple-100 text-purple-700',
   vice_principal: 'bg-indigo-100 text-indigo-700',
+  accountant: 'bg-amber-100 text-amber-800',
+  receptionist: 'bg-teal-100 text-teal-800',
+  academic_coordinator: 'bg-rose-100 text-rose-800',
 }
 
 const TIER_COLORS: Record<string, string> = {
@@ -251,7 +256,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
         fetch(`/api/schools/${schoolId}/subscription`).catch(() => null),
       ])
       if (listR?.ok) setStaffList(await listR.json())
-      if (meR?.ok) { const me = await meR.json(); setCanManageStaff(me.role === 'school_admin'); setMyStaffId(me.id ?? null) }
+      if (meR?.ok) { const me = await meR.json(); setCanManageStaff(Array.isArray(me.permissions) && me.permissions.includes('staff.manage')); setMyStaffId(me.id ?? null) }
       if (subR?.ok) setSubscription(await subR.json())
     } finally { setStaffLoading(false) }
   }, [schoolId])
@@ -1344,9 +1349,13 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                     </div>
                     <div className="flex gap-3">
                       <select value={staffForm.role} onChange={e => setStaffForm(f => ({ ...f, role: e.target.value }))}
+                        aria-label="Role" data-testid="staff-role"
                         className="flex-1 border border-gray-200 rounded-md px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300">
                         <option value="principal">Principal</option>
                         <option value="vice_principal">Vice Principal</option>
+                        <option value="accountant">Accountant</option>
+                        <option value="receptionist">Receptionist</option>
+                        <option value="academic_coordinator">Academic Coordinator</option>
                         <option value="school_admin">School Administrator</option>
                       </select>
                       <button type="submit" disabled={staffSaving}
@@ -1354,6 +1363,9 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                         {staffSaving ? 'Sending…' : '+ Add & Send Email'}
                       </button>
                     </div>
+                    {isSchoolRole(staffForm.role) && (
+                      <p className="text-xs text-gray-500" data-testid="staff-role-about">{SCHOOL_ROLE_INFO[staffForm.role].about}</p>
+                    )}
                   </form>
                 )}
               </div>

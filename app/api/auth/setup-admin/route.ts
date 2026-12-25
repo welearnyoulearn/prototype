@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     const { email, password, secret } = await req.json()
 
     if (!process.env.SETUP_SECRET) {
-      return NextResponse.json({ error: 'Setup endpoint is disabled — SETUP_SECRET not configured' }, { status: 503 })
+      return NextResponse.json({ error: 'Setup is turned off' }, { status: 503 })
     }
     if (!await checkAuthRateLimit(req, 'bootstrap-admin', 'setup', STRICT_LIMIT)) {
       return NextResponse.json({ error: 'Too many attempts. Please try again later.' }, { status: 429, headers: { 'Retry-After': '900' } })

@@ -365,3 +365,29 @@ test('a job that starts early and then runs again still sends each notice once',
   }
   assert.deepEqual(sent, [0, 4, 4, 0, 4, 4, 0, 0, 4, 0])
 })
+
+test('the daily quiz follows the student\'s level but keeps out of the pending weekly test', opts, async () => {
+  const dailyQuiz = await import('../dailyQuiz')
+  const { cls, students, school, topics } = await seedClass({ students: 8 })
+  const { id: topic, subject, subjectId } = topics[0]
+  const add = (name: string, difficulty: string) => id(`
+    INSERT INTO quiz_questions (school_topic_id, language, stem, options, correct_index, explanation, difficulty, source, fingerprint)
+    VALUES ($1, 'english', $2, '["a","b","c","d"]', 0, 'x', $3, 'ai', $4)`, [topic, `${name} of ${cls.id}`, difficulty, `${name}-${cls.id}`])
+  const inTest = await add('Hard, in the weekly test', 'hard')
+  const hard = await add('Hard', 'hard'), easy = await add('Easy', 'easy')
+  const testId = await id(`INSERT INTO class_weekly_tests (school_id, class_id, week_start, opens_at, closes_at, results_at)
+    VALUES ($1, $2, CURRENT_DATE, NOW() + INTERVAL '1 day', NOW() + INTERVAL '3 days', NOW() + INTERVAL '5 days')`, [school, cls.id])
+  await pool.query(`INSERT INTO class_weekly_test_questions (test_id, position, source, question_id, subject_name, stem, options, correct_index, fingerprint)
+    VALUES ($1, 1, 'bank', $2, $3, 'x', '["a","b","c","d"]', 0, 'x')`, [testId, inTest, subject])
+  const quiz = await id(`INSERT INTO daily_quizzes (school_id, class_id, quiz_date, opens_at, closes_at)
+    VALUES ($1, $2, (NOW() AT TIME ZONE 'Asia/Kolkata')::date, NOW() - INTERVAL '1 hour', NOW() + INTERVAL '1 hour')`, [school, cls.id])
+  await pool.query(`INSERT INTO daily_quiz_items (quiz_id, position, school_subject_id, subject_name, source, topic_ids) VALUES ($1, 1, $2, $3, 'covered', $4)`, [quiz, subjectId, subject, [topic]])
+  // Half the class at Challenge, half at Easy: eight draws, so a random pick could not pass by luck.
+  for (const [i, student] of students.entries()) {
+    const level = i % 2 ? 1 : 3
+    await pool.query(`INSERT INTO student_subject_levels (student_id, school_subject_id, level) VALUES ($1, $2, $3)`, [student, subjectId, level])
+    await dailyQuiz.startAttempt(student, school, quiz)
+    const { rows } = await pool.query<{ question_id: number }>(`SELECT a.question_id FROM daily_quiz_answers a JOIN daily_quiz_attempts t ON t.id = a.attempt_id WHERE t.student_id = $1`, [student])
+    assert.deepEqual(rows.map(r => r.question_id), [level === 3 ? hard : easy])
+  }
+})

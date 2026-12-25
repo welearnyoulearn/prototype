@@ -9,14 +9,106 @@ All notable changes to the WLYL School prototype are documented here.
 - Results: every student's score and rank, number of participants, own answers with the right ones; history of all past tests.
 - New feature key `weekly-test`, OFF at every tier. API: `/api/student/weekly-test/**`, job `/api/cron/weekly-test` (7 schedules, each at most once a day as Vercel's Hobby plan requires).
 - Notices to students: "open" on Sunday 7 AM, reminders at 7 AM, 4 PM and 8 PM until Tuesday for those who haven't finished, "results are out" on Thursday 7 AM.
-- Parent portal → **Weekly Test**, the same way as the Daily Quiz: this week's test done or missed, and from Thursday their own child's score, class rank and subjects (never a classmate's). Notices: open, one reminder on Tuesday 8 PM if not finished, completed or missed, and the result. `GET /api/parent/weekly-test`; schema 90 (`class_weekly_tests.parents_notified_at`).
-- Schema 89: `class_weekly_tests`, `class_weekly_test_questions`, `class_weekly_test_attempts`, `class_weekly_test_answers`.
+- Parent portal → **Weekly Test**, the same way as the Daily Quiz: this week's test done or missed, and from Thursday their own child's score, class rank and subjects (never a classmate's). Notices: open, one reminder on Tuesday 8 PM if not finished, completed or missed, and the result. `GET /api/parent/weekly-test`.
+- Schema 93: `class_weekly_tests`, `class_weekly_test_questions`, `class_weekly_test_attempts`, `class_weekly_test_answers`.
 
 ### Changed
 - The Daily Quiz avoids questions that are in the class's weekly test until that test's results are out.
 
 ### Tests
 - `lib/weeklyTest/rules.test.ts`, `lib/weeklyTest/subjects.test.ts`, `lib/weeklyTest/service.test.ts` (needs a local database), `e2e/weekly-test.spec.ts`.
+
+## [Unreleased] - Sales portal (#597)
+
+### Added
+- **Platform Admin → Sales**: quotes with a live price (plan, term, staff logins, add-ons, one-time charges, special discount, GST), shared by PDF or WhatsApp, marked won or lost. Replaces the separate wlyl-quotes tool. Doc: `wiki/features/sales-portal.md`.
+- Discounts above the approval limit wait for a sales manager; nobody can quote above the highest discount. The server checks every price again.
+- On a won quote, **Add school** opens the Add School wizard filled in from the quote and links the school; **Set plan from this quote** applies the quoted plan and price.
+- **Sales kit** (deck, leaflet, posters, videos, playbook, printable price sheet) and **Quote settings** (GST, term discounts, discount limits, validity, add-ons, one-time charges).
+- New staff role **sales manager**. Sales and sales manager start on Sales. Only sales, sales manager, senior manager and founder see the section.
+- API: `/api/platform/sales/config`, `/settings`, `/quotes`, `/quotes/{id}`, `/quotes/{id}/status`, `/quotes/{id}/school`, `/quotes/{id}/plan`, `/kit`, `/kit/{id}`. Upload folder `sales-kit`.
+- Schema 92: `sales_settings`, `sales_quotes`, `sales_kit_items`.
+
+### Changed
+- Manager now runs the onboarding and support teams; sales people are managed by the sales manager.
+
+### Tests
+- `lib/sales/calc.test.ts`, `lib/sales/quotes.test.ts`; `lib/staff/roles.test.ts` covers who sees Sales.
+
+## [Unreleased] - Errors and bad internet handled everywhere (#628)
+
+### Added
+- Every `/api` call goes through `lib/network/safeFetch.ts` (installed by `instrumentation-client.ts`): loads are retried and wait while offline, saves are never repeated, and server or database text is replaced with a plain message.
+- One slim connection notice (offline, back online, slow, some information not loaded), replacing the full-screen offline cover.
+- Error pages (`app/error.tsx`, `global-error.tsx`, `not-found.tsx`); in the staff and student portals a crash in one section leaves the rest usable. An open tab reloads once after a release when an old page file is gone.
+- Teachers see attendance waiting on the device and can send it again (#525).
+
+### Fixed
+- A server failure at start no longer signs people out, says "No Plan Assigned" or mentions PostgreSQL; it offers a retry.
+- Parent: a fee payment that was not recorded showed nothing; it now says so, and trying again cannot record it twice. Fees that failed to load no longer read "No fee entries". An account with no child linked was an empty page.
+- Saves that failed silently: fee heads, expenses attachments, exam mark set-up, textbook library, attendance reports, feedback, notices, Watchline switch. Sign-out says so when it did not happen.
+- API routes that returned raw database messages.
+
+### Tests
+- `lib/network/safeFetch.test.ts`, `e2e/error-handling.spec.ts` (no database needed).
+
+## [Unreleased] - New school roles (#626)
+
+### Added
+- **Accountant** (fee collection, fee reports, expenses), **Receptionist** (students, fee collection, notices) and **Academic Coordinator** (classes, syllabus, exams, marks, attendance) staff roles. The school admin picks them under Settings → Staff, with a line saying what each can do.
+- Each role sees only its own menu items, and the server refuses calls outside its area with 403 `ROLE_NOT_ALLOWED` (`lib/school/apiAccess.ts`, checked in `proxy.ts` and in the staff session check).
+
+### Changed
+- The school role list is the one in `lib/school/roles.ts` everywhere (login, portal landing, syllabus writes, setup checklist, staff invites).
+- Changing a staff member's role signs them out.
+
+### Tests
+- `lib/school/apiAccess.test.ts`; `lib/school/roles.test.ts` updated.
+
+## [Unreleased] - School audit trail (#624)
+
+### Added
+- **School portal → Tools → Activity log** for the school admin and the principal: who added, edited, removed, promoted or merged students, reset their logins; edited or removed teachers; saved marks (flagged after release) or released results; marked or corrected attendance; added, switched off, switched on or re-invited staff logins. Filters by area, newest first. API: `GET /api/school-admin/activity`.
+- `audit` school permission (school admin, principal).
+- Schema 90: `school_audit_log`.
+
+### Tests
+- `lib/school/auditPath.test.ts`; `lib/school/roles.test.ts` updated.
+
+## [Unreleased] - School roles: one permission table (#622)
+
+### Changed
+- School staff permissions live in `lib/school/roles.ts`: school admin (everything), principal (everything except settings, staff logins and year-end fee settings), vice principal (the day-to-day portal). Routes and the school portal menu read it; `/api/auth/me` returns `permissions`.
+- The school staff session reads the role and school from the database on every request, so role changes apply at once.
+
+### Fixed
+- Changing school details (`PUT /api/schools/{id}`) and re-sending a staff invite are limited to the school admin, matching the menu.
+
+### Tests
+- `lib/school/roles.test.ts`.
+
+## [Unreleased] - Two-step sign-in for Platform Admin (#620)
+
+### Added
+- Platform Admin → Two-step sign-in: set up with an authenticator app (QR code), 8 recovery codes, new codes, turn off.
+- A code step after the password on both Platform sign-in pages, accepting the 6-digit code or a recovery code.
+- `PLATFORM_REQUIRE_TWO_STEP=true` makes it compulsory for all staff.
+- Audit log lines for turning it on or off, new recovery codes and using a recovery code; sign-ins record how they were made.
+
+### Changed
+- Team → Send a new sign-in link also clears the person's two-step sign-in.
+- The end of a staff sign-in moved to `lib/staff/platformSignIn.ts`, shared by both steps. The `/admin` page now sends a first sign-in to set a password, as `/login` already did.
+- Schema 89: `users.two_step_secret`, `two_step_pending`, `two_step_enabled_at`, `two_step_recovery`, `two_step_last_step`.
+
+## [Unreleased] - Every Platform Admin change in the audit log (#618)
+
+### Added
+- `lib/staff/auditedRoute.ts` and `lib/staff/auditPath.ts`: one wrapper that writes an audit line after any successful Platform change.
+- Platform staff sign-ins are recorded in the audit log with the IP.
+
+### Changed
+- 29 Platform write routes (syllabus, quiz bank, help, tickets, renewals, feature overrides, quiz settings, newspaper, tasks and others) now write an audit line.
+- The Audit Log screen labels these lines ("Added · subjects › chapters") and the API caps a page at 200 rows.
 
 ## [Unreleased] - Encrypted backups (#616)
 

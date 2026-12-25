@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users, House, FlaskConical } from 'lucide-react'
+import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users, House, FlaskConical, BadgeIndianRupee, FolderOpen, SlidersHorizontal, ShieldCheck } from 'lucide-react'
 import PortalSidebar from '@/components/portal/PortalSidebar'
 import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
 import { ROLES, can, canOpenPage } from '@/lib/staff/roles'
 import { StaffContext, type Staff } from './StaffContext'
+import { toast } from 'sonner'
 
 const NAV_SECTIONS = [
   { label: 'Workspace', items: [
@@ -17,6 +18,11 @@ const NAV_SECTIONS = [
     { key: 'billing', label: 'Billing', href: '/platform-admin/billing', icon: Receipt },
     { key: 'support', label: 'Support Tickets', href: '/platform-admin/support', icon: Ticket },
     { key: 'demo', label: 'Demo School', href: '/platform-admin/demo', icon: FlaskConical },
+  ] },
+  { label: 'Sales', items: [
+    { key: 'sales', label: 'Quotes', href: '/platform-admin/sales', icon: BadgeIndianRupee },
+    { key: 'sales-kit', label: 'Sales Kit', href: '/platform-admin/sales/kit', icon: FolderOpen },
+    { key: 'sales-settings', label: 'Quote Settings', href: '/platform-admin/sales/settings', icon: SlidersHorizontal },
   ] },
   { label: 'Company', items: [
     { key: 'team', label: 'Team', href: '/platform-admin/team', icon: Users },
@@ -78,11 +84,12 @@ export default function PlatformAdminShell({ children }: { children: React.React
 
   async function handleLogout() {
     const usageSessionId = getUsageSessionId()
-    await fetch('/api/auth/logout', {
+    const res = await fetch('/api/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ usageSessionId }),
     })
+    if (!res.ok) { toast.error('You are still signed in. Please check your internet and sign out again.'); return }
     clearUsageSessionId()
     router.push('/login')
   }
@@ -91,6 +98,7 @@ export default function PlatformAdminShell({ children }: { children: React.React
     if (href === '/platform-admin') return pathname === '/platform-admin'
     // Feature switches per plan are part of Plans & Pricing.
     if (href === '/platform-admin/plans' && pathname?.startsWith('/platform-admin/features')) return true
+    if (href === '/platform-admin/sales' && /^\/platform-admin\/sales\/(kit|settings)/.test(pathname ?? '')) return false
     return pathname?.startsWith(href) ?? false
   }
 
@@ -136,10 +144,18 @@ export default function PlatformAdminShell({ children }: { children: React.React
               </div>
             ))}
           </nav>
-          <div className="portal-account"><p className="text-xs text-[#67736b]">WeLearnYouLearn</p></div>
+          <div className="portal-account">
+            <Link href="/platform-admin/security" onClick={() => setSidebarOpen(false)} aria-current={isActive('/platform-admin/security') ? 'page' : undefined} className="portal-nav-item" data-testid="nav-security">
+              <ShieldCheck size={17} strokeWidth={1.7} aria-hidden="true" /><span>Two-step sign-in</span>
+              {staff && !staff.twoStepOn && <span className="ml-auto text-[10px] font-semibold text-[#a33131]">Off</span>}
+            </Link>
+            <p className="text-xs text-[#67736b]">WeLearnYouLearn</p>
+          </div>
         </PortalSidebar>
         <main id="portal-main" className="portal-main !p-0" tabIndex={-1}>
           {!staff ? <p className="p-6 text-sm text-[#67736b]" role={staffError ? 'alert' : 'status'}>{staffError || 'Loading…'}</p>
+            : pathname === '/platform-admin/security' ? <StaffContext.Provider value={staff}>{children}</StaffContext.Provider>
+            : staff.twoStepNeeded ? <div className="p-6" data-testid="two-step-needed"><h1 className="text-xl font-bold">Turn on two-step sign-in first</h1><p className="mt-1 text-sm text-[#67736b]">WLYL requires it for all staff. It takes about a minute with an authenticator app on your phone.</p><Link href="/platform-admin/security" className="mt-4 inline-block rounded-md bg-[#235b46] px-4 py-2 text-sm font-semibold text-white">Set it up</Link></div>
             : canOpenPage(role, pathname ?? '') ? <StaffContext.Provider value={staff}>{children}</StaffContext.Provider>
             : <div className="p-6" data-testid="no-access"><h1 className="text-xl font-bold">This page is not part of your role</h1><p className="mt-1 text-sm text-[#67736b]">{role ? 'Use the menu to open your work. If you need this page, ask your manager.' : 'Your account has no role yet. Ask a founder to choose one in Team.'}</p></div>}
         </main>

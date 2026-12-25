@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { GRADE_SEQUENCE } from '@/lib/grades'
 import { useConfirm } from '@/components/ui/use-confirm'
+import { readJson } from '@/lib/network/readJson'
+import { toast } from 'sonner'
 
 type Book = {
   id: number
@@ -50,7 +52,7 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
     setLoading(true)
     try {
       const url = `/api/textbooks?school_id=${schoolId}${filterGrade ? `&grade=${filterGrade}` : ''}`
-      const data = await fetch(url).then(r => r.json())
+      const data = await fetch(url).then(readJson)
       setBooks(Array.isArray(data) ? data : [])
     } catch { /* silent */ }
     finally { setLoading(false) }
@@ -98,7 +100,8 @@ export default function TextbookLibrary({ schoolId }: { schoolId: number }) {
   async function handleDelete(id: number, title: string) {
     const ok = await confirm(`Remove "${title}" from the library? This will also remove all its AI context.`, { title: 'Remove textbook?', confirmText: 'Remove', destructive: true })
     if (!ok) return
-    await fetch(`/api/textbooks/${id}?school_id=${schoolId}`, { method: 'DELETE' })
+    const res = await fetch(`/api/textbooks/${id}?school_id=${schoolId}`, { method: 'DELETE' })
+    if (!res.ok) { toast.error('The textbook was not removed. Please try again.'); return }
     setBooks(prev => prev.filter(b => b.id !== id))
   }
 

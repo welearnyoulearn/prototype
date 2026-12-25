@@ -2,8 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   DEFAULT_QUIZ_SETTINGS, quizSettingsSchema, resolveSettings, istNow, istInstant, addDays, inSeason, gradeNumber,
-  recentWorkingDays, chooseTopics, quizPhase, lateAllowed, answersVisible, participationAward, accuracyAwards, quizStreak,
+  recentWorkingDays, chooseTopics, quizPhase, lateAllowed, answersVisible, participationAward, accuracyAwards, quizStreak, completionNotice,
   nextTodayRefreshMs, TODAY_REFRESH_MS,
+  nextLevel, difficultyLevel, clampLevel, START_LEVEL, LEVEL_RULES,
 } from './dailyQuizRules'
 
 test('settings: defaults are valid; bad values are refused', () => {
@@ -108,4 +109,52 @@ test('quiz screens refresh at the next change, spread over a minute, at most eve
   assert.equal(nextTodayRefreshMs([opens, closes], Date.parse('2026-10-29T12:00:00Z'), 0), TODAY_REFRESH_MS, 'nothing soon')
   assert.equal(nextTodayRefreshMs([null, undefined], now, 0), TODAY_REFRESH_MS)
   assert.equal(nextTodayRefreshMs([opens], Date.parse('2026-10-29T09:59:59Z'), 0), 15_000, 'never hammer')
+})
+
+test('parent note after the close says what the child actually did', () => {
+  const kid = { name: 'Mahesh P', submitted: false, is_late: false, answered: 0, total: 0 }
+  const missed = completionNotice(kid, '2026-12-23', '2026-12-23')
+  assert.equal(missed.title, '⏳ Daily quiz missed')
+  assert.match(missed.message, /^Mahesh didn't finish today's quiz before it closed\. It can still be taken late until Wed 30 Dec\.$/)
+  assert.match(completionNotice(kid, '2026-12-23', '2026-12-24').message, /the quiz on Wed 23 Dec/, 'a next-day catch-up run names the day')
+  const partial = completionNotice({ ...kid, submitted: true, answered: 1, total: 5 }, '2026-12-23', '2026-12-23')
+  assert.equal(partial.title, '⏳ Daily quiz not finished')
+  assert.equal(partial.message, "Mahesh answered 1 of 5 questions in today's quiz before it closed.")
+  assert.equal(completionNotice({ ...kid, submitted: true, answered: 5, total: 5 }, '2026-12-23', '2026-12-23').title, '✅ Daily quiz completed')
+  assert.equal(completionNotice({ ...kid, submitted: true, is_late: true, answered: 5, total: 5 }, '2026-12-23', '2026-12-24').title, '✅ Daily quiz completed late')
+})
+
+test('level: starts at Standard and maps the bank difficulty', () => {
+  assert.equal(START_LEVEL, 2)
+  assert.equal(difficultyLevel('easy'), 1)
+  assert.equal(difficultyLevel('medium'), 2)
+  assert.equal(difficultyLevel('hard'), 3)
+  assert.equal(difficultyLevel(null), 2)
+  assert.equal(difficultyLevel('odd'), 2)
+  assert.equal(clampLevel(0), 1)
+  assert.equal(clampLevel(9), 3)
+})
+
+test('level: moves one step on 6 answers since the last change, at most once a week', () => {
+  const now = new Date('2026-12-24T10:00:00Z')
+  const R = true, W = false
+  assert.equal(LEVEL_RULES.window, 6)
+  // Too few answers: stays.
+  assert.equal(nextLevel(2, [R, R, R, R, R], null, now), 2)
+  // 5 or 6 right: up; 2 or fewer: down; 3 or 4: stays.
+  assert.equal(nextLevel(2, [R, R, R, R, R, W], null, now), 3)
+  assert.equal(nextLevel(2, [R, R, R, R, R, R], null, now), 3)
+  assert.equal(nextLevel(2, [R, R, W, W, W, W], null, now), 1)
+  assert.equal(nextLevel(2, [W, W, W, W, W, W], null, now), 1)
+  assert.equal(nextLevel(2, [R, R, R, W, W, W], null, now), 2)
+  assert.equal(nextLevel(2, [R, R, R, R, W, W], null, now), 2)
+  // Never past the ends.
+  assert.equal(nextLevel(3, [R, R, R, R, R, R], null, now), 3)
+  assert.equal(nextLevel(1, [W, W, W, W, W, W], null, now), 1)
+  // Only the newest 6 count (newest first).
+  assert.equal(nextLevel(2, [R, R, R, R, R, R, W, W, W, W], null, now), 3)
+  assert.equal(nextLevel(2, [W, W, W, W, W, W, R, R, R, R], null, now), 1)
+  // A change under 7 days ago holds the level; 7 days later it can move again.
+  assert.equal(nextLevel(2, [R, R, R, R, R, R], new Date('2026-12-18T10:00:01Z'), now), 2)
+  assert.equal(nextLevel(2, [R, R, R, R, R, R], new Date('2026-12-17T10:00:00Z'), now), 3)
 })

@@ -101,7 +101,13 @@ export async function GET(
 // Shared by the reschedule notification and conflict-check paths below.
 async function affectedStudentIds(examId: number, classId: number, studentScope: string, schoolId: number, db: Pick<Pool | PoolClient, 'query'> = pool): Promise<number[]> {
   if (studentScope === 'specific') {
-    const { rows } = await db.query(`SELECT student_id FROM exam_applicable_students WHERE exam_id = $1`, [examId])
+    // Only students still enrolled — a student who left shouldn't hear about the change.
+    const { rows } = await db.query(
+      `SELECT eas.student_id FROM exam_applicable_students eas
+       JOIN students s ON s.id = eas.student_id AND s.status = 'active'
+       WHERE eas.exam_id = $1`,
+      [examId],
+    )
     return rows.map(r => r.student_id)
   }
   const { rows: [cls] } = await db.query(`SELECT grade, section FROM classes WHERE id = $1`, [classId])

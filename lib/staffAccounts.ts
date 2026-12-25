@@ -2,10 +2,11 @@ import type { PoolClient } from 'pg'
 import pool from '@/lib/db'
 import { sendMail } from '@/lib/email'
 import { escapeHtml } from '@/lib/html'
+import { SCHOOL_ROLES } from '@/lib/school/roles'
 
 // The school-level logins: School Administrator, Principal, Vice Principal.
 // (Teachers, students and parents have their own tables and are not "staff seats".)
-export const STAFF_ROLES: string[] = ['school_admin', 'principal', 'vice_principal']
+export const STAFF_ROLES: string[] = [...SCHOOL_ROLES]
 
 // Serialises every seat-changing operation (add, reactivate, deactivate) for one
 // school. Without it two requests can both read "1 seat free" and both take it, or

@@ -33,6 +33,10 @@ import ParentWeeklyTest, { ParentWeeklyTestCard } from './components/ParentWeekl
 import ParentSearch from './components/ParentSearch'
 import PortalHelp from '@/app/components/help/PortalHelp'
 import TeacherChat from '@/components/teacherChat/TeacherChat'
+import { readJson } from '@/lib/network/readJson'
+import { toast } from 'sonner'
+import ErrorScreen from '@/components/ErrorScreen'
+import { saveFailed } from '@/lib/network/saveFailed'
 
 // Used by printParentReceipt below — fee category names (admin-set),
 // transaction references (parent-typed, directly attacker-controlled) and
@@ -166,6 +170,8 @@ function relTime(iso: string) {
 function ParentDashboard() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  // The account could not be loaded. Not the same as signed out (401) or a removed account (404), which go to the sign-in page.
+  const [startError, setStartError] = useState<unknown>(null)
   const [parentInfo, setParentInfo] = useState<ParentInfo | null>(null)
   const [showChildPicker, setShowChildPicker] = useState(false)
   const [student, setStudent] = useState<Student | null>(null)
@@ -217,6 +223,7 @@ function ParentDashboard() {
   const [feePayments, setFeePayments] = useState<FeePayment[]>([])
   const [feeWaivers, setFeeWaivers] = useState<FeeWaiver[]>([])
   const [feeSummary, setFeeSummary] = useState<FeeSummary | null>(null)
+  const [feeFailed, setFeeFailed] = useState(false)
   const [priorDues, setPriorDues] = useState<PriorDues | null>(null)
   const [feeLoading, setFeeLoading] = useState(false)
   const [feeAcYear, setFeeAcYear] = useState('')
@@ -257,7 +264,7 @@ function ParentDashboard() {
     if (resultSubjects[examId] || !student) return
     setResultSubjects(prev => ({ ...prev, [examId]: 'loading' }))
     try {
-      const data = await fetch(`/api/students/${student.id}/exams?school_id=${student.school_id}&class_id=${student.class_id}`).then(r => r.json())
+      const data = await fetch(`/api/students/${student.id}/exams?school_id=${student.school_id}&class_id=${student.class_id}`).then(readJson)
       const exam = Array.isArray(data) ? data.find((e: { exam_id: number }) => e.exam_id === examId) : null
       setResultSubjects(prev => ({ ...prev, [examId]: exam?.subjects ?? 'error' }))
     } catch {
@@ -296,16 +303,16 @@ function ParentDashboard() {
   }
 
   const loadFees = useCallback(async (s: Student, year: string) => {
-    setFeeLoading(true)
+    setFeeLoading(true); setFeeFailed(false)
     try {
       const r = await fetch(`/api/parent/fees?school_id=${s.school_id}&student_id=${s.id}&academic_year=${year}`)
-      const d = await r.json()
+      const d = await readJson(r)
       setFeeLedger(d.ledger || [])
       setFeePayments(d.payments || [])
       setFeeWaivers(d.waivers || [])
       setFeeSummary(d.summary || null)
       setPriorDues(d.prior_dues && d.prior_dues.total > 0 ? d.prior_dues : null)
-    } catch { setFeeLedger([]); setFeePayments([]); setFeeWaivers([]) }
+    } catch { setFeeLedger([]); setFeePayments([]); setFeeWaivers([]); setFeeSummary(null); setFeeFailed(true) }
     setFeeLoading(false)
   }, [])
 
@@ -378,8 +385,8 @@ function ParentDashboard() {
   useEffect(() => {
     fetch('/api/parent/auth/me')
       .then(async r => {
-        if (r.status === 401) { await redirectToLogin(r); return }
-        const data = await r.json()
+        if (r.status === 401 || r.status === 404) { await redirectToLogin(r); return }
+        const data = await readJson(r)
         setParentInfo(data)
         fetch(`/api/school/enabled-features?school_id=${data.school_id}&portal=parent`)
           .then(r => r.ok ? r.json() : null)
@@ -391,7 +398,7 @@ function ParentDashboard() {
           setShowChildPicker(true)
         }
       })
-      .catch(() => router.replace('/parent/login'))
+      .catch(setStartError)
       .finally(() => setLoading(false))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -412,11 +419,12 @@ function ParentDashboard() {
   async function handleLogout() {
     const usageSessionId = getUsageSessionId()
     await unregisterPushDevice()
-    await fetch('/api/parent/auth/logout', {
+    const res = await fetch('/api/parent/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ usageSessionId }),
-    }).catch(() => {})
+    })
+    if (!res.ok) { toast.error('You are still signed in. Please check your internet and sign out again.'); return }
     clearUsageSessionId()
     router.replace('/parent/login')
   }
@@ -462,15 +470,17 @@ function ParentDashboard() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })
-      const d = await r.json()
-      if (r.ok) {
+      // The key is kept on a failure, so trying again can never record the payment twice.
+      if (!r.ok) await saveFailed(r, 'Your payment was not recorded. Please try again.')
+      else {
+        const d = await r.json()
         payIdemKeyRef.current = null
         setPaySuccess({ receipt_number: d.receipt_number, total_amount: d.total_amount || parseFloat(payAmount), entries_count: d.entries_count || 1 })
         setPayingLedger(null); setSelectedLedgerIds(new Set()); setPayAmount(''); setPayUPI('')
         setPayStep('form'); setUpiParentId(''); setQrRevealed(false); stopPayTimer()
         loadFees(student, feeAcYear)
       }
-    } catch { /* silent */ }
+    } catch { toast.error('We could not confirm your payment. Please try again; it will not be counted twice.') }
     setPayLoading(false)
   }
 
@@ -565,6 +575,7 @@ function ParentDashboard() {
 
   // ── Loading / child picker screens ───────────────────────────────────────────
   if (loading) return <FullPageLoader portal="parent" message="Loading parent dashboard" sub="Fetching your child's progress…" />
+  if (startError) return <ErrorScreen error={startError} onRetry={() => window.location.reload()} />
 
   if (showChildPicker && parentInfo) return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -603,6 +614,14 @@ function ParentDashboard() {
     </div>
   )
 
+  // The child left the school, or was never linked: without this the parent saw an empty white page.
+  if (!student && parentInfo) return (
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center px-6 text-center" data-testid="parent-no-children">
+      <h1 className="text-xl font-bold text-gray-900">{lang === 'te' ? 'మీ ఖాతాకు పిల్లలు ఎవరూ జోడించబడలేదు' : 'No child is linked to your account'}</h1>
+      <p className="mt-2 max-w-sm text-sm leading-relaxed text-gray-600">{lang === 'te' ? 'దయచేసి పాఠశాల కార్యాలయాన్ని సంప్రదించండి.' : `Please ask the office at ${parentInfo.school_name || 'your school'} to link your child, then open this page again.`}</p>
+      <button type="button" onClick={handleLogout} data-testid="parent-no-children-logout" className="mt-6 min-h-11 rounded-lg border border-gray-300 bg-white px-5 text-sm font-semibold text-gray-800">{lang === 'te' ? 'సైన్ అవుట్' : 'Sign out'}</button>
+    </div>
+  )
   if (!student) return null
 
   // ── Portal ────────────────────────────────────────────────────────────────────
@@ -1178,7 +1197,7 @@ function ParentDashboard() {
                                 setPayStep('qr'); setQrRevealed(false)
                                 if (!upiInfo) {
                                   fetch(`/api/fees/upi-qr/info?school_id=${student.school_id}`)
-                                    .then(r => r.json())
+                                    .then(readJson)
                                     .then(d => { if (d.upi_id) setUpiInfo(d) })
                                     .catch(() => {})
                                 }
@@ -1317,7 +1336,12 @@ function ParentDashboard() {
                 )}
 
                 {/* Ledger with checkboxes */}
-                {feeLedger.length === 0 ? (
+                {feeFailed ? (
+                  <div role="alert" data-testid="parent-fees-failed" className="bg-white rounded-xl border border-amber-200 p-10 text-center">
+                    <p className="text-sm text-gray-700">{lang === 'te' ? 'ఫీజు వివరాలు లోడ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.' : 'Fee details could not be loaded. Please try again.'}</p>
+                    <button type="button" data-testid="parent-fees-retry" onClick={() => loadFees(student, feeAcYear)} className="mt-4 min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-white">{lang === 'te' ? 'మళ్లీ ప్రయత్నించండి' : 'Try again'}</button>
+                  </div>
+                ) : feeLedger.length === 0 ? (
                   <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center">
                     <p className="text-muted-foreground text-sm">{T.noFeeEntries(feeAcYear)}</p>
                   </div>
