@@ -57,6 +57,7 @@ Parents (pay), school admin (connects Cashfree, or checks UPI payments).
   the keys it was made with.
 - Without `ENCRYPTION_KEY` (64 hex characters) nothing can be saved, and the screen says WLYL has to finish setup.
   Changing `ENCRYPTION_KEY` later makes saved keys unreadable, and schools would have to enter them again.
+  Secrets saved by the June 2026 online-payments branch under the same key (`<iv>:<tag>:<data>` in hex) are still read.
 - Payment methods default to UPI; `CASHFREE_FEE_PAYMENT_METHODS` changes that for every school.
 - WLYL's own bills to schools are paid through WLYL's Cashfree account since #650: see platform-admin.md.
 

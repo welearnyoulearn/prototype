@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createCipheriv, randomBytes } from 'node:crypto'
 import { decryptSecret, encryptSecret, encryptionKey } from './encryption'
 
 test('encryptionKey needs exactly 64 hex characters', () => {
@@ -19,4 +20,14 @@ test('a secret comes back only with the same key', () => {
   assert.equal(decryptSecret(sealed, key), 'cfsk_ma_test_123')
   assert.throws(() => decryptSecret(sealed, other))
   assert.throws(() => encryptSecret('x', null), /ENCRYPTION_KEY/)
+})
+
+test('reads secrets saved in the June 2026 format with the same key', () => {
+  const k = encryptionKey('ab'.repeat(32))!
+  const iv = randomBytes(12)
+  const c = createCipheriv('aes-256-gcm', k, iv)
+  const data = Buffer.concat([c.update('old-secret-123', 'utf8'), c.final()])
+  const sealed = `${iv.toString('hex')}:${c.getAuthTag().toString('hex')}:${data.toString('hex')}`
+  assert.equal(decryptSecret(sealed, k), 'old-secret-123')
+  assert.throws(() => decryptSecret(sealed, encryptionKey('cd'.repeat(32))))
 })
