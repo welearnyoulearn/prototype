@@ -304,7 +304,7 @@ export default function FeeReportsTab({
           <button data-testid="btn-audit-download-excel" onClick={() => downloadAuditExcel()} disabled={arScope === 'class' && !arGrade}
             className="text-sm bg-primary text-white px-4 py-2 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-40"><Glyph name="download" /> Excel (.xlsx)</button>
           <button data-testid="btn-audit-print-pdf" onClick={() => printAuditPdf()} disabled={arBusy || (arScope === 'class' && !arGrade)}
-            className="text-sm bg-red-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-red-700 disabled:opacity-40">{arBusy ? 'Building…' : <><Glyph name="print" /> PDF (Print)</>}</button>
+            className="text-sm border border-gray-300 bg-white text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-50 disabled:opacity-40">{arBusy ? 'Building…' : <><Glyph name="print" /> PDF (Print)</>}</button>
           <span className="text-xs text-muted-foreground ml-2">Old CSVs:</span>
           <a data-testid="link-export-ledger-csv" href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=ledger`} download className="text-xs text-gray-500 underline">Ledger</a>
           <a data-testid="link-export-payments-csv" href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=payments`} download className="text-xs text-gray-500 underline">Payments</a>
@@ -326,7 +326,7 @@ export default function FeeReportsTab({
                       <button data-testid={`btn-audit-student-excel-${s.id}`} onClick={() => { downloadAuditExcel({ student_id: String(s.id) }); setArStudentResults([]); setArStudentSearch('') }}
                         className="text-xs bg-primary text-white px-2 py-0.5 rounded hover:bg-primary-strong">Excel</button>
                       <button data-testid={`btn-audit-student-pdf-${s.id}`} onClick={() => { printAuditPdf({ student_id: String(s.id) }); setArStudentResults([]); setArStudentSearch('') }}
-                        className="text-xs bg-red-600 text-white px-2 py-0.5 rounded hover:bg-red-700">PDF</button>
+                        className="text-xs border border-gray-300 bg-white text-gray-700 px-2 py-0.5 rounded hover:bg-gray-50">PDF</button>
                     </span>
                   </div>
                 ))}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { Mail } from 'lucide-react'
 import { renderFeedbackPoster, canvasToBlob, POSTER_WIDTH, POSTER_HEIGHT, PosterContent } from './renderFeedbackPoster'
 import { Glyph } from '@/components/ui/glyph'
 
@@ -147,7 +148,7 @@ export default function PosterShareCard({
           href={`mailto:?subject=${encodeURIComponent(shareTitle)}&body=${encodeURIComponent(shareMessage)}`}
           className={shareBtn}
         >
-          ✉️ Email
+          <Mail className="size-3.5" aria-hidden="true" /> Email
         </a>
         <button type="button" data-testid={`${testIdPrefix}-copy-message-btn`} onClick={copyMessage} className={shareBtn}><Glyph name="list" /> Copy message</button>
       </div>
