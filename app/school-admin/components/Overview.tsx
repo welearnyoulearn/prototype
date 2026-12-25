@@ -30,6 +30,8 @@ export default function Overview({ schoolId, onNavigate }: Props) {
   const hasAttendance     = useFeature('attendance')
   const hasExams          = useFeature('exam-marks')
   const hasFeeManagement  = useFeature('fee-management')
+  const hasStudents       = useFeature('students')
+  const hasClasses        = useFeature('class-management')
 
   const [stats, setStats]                     = useState<Stats>({ teachers: 0, students: 0, classes: 0 })
   const [attendance, setAttendance]           = useState<AttendanceSummary[]>([])
@@ -118,9 +120,9 @@ export default function Overview({ schoolId, onNavigate }: Props) {
   const quickActions = [
     { label: 'Mark Attendance', nav: 'attendance', icon: CalendarCheck, show: hasAttendance },
     { label: 'Collect Fees', nav: 'fee-management', icon: IndianRupee, show: hasFeeManagement },
-    { label: 'Add a student', nav: 'students', icon: UserPlus, show: true },
+    { label: 'Add a student', nav: 'students', icon: UserPlus, show: hasStudents },
     { label: 'Exam schedule', nav: 'exam-schedule', icon: GraduationCap, show: hasExams },
-    { label: 'Manage classes', nav: 'class-management', icon: BookOpenCheck, show: true },
+    { label: 'Manage classes', nav: 'class-management', icon: BookOpenCheck, show: hasClasses },
   ].filter(a => a.show)
 
   return (

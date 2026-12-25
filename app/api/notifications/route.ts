@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import pool from '@/lib/db'
-import { getSession, getTeacherSession, getStudentSession, getParentSession } from '@/lib/auth'
+import { getSession, getTeacherSession, getStudentSession, getParentSession, enabledFeaturesForSchool } from '@/lib/auth'
+import { featureForNotificationType } from '@/lib/featureRoutes'
 import { dispatchPendingPushes } from '@/lib/push'
 
 export async function GET(req: NextRequest) {
@@ -19,6 +20,7 @@ export async function GET(req: NextRequest) {
 
     let recipientColumn: string
     let recipientId: number
+    const schoolId = teacher?.schoolId ?? student?.schoolId ?? parent?.schoolId ?? admin?.schoolId ?? null
 
     if (teacher) {
       recipientColumn = 'n.recipient_teacher_id'
@@ -49,7 +51,15 @@ export async function GET(req: NextRequest) {
       if (unread_only === 'true') q += ` AND n.is_read = FALSE`
       q += ' ORDER BY n.created_at DESC LIMIT 50'
       const result = await pool.query(q, vals)
-      return NextResponse.json(result.rows)
+      // Hide notifications for features the school's plan no longer includes, so the bell never links
+      // to a screen the portal has hidden.
+      const features = [...new Set(result.rows.map(r => featureForNotificationType(r.type)).filter((f): f is string => !!f))]
+      if (!schoolId || features.length === 0) return NextResponse.json(result.rows)
+      const enabled = new Set(await enabledFeaturesForSchool(schoolId, features))
+      return NextResponse.json(result.rows.filter(r => {
+        const f = featureForNotificationType(r.type)
+        return !f || enabled.has(f)
+      }))
     } catch (error) {
       console.error(error)
       return NextResponse.json({ error: 'Failed to fetch notifications' }, { status: 500 })

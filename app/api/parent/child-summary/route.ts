@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import { requireExamsParent, parentOwnsStudent } from '@/lib/examsAuth'
 import { buildStudentAttendanceView } from '@/lib/attendanceStudentView'
+import { schoolHasFeature } from '@/lib/auth'
 
 export async function GET(req: NextRequest) {
   try {
@@ -171,11 +172,18 @@ export async function GET(req: NextRequest) {
       const view = await buildStudentAttendanceView(scid, sid)
       attendance_pct = view?.month.summary.pct ?? null
 
+    // Plan gating: a school whose plan leaves out exams or attendance must not
+    // see that data on the parent home screen either.
+    const [examsOn, attendanceOn] = await Promise.all([
+      schoolHasFeature(scid, 'exam-marks'),
+      schoolHasFeature(scid, 'attendance'),
+    ])
+
     return NextResponse.json({
-      upcoming_exams,
-      released_results,
-      unacknowledged_count,
-      attendance_pct,
+      upcoming_exams: examsOn ? upcoming_exams : [],
+      released_results: examsOn ? released_results : [],
+      unacknowledged_count: examsOn ? unacknowledged_count : 0,
+      attendance_pct: attendanceOn ? attendance_pct : null,
     })
   } catch (err: unknown) {
     console.error('[API]', err)
