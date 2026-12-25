@@ -181,7 +181,7 @@ export default function Overview({ schoolId, onNavigate }: Props) {
               )}
               {hasFeeManagement && (
                 <StatTile icon={<IndianRupee />} label="Fee Outstanding" tone={feeOverdue > 0 ? 'danger' : 'neutral'}
-                  value={<CountUp value={feeOutstanding} format={inr} />} hint={feeOverdue > 0 ? `${feeOverdue} overdue entr${feeOverdue > 1 ? 'ies' : 'y'}` : 'Nothing overdue'}
+                  value={<CountUp value={feeOutstanding} format={inr} />} hint={feeOverdue > 0 ? `${feeOverdue} overdue entr${feeOverdue > 1 ? 'ies' : 'y'}` : 'Fee Management · nothing overdue'}
                   onClick={() => go('fee-management')} testId="overview-stat-fees" />
               )}
               <StatTile icon={<UsersRound />} tone="role" label="Students" value={<CountUp value={stats.students} />} hint="Enrolled" onClick={() => go('students')} testId="overview-stat-students" />

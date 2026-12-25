@@ -796,7 +796,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">Fee Management</h1>
           <p className="text-sm text-gray-500 mt-0.5">Collect payments, manage structures, verify online payments</p>
@@ -934,7 +934,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
           { key: 'leavers',  label: 'Leavers & Dues' },
         ] as const
         return (
-          <div className="relative z-30 flex gap-1 border-b border-gray-200 items-center">
+          <div className="relative z-30 flex flex-wrap gap-1 border-b border-gray-200 items-center">
             {mainTabs.map(t => (
               <button
                 key={t.key}
@@ -942,7 +942,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                 onClick={() => { setActiveTab(t.key as Tab); setMoreTabsOpen(false) }}
                 className={`px-4 py-2.5 text-sm font-bold rounded-t-lg transition-colors ${
                   activeTab === t.key
-                    ? 'text-primary bg-primary-soft border-b-2 border-primary'
+                    ? 'text-blue-700 bg-blue-50 border-b-2 border-blue-600'
                     : t.key === 'collect' && pendingPayments.length > 0
                       ? 'text-red-600 hover:bg-red-50'
                       : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
@@ -964,7 +964,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                 </div>
               )
             })}
-            <div className="relative" ref={moreTabsRef}>
+            <div className="sm:relative" ref={moreTabsRef}>
               <button
                 data-testid="tab-more"
                 onClick={() => setMoreTabsOpen(o => !o)}

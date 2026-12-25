@@ -200,9 +200,9 @@ function SubjectTeacherOverview({
       {/* Quick action tiles */}
       <div className="grid grid-cols-1 gap-3">
         <button onClick={onGoToMarks}
-          className={`rounded-md p-4 text-left transition-all group border ${pendingExams.length > 0 ? 'bg-amber-50 border-amber-200 hover:border-amber-400' : 'bg-white border-gray-200 hover:border-orange-300 hover:bg-orange-50'}`}>
-          <div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-3 ${pendingExams.length > 0 ? 'bg-amber-100' : 'bg-orange-100'}`}>
-            <svg className={`w-5 h-5 ${pendingExams.length > 0 ? 'text-amber-700' : 'text-orange-600'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          className={`rounded-md p-4 text-left transition-all group border ${pendingExams.length > 0 ? 'bg-amber-50 border-amber-200 hover:border-amber-400' : 'bg-white border-gray-200 hover:border-primary/40 hover:bg-orange-50'}`}>
+          <div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-3 ${pendingExams.length > 0 ? 'bg-amber-100' : 'bg-primary-soft'}`}>
+            <svg className={`w-5 h-5 ${pendingExams.length > 0 ? 'text-amber-700' : 'text-primary'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
           </div>
@@ -2427,23 +2427,23 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
       </div>
 
       {/* Header card */}
-      <div className="bg-white rounded-md border border-gray-200 px-6 py-5 mb-4">
-        <div className="flex items-start justify-between">
+      <div className="bg-white rounded-2xl border border-border px-4 pt-4 mb-4 shadow-xs sm:px-6 sm:pt-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-3 mb-1">
               <h1 className="text-2xl font-bold text-gray-900">{className}</h1>
               {isClassTeacher && (
-                <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-700 text-xs font-semibold px-3 py-1 rounded-full"><Glyph name="star" /> Class Teacher</span>
+                <span className="inline-flex items-center gap-1 bg-role-soft text-role text-xs font-semibold px-3 py-1 rounded-full"><Glyph name="star" /> Class Teacher</span>
               )}
             </div>
             <p className="text-sm text-gray-500">
               Academic Year {new Date().getFullYear()}-{String(new Date().getFullYear() + 1).slice(2)} &middot; {students.length} Students &middot; {subjects.length} Subjects
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {tabs.includes('Marks & Results') && (
               <button onClick={() => { setActiveTab('Marks & Results'); setDetailStudent(null) }} data-testid="header-upload-marks"
-                className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+                className="flex items-center gap-2 bg-primary hover:bg-primary-strong text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
                 Upload Marks
               </button>
@@ -2461,11 +2461,11 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
           </div>
         </div>
         {/* Tabs */}
-        <div className="flex gap-6 mt-5 border-b border-gray-100 -mb-5">
+        <div className="flex gap-6 mt-4 overflow-x-auto [scrollbar-width:none]">
           {tabs.map(tab => (
-            <button key={tab} onClick={() => { setActiveTab(tab); setDetailStudent(null) }}
-              className={`pb-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-                activeTab === tab ? 'border-orange-500 text-orange-600' : 'border-transparent text-gray-500 hover:text-gray-700'
+            <button key={tab} aria-current={activeTab === tab ? "true" : undefined} data-testid={`class-view-tab-${tab.toLowerCase().replace(/[^a-z]+/g, '-')}`} onClick={() => { setActiveTab(tab); setDetailStudent(null) }}
+              className={`shrink-0 pb-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}>{tab}</button>
           ))}
         </div>
@@ -2511,7 +2511,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                           </div>
                         </>
                       ) : (
-                        <p className="text-xs font-semibold text-orange-500 mt-1">Not marked yet</p>
+                        <p className="text-xs font-semibold text-orange-700 mt-1">Not marked yet</p>
                       )}
                     </div>
                   )
@@ -2521,10 +2521,10 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                   const s = sessionStats(afternoonAtt)
                   const pct = attendancePercent(s.present + s.late, s.total) ?? 0
                   return (
-                    <div className="bg-purple-50 rounded-lg px-3 py-2.5 border border-purple-100">
+                    <div className="bg-indigo-50 rounded-lg px-3 py-2.5 border border-indigo-100">
                       <div className="flex items-center gap-1.5 mb-1">
                         <span className="text-sm"><Glyph name="sunset" /></span>
-                        <p className="text-xs font-semibold text-purple-700">Afternoon</p>
+                        <p className="text-xs font-semibold text-indigo-700">Afternoon</p>
                       </div>
                       {s.total > 0 ? (
                         <>
@@ -2536,7 +2536,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                           </div>
                         </>
                       ) : (
-                        <p className="text-xs font-semibold text-purple-500 mt-1">Not marked yet</p>
+                        <p className="text-xs font-semibold text-indigo-700 mt-1">Not marked yet</p>
                       )}
                     </div>
                   )
@@ -2716,7 +2716,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
           {students.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">No students enrolled yet</div>
           ) : (
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-sm">
               <thead>
                 <tr className="border-b border-gray-100">
                   <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase">#</th>
@@ -2747,7 +2747,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </div>
       )}
@@ -2785,7 +2785,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
             attDayLoading ? (
               <Loading label="Loading attendance data…" />
             ) : (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {(['morning', 'afternoon'] as const).map(sess => {
                   const info = attDaySummary[sess]
                   const sessAtt = sess === 'morning' ? morningAtt : afternoonAtt
@@ -2797,23 +2797,23 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                   return (
                     <div key={sess} className={`rounded-lg border-2 overflow-hidden ${
                       isMarked
-                        ? isMorning ? 'border-orange-200' : 'border-purple-200'
+                        ? isMorning ? 'border-orange-200' : 'border-indigo-200'
                         : 'border-gray-200'
                     }`}>
                       {/* Session header */}
                       <div className={`px-5 py-4 ${
                         isMarked
-                          ? isMorning ? 'bg-orange-50 border-b border-orange-100' : 'bg-purple-50 border-b border-purple-100'
+                          ? isMorning ? 'bg-orange-50 border-b border-orange-100' : 'bg-indigo-50 border-b border-indigo-100'
                           : 'bg-gray-50 border-b border-gray-100'
                       }`}>
                         <div className="flex items-center gap-2.5 mb-2">
                           <span className="text-xl">{isMorning ? <Glyph name="sunrise" /> : <Glyph name="sunset" />}</span>
-                          <p className={`font-bold text-sm ${isMorning ? 'text-orange-800' : 'text-purple-800'}`}>
+                          <p className={`font-bold text-sm ${isMorning ? 'text-orange-800' : 'text-indigo-800'}`}>
                             {isMorning ? 'Morning Session' : 'Afternoon Session'}
                           </p>
                           {isMarked && (
                             <span className={`ml-auto text-xs font-bold px-2 py-0.5 rounded-full ${
-                              isMorning ? 'bg-orange-200 text-orange-700' : 'bg-purple-200 text-purple-700'
+                              isMorning ? 'bg-orange-200 text-orange-700' : 'bg-indigo-200 text-indigo-700'
                             }`}>MARKED</span>
                           )}
                         </div>
@@ -2823,7 +2823,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                               Marked by{' '}
                               <span className="font-semibold text-gray-900">{info!.marked_by_name || 'Unknown'}</span>
                               <span className="text-muted-foreground mx-1">at</span>
-                              <span className={`font-bold ${isMorning ? 'text-orange-600' : 'text-purple-600'}`}>{markedTime}</span>
+                              <span className={`font-bold ${isMorning ? 'text-orange-600' : 'text-indigo-600'}`}>{markedTime}</span>
                             </p>
                             <div className="flex items-center gap-3 mt-2">
                               <span className="text-sm font-semibold text-green-600">Present: {info!.present}</span>
@@ -2913,7 +2913,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                                 {!isWeekend && (
                                   <div className="flex justify-center gap-0.5 mt-1">
                                     <span className="text-[8px] text-orange-400 font-normal">M</span>
-                                    <span className="text-[8px] text-purple-400 font-normal">A</span>
+                                    <span className="text-[8px] text-indigo-400 font-normal">A</span>
                                   </div>
                                 )}
                               </th>
@@ -3138,7 +3138,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                 ] as const).map(({ key, label }) => (
                   <button key={key} onClick={() => setBroadcastAudience(key)} data-testid={`broadcast-audience-${key}`}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                      broadcastAudience === key ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-gray-600 border-gray-200 hover:border-orange-300'
+                      broadcastAudience === key ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:border-primary/40'
                     }`}>
                     {label}
                   </button>
@@ -3150,13 +3150,13 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
               <label className="block text-xs font-semibold text-gray-600 mb-1">Title</label>
               <input type="text" value={broadcastTitle} onChange={e => setBroadcastTitle(e.target.value)}
                 placeholder="e.g. Bring notebooks tomorrow" data-testid="broadcast-title-input"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300" />
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-gray-600 mb-1">Message</label>
               <textarea rows={4} value={broadcastMessage} onChange={e => setBroadcastMessage(e.target.value)}
                 placeholder="Write what you'd like to tell them…" data-testid="broadcast-message-input"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 resize-none" />
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 resize-none" />
             </div>
 
             {broadcastError && <p className="text-xs text-red-500">{broadcastError}</p>}
@@ -3165,7 +3165,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
             <div className="flex justify-end gap-2">
               <button onClick={() => setShowBroadcast(false)} className="px-4 py-2 text-sm font-semibold text-gray-500">Close</button>
               <button onClick={sendBroadcast} disabled={broadcastSending} data-testid="broadcast-send"
-                className="px-4 py-2 text-sm font-bold text-white bg-orange-500 rounded-xl hover:bg-orange-600 disabled:opacity-50">
+                className="px-4 py-2 text-sm font-bold text-white bg-primary rounded-xl hover:bg-primary-strong disabled:opacity-50">
                 {broadcastSending ? 'Sending…' : 'Send'}
               </button>
             </div>
