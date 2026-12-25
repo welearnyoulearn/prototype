@@ -40,7 +40,7 @@ All were redesigned except the student ones.
 
 - **School admin:** overview, attendance, academic calendar, class management, staff, curriculum, library, syllabus tracking, daily quiz, exam schedule, students, announcements, teacher chat, feedback, export, settings, fee management (all tabs), expenses, year rollover, traffic, activity, help, profile.
 - **Teacher:** overview, my classes, class view, my students, attendance, calendar, syllabus, quiz questions, doubts, teacher chat, library, exam schedule, announcements, profile, help.
-- **Parent:** child picker, overview, attendance, results, exams, fees, syllabus, library, daily report, teacher chats, calendar, search, announcements, profile, help.
+- **Parent:** child picker, overview, attendance, results, exams, fees, syllabus, library, daily report, weekly test, teacher chats, calendar, search, announcements, profile, help.
 - **Platform admin:** overview, schools and school page, curriculum, library, audit, billing, plans, features, logs, usage, support, team, security, renewals, question bank, newspaper, daily quiz, demo, sales (quotes, new quote, kit, settings), help.
 - **Public:** home, all sign-in and password pages, pricing, contact, terms, privacy, refunds, help, setup, feedback form.
 - **Parent app:** home, attendance, exams, exam result, fees, more, activity, birthday, book, calendar, change and forgot password, chat, search, daily report, homework, leave, library, sign-in, notices, notifications, profile, rewards, settings, syllabus, teacher chat, timetable, transport, help.
@@ -58,18 +58,18 @@ See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 
 ## 8. Regression results
 
-Measured after merging `dev` as of 24 December 2026 (sales portal, error handling, offline attendance).
+Measured after merging `dev` as of 25 December 2026 (sales portal, error handling, offline attendance, plan gating, Weekly Test).
 
 | Check | `dev` | Redesign |
 |---|---|---|
-| Browser tests, full suite | 616 pass, 34 fail, 229 skipped | 625 pass, 33 fail, 221 skipped |
-| Unit test files under `lib` (68) | `staff/roles` fails | 67 pass, `staff/roles` fails |
+| Browser tests, full suite | 622 pass, 35 fail, 229 skipped | 622 pass, 35 fail, 229 skipped |
+| Unit test files under `lib` (68, before Weekly Test was merged) | `staff/roles` fails | 67 pass, `staff/roles` fails |
 | ESLint errors, web | 92 | 92 |
 | TypeScript, all three changed repos | – | Clean |
 | Parent app tests / lint | – | 48 pass / clean |
 | Teacher app tests / lint | – | 21 pass / clean |
 
-- All 33 browser tests that fail on the redesign also fail on `dev`. Causes seen include test data that validation now rejects, tests written for an older home page, and undocumented API routes.
+- The same 35 browser tests fail on both. Causes seen include test data that validation now rejects, tests written for an older home page, and undocumented API routes.
 - Student portal against the original, 15 screens at 1440 and 390: at most 36 pixels differ on any screen.
 
 ## 9. Remaining issues
@@ -77,7 +77,7 @@ Measured after merging `dev` as of 24 December 2026 (sales portal, error handlin
 - The apps were checked as browser builds. Run them on a real Android phone and iPhone before release.
 - Platform admin, school page: plan cards and the feature table are cramped at 390.
 - Activity, homework, leave, rewards, timetable and transport in the Parent app show "Not available yet", because the server has no routes for them. This was already so.
-- 33 failing browser tests and the `staff/roles` unit test, as above.
+- 35 failing browser tests and the `staff/roles` unit test, as above.
 - The older `UI_PROGRESS.md` asked for fee management to be left alone. This redesign covered it, as every portal screen was in scope; its look changed, not its logic.
 - No GitHub issue was opened for this work, which the repository workflow asks for.
 - Teacher app, marks entry: the "Template" button label is cut short at 390.
@@ -90,8 +90,10 @@ Measured after merging `dev` as of 24 December 2026 (sales portal, error handlin
 
 ## 11. Changed files
 
-<details><summary>prototype (208)</summary>
+<details><summary>prototype (209)</summary>
 
+- `DOCS/design/DESIGN_SYSTEM.md` (new)
+- `DOCS/design/REDESIGN_REPORT.md` (new)
 - `app/classic.css` (new)
 - `app/components/AttendanceCalendar.tsx`
 - `app/components/AuthShell.tsx`
@@ -146,6 +148,7 @@ Measured after merging `dev` as of 24 December 2026 (sales portal, error handlin
 - `app/parent/components/ParentProfile.tsx`
 - `app/parent/components/ParentSearch.tsx`
 - `app/parent/components/ParentSyllabus.tsx`
+- `app/parent/components/ParentWeeklyTest.tsx`
 - `app/parent/login/page.tsx`
 - `app/parent/page.tsx`
 - `app/parent/reset-password/page.tsx`
@@ -296,8 +299,6 @@ Measured after merging `dev` as of 24 December 2026 (sales portal, error handlin
 - `components/ui/select.tsx`
 - `components/ui/sheet.tsx`
 - `components/ui/tooltip.tsx`
-- `DOCS/design/DESIGN_SYSTEM.md` (new)
-- `DOCS/design/REDESIGN_REPORT.md` (new)
 - `wiki/features/feedback-management.md`
 - `wiki/tasks/completed.md`
 
