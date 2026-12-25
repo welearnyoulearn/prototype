@@ -3,6 +3,7 @@
 import { rollLabel } from './format'
 import { useCallback, useEffect, useState } from 'react'
 import { LoadErrorBanner } from './LoadErrorBanner'
+import { Loading } from '@/components/ui/loading'
 
 export type RemovedStudent = {
   student_id: number
@@ -108,9 +109,9 @@ export default function FeeLeaversTab({
       </div>
 
       {removedLoading && !removedData ? (
-        <div className="bg-white rounded-xl border border-gray-100 p-10 text-center text-gray-400 text-sm">Loading…</div>
+        <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
       ) : removedData && all.length === 0 ? (
-        <div className="bg-white rounded-xl border border-dashed border-gray-200 p-10 text-center">
+        <div className="bg-white rounded-2xl border border-dashed border-border p-10 text-center">
           <p className="text-gray-500 text-sm">No removed students with outstanding dues.</p>
         </div>
       ) : removedData && (
@@ -118,30 +119,30 @@ export default function FeeLeaversTab({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {stats.map(c => (
               <div key={c.label} data-testid={`leavers-stat-${c.label.toLowerCase()}`} className="bg-white rounded-xl border border-gray-100 px-4 py-3">
-                <p className="text-xs text-gray-400 uppercase tracking-wide">{c.label}</p>
+                <p className="text-xs text-muted-foreground uppercase tracking-wide">{c.label}</p>
                 <p className={`text-xl font-bold mt-0.5 ${c.tone}`}>{c.value}</p>
               </div>
             ))}
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
             <div className="flex items-center gap-2 flex-wrap px-4 py-3 border-b border-gray-100">
               <input data-testid="input-leavers-search" type="search" value={search} onChange={e => setSearch(e.target.value)}
                 placeholder="Search student name or roll…"
-                className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 w-full sm:w-64 focus:ring-2 focus:ring-indigo-300" />
+                className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 w-full sm:w-64 focus:ring-2 focus:ring-primary/25" />
               <select data-testid="select-leavers-group" value={groupFilter} onChange={e => setGroupFilter(e.target.value)}
                 className="text-sm border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white text-gray-700">
                 <option value="all">All batches</option>
                 {groupNames.map(g => <option key={g} value={g}>{g}</option>)}
               </select>
-              <span className="text-xs text-gray-400 ml-auto">{filtered.length} of {all.length} students</span>
+              <span className="text-xs text-muted-foreground ml-auto">{filtered.length} of {all.length} students</span>
               <button onClick={loadRemovedStudents} disabled={removedLoading}
                 className="text-xs text-gray-600 hover:text-gray-800 border border-gray-200 rounded-lg px-2.5 py-1.5">
                 {removedLoading ? '…' : '↻ Refresh'}
               </button>
             </div>
 
-            {groups.length === 0 && <p data-testid="leavers-no-match" className="px-4 py-8 text-center text-sm text-gray-400">No students match.</p>}
+            {groups.length === 0 && <p data-testid="leavers-no-match" className="px-4 py-8 text-center text-sm text-muted-foreground">No students match.</p>}
 
             {groups.map(g => (
               <div key={g.name} data-testid={`leavers-group-${g.name}`}>
@@ -152,7 +153,7 @@ export default function FeeLeaversTab({
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-[11px] uppercase tracking-wide text-gray-400 border-b border-gray-100">
+                      <tr className="text-xs uppercase tracking-wide text-muted-foreground border-b border-gray-100">
                         <th className="text-left px-4 py-2 font-semibold">Student</th>
                         <th className="text-right px-4 py-2 font-semibold">Billed</th>
                         <th className="text-right px-4 py-2 font-semibold">Collected</th>
@@ -168,10 +169,10 @@ export default function FeeLeaversTab({
                             <td className="px-4 py-2.5">
                               <button data-testid={`btn-leaver-details-${s.student_id}`} onClick={() => onOpenPassbook(s.student_id)}
                                 title="View student details & passbook"
-                                className="font-medium text-indigo-700 hover:underline text-left">{s.student_name}</button>
-                              <p className="text-xs text-gray-400">
+                                className="font-medium text-primary hover:underline text-left">{s.student_name}</button>
+                              <p className="text-xs text-muted-foreground">
                                 {[s.grade ? `Gr.${s.grade}${s.section || ''}` : '', rollLabel(s.school_roll_number), years].filter(Boolean).join(' · ')}
-                                <span className="ml-2 text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded capitalize">{s.student_status}</span>
+                                <span className="ml-2 text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded capitalize">{s.student_status}</span>
                               </p>
                             </td>
                             <td className="px-4 py-2.5 text-right text-gray-700">{fmt(s.total_billed)}</td>
@@ -182,7 +183,7 @@ export default function FeeLeaversTab({
                                 data-testid={`btn-leaver-collect-${s.student_id}`}
                                 onClick={() => handleCollect(s)}
                                 disabled={collectingId === s.student_id}
-                                className="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-lg font-medium hover:bg-indigo-700 disabled:opacity-50">
+                                className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-50">
                                 {collectingId === s.student_id ? '…' : 'Collect'}
                               </button>
                             </td>

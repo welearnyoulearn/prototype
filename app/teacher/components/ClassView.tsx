@@ -15,6 +15,8 @@ import { syllabusPrompt, SYLLABUS_EXAMPLE } from '@/lib/syllabus/chatgpt-prompt'
 import StudentDetail from './StudentDetail'
 import { attendancePercent, attendanceBand, todayIST } from '@/lib/attendanceRules'
 import { examInsights, dailyAttendance, type ExamInsights, type ReleasedExamMarks } from '@/lib/classInsights'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 import { readJson } from '@/lib/network/readJson'
 
 type Subject = {
@@ -154,7 +156,7 @@ function SubjectTeacherOverview({
   return (
     <div className="space-y-4">
       {/* Role banner */}
-      <div className="bg-[#164749] border-l-4 border-[#63aaa6] rounded-md p-4 text-white flex items-center justify-between">
+      <div className="bg-role-deep border-l-4 border-primary/60 rounded-md p-4 text-white flex items-center justify-between">
         <div>
           <p className="text-indigo-200 text-xs font-semibold uppercase tracking-wide">Subject Teacher</p>
           <p className="text-white font-bold text-base mt-0.5">{teacher.subject} · Grade {grade}-{section}</p>
@@ -201,9 +203,9 @@ function SubjectTeacherOverview({
       {/* Quick action tiles */}
       <div className="grid grid-cols-1 gap-3">
         <button onClick={onGoToMarks}
-          className={`rounded-md p-4 text-left transition-all group border ${pendingExams.length > 0 ? 'bg-amber-50 border-amber-200 hover:border-amber-400' : 'bg-white border-gray-200 hover:border-orange-300 hover:bg-orange-50'}`}>
-          <div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-3 ${pendingExams.length > 0 ? 'bg-amber-100' : 'bg-orange-100'}`}>
-            <svg className={`w-5 h-5 ${pendingExams.length > 0 ? 'text-amber-700' : 'text-orange-600'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          className={`rounded-md p-4 text-left transition-all group border ${pendingExams.length > 0 ? 'bg-amber-50 border-amber-200 hover:border-amber-400' : 'bg-white border-gray-200 hover:border-primary/40 hover:bg-orange-50'}`}>
+          <div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-3 ${pendingExams.length > 0 ? 'bg-amber-100' : 'bg-primary-soft'}`}>
+            <svg className={`w-5 h-5 ${pendingExams.length > 0 ? 'text-amber-700' : 'text-primary'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
           </div>
@@ -216,7 +218,7 @@ function SubjectTeacherOverview({
 
       {/* Submitted exams */}
       {submittedExams.length > 0 && (
-        <div className="bg-white rounded-md border border-gray-200 p-4">
+        <div className="bg-white rounded-2xl border border-border p-4 shadow-xs">
           <p className="text-xs font-bold text-gray-700 uppercase tracking-wide mb-3">Submitted Marks</p>
           <div className="space-y-2">
             {submittedExams.map(e => (
@@ -1158,12 +1160,12 @@ export function SyllabusTracking({
   if (loading) return (
     <div className="py-16 text-center">
       <Loader2 size={22} className="animate-spin mx-auto mb-3" style={{ color: GOLD }} />
-      <p className="text-muted-foreground text-sm">Loading syllabus...</p>
+      <Loading label="Loading syllabus…" inline />
     </div>
   )
 
   if (loadError) return (
-    <div role="alert" className="bg-white rounded-lg border border-red-200 py-10 text-center">
+    <div role="alert" className="bg-white rounded-2xl border border-red-200 py-10 text-center shadow-xs">
       <p className="text-sm text-red-600 mb-3">{loadError}</p>
       <button type="button" onClick={() => void loadSyllabus()} className="text-sm px-3 py-2 rounded-md border" style={{ borderColor: BORDER, color: INK }}>
         Try again
@@ -1172,8 +1174,8 @@ export function SyllabusTracking({
   )
 
   if (subjects.length === 0) return (
-    <div className="bg-white rounded-lg border border-dashed py-14 text-center" style={{ borderColor: BORDER }}>
-      <div className="w-12 h-12 rounded-md flex items-center justify-center mx-auto mb-3" style={{ background: '#FCEBDB' }}>
+    <div className="bg-white rounded-2xl border border-dashed py-14 text-center" style={{ borderColor: BORDER }}>
+      <div className="w-12 h-12 rounded-md flex items-center justify-center mx-auto mb-3" style={{ background: 'var(--warning-soft)' }}>
         <BookOpen size={22} style={{ color: GOLD }} />
       </div>
       <p className="font-medium mb-1" style={{ color: INK }}>No syllabus loaded yet</p>
@@ -1216,7 +1218,7 @@ export function SyllabusTracking({
                 className="px-4 py-2 rounded-md text-sm font-medium border transition-colors"
                 style={{ background: active ? GOLD : 'white', color: active ? 'white' : INK, borderColor: active ? GOLD : BORDER }}>
                 {s.subject}
-                <span className="ml-2 text-xs" style={{ color: active ? 'white' : '#9ca3af', opacity: active ? 0.85 : 1 }}>
+                <span className="ml-2 text-xs" style={{ color: active ? 'white' : 'var(--muted-foreground)', opacity: active ? 0.85 : 1 }}>
                   {s.completion_pct}%
                 </span>
               </button>
@@ -1290,7 +1292,7 @@ export function SyllabusTracking({
           </div>
           <div className="p-5 space-y-3">
             {previewLoading || !previewTree ? (
-              <p className="text-xs text-muted-foreground py-4">Loading…</p>
+              <Loading inline />
             ) : (() => {
               const active = previewTree.filter(ch => ch.is_active).sort((a, b) => a.chapter_order - b.chapter_order)
               const inactive = previewTree.filter(ch => !ch.is_active).sort((a, b) => a.chapter_order - b.chapter_order)
@@ -1356,9 +1358,9 @@ export function SyllabusTracking({
       {(setupMode === 'first-time' || setupMode === 'edit') && currentSubject && (
         <div className="mb-5">
           {setupLoading || !setupTree ? (
-            <div className="bg-white rounded-lg border py-10 text-center" style={{ borderColor: BORDER }}>
+            <div className="bg-white rounded-2xl border py-10 text-center shadow-xs" style={{ borderColor: BORDER }}>
               <Loader2 size={20} className="animate-spin mx-auto mb-2" style={{ color: PURPLE }} />
-              <p className="text-muted-foreground text-sm">Loading syllabus setup…</p>
+              <Loading label="Loading syllabus setup…" inline />
             </div>
           ) : (
             <div className="bg-white rounded-lg border " style={{ borderColor: PURPLE }}>
@@ -1382,7 +1384,7 @@ export function SyllabusTracking({
               </div>
 
               {setupError && (
-                <div className="mx-5 mt-3 text-xs px-3 py-2 rounded-lg" style={{ background: '#FEECEC', color: '#B42318' }}>
+                <div className="mx-5 mt-3 text-xs px-3 py-2 rounded-lg" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>
                   {setupError}
                 </div>
               )}
@@ -1397,7 +1399,7 @@ export function SyllabusTracking({
                       onClick={() => setSetupOrg(mode)}
                       data-testid={`setup-org-${mode}`}
                       className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
-                      style={{ background: setupOrg === mode ? PURPLE : 'transparent', color: setupOrg === mode ? 'white' : '#6b7280' }}>
+                      style={{ background: setupOrg === mode ? PURPLE : 'transparent', color: setupOrg === mode ? 'white' : 'var(--muted-foreground)' }}>
                       {mode === 'full' ? 'Full Syllabus' : 'Semester Wise'}
                     </button>
                   ))}
@@ -1455,7 +1457,7 @@ export function SyllabusTracking({
                 }
 
                 const dropBoxStyle = (label: string) => ({
-                  background: dragOverLabel === label ? '#F3F0FA' : SURFACE,
+                  background: dragOverLabel === label ? 'var(--primary-soft)' : SURFACE,
                   outline: dragOverLabel === label ? `2px dashed ${PURPLE}` : `1px solid ${BORDER}`,
                   outlineOffset: '-1px',
                 })
@@ -1484,7 +1486,7 @@ export function SyllabusTracking({
                           className="w-4 h-4 rounded flex-shrink-0" style={{ accentColor: PURPLE }} />
                         <span className="text-sm font-medium flex-1" style={{ color: INK }}>{ch.chapter_name}</span>
                         {setupOrg === 'semester' && assignedLabel && (
-                          <span className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: '#EDE9FB', color: PURPLE }}>
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: 'var(--primary-soft)', color: PURPLE }}>
                             {assignedLabel}
                           </span>
                         )}
@@ -1625,7 +1627,7 @@ export function SyllabusTracking({
             className="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors"
             style={{
               background: showInactiveChapters ? INK : 'white',
-              color: showInactiveChapters ? 'white' : '#9ca3af',
+              color: showInactiveChapters ? 'white' : 'var(--muted-foreground)',
               borderColor: showInactiveChapters ? INK : BORDER,
             }}>
             Inactive Chapters
@@ -1639,7 +1641,7 @@ export function SyllabusTracking({
           open, same as the pattern needsSetup already uses for the Setup
           screen itself. */}
       {setupMode === 'closed' && !needsSetup && showInactiveChapters && currentSubject && (
-        <div className="bg-white rounded-lg border px-5 py-4 mb-5" style={{ borderColor: BORDER }}>
+        <div className="bg-white rounded-2xl border px-5 py-4 mb-5 shadow-xs" style={{ borderColor: BORDER }}>
           <div className="flex items-center justify-between mb-3">
             <div>
               <p className="font-semibold text-sm" style={{ color: INK }}>Inactive chapters</p>
@@ -1653,7 +1655,7 @@ export function SyllabusTracking({
             )}
           </div>
           {inactiveChaptersLoading ? (
-            <p className="text-sm text-muted-foreground py-4">Loading…</p>
+            <Loading inline />
           ) : (() => {
             const inactive = (inactiveChaptersTree ?? []).filter(ch => !ch.is_active).sort((a, b) => a.chapter_order - b.chapter_order)
             if (inactive.length === 0) {
@@ -1675,7 +1677,7 @@ export function SyllabusTracking({
 
       {/* Overall progress bar */}
       {setupMode === 'closed' && !needsSetup && !showInactiveChapters && currentSubject && (
-        <div className="bg-white rounded-lg border px-5 py-4 mb-5" style={{ borderColor: BORDER }}>
+        <div className="bg-white rounded-2xl border px-5 py-4 mb-5 shadow-xs" style={{ borderColor: BORDER }}>
           <div className="flex items-center justify-between mb-2">
             <span className="font-semibold" style={{ color: INK }}>{selectedSubject}</span>
             <div className="flex items-center gap-3">
@@ -1695,7 +1697,7 @@ export function SyllabusTracking({
 
       {/* Textbooks & handbooks for this subject */}
       {setupMode === 'closed' && !needsSetup && !showInactiveChapters && materials.length > 0 && (
-        <div className="bg-white rounded-lg border px-5 py-4 mb-5" style={{ borderColor: BORDER }}>
+        <div className="bg-white rounded-2xl border px-5 py-4 mb-5 shadow-xs" style={{ borderColor: BORDER }}>
           <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2">Textbooks & Handbooks</p>
           <div className="flex flex-wrap gap-2">
             {materials.map(m => (
@@ -1717,8 +1719,8 @@ export function SyllabusTracking({
       {currentSubject && currentSubject.chapters.length === 0 && !readOnly && (
         <div className="mb-5">
           {bootstrapMode === 'none' && (
-            <div className="bg-white rounded-lg border border-dashed py-10 px-6 text-center" style={{ borderColor: BORDER }}>
-              <div className="w-12 h-12 rounded-md flex items-center justify-center mx-auto mb-3" style={{ background: '#FCEBDB' }}>
+            <div className="bg-white rounded-2xl border border-dashed py-10 px-6 text-center" style={{ borderColor: BORDER }}>
+              <div className="w-12 h-12 rounded-md flex items-center justify-center mx-auto mb-3" style={{ background: 'var(--warning-soft)' }}>
                 <BookOpen size={22} style={{ color: GOLD }} />
               </div>
               <p className="font-medium mb-1" style={{ color: INK }}>No chapters yet for {selectedSubject}</p>
@@ -1764,7 +1766,7 @@ export function SyllabusTracking({
           )}
 
           {bootstrapMode === 'count' && (
-            <div className="bg-white rounded-lg border  p-4 space-y-3" style={{ borderColor: PURPLE }}>
+            <div className="bg-white rounded-2xl border  p-4 space-y-3 shadow-xs" style={{ borderColor: PURPLE }}>
               <div className="flex items-center justify-between">
                 <div className="text-sm font-medium flex items-center gap-2" style={{ color: INK }}>
                   <Hash size={14} style={{ color: PURPLE }} /> How many chapters does {selectedSubject} have?
@@ -1798,7 +1800,7 @@ export function SyllabusTracking({
                 </button>
               </div>
               {bootstrapError && (
-                <div className="text-xs rounded-lg px-2.5 py-2" style={{ background: '#FCEBEB', color: '#791F1F' }}>
+                <div className="text-xs rounded-lg px-2.5 py-2" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>
                   {bootstrapError}
                 </div>
               )}
@@ -1825,13 +1827,13 @@ export function SyllabusTracking({
             const isRenaming = renamingChapterId === ch.school_chapter_id
 
             return (
-              <div key={ch.chapter_name} className="bg-white rounded-lg border overflow-hidden" style={{ borderColor: BORDER }}>
+              <div key={ch.chapter_name} className="bg-white rounded-2xl border overflow-hidden shadow-xs" style={{ borderColor: BORDER }}>
                 {/* Chapter header */}
                 <div className="w-full px-5 py-4 flex items-center gap-4 hover:bg-gray-50 transition-colors">
                   {isRenaming ? (
                     <div className="flex-1 flex items-center gap-2 min-w-0 flex-wrap">
                       <div className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-semibold flex-shrink-0"
-                        style={{ background: pct === 100 ? '#E1F5EE' : '#FCEBDB', color: pct === 100 ? '#085041' : '#8A4B12' }}>
+                        style={{ background: pct === 100 ? 'var(--success-soft)' : 'var(--warning-soft)', color: pct === 100 ? 'var(--success)' : 'var(--warning)' }}>
                         {chIdx + 1}
                       </div>
                       <input
@@ -1865,7 +1867,7 @@ export function SyllabusTracking({
                       className="flex-1 flex items-center gap-4 text-left min-w-0">
                       {/* Chapter number badge */}
                       <div className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-semibold flex-shrink-0"
-                        style={{ background: pct === 100 ? '#E1F5EE' : '#FCEBDB', color: pct === 100 ? '#085041' : '#8A4B12' }}>
+                        style={{ background: pct === 100 ? 'var(--success-soft)' : 'var(--warning-soft)', color: pct === 100 ? 'var(--success)' : 'var(--warning)' }}>
                         {chIdx + 1}
                       </div>
                       <div className="flex-1 min-w-0">
@@ -1873,7 +1875,7 @@ export function SyllabusTracking({
                           <span className="text-xs text-muted-foreground font-medium">Ch {chIdx + 1}</span>
                           <span className="font-semibold text-sm truncate" style={{ color: INK }}>{ch.chapter_name}</span>
                           {pct === 100 && (
-                            <span className="text-xs px-1.5 py-0.5 rounded-full font-semibold flex-shrink-0" style={{ background: '#E1F5EE', color: '#085041' }}>Done</span>
+                            <span className="text-xs px-1.5 py-0.5 rounded-full font-semibold flex-shrink-0" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>Done</span>
                           )}
                         </div>
                         <div className="flex items-center gap-3 mt-1.5">
@@ -1962,7 +1964,7 @@ export function SyllabusTracking({
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="text-xs font-bold text-gray-300">{tIdx + 1}.</span>
-                                  <span className="text-sm" style={{ color: isCovered ? '#9ca3af' : INK, fontWeight: isCovered ? 400 : 500, textDecoration: isCovered ? 'line-through' : undefined }}>
+                                  <span className="text-sm" style={{ color: isCovered ? 'var(--muted-foreground)' : INK, fontWeight: isCovered ? 400 : 500, textDecoration: isCovered ? 'line-through' : undefined }}>
                                     {topic.topic_name}
                                   </span>
                                   {/* Mark Complete — the one action this row needs; quiz count,
@@ -1976,7 +1978,7 @@ export function SyllabusTracking({
                                     className="text-xs px-2 py-0.5 rounded-lg font-bold transition-all flex items-center gap-1"
                                     style={{
                                       color: isCovered ? GREEN : 'white',
-                                      background: isCovered ? '#E8F8EF' : GREEN,
+                                      background: isCovered ? 'var(--success-soft)' : GREEN,
                                       border: `1px solid ${GREEN}`,
                                       opacity: (isMarking || readOnly) ? 0.5 : 1,
                                     }}>
@@ -2082,7 +2084,7 @@ export function SyllabusTracking({
         && (currentSubject.chapters.length > 0 || addingChapter) && (
         <div className="pt-1 mt-4">
             {addingChapter ? (
-              <div className="bg-white rounded-lg border px-5 py-3 flex gap-2 items-center flex-wrap" style={{ borderColor: BORDER }}>
+              <div className="bg-white rounded-2xl border px-5 py-3 flex gap-2 items-center flex-wrap shadow-xs" style={{ borderColor: BORDER }}>
                 <input
                   autoFocus
                   value={newChapterName}
@@ -2298,7 +2300,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
   }, [monthlyData])
 
   if (loading) {
-    return <div className="flex items-center justify-center h-64"><p className="text-muted-foreground">Loading class data...</p></div>
+    return <div className="flex items-center justify-center h-64"><Loading label="Loading class data…" inline /></div>
   }
 
   const className = `Class ${grade}${section}`
@@ -2429,19 +2431,19 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
     <div>
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
-        <button onClick={onBack} className="hover:text-blue-600 transition-colors">Smart Snapshot</button>
+        <button onClick={onBack} className="hover:text-primary-strong transition-colors">Smart Snapshot</button>
         <span>/</span>
         <span className="text-gray-700 font-medium">{className}</span>
       </div>
 
       {/* Header card */}
-      <div className="bg-white rounded-md border border-gray-200 px-6 py-5 mb-4">
-        <div className="flex items-start justify-between">
+      <div className="bg-white rounded-2xl border border-border px-4 pt-4 mb-4 shadow-xs sm:px-6 sm:pt-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-3 mb-1">
               <h1 className="text-2xl font-bold text-gray-900">{className}</h1>
               {isClassTeacher && (
-                <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-700 text-xs font-semibold px-3 py-1 rounded-full">★ Class Teacher</span>
+                <span className="inline-flex items-center gap-1 bg-role-soft text-role text-xs font-semibold px-3 py-1 rounded-full"><Glyph name="star" /> Class Teacher</span>
               )}
             </div>
             <p className="text-sm text-gray-500">
@@ -2449,10 +2451,10 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
               {classDetail?.academic_year_label ? <>Academic Year {classDetail.academic_year_label} &middot; </> : null}{students.length} Students &middot; {subjects.length} Subjects
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {tabs.includes('Marks & Results') && (
               <button onClick={() => { setActiveTab('Marks & Results'); setDetailStudent(null) }} data-testid="header-upload-marks"
-                className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+                className="flex items-center gap-2 bg-primary hover:bg-primary-strong text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
                 Upload Marks
               </button>
@@ -2470,11 +2472,11 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
           </div>
         </div>
         {/* Tabs */}
-        <div className="flex gap-6 mt-5 border-b border-gray-100 -mb-5">
+        <div className="flex gap-6 mt-4 overflow-x-auto [scrollbar-width:none]">
           {tabs.map(tab => (
-            <button key={tab} onClick={() => { setActiveTab(tab); setDetailStudent(null) }}
-              className={`pb-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-                activeTab === tab ? 'border-orange-500 text-orange-600' : 'border-transparent text-gray-500 hover:text-gray-700'
+            <button key={tab} aria-current={activeTab === tab ? "true" : undefined} data-testid={`class-view-tab-${tab.toLowerCase().replace(/[^a-z]+/g, '-')}`} onClick={() => { setActiveTab(tab); setDetailStudent(null) }}
+              className={`shrink-0 pb-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}>{tab}</button>
           ))}
         </div>
@@ -2507,7 +2509,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                   return (
                     <div className="bg-orange-50 rounded-lg px-3 py-2.5 border border-orange-100">
                       <div className="flex items-center gap-1.5 mb-1">
-                        <span className="text-sm">🌅</span>
+                        <span className="text-sm"><Glyph name="sunrise" /></span>
                         <p className="text-xs font-semibold text-orange-700">Morning</p>
                       </div>
                       {s.total > 0 ? (
@@ -2520,7 +2522,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                           </div>
                         </>
                       ) : (
-                        <p className="text-xs font-semibold text-orange-500 mt-1">{todayOff ? (todayOff.kind === 'holiday' ? `Holiday${todayOff.title ? ` · ${todayOff.title}` : ''}` : 'Weekly off') : 'Not marked yet'}</p>
+                        <p className="text-xs font-semibold text-orange-700 mt-1">{todayOff ? (todayOff.kind === 'holiday' ? `Holiday${todayOff.title ? ` · ${todayOff.title}` : ''}` : 'Weekly off') : 'Not marked yet'}</p>
                       )}
                     </div>
                   )
@@ -2530,10 +2532,10 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                   const s = sessionStats(afternoonAtt)
                   const pct = attendancePercent(s.present + s.late, s.total) ?? 0
                   return (
-                    <div className="bg-purple-50 rounded-lg px-3 py-2.5 border border-purple-100">
+                    <div className="bg-indigo-50 rounded-lg px-3 py-2.5 border border-indigo-100">
                       <div className="flex items-center gap-1.5 mb-1">
-                        <span className="text-sm">🌆</span>
-                        <p className="text-xs font-semibold text-purple-700">Afternoon</p>
+                        <span className="text-sm"><Glyph name="sunset" /></span>
+                        <p className="text-xs font-semibold text-indigo-700">Afternoon</p>
                       </div>
                       {s.total > 0 ? (
                         <>
@@ -2545,7 +2547,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                           </div>
                         </>
                       ) : (
-                        <p className="text-xs font-semibold text-purple-500 mt-1">{todayOff ? (todayOff.kind === 'holiday' ? `Holiday${todayOff.title ? ` · ${todayOff.title}` : ''}` : 'Weekly off') : 'Not marked yet'}</p>
+                        <p className="text-xs font-semibold text-indigo-700 mt-1">{todayOff ? (todayOff.kind === 'holiday' ? `Holiday${todayOff.title ? ` · ${todayOff.title}` : ''}` : 'Weekly off') : 'Not marked yet'}</p>
                       )}
                     </div>
                   )
@@ -2555,7 +2557,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
 
             {hasExamMarksFeature && (
               <>
-                <div className="bg-white rounded-md border border-gray-200 px-5 py-4" data-testid="class-average">
+                <div className="bg-white rounded-2xl border border-border px-5 py-4 shadow-xs" data-testid="class-average">
                   <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Class Average</p>
                   <p className="text-3xl font-bold text-gray-900">{exams?.classAvgPct != null ? `${exams.classAvgPct}%` : '—'}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -2563,7 +2565,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                       : isClassTeacher ? 'Across all subjects' : 'Across your subjects'}
                   </p>
                 </div>
-                <div className="bg-white rounded-md border border-gray-200 px-5 py-4" data-testid="class-at-risk">
+                <div className="bg-white rounded-2xl border border-border px-5 py-4 shadow-xs" data-testid="class-at-risk">
                   <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">At Risk Students</p>
                   <p className="text-3xl font-bold text-gray-900">{exams?.classAvgPct != null ? exams.atRisk.length : '—'}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Average below the pass mark</p>
@@ -2578,7 +2580,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
               {subjects.map(subj => {
                 const avg = exams?.subjectAvg.get(subj.subject_name)
                 return (
-                  <div key={subj.id} data-testid={`class-subject-${subj.id}`} className="bg-white rounded-md border border-gray-200 px-5 py-4">
+                  <div key={subj.id} data-testid={`class-subject-${subj.id}`} className="bg-white rounded-2xl border border-border px-5 py-4 shadow-xs">
                     <div className="flex items-start justify-between mb-1">
                       <p className="font-semibold text-gray-800 text-sm leading-tight">{subj.subject_name}</p>
                       <span className={`text-sm font-bold ml-2 ${avg == null ? 'text-gray-300' : 'text-gray-800'}`}>{avg == null ? '—' : `${avg}%`}</span>
@@ -2653,7 +2655,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
             </div>
             <div className="sm:col-span-2 space-y-4">
               {hasAttendanceFeature && (
-                <div className="bg-white rounded-md border border-gray-200 px-5 py-4" data-testid="class-heatmap">
+                <div className="bg-white rounded-2xl border border-border px-5 py-4 shadow-xs" data-testid="class-heatmap">
                   <h3 className="font-semibold text-gray-800 text-sm mb-3">Attendance Heatmap</h3>
                   {(() => {
                     const today = todayIST()
@@ -2680,7 +2682,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                 </div>
               )}
               {hasExamMarksFeature && (
-                <div className="bg-white rounded-md border border-gray-200 px-5 py-4" data-testid="class-recent-results">
+                <div className="bg-white rounded-2xl border border-border px-5 py-4 shadow-xs" data-testid="class-recent-results">
                   <h3 className="font-semibold text-gray-800 text-sm mb-3">Recent Exam Results</h3>
                   {exams && exams.recent.length > 0 ? (
                     <ul className="divide-y divide-gray-50">
@@ -2725,7 +2727,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
           {students.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">No students enrolled yet</div>
           ) : (
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-sm">
               <thead>
                 <tr className="border-b border-gray-100">
                   <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase">#</th>
@@ -2756,7 +2758,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </div>
       )}
@@ -2780,21 +2782,21 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
             {attView === 'day' && (
               <input type="date" value={attDate} max={todayIST()}
                 onChange={e => setAttDate(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
+                className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
             )}
             {attView === 'monthly' && (
               <input type="month" value={attMonth} max={`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`}
                 onChange={e => setAttMonth(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
+                className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
             )}
           </div>
 
           {/* ── DAY-WISE VIEW — Morning + Afternoon session cards ── */}
           {attView === 'day' && (
             attDayLoading ? (
-              <div className="py-16 text-center text-muted-foreground text-sm">Loading attendance data...</div>
+              <Loading label="Loading attendance data…" />
             ) : (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {(['morning', 'afternoon'] as const).map(sess => {
                   const info = attDaySummary[sess]
                   // The chosen date's records — this used to show today's, so every past
@@ -2808,23 +2810,23 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                   return (
                     <div key={sess} className={`rounded-lg border-2 overflow-hidden ${
                       isMarked
-                        ? isMorning ? 'border-orange-200' : 'border-purple-200'
+                        ? isMorning ? 'border-orange-200' : 'border-indigo-200'
                         : 'border-gray-200'
                     }`}>
                       {/* Session header */}
                       <div className={`px-5 py-4 ${
                         isMarked
-                          ? isMorning ? 'bg-orange-50 border-b border-orange-100' : 'bg-purple-50 border-b border-purple-100'
+                          ? isMorning ? 'bg-orange-50 border-b border-orange-100' : 'bg-indigo-50 border-b border-indigo-100'
                           : 'bg-gray-50 border-b border-gray-100'
                       }`}>
                         <div className="flex items-center gap-2.5 mb-2">
-                          <span className="text-xl">{isMorning ? '🌅' : '🌆'}</span>
-                          <p className={`font-bold text-sm ${isMorning ? 'text-orange-800' : 'text-purple-800'}`}>
+                          <span className="text-xl">{isMorning ? <Glyph name="sunrise" /> : <Glyph name="sunset" />}</span>
+                          <p className={`font-bold text-sm ${isMorning ? 'text-orange-800' : 'text-indigo-800'}`}>
                             {isMorning ? 'Morning Session' : 'Afternoon Session'}
                           </p>
                           {isMarked && (
                             <span className={`ml-auto text-xs font-bold px-2 py-0.5 rounded-full ${
-                              isMorning ? 'bg-orange-200 text-orange-700' : 'bg-purple-200 text-purple-700'
+                              isMorning ? 'bg-orange-200 text-orange-700' : 'bg-indigo-200 text-indigo-700'
                             }`}>MARKED</span>
                           )}
                         </div>
@@ -2834,7 +2836,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                               Marked by{' '}
                               <span className="font-semibold text-gray-900">{info!.marked_by_name || 'Unknown'}</span>
                               <span className="text-muted-foreground mx-1">at</span>
-                              <span className={`font-bold ${isMorning ? 'text-orange-600' : 'text-purple-600'}`}>{markedTime}</span>
+                              <span className={`font-bold ${isMorning ? 'text-orange-600' : 'text-indigo-600'}`}>{markedTime}</span>
                             </p>
                             <div className="flex items-center gap-3 mt-2">
                               <span className="text-sm font-semibold text-green-600">Present: {info!.present}</span>
@@ -2892,9 +2894,9 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
           {/* ── MONTHLY VIEW ───────────────────────────────────────────────── */}
           {attView === 'monthly' && (
             monthlyLoading ? (
-              <div className="py-16 text-center text-muted-foreground text-sm">Loading monthly data...</div>
+              <Loading label="Loading monthly data…" />
             ) : (
-              <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
                   <h3 className="font-semibold text-gray-800 text-sm">
                     {new Date(attMonth + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })} — {className}
@@ -2924,7 +2926,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                                 {!isWeekend && (
                                   <div className="flex justify-center gap-0.5 mt-1">
                                     <span className="text-[8px] text-orange-400 font-normal">M</span>
-                                    <span className="text-[8px] text-purple-400 font-normal">A</span>
+                                    <span className="text-[8px] text-indigo-400 font-normal">A</span>
                                   </div>
                                 )}
                               </th>
@@ -3003,8 +3005,8 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
         />
       )}
       {activeTab === 'Marks & Results' && !teacher && (
-        <div className="bg-white rounded-md border border-gray-200 py-10 text-center">
-          <p className="text-sm text-muted-foreground">Loading teacher info...</p>
+        <div className="bg-white rounded-2xl border border-border py-10 text-center shadow-xs">
+          <Loading label="Loading teacher info…" inline />
         </div>
       )}
 
@@ -3030,36 +3032,36 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                 <h3 className="font-bold text-gray-900 text-lg">{className} — Full Analytics</h3>
                 <p className="text-sm text-gray-500 mt-0.5">Performance across every released exam. An exam still collecting or awaiting release isn&rsquo;t counted yet.</p>
               </div>
-              <button onClick={() => setShowAnalytics(false)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setShowAnalytics(false)} className="text-muted-foreground hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {analyticsLoading ? (
-              <div className="py-16 text-center text-sm text-gray-400">Crunching the numbers…</div>
+              <div className="py-16 text-center text-sm text-muted-foreground">Crunching the numbers…</div>
             ) : !analyticsData || analyticsData.releasedCount === 0 ? (
               <div className="py-16 text-center">
                 <p className="text-sm font-medium text-gray-600">No released exams yet</p>
-                <p className="text-xs text-gray-400 mt-1">Analytics fill in as soon as an exam&rsquo;s results are reviewed and released.</p>
+                <p className="text-xs text-muted-foreground mt-1">Analytics fill in as soon as an exam&rsquo;s results are reviewed and released.</p>
               </div>
             ) : (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="border border-gray-100 rounded-xl p-3">
-                    <p className="text-2xl font-bold text-gray-800">{analyticsData.releasedCount}<span className="text-sm font-normal text-gray-400">/{analyticsData.totalExamCount}</span></p>
-                    <p className="text-xs text-gray-400 mt-0.5">Exams released</p>
+                    <p className="text-2xl font-bold text-gray-800">{analyticsData.releasedCount}<span className="text-sm font-normal text-muted-foreground">/{analyticsData.totalExamCount}</span></p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Exams released</p>
                   </div>
                   <div className="border border-gray-100 rounded-xl p-3">
                     <p className="text-2xl font-bold text-blue-600">{analyticsData.classAvgPct != null ? `${analyticsData.classAvgPct}%` : '—'}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Class average</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Class average</p>
                   </div>
                   <div className="border border-gray-100 rounded-xl p-3">
                     <p className="text-2xl font-bold text-emerald-600">{analyticsData.passRate != null ? `${analyticsData.passRate}%` : '—'}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Pass rate</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Pass rate</p>
                   </div>
                   <div className="border border-gray-100 rounded-xl p-3">
                     <p className="text-sm font-bold text-gray-800 truncate">{analyticsData.perSubject[0]?.name ?? '—'}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Strongest subject{analyticsData.perSubject[0] ? ` · ${analyticsData.perSubject[0].avgPct}%` : ''}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Strongest subject{analyticsData.perSubject[0] ? ` · ${analyticsData.perSubject[0].avgPct}%` : ''}</p>
                   </div>
                 </div>
 
@@ -3106,7 +3108,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                             <tr key={e.id}>
                               <td className="px-3 py-2">
                                 <p className="font-medium text-gray-700">{e.name}</p>
-                                <p className="text-xs text-gray-400">{e.date ? new Date(e.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</p>
+                                <p className="text-xs text-muted-foreground">{e.date ? new Date(e.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</p>
                               </td>
                               <td className="px-3 py-2 text-center font-semibold text-gray-700">{e.avgPct != null ? `${Math.round(e.avgPct * 10) / 10}%` : '—'}</td>
                               <td className="px-3 py-2 text-center text-gray-500">
@@ -3132,9 +3134,9 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="font-bold text-gray-900">Broadcast Message</h3>
-                <p className="text-xs text-gray-400 mt-0.5">Send a one-off notification to {className}.</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Send a one-off notification to {className}.</p>
               </div>
-              <button onClick={() => setShowBroadcast(false)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setShowBroadcast(false)} className="text-muted-foreground hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -3149,7 +3151,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
                 ] as const).map(({ key, label }) => (
                   <button key={key} onClick={() => setBroadcastAudience(key)} data-testid={`broadcast-audience-${key}`}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                      broadcastAudience === key ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-gray-600 border-gray-200 hover:border-orange-300'
+                      broadcastAudience === key ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:border-primary/40'
                     }`}>
                     {label}
                   </button>
@@ -3161,13 +3163,13 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
               <label className="block text-xs font-semibold text-gray-600 mb-1">Title</label>
               <input type="text" value={broadcastTitle} onChange={e => setBroadcastTitle(e.target.value)}
                 placeholder="e.g. Bring notebooks tomorrow" data-testid="broadcast-title-input"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300" />
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-gray-600 mb-1">Message</label>
               <textarea rows={4} value={broadcastMessage} onChange={e => setBroadcastMessage(e.target.value)}
                 placeholder="Write what you'd like to tell them…" data-testid="broadcast-message-input"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 resize-none" />
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 resize-none" />
             </div>
 
             {broadcastError && <p className="text-xs text-red-500">{broadcastError}</p>}
@@ -3176,7 +3178,7 @@ export default function ClassView({ classId, grade, section, schoolId, teacherNa
             <div className="flex justify-end gap-2">
               <button onClick={() => setShowBroadcast(false)} className="px-4 py-2 text-sm font-semibold text-gray-500">Close</button>
               <button onClick={sendBroadcast} disabled={broadcastSending} data-testid="broadcast-send"
-                className="px-4 py-2 text-sm font-bold text-white bg-orange-500 rounded-xl hover:bg-orange-600 disabled:opacity-50">
+                className="px-4 py-2 text-sm font-bold text-white bg-primary rounded-xl hover:bg-primary-strong disabled:opacity-50">
                 {broadcastSending ? 'Sending…' : 'Send'}
               </button>
             </div>

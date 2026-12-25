@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useConfirm } from '@/components/ui/use-confirm'
 import { APP_LABEL, AUDIENCE_LABEL, CATEGORY_LABEL, HELP_APPS, HELP_AUDIENCES, HELP_CATEGORIES, helpGuideInputSchema, type HelpGuideInput } from '@/lib/help/guides'
+import { Loading } from '@/components/ui/loading'
 
 type Guide = HelpGuideInput & { id: number; views: number; helpful_yes: number; helpful_no: number }
 type SearchCount = { query: string; count: number }
@@ -35,7 +36,7 @@ async function uploadScreenshot(file: File): Promise<string> {
 
 function Report({ title, rows, testid, empty }: { title: string; rows: SearchCount[]; testid: string; empty: string }) {
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-4" data-testid={testid}>
+    <section className="rounded-2xl border border-border bg-white p-4 shadow-xs" data-testid={testid}>
       <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
       {rows.length ? (
         <ol className="mt-2 space-y-1 text-sm">{rows.map(r => <li key={r.query} className="flex justify-between gap-3"><span className="truncate">{r.query}</span><span className="text-gray-500">{r.count}</span></li>)}</ol>
@@ -117,7 +118,7 @@ export default function HelpAdminPage() {
         {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" data-testid="help-admin-error">{error}</p>}
 
         {editing ? (
-          <section className="space-y-4 rounded-lg border border-gray-200 bg-white p-5" data-testid="help-admin-editor">
+          <section className="space-y-4 rounded-2xl border border-border bg-white p-5 shadow-xs" data-testid="help-admin-editor">
             <h2 className="font-semibold text-gray-900">{editing.id ? 'Edit guide' : 'New guide'}</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={field}>Title<Input className="mt-1" value={editing.g.title} onChange={e => set({ title: e.target.value })} placeholder="How to set up fees" data-testid="help-admin-title" /></label>
@@ -175,9 +176,9 @@ export default function HelpAdminPage() {
                 <Report title="Searches with no result — write these guides next" rows={data.noResultSearches} testid="help-admin-no-results" empty="Every search found a guide." />
               </div>
             )}
-            {!data && !error && <p className="text-sm text-gray-500">Loading…</p>}
+            {!data && !error && <Loading inline />}
             {data && (
-              <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+              <div className="overflow-x-auto rounded-2xl border border-border bg-white shadow-xs">
                 <table className="w-full text-sm" data-testid="help-admin-guides">
                   <thead className="border-b border-gray-200 text-left text-gray-500">
                     <tr><th className="px-4 py-2 font-medium">Guide</th><th className="px-4 py-2 font-medium">For</th><th className="px-4 py-2 font-medium">Views</th><th className="px-4 py-2 font-medium">Helpful</th><th className="px-4 py-2" /></tr>
@@ -190,7 +191,7 @@ export default function HelpAdminPage() {
                           {!g.published && <span className="ml-2 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-700">Draft</span>}
                           <span className="block text-xs text-gray-500">{APP_LABEL[g.app]} · {g.steps.length} steps{g.steps.some(s => !s.image_url) ? ' · screenshots missing' : ''}</span>
                         </td>
-                        <td className="px-4 py-2 text-gray-600">{AUDIENCE_LABEL[g.audience]}<span className="block text-xs text-gray-400">{CATEGORY_LABEL[g.category]}</span></td>
+                        <td className="px-4 py-2 text-gray-600">{AUDIENCE_LABEL[g.audience]}<span className="block text-xs text-muted-foreground">{CATEGORY_LABEL[g.category]}</span></td>
                         <td className="px-4 py-2 text-gray-600">{g.views}</td>
                         <td className="px-4 py-2 text-gray-600">👍 {g.helpful_yes} · 👎 {g.helpful_no}</td>
                         <td className="whitespace-nowrap px-4 py-2 text-right">

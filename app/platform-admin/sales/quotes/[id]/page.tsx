@@ -96,7 +96,7 @@ export default function QuotePage() {
   return (
     <div className="max-w-5xl p-6" data-testid="quote-page">
       <style>{`@media print { body * { visibility: hidden !important } #quote-print, #quote-print * { visibility: visible !important } #quote-print { position: absolute; inset: 0; padding: 32px } }`}</style>
-      <Link href="/platform-admin/sales" className="text-sm text-purple-700 hover:underline">← Sales</Link>
+      <Link href="/platform-admin/sales" className="text-sm text-primary hover:underline">← Sales</Link>
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">{quote.schoolName}</h1>
@@ -115,7 +115,7 @@ export default function QuotePage() {
       <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_20rem]">
         <section id="quote-print" className="rounded-xl border border-gray-200 bg-white p-6">
           <div className="flex justify-between gap-4">
-            <div><p className="text-lg font-bold text-purple-800">WLYL</p><p className="text-xs text-gray-500">School management, made simple</p></div>
+            <div><p className="text-lg font-bold text-primary-strong">WLYL</p><p className="text-xs text-gray-500">School management, made simple</p></div>
             <div className="text-right text-sm"><p className="font-semibold">Quote {quote.number}</p><p className="text-gray-500">{longDate(quote.sentAt ?? quote.createdAt)}</p>
               {quote.validUntil && <p className="text-gray-500">Valid until {longDate(quote.validUntil)}</p>}</div>
           </div>
@@ -171,7 +171,7 @@ export default function QuotePage() {
 
           {quote.status === 'won' && <div className="space-y-2 rounded-xl border border-green-200 bg-green-50 p-4 text-sm">
             {quote.schoolId ? <>
-              <p>School added: <Link href={`/platform-admin/schools/${quote.schoolId}`} className="font-medium text-purple-700 hover:underline" data-testid="quote-school-link">{quote.linkedSchoolName ?? `#${quote.schoolId}`}</Link></p>
+              <p>School added: <Link href={`/platform-admin/schools/${quote.schoolId}`} className="font-medium text-primary hover:underline" data-testid="quote-school-link">{quote.linkedSchoolName ?? `#${quote.schoolId}`}</Link></p>
               {quote.planSetAt ? <p data-testid="quote-plan-set">Plan set from this quote on {longDate(quote.planSetAt)}.</p>
                 : staff.can('schools.plan') ? (confirmPlan ? <div className="space-y-2">
                   <p>This sets {t.planName}, billed {t.billingPeriod === 'monthly' ? 'monthly' : 'yearly'}, at {inr(t.planPrice)} {t.billingPeriod === 'monthly' ? 'a month' : 'a year'} before GST{t.term === 'three' ? '. Renewals keep this price' : ''}. A yearly plan bill is made and emailed to the school. Add-ons and one-time charges are billed separately.</p>

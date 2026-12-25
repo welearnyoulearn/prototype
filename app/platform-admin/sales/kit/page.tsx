@@ -87,7 +87,7 @@ export default function SalesKitPage() {
   return (
     <div className="max-w-5xl p-6" data-testid="sales-kit-page">
       <style>{`@media print { body * { visibility: hidden !important } #price-sheet, #price-sheet * { visibility: visible !important } #price-sheet { position: absolute; inset: 0; padding: 32px } }`}</style>
-      {can(['sales.quotes', 'sales.quotes.all']) && <Link href="/platform-admin/sales" className="text-sm text-purple-700 hover:underline">← Sales</Link>}
+      {can(['sales.quotes', 'sales.quotes.all']) && <Link href="/platform-admin/sales" className="text-sm text-primary hover:underline">← Sales</Link>}
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">Sales kit</h1>
@@ -112,14 +112,14 @@ export default function SalesKitPage() {
           <Button type="button" variant="outline" disabled={busy} onClick={() => setDraft(null)} data-testid="kit-cancel">Cancel</Button></div>
       </form>}
 
-      {config && s && <section className="mt-6 rounded-xl border border-purple-200 bg-purple-50 p-4" data-testid="kit-price-sheet">
+      {config && s && <section className="mt-6 rounded-xl border border-primary/25 bg-primary-soft p-4" data-testid="kit-price-sheet">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="font-semibold text-gray-900">Price sheet</h2><p className="text-sm text-gray-600">Made from today’s plan prices, so it is always up to date.</p></div>
           <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setSheet(v => !v)} data-testid="kit-price-sheet-toggle">{sheet ? 'Hide' : 'Show'}</Button>
             {sheet && <Button size="sm" variant="outline" onClick={() => window.print()} data-testid="kit-price-sheet-print">Print or save as PDF</Button>}</div>
         </div>
         {sheet && <div id="price-sheet" className="mt-4 rounded-lg bg-white p-5 text-sm">
-          <p className="text-lg font-bold text-purple-800">WLYL plans</p>
+          <p className="text-lg font-bold text-primary-strong">WLYL plans</p>
           <table className="mt-3 w-full"><thead className="text-left text-xs text-gray-500"><tr><th className="py-1">Plan</th><th className="py-1">Staff logins</th><th className="py-1 text-right">Monthly</th><th className="py-1 text-right">Yearly</th><th className="py-1 text-right">3 years</th></tr></thead>
             <tbody>{config.plans.map(p => <tr key={p.tier} className="border-t border-gray-100">
               <td className="py-1.5 font-medium">{p.name}</td><td className="py-1.5">{p.staffLimit == null ? 'Unlimited' : p.staffLimit}</td>

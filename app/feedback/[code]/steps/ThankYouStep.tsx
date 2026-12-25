@@ -1,6 +1,6 @@
 'use client'
 
-import { INK, TEAL, GOLD, CORAL, GREEN } from '@/app/components/ulearn/theme'
+import { INK, TEAL, GOLD, CORAL, GREEN } from '../palette'
 import { PrimaryButton } from './WizardButtons'
 import CategoryIcon, { HeroIcon } from '../CategoryIcon'
 

@@ -171,7 +171,7 @@ export default function MyStudents({ teacher, schoolId }: Props) {
         </div>
         {selectedClass && (
           <input value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder="Search name / roll…"
-            className="text-sm border border-gray-200 rounded-lg px-3 py-2 w-48 focus:outline-none focus:ring-2 focus:ring-blue-300" />
+            className="text-sm border border-gray-200 rounded-lg px-3 py-2 w-48 focus:outline-none focus:ring-2 focus:ring-primary/25" />
         )}
       </div>
 
@@ -182,7 +182,7 @@ export default function MyStudents({ teacher, schoolId }: Props) {
             {classes.map(cls => (
               <button key={cls.id} onClick={() => setSelectedClass(cls)}
                 className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                  selectedClass?.id === cls.id ? 'bg-slate-800 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  selectedClass?.id === cls.id ? 'bg-primary text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}>
                 {cls.grade}-{cls.section}
               </button>
@@ -192,7 +192,7 @@ export default function MyStudents({ teacher, schoolId }: Props) {
       )}
 
       {selectedClass && !isClassTeacher && (
-        <div className="bg-white rounded-md border border-gray-200 py-16 text-center">
+        <div className="bg-white rounded-2xl border border-border py-16 text-center shadow-xs">
           <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg className="w-8 h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -209,7 +209,7 @@ export default function MyStudents({ teacher, schoolId }: Props) {
       )}
 
       {selectedClass && isClassTeacher && (
-        <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           {studentsLoading ? (
             <InlineLoader portal="teacher" label="Loading students…" className="py-16" />
           ) : filtered.length === 0 ? (
@@ -238,20 +238,20 @@ export default function MyStudents({ teacher, schoolId }: Props) {
                     onClick={() => openDetail(s)}
                   >
                     <span className="text-xs text-muted-foreground w-6 text-right flex-shrink-0">{idx + 1}</span>
-                    <div className="w-9 h-9 rounded-full bg-[#d9e9e7] text-[#164749] flex items-center justify-center text-sm font-bold flex-shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-role-soft text-role-deep flex items-center justify-center text-sm font-bold flex-shrink-0">
                       {s.name.charAt(0).toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-900">{s.name}</p>
-                      <p className="text-xs text-muted-foreground">{s.roll_number || 'No roll no.'}{s.email ? ` · ${s.email}` : ''}</p>
+                      <p className="text-sm font-semibold text-gray-900 truncate">{s.name}</p>
+                      <p className="text-xs text-muted-foreground truncate">{s.roll_number || 'No roll no.'}{s.email ? ` · ${s.email}` : ''}</p>
                     </div>
                     {isClassTeacher && s.parent_phone && (
                       <a href={`tel:${s.parent_phone}`} onClick={e => e.stopPropagation()}
-                        className="text-xs text-muted-foreground hover:text-blue-600 flex items-center gap-1 flex-shrink-0">
+                        className="text-xs text-muted-foreground hover:text-primary-strong flex items-center justify-center gap-1 flex-shrink-0 max-sm:size-11 max-sm:rounded-full max-sm:bg-primary-soft max-sm:text-primary">
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                         </svg>
-                        {s.parent_phone}
+                        <span className="sr-only sm:not-sr-only">{s.parent_phone}</span>
                       </a>
                     )}
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${s.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>

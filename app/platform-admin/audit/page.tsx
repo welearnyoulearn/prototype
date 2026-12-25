@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { ROLES, isStaffRole } from '@/lib/staff/roles'
+import { Loading } from '@/components/ui/loading'
+import { EmptyState } from '@/components/ui/empty-state'
+import { ScrollText } from 'lucide-react'
 
 type AuditLog = {
   id: number
@@ -117,11 +120,11 @@ export default function AuditLogPage() {
           </div>
         </div>
 
-        <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           {loading ? (
-            <div className="py-16 text-center text-muted-foreground">Loading…</div>
+            <Loading />
           ) : logs.length === 0 ? (
-            <div className="py-16 text-center text-muted-foreground">No actions recorded yet.</div>
+            <EmptyState icon={ScrollText} className="rounded-2xl border border-border bg-card py-14 shadow-xs" title="No actions recorded yet." />
           ) : (
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-200">

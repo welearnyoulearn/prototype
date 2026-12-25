@@ -12,7 +12,7 @@ import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
 import { PORTAL_NAV_KEY_ALIASES } from '@/lib/features'
 import PortalSidebar from '@/components/portal/PortalSidebar'
 import FeatureLauncher, { type LauncherSection } from '@/components/portal/FeatureLauncher'
-import FeatureLauncherButton from '@/components/portal/FeatureLauncherButton'
+import StudentLauncherButton from '@/components/portal/StudentLauncherButton'
 import { LogOut, Menu } from 'lucide-react'
 import NoticeCenter from '@/components/announcements/NoticeCenter'
 import AnnouncementPopup from '@/components/announcements/AnnouncementPopup'
@@ -362,8 +362,9 @@ function StudentPortal() {
           <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label="Student sections">
             {/* All-features window: every icon + name, grouped, one click to open */}
             <div className="pb-2">
-              <FeatureLauncherButton label="All features" unread={totalUnread} onClick={() => setLauncherOpen(true)} />
+              <StudentLauncherButton label="All features" unread={totalUnread} onClick={() => setLauncherOpen(true)} />
               <FeatureLauncher
+                colourful
                 open={launcherOpen}
                 onOpenChange={setLauncherOpen}
                 sections={launcherSections}

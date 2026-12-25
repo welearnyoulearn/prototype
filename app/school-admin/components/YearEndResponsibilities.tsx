@@ -68,7 +68,7 @@ export default function YearEndResponsibilities({ schoolId, canManage }: { schoo
   const approver = staff.find(s => String(s.id) === form.approver)
 
   return (
-    <div data-testid="year-end-responsibilities" className="bg-white border border-gray-100 rounded-xl p-5 space-y-4">
+    <div data-testid="year-end-responsibilities" className="bg-white border border-border rounded-2xl p-5 space-y-4 shadow-xs">
       <div>
         <h3 className="text-base font-bold text-gray-800">Fee year-end responsibilities</h3>
         <p className="text-sm text-muted-foreground mt-0.5">
@@ -91,7 +91,7 @@ export default function YearEndResponsibilities({ schoolId, canManage }: { schoo
             <option value="">— not assigned —</option>
             {staff.map(s => <option key={s.id} value={s.id}>{who(s)}</option>)}
           </select>
-          <span className="block text-xs text-gray-400 mt-1">Runs the year-end steps and gets the reminders.</span>
+          <span className="block text-xs text-muted-foreground mt-1">Runs the year-end steps and gets the reminders.</span>
         </label>
 
         <label className="text-sm text-gray-700">
@@ -101,21 +101,21 @@ export default function YearEndResponsibilities({ schoolId, canManage }: { schoo
             <option value="">— no sign-off —</option>
             {staff.filter(s => String(s.id) !== form.owner).map(s => <option key={s.id} value={s.id}>{who(s)}</option>)}
           </select>
-          <span className="block text-xs text-gray-400 mt-1">A different person from the owner.</span>
+          <span className="block text-xs text-muted-foreground mt-1">A different person from the owner.</span>
         </label>
 
         <label className="text-sm text-gray-700">
           <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">Write-off limit (₹)</span>
           <input data-testid="year-end-limit" type="number" min="0" disabled={!canManage || saving} value={form.limit} onChange={e => setForm(f => ({ ...f, limit: e.target.value }))}
             className="w-full border border-gray-200 rounded-lg px-3 py-2 disabled:bg-gray-50" />
-          <span className="block text-xs text-gray-400 mt-1">A student&apos;s write-off above this needs sign-off. 0 = every write-off.</span>
+          <span className="block text-xs text-muted-foreground mt-1">A student&apos;s write-off above this needs sign-off. 0 = every write-off.</span>
         </label>
 
         <label className="text-sm text-gray-700">
           <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">Leave Open deadline (days)</span>
           <input data-testid="year-end-days" type="number" min="1" max="365" disabled={!canManage || saving} value={form.days} onChange={e => setForm(f => ({ ...f, days: e.target.value }))}
             className="w-full border border-gray-200 rounded-lg px-3 py-2 disabled:bg-gray-50" />
-          <span className="block text-xs text-gray-400 mt-1">How long a student may stay on Leave Open after the year is closed.</span>
+          <span className="block text-xs text-muted-foreground mt-1">How long a student may stay on Leave Open after the year is closed.</span>
         </label>
 
         <div className="sm:col-span-2 flex items-center justify-between gap-3 flex-wrap">
@@ -128,9 +128,9 @@ export default function YearEndResponsibilities({ schoolId, canManage }: { schoo
             {msg && <span className={`text-sm ${msg.ok ? 'text-green-600' : 'text-red-600'}`}>{msg.text}</span>}
             {canManage ? (
               <button data-testid="year-end-save" type="submit" disabled={saving}
-                className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg font-medium disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
+                className="text-sm bg-primary hover:bg-primary-strong text-white px-5 py-2 rounded-lg font-medium disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
             ) : (
-              <span className="text-xs text-gray-400">Only a school administrator can change this.</span>
+              <span className="text-xs text-muted-foreground">Only a school administrator can change this.</span>
             )}
           </div>
         </div>

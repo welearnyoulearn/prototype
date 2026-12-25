@@ -3,7 +3,11 @@
 import { useEffect, useState } from 'react'
 import NoticeCenter from '@/components/announcements/NoticeCenter'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ArrowRight } from 'lucide-react'
+import { WlylMark } from '@/components/brand/WlylMark'
+import { useFeature } from '@/lib/features-context'
+import { todayIST } from '@/lib/attendanceRules'
+import type { Overview as AttendanceOverview } from './attendance/types'
+import { ArrowRight, BookOpenCheck, CalendarCheck, Check, ChevronRight, CircleHelp, GraduationCap, MessagesSquare, Users } from 'lucide-react'
 import { readJson } from '@/lib/network/readJson'
 
 type Teacher = {
@@ -73,6 +77,25 @@ export default function SmartSnapshot({ teacher, schoolId, onNavigate, onViewCla
     }).finally(() => setLoading(false))
   }, [teacher.id, schoolId])
 
+  // What is waiting today. Both reads are the same ones the Attendance and Doubts screens make.
+  const hasAttendance = useFeature('attendance')
+  const hasDoubts = useFeature('student-doubts')
+  const hasExams = useFeature('exam-marks')
+  const hasSyllabus = useFeature('curriculum')
+  const hasChat = useFeature('teacher-chat')
+  const [attendance, setAttendance] = useState<AttendanceOverview | null>(null)
+  const [doubtsWaiting, setDoubtsWaiting] = useState<number | null>(null)
+  useEffect(() => {
+    if (hasAttendance) {
+      fetch(`/api/attendance/overview?date=${todayIST()}`, { cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : null)).then((d: AttendanceOverview | null) => { if (d) setAttendance(d) }).catch(() => {})
+    }
+    if (hasDoubts) {
+      fetch('/api/teacher/doubts')
+        .then(r => (r.ok ? r.json() : null)).then(d => { if (Array.isArray(d?.clusters)) setDoubtsWaiting(d.clusters.length) }).catch(() => {})
+    }
+  }, [hasAttendance, hasDoubts, teacher.id])
+
   // Class health endpoint not available in wlylV1 — section stays hidden
 
   const ownClasses = classes.filter(c => c.class_teacher_id === teacher.id)
@@ -101,19 +124,74 @@ export default function SmartSnapshot({ teacher, schoolId, onNavigate, onViewCla
     return ga !== gb ? ga - gb : a.section.localeCompare(b.section)
   })
 
+  const attendanceOf = (classId: number | undefined) => attendance?.classes.find(c => c.id === classId) ?? null
+  const ownUnmarked = attendance && !attendance.nonWorking
+    ? ownClasses.filter(c => { const a = attendanceOf(c.id); return a !== null && !a.morning.marked })
+    : []
+  const shortcuts = [
+    { key: 'attendance', label: 'Take attendance', icon: CalendarCheck, show: hasAttendance },
+    { key: 'exam-schedule', label: 'Enter marks', icon: GraduationCap, show: hasExams },
+    { key: 'syllabus', label: 'Update syllabus', icon: BookOpenCheck, show: hasSyllabus },
+    { key: 'teacher-chat', label: 'Message students', icon: MessagesSquare, show: hasChat },
+    { key: 'my-students', label: 'Find a student', icon: Users, show: true },
+  ].filter(x => x.show)
+  const todayLabel = new Date(`${todayIST()}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+
   return (
-    <div className="space-y-8">
-      <header className="border-b border-[#dde3dd] pb-7">
-        <p className="mb-2 text-xs font-medium uppercase tracking-[0.1em] text-[#647068]">Your teaching day</p>
-        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-[#202a25] sm:text-3xl">Welcome, {teacher.name.split(' ')[0]}.</h1>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#647068]">Open a class to review its students, attendance, and learning progress.</p>
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#647068]">
-          <span className="font-medium text-[#235b46]">{isClassTeacher ? `Class teacher · ${ownClasses.length} class${ownClasses.length === 1 ? '' : 'es'}` : 'Subject teacher'}</span>
-          {teacher.subject && <span>{teacher.subject}</span>}
-          {teacher.department && <span>{teacher.department}</span>}
-          {teacher.employee_id && <span>Staff ID {teacher.employee_id}</span>}
+    <div className="space-y-6">
+      <header className="wl-hero">
+        <WlylMark className="wl-hero-mark" />
+        <p className="text-sm font-medium text-white/80">{todayLabel}</p>
+        <h1 className="mt-1.5">Welcome, {teacher.name.split(' ')[0]}.</h1>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="wl-hero-chip">{isClassTeacher ? `Class teacher · ${ownClasses.length} class${ownClasses.length === 1 ? '' : 'es'}` : 'Subject teacher'}</span>
+          {teacher.subject && <span className="wl-hero-chip">{teacher.subject}</span>}
+          {teacher.department && teacher.department !== teacher.subject && <span className="wl-hero-chip">{teacher.department}</span>}
+          {teacher.employee_id && <span className="wl-hero-chip">Staff ID {teacher.employee_id}</span>}
         </div>
       </header>
+
+      {/* What is waiting for this teacher today */}
+      {(ownUnmarked.length > 0 || (doubtsWaiting ?? 0) > 0 || attendance?.nonWorking) && (
+        <section className="wl-panel" aria-label="Waiting for you" data-testid="teacher-today-panel">
+          <div className="wl-rows p-2">
+            {attendance?.nonWorking && (
+              <div className="wl-row">
+                <span className="wl-panel-icon"><Check aria-hidden="true" /></span>
+                <p className="text-sm font-medium">{attendance.nonWorking.kind === 'holiday' ? `Holiday today: ${attendance.nonWorking.title}` : 'Weekly off today'}. No attendance to take.</p>
+              </div>
+            )}
+            {ownUnmarked.map(c => (
+              <button key={c.id} type="button" onClick={() => onNavigate('attendance')} className="wl-row" data-testid={`teacher-today-attendance-${c.id}`}>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-warning-soft text-warning"><CalendarCheck size={18} aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">Mark morning attendance for {c.grade}-{c.section}</span>
+                  <span className="block text-[13px] text-muted-foreground">Not marked yet today</span>
+                </span>
+                <ChevronRight size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+            ))}
+            {(doubtsWaiting ?? 0) > 0 && (
+              <button type="button" onClick={() => onNavigate('doubts')} className="wl-row" data-testid="teacher-today-doubts">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-info-soft text-info"><CircleHelp size={18} aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{doubtsWaiting} question{doubtsWaiting === 1 ? '' : 's'} with student doubts</span>
+                  <span className="block text-[13px] text-muted-foreground">Waiting for your explanation</span>
+                </span>
+                <ChevronRight size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      <nav aria-label="Quick actions" className="wl-quick">
+        {shortcuts.map(({ key, label, icon: Icon }) => (
+          <button key={key} type="button" onClick={() => onNavigate(key)} data-testid={`teacher-quick-${key}`}>
+            <span aria-hidden="true"><Icon size={18} /></span>{label}
+          </button>
+        ))}
+      </nav>
 
       {/* Class Health Summary — only for class teachers */}
       {isClassTeacher && (classHealth || classHealthLoading) && (
@@ -122,7 +200,7 @@ export default function SmartSnapshot({ teacher, schoolId, onNavigate, onViewCla
             <h3 className="text-base font-bold text-gray-900">
               Class Health — {primaryOwnClass?.grade}-{primaryOwnClass?.section}
             </h3>
-            <button onClick={() => onNavigate('doubts')} className="text-xs text-blue-500 hover:underline">view doubts →</button>
+            <button onClick={() => onNavigate('doubts')} className="text-xs text-primary hover:underline">view doubts →</button>
           </div>
 
           {classHealthLoading && (
@@ -156,7 +234,7 @@ export default function SmartSnapshot({ teacher, schoolId, onNavigate, onViewCla
                 sub: 'This month',
                 color: classHealth.attendance_rate !== null
                   ? classHealth.attendance_rate >= 75 ? 'text-green-600' : 'text-red-500'
-                  : 'text-gray-400',
+                  : 'text-muted-foreground',
                 bg: classHealth.attendance_rate !== null
                   ? classHealth.attendance_rate >= 75 ? 'bg-green-50' : 'bg-red-50'
                   : 'bg-gray-50',
@@ -167,7 +245,7 @@ export default function SmartSnapshot({ teacher, schoolId, onNavigate, onViewCla
                 sub: `${classHealth.total_students} students`,
                 color: classHealth.task_completion_rate !== null
                   ? classHealth.task_completion_rate >= 60 ? 'text-blue-600' : 'text-amber-500'
-                  : 'text-gray-400',
+                  : 'text-muted-foreground',
                 bg: classHealth.task_completion_rate !== null
                   ? classHealth.task_completion_rate >= 60 ? 'bg-blue-50' : 'bg-amber-50'
                   : 'bg-gray-50',
@@ -188,9 +266,9 @@ export default function SmartSnapshot({ teacher, schoolId, onNavigate, onViewCla
               },
             ].map(item => (
               <div key={item.label} className={`${item.bg} rounded-md p-4`}>
-                <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-wide mb-1">{item.label}</p>
+                <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-1">{item.label}</p>
                 <p className={`text-2xl font-bold ${item.color}`}>{item.value}</p>
-                <p className="text-[10px] text-gray-400 mt-0.5">{item.sub}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{item.sub}</p>
               </div>
             ))}
           </div>}
@@ -199,37 +277,44 @@ export default function SmartSnapshot({ teacher, schoolId, onNavigate, onViewCla
 
       <section aria-labelledby="teacher-classes-title">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="teacher-classes-title" className="text-base font-semibold text-[#202a25]">My classes</h2>
-          {!loading && <span className="text-xs text-[#647068]">{myClasses.length} assigned</span>}
+          <h2 id="teacher-classes-title" className="font-display text-xl font-semibold tracking-tight text-foreground">My classes</h2>
+          {!loading && <span className="text-xs text-muted-foreground">{myClasses.length} assigned</span>}
         </div>
         {loading ? (
-          <div className="space-y-2 rounded-md border border-[#dde3dd] bg-white p-4" role="status" aria-live="polite" aria-busy="true" aria-label="Loading your classes">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-live="polite" aria-busy="true" aria-label="Loading your classes">
             <span className="sr-only">Loading your classes…</span>
-            {[1, 2, 3].map(i => <Skeleton key={i} className="h-16" />)}
+            {[1, 2, 3].map(i => <Skeleton key={i} className="h-36 rounded-2xl" />)}
           </div>
         ) : myClasses.length === 0 ? (
-          <div className="rounded-md border border-dashed border-[#cbd5ca] px-5 py-8">
-            <p className="text-sm font-semibold text-[#202a25]">Your classes will appear here</p>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-[#647068]">Ask your school administrator to assign your classes and subjects in Class Management.</p>
+          <div className="rounded-2xl border border-dashed border-input px-6 py-10">
+            <p className="text-sm font-semibold text-foreground">Your classes will appear here</p>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">Ask your school administrator to assign your classes and subjects in Class Management.</p>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-md border border-[#dde3dd] bg-white divide-y divide-[#e8ece6]">
-            <div className="hidden grid-cols-[minmax(120px,1fr)_2fr_1fr_24px] gap-4 bg-[#f4f6f1] px-5 py-2.5 text-xs font-medium text-[#647068] md:grid" aria-hidden="true">
-              <span>Class</span><span>Your subjects</span><span>Your role</span><span />
-            </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {myClasses.map(cls => {
               const isClassTeacherFor = cls.classInfo?.class_teacher_id === teacher.id
+              const today = attendanceOf(cls.classInfo?.id)
+              const attended = today ? today.morning.present + today.morning.late : 0
               return (
                 <button key={`${cls.grade}-${cls.section}`} disabled={!cls.classInfo}
                   onClick={() => {
                     if (!cls.classInfo) return
                     onViewClass(cls.classInfo)
                   }}
-                  className="group grid min-h-20 w-full grid-cols-[1fr_24px] items-center gap-x-4 gap-y-1 px-4 py-4 text-left transition-colors hover:bg-[#f2f6f0] disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none md:grid-cols-[minmax(120px,1fr)_2fr_1fr_24px] md:px-5">
-                  <span className="text-base font-semibold text-[#202a25]">Grade {cls.grade}<span className="ml-2 font-normal text-[#647068]">{cls.section}</span></span>
-                  <span className="col-start-1 row-start-2 text-sm leading-relaxed text-[#647068] md:col-start-auto md:row-start-auto">{cls.subjects.length > 0 ? cls.subjects.join(', ') : 'Class overview'}</span>
-                  <span className={`col-start-1 row-start-3 mt-1 text-xs md:col-start-auto md:row-start-auto md:mt-0 ${isClassTeacherFor ? 'font-medium text-[#235b46]' : 'text-[#647068]'}`}>{isClassTeacherFor ? 'Class teacher' : 'Subject teacher'}</span>
-                  <ArrowRight size={18} className="col-start-2 row-start-1 row-end-4 text-[#7c8980] group-hover:text-[#235b46] md:col-start-auto md:row-start-auto md:row-end-auto" aria-hidden="true" />
+                  data-testid={`teacher-class-card-${cls.grade}-${cls.section}`}
+                  className="wl-class-card group">
+                  <span className="flex w-full items-start justify-between gap-3">
+                    <span className="font-display text-xl font-semibold tracking-tight">Grade {cls.grade}<span className="ml-1.5 font-normal text-muted-foreground">{cls.section}</span></span>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${isClassTeacherFor ? 'bg-role-soft text-role' : 'bg-muted text-muted-foreground'}`}>{isClassTeacherFor ? 'Class teacher' : 'Subject teacher'}</span>
+                  </span>
+                  <span className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{cls.subjects.length > 0 ? cls.subjects.join(', ') : 'Class overview'}</span>
+                  <span className="mt-auto flex w-full items-center justify-between gap-3 pt-2 text-[13px]">
+                    <span className="text-muted-foreground">
+                      {today ? <>{today.studentCount} students{today.morning.marked ? <> · <b className="font-semibold text-success">{attended} in today</b></> : attendance?.nonWorking ? null : ' · not marked yet'}</> : null}
+                    </span>
+                    <ArrowRight size={17} className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-role" aria-hidden="true" />
+                  </span>
                 </button>
               )
             })}

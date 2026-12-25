@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Loading } from '@/components/ui/loading'
 
 type Status = { on: boolean; since: string | null; recoveryLeft: number; required: boolean }
 type Setup = { secret: string; uri: string; qr: string }
@@ -51,7 +52,7 @@ export default function SecurityPage() {
   }
 
   return (
-    <div className="max-w-3xl p-6" data-testid="security-page">
+    <div className="mx-auto w-full max-w-6xl p-6" data-testid="security-page">
       <h1 className="text-xl font-bold text-gray-900">Two-step sign-in</h1>
       <p className="mt-1 text-sm text-gray-500">After your password, you also enter a 6-digit code from an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or 1Password. Someone who learns your password still can’t get in.</p>
       {status?.required && !status.on && <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Two-step sign-in is required for all WLYL staff. Turn it on to use Platform Admin.</p>}
@@ -69,8 +70,8 @@ export default function SecurityPage() {
         </section>
       )}
 
-      {!status ? <p className="mt-6 text-sm text-gray-500">Loading…</p> : status.on ? (
-        <section className="mt-5 rounded-xl border border-gray-200 bg-white p-4" data-testid="two-step-on">
+      {!status ? <Loading inline /> : status.on ? (
+        <section className="mt-5 rounded-2xl border border-border bg-white p-4 shadow-xs" data-testid="two-step-on">
           <p className="font-semibold text-green-800">On{status.since ? ` since ${new Date(status.since).toLocaleDateString()}` : ''}</p>
           <p className="mt-1 text-sm text-gray-600">{status.recoveryLeft} recovery code{status.recoveryLeft === 1 ? '' : 's'} left.</p>
           <form onSubmit={e => withCode('new_codes', e)} className="mt-4 flex flex-wrap items-center gap-2">
@@ -81,7 +82,7 @@ export default function SecurityPage() {
           <p className="mt-2 text-xs text-gray-500">Enter a current code to make either change. Lost your phone and codes? Ask your manager to send you a new sign-in link from Team.</p>
         </section>
       ) : setup ? (
-        <section className="mt-5 rounded-xl border border-gray-200 bg-white p-4" data-testid="two-step-setup">
+        <section className="mt-5 rounded-2xl border border-border bg-white p-4 shadow-xs" data-testid="two-step-setup">
           <ol className="list-decimal space-y-3 pl-5 text-sm text-gray-700">
             <li>In your authenticator app, add an account and scan this code.
               {/* eslint-disable-next-line @next/next/no-img-element -- a data URL made by the server */}
@@ -97,7 +98,7 @@ export default function SecurityPage() {
           </form>
         </section>
       ) : (
-        <section className="mt-5 rounded-xl border border-gray-200 bg-white p-4">
+        <section className="mt-5 rounded-2xl border border-border bg-white p-4 shadow-xs">
           <p className="text-sm text-gray-700">Two-step sign-in is off.</p>
           <Button className="mt-3" onClick={start} disabled={busy} data-testid="two-step-start">Set up two-step sign-in</Button>
         </section>

@@ -52,7 +52,7 @@ export default function SchoolActivity() {
         {FILTERS.map(f => (
           <button key={f.key || 'all'} type="button" data-testid={`activity-filter-${f.key || 'all'}`} onClick={() => setType(f.key)}
             aria-pressed={type === f.key}
-            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${type === f.key ? 'bg-white text-[#235b46] shadow-sm' : 'text-gray-600 hover:text-gray-800'}`}>
+            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${type === f.key ? 'bg-white text-primary shadow-sm' : 'text-gray-600 hover:text-gray-800'}`}>
             {f.label}
           </button>
         ))}
@@ -62,7 +62,7 @@ export default function SchoolActivity() {
         <p className="text-sm text-gray-500" data-testid="activity-empty">Nothing recorded yet. Changes appear here as they happen.</p>
       )}
       {items.length > 0 && (
-        <ul className="divide-y divide-gray-100 bg-white border border-gray-200 rounded-xl">
+        <ul className="divide-y divide-gray-100 bg-white border border-border rounded-2xl shadow-xs">
           {items.map(it => (
             <li key={it.id} className="px-4 py-3 flex flex-wrap items-baseline justify-between gap-2" data-testid="activity-row">
               <div className="min-w-0">
@@ -82,7 +82,7 @@ export default function SchoolActivity() {
       )}
       {next && (
         <button type="button" onClick={() => load(next)} disabled={loading} data-testid="activity-more"
-          className="text-sm font-medium text-[#235b46] hover:underline disabled:opacity-50">
+          className="text-sm font-medium text-primary hover:underline disabled:opacity-50">
           {loading ? 'Loading…' : 'Show older'}
         </button>
       )}

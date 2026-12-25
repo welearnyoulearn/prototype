@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronRight } from 'lucide-react'
-import { INK, BORDER } from '@/app/components/ulearn/theme'
+import { INK, BORDER } from '../palette'
 import { ADVANCED_FORM_TYPES } from '@/lib/feedback-defaults'
 import { AdvancedFormType } from '../types'
 import { SecondaryButton } from './WizardButtons'

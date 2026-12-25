@@ -99,7 +99,7 @@ export default function ParentSyllabus({ schoolId, classId, studentId, studentNa
 
   if (loading) {
     return (
-      <div className="max-w-2xl space-y-4" role="status" aria-live="polite" aria-busy="true" data-testid="parent-syllabus-loading">
+      <div className="mx-auto w-full max-w-5xl space-y-4" role="status" aria-live="polite" aria-busy="true" data-testid="parent-syllabus-loading">
         <span className="sr-only">Loading syllabus progress</span>
         <Skeleton className="h-14" />
         <Skeleton className="h-10 w-2/3" />
@@ -111,7 +111,7 @@ export default function ParentSyllabus({ schoolId, classId, studentId, studentNa
 
   if (error) {
     return (
-      <UlearnCard className="max-w-2xl p-10 text-center">
+      <UlearnCard className="mx-auto w-full max-w-5xl p-10 text-center">
         <div role="alert">
           <p className="text-sm text-red-600">{error}</p>
           <button type="button" onClick={() => { setLoading(true); setError(''); setRetryKey(k => k + 1) }} className="mt-4 rounded-lg border px-4 py-2 text-sm">Try again</button>
@@ -122,8 +122,8 @@ export default function ParentSyllabus({ schoolId, classId, studentId, studentNa
 
   if (subjects.length === 0) {
     return (
-      <UlearnCard className="max-w-2xl p-10 text-center">
-        <p className="text-sm text-gray-400">No syllabus has been mapped for {firstName}&apos;s class yet.</p>
+      <UlearnCard className="mx-auto w-full max-w-5xl p-10 text-center">
+        <p className="text-sm text-muted-foreground">No syllabus has been mapped for {firstName}&apos;s class yet.</p>
       </UlearnCard>
     )
   }
@@ -149,9 +149,9 @@ export default function ParentSyllabus({ schoolId, classId, studentId, studentNa
   const allChapters = [...chaptersForSemester].sort((a, b) => a.chapter_order - b.chapter_order)
 
   return (
-    <div className="max-w-2xl space-y-4" data-testid="parent-syllabus">
+    <div className="mx-auto w-full max-w-5xl space-y-4" data-testid="parent-syllabus">
       <div>
-        <h2 className="text-lg font-semibold" style={{ color: INK }}>
+        <h2 className="text-xl font-semibold" style={{ color: INK }}>
           {firstName}&apos;s progress · Grade {grade}-{section}
         </h2>
         <p className="text-sm text-gray-500">A read-only window into what&apos;s been taught and how {firstName} is scoring.</p>
@@ -193,7 +193,7 @@ export default function ParentSyllabus({ schoolId, classId, studentId, studentNa
 
       {subj.covered === 0 && (
         <UlearnCard className="p-6 text-center">
-          <p className="text-sm text-gray-400">No {subj.subject} topics have been taught to {firstName}&apos;s class yet.</p>
+          <p className="text-sm text-muted-foreground">No {subj.subject} topics have been taught to {firstName}&apos;s class yet.</p>
         </UlearnCard>
       )}
 
@@ -201,11 +201,11 @@ export default function ParentSyllabus({ schoolId, classId, studentId, studentNa
         <UlearnCard key={ch.chapter_name} className="p-4" borderColor={BORDER}>
           <div className="flex items-center gap-2 mb-2">
             <span className="font-medium text-sm" style={{ color: INK }}>{ch.chapter_name}</span>
-            <span className="text-xs text-gray-400 ml-auto">{ch.covered}/{ch.topics.length} taught</span>
+            <span className="text-xs text-muted-foreground ml-auto">{ch.covered}/{ch.topics.length} taught</span>
           </div>
           <div className="space-y-2">
             {ch.topics.length === 0 && (
-              <p className="text-xs text-gray-400 italic">No topics added to this chapter yet.</p>
+              <p className="text-xs text-muted-foreground italic">No topics added to this chapter yet.</p>
             )}
             {ch.topics.map(t => {
               const taught = t.status === 'covered'
@@ -214,8 +214,8 @@ export default function ParentSyllabus({ schoolId, classId, studentId, studentNa
                 // road ahead, same treatment as the student view's locked rows.
                 return (
                   <div key={t.id} className="flex items-center gap-3 rounded-lg px-3 py-2 flex-wrap" style={{ background: SURFACE, opacity: 0.7 }}>
-                    <Lock size={14} className="shrink-0" style={{ color: '#9b978d' }} />
-                    <span className="text-sm flex-1 min-w-[140px]" style={{ color: '#5F5E5A' }}>{t.topic_name}</span>
+                    <Lock size={14} className="shrink-0" style={{ color: 'var(--muted-foreground)' }} />
+                    <span className="text-sm flex-1 min-w-[140px]" style={{ color: 'var(--muted-foreground)' }}>{t.topic_name}</span>
                     <StatusPill status="locked" />
                   </div>
                 )

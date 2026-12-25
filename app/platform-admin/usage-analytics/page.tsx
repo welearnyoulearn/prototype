@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import Pagination from '@/app/components/Pagination'
+import { Loading } from '@/components/ui/loading'
 
 type Trend = { day: string; login_count: number; unique_actors: number; total_duration_seconds: number }
 type RoleBreakdown = { actor_role: string; login_count: number; unique_actors: number; total_duration_seconds: number }
@@ -234,7 +235,7 @@ export default function UsageAnalyticsPage() {
             <div className="flex gap-1 bg-white border border-gray-200 rounded-lg p-1">
               {[7, 30, 90].map(d => (
                 <button key={d} onClick={() => { setDays(d); setByOffset(0); setHealthOffset(0) }}
-                  className={`text-xs font-medium px-3 py-1.5 rounded-md transition-colors ${days === d ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-50'}`}>
+                  className={`text-xs font-medium px-3 py-1.5 rounded-md transition-colors ${days === d ? 'bg-primary text-white' : 'text-gray-500 hover:bg-gray-50'}`}>
                   {d}d
                 </button>
               ))}
@@ -257,7 +258,7 @@ export default function UsageAnalyticsPage() {
         </div>
 
         {/* View switcher */}
-        <div className="flex gap-1 border-b border-gray-200">
+        <div className="flex gap-1 overflow-x-auto border-b border-gray-200">
           {([
             { key: 'overview', label: 'Overview' },
             { key: 'adoption', label: 'Feature Adoption' },
@@ -265,7 +266,7 @@ export default function UsageAnalyticsPage() {
             { key: 'growth', label: 'Growth & Retention' },
           ] as const).map(t => (
             <button key={t.key} onClick={() => setView(t.key)}
-              className={`px-4 py-2 text-sm font-medium transition-colors ${view === t.key ? 'border-b-2 border-gray-900 text-gray-900' : 'text-muted-foreground hover:text-gray-600'}`}>
+              className={`whitespace-nowrap px-4 py-2 text-sm font-medium transition-colors ${view === t.key ? 'border-b-2 border-primary text-primary' : 'text-muted-foreground hover:text-gray-600'}`}>
               {t.label}
             </button>
           ))}
@@ -273,7 +274,7 @@ export default function UsageAnalyticsPage() {
 
         {view === 'growth' ? (
           growthLoading ? (
-            <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
+            <Loading inline />
           ) : !growth ? (
             <div className="py-20 text-center text-muted-foreground text-sm">Failed to load growth analytics.</div>
           ) : !growth.tracking_started ? (
@@ -283,7 +284,7 @@ export default function UsageAnalyticsPage() {
           ) : (
             <>
               {/* Monthly active schools */}
-              <div className="bg-white rounded-md border border-gray-200 p-5">
+              <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
                 <div className="flex items-center justify-between mb-4">
                   <p className="text-sm font-semibold text-gray-700">Monthly active schools</p>
                   <p className="text-xs text-muted-foreground">{fmt(growth.total_active_schools)} schools total</p>
@@ -310,7 +311,7 @@ export default function UsageAnalyticsPage() {
               </div>
 
               {/* Cohort retention */}
-              <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="px-5 py-3 border-b border-gray-100">
                   <p className="text-sm font-semibold text-gray-700">Cohort retention</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Schools grouped by onboarding month — % still active in each month after</p>
@@ -354,7 +355,7 @@ export default function UsageAnalyticsPage() {
           )
         ) : view === 'health' ? (
           healthLoading ? (
-            <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
+            <Loading inline />
           ) : !health ? (
             <div className="py-20 text-center text-muted-foreground text-sm">Failed to load school health.</div>
           ) : (
@@ -377,7 +378,7 @@ export default function UsageAnalyticsPage() {
                 ))}
               </div>
 
-              <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
                   <p className="text-sm font-semibold text-gray-700">
                     Schools {riskFilter ? `— ${RISK_LABEL[riskFilter]}` : ''}
@@ -422,7 +423,7 @@ export default function UsageAnalyticsPage() {
           )
         ) : view === 'adoption' ? (
           adoptionLoading ? (
-            <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
+            <Loading inline />
           ) : !adoption ? (
             <div className="py-20 text-center text-muted-foreground text-sm">Failed to load feature adoption.</div>
           ) : (
@@ -433,19 +434,19 @@ export default function UsageAnalyticsPage() {
                 </p>
                 <div className="flex gap-1 flex-wrap">
                   <button onClick={() => setCategoryFilter(null)}
-                    className={`text-xs font-medium px-2.5 py-1 rounded-md transition-colors ${categoryFilter === null ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
+                    className={`text-xs font-medium px-2.5 py-1 rounded-md transition-colors ${categoryFilter === null ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
                     All
                   </button>
                   {[...new Set(adoption.map(f => f.category))].map(cat => (
                     <button key={cat} onClick={() => setCategoryFilter(cat)}
-                      className={`text-xs font-medium px-2.5 py-1 rounded-md transition-colors ${categoryFilter === cat ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
+                      className={`text-xs font-medium px-2.5 py-1 rounded-md transition-colors ${categoryFilter === cat ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
                       {cat}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm min-w-[640px]">
                     <thead className="bg-gray-50 border-b border-gray-200">
@@ -486,7 +487,7 @@ export default function UsageAnalyticsPage() {
             </>
           )
         ) : loading ? (
-          <div className="py-20 text-center text-muted-foreground text-sm">Loading…</div>
+          <Loading inline />
         ) : !overview ? (
           <div className="py-20 text-center text-muted-foreground text-sm">Failed to load usage analytics.</div>
         ) : (
@@ -508,7 +509,7 @@ export default function UsageAnalyticsPage() {
             </div>
 
             {/* Trend chart */}
-            <div className="bg-white rounded-md border border-gray-200 p-5">
+            <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
               <div className="flex items-center justify-between mb-4">
                 <p className="text-sm font-semibold text-gray-700">Engagement trend</p>
                 <div className="flex gap-1 bg-gray-50 border border-gray-200 rounded-lg p-1">
@@ -529,7 +530,7 @@ export default function UsageAnalyticsPage() {
 
             <div className="grid gap-3 md:grid-cols-3">
               {/* Busiest hours */}
-              <div className="bg-white rounded-md border border-gray-200 p-5 md:col-span-2" data-testid="traffic-busiest-hours">
+              <div className="bg-white rounded-2xl border border-border p-5 md:col-span-2 shadow-xs" data-testid="traffic-busiest-hours">
                 <p className="text-sm font-semibold text-gray-700 mb-4">Busiest hours <span className="font-normal text-muted-foreground">(sessions started, IST)</span></p>
                 {overview.by_hour.every(h => h.sessions === 0) ? (
                   <div className="h-24 flex items-center justify-center text-gray-300 text-sm">No data yet</div>
@@ -560,25 +561,25 @@ export default function UsageAnalyticsPage() {
               </div>
 
               {/* Website visitors (public pages, Cloudflare — nothing stored by us) */}
-              <div className="bg-white rounded-md border border-gray-200 p-5" data-testid="traffic-website-visitors">
+              <div className="bg-white rounded-2xl border border-border p-5 shadow-xs" data-testid="traffic-website-visitors">
                 <p className="text-sm font-semibold text-gray-700 mb-2">Website visitors</p>
                 {CF_ANALYTICS_ON ? (
                   <>
                     <p className="text-sm text-gray-500">Counted by Cloudflare Web Analytics (no cookies).</p>
                     <a href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener noreferrer"
                       data-testid="traffic-cf-dashboard-link"
-                      className="inline-block mt-3 text-sm font-medium text-indigo-600 hover:underline">
+                      className="inline-block mt-3 text-sm font-medium text-primary hover:underline">
                       Open Cloudflare dashboard ↗
                     </a>
                   </>
                 ) : (
-                  <p className="text-sm text-gray-500">Not set up: add NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN</p>
+                  <p className="text-sm text-gray-500">Website visitor tracking isn’t switched on for this site yet.</p>
                 )}
               </div>
             </div>
 
             {/* Role breakdown */}
-            <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
               <div className="px-5 py-3 border-b border-gray-100">
                 <p className="text-sm font-semibold text-gray-700">By role</p>
               </div>
@@ -599,7 +600,7 @@ export default function UsageAnalyticsPage() {
             </div>
 
             {/* Per-school leaderboard */}
-            <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
               <div className="px-5 py-3 border-b border-gray-100">
                 <p className="text-sm font-semibold text-gray-700">By school</p>
               </div>
@@ -651,7 +652,7 @@ export default function UsageAnalyticsPage() {
 
             <div className="p-6 space-y-6">
               {detailLoading ? (
-                <div className="py-16 text-center text-muted-foreground text-sm">Loading…</div>
+                <Loading />
               ) : !detail ? (
                 <div className="py-16 text-center text-muted-foreground text-sm">Failed to load school detail.</div>
               ) : (
@@ -672,7 +673,7 @@ export default function UsageAnalyticsPage() {
                   </div>
 
                   {/* By role for this school */}
-                  <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+                  <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                     <div className="px-5 py-3 border-b border-gray-100">
                       <p className="text-sm font-semibold text-gray-700">By role</p>
                     </div>
@@ -692,7 +693,7 @@ export default function UsageAnalyticsPage() {
                   </div>
 
                   {/* Actor list */}
-                  <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+                  <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                     <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
                       <p className="text-sm font-semibold text-gray-700">
                         Users {segmentFilter ? `— ${SEGMENT_LABEL[segmentFilter]}` : ''}

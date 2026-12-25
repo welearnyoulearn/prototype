@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { DEMO_ROLE_LABEL, DEMO_SIGN_IN_PATH, type Demo } from '@/lib/staff/demo'
 import { SUPPORT_ROLES, type SupportRole } from '@/lib/support/rules'
 import { useStaff } from '../components/StaffContext'
+import { Loading } from '@/components/ui/loading'
 
 // Platform Admin → Demo School: sign in to a school with invented data on the test website and see what the customer sees.
 
@@ -55,13 +56,13 @@ function DemoSchool() {
   const logins = [...(demo?.logins ?? [])].sort((a, b) => Number(b.role === first) - Number(a.role === first))
 
   return (
-    <div className="max-w-4xl p-6" data-testid="demo-school">
+    <div className="mx-auto w-full max-w-6xl p-6" data-testid="demo-school">
       <h1 className="text-xl font-bold text-gray-900">Demo School</h1>
       <p className="mt-1 text-sm text-gray-500">A school with invented data on our test website. Sign in as the same kind of person who asked, do what they did, and see the problem yourself.</p>
       {error && <p role="alert" data-testid="demo-error" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-      {demo === undefined ? !error && <p className="mt-6 text-sm text-gray-500">Loading…</p> : form ? (
-        <form onSubmit={save} className="mt-5 space-y-4 rounded-xl border border-gray-200 bg-white p-5" data-testid="demo-form">
+      {demo === undefined ? !error && <Loading inline /> : form ? (
+        <form onSubmit={save} className="mt-5 space-y-4 rounded-2xl border border-border bg-white p-5 shadow-xs" data-testid="demo-form">
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Everyone in support, sales, onboarding and technical can read these passwords. Use a demo school only, never a real school’s sign-in.</p>
           <label className="block text-sm">Test website address<Input required className="mt-1 bg-white" placeholder="https://" value={form.site_url} onChange={e => setForm({ ...form, site_url: e.target.value })} data-testid="demo-site" /></label>
           <label className="block text-sm">Demo school name<Input required className="mt-1 bg-white" value={form.school_name} onChange={e => setForm({ ...form, school_name: e.target.value })} data-testid="demo-name" /></label>
@@ -74,7 +75,7 @@ function DemoSchool() {
         </form>
       ) : <>
         {!demo ? <p className="mt-6 text-sm text-gray-600" data-testid="demo-empty">The demo school is not added yet.{!can('demo.edit') && ' Ask your manager to add it.'}</p> : <>
-          <p className="mt-5 text-sm"><b>{demo.school_name}</b> · <a href={demo.site_url} target="_blank" rel="noreferrer" className="break-all text-purple-700 hover:underline">{demo.site_url}</a></p>
+          <p className="mt-5 text-sm"><b>{demo.school_name}</b> · <a href={demo.site_url} target="_blank" rel="noreferrer" className="break-all text-primary hover:underline">{demo.site_url}</a></p>
           {demo.note && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-600">{demo.note}</p>}
           <ul className="mt-4 grid gap-4 sm:grid-cols-2">{logins.map(l => (
             <li key={l.role} data-testid={`demo-login-${l.role}`} className={`rounded-xl border bg-white p-4 text-sm ${l.role === first ? 'border-purple-500' : 'border-gray-200'}`}>
@@ -84,7 +85,7 @@ function DemoSchool() {
               <p className="mt-1 text-gray-500">Password</p><p className="flex items-center justify-between gap-2"><span className="break-all">{shown === l.role ? l.password : '••••••••'}</span>
                 <span className="flex"><Button size="sm" variant="ghost" onClick={() => setShown(shown === l.role ? null : l.role)} data-testid={`demo-show-${l.role}`}>{shown === l.role ? 'Hide' : 'Show'}</Button>
                   <Button size="sm" variant="ghost" onClick={() => copy(`${l.role}-password`, l.password)}>{copied === `${l.role}-password` ? 'Copied' : 'Copy'}</Button></span></p>
-              <a href={demo.site_url + DEMO_SIGN_IN_PATH[l.role]} target="_blank" rel="noreferrer" data-testid={`demo-open-${l.role}`} className="mt-3 inline-block font-medium text-purple-700 hover:underline">Open {DEMO_ROLE_LABEL[l.role].toLowerCase()} sign-in</a>
+              <a href={demo.site_url + DEMO_SIGN_IN_PATH[l.role]} target="_blank" rel="noreferrer" data-testid={`demo-open-${l.role}`} className="mt-3 inline-block font-medium text-primary hover:underline">Open {DEMO_ROLE_LABEL[l.role].toLowerCase()} sign-in</a>
             </li>))}</ul></>}
         {can('demo.edit') && <Button className="mt-5" variant="outline" onClick={() => { setForm(toForm(demo)); setError('') }} data-testid="demo-edit">{demo ? 'Edit' : 'Add demo school'}</Button>}
       </>}

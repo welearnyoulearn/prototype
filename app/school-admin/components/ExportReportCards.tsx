@@ -191,7 +191,7 @@ export default function ExportReportCards({ schoolId }: { schoolId: number }) {
       {/* Header */}
       <div>
         <h2 className="text-lg font-semibold text-gray-900">Report cards</h2>
-        <p className="text-sm text-gray-400 mt-0.5">Pick a released exam and print report cards</p>
+        <p className="text-sm text-muted-foreground mt-0.5">Pick a released exam and print report cards</p>
       </div>
 
       {/* ── REPORT CARDS ──────────────────────────────────────────── */}
@@ -202,7 +202,7 @@ export default function ExportReportCards({ schoolId }: { schoolId: number }) {
             <div className="flex-1">
               <label className="block text-xs font-semibold text-gray-500 mb-1.5">Select Exam</label>
               <select
-                className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#245b46]/20 focus:border-[#245b46]"
+                className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 value={rcExam}
                 onChange={e => { setRcExam(e.target.value); setRcData(null) }}
               >
@@ -217,14 +217,14 @@ export default function ExportReportCards({ schoolId }: { schoolId: number }) {
             <button
               onClick={loadReportCard}
               disabled={!rcExam || rcLoading}
-              className="px-5 py-2 bg-[#245b46] hover:bg-[#173e2f] text-white text-sm font-medium rounded-md transition-colors disabled:opacity-50"
+              className="px-5 py-2 bg-primary hover:bg-primary-strong text-white text-sm font-medium rounded-md transition-colors disabled:opacity-50"
             >
               {rcLoading ? 'Loading…' : 'Generate'}
             </button>
             {rcData && (
               <button
                 onClick={handlePrint}
-                className="px-5 py-2 bg-gray-800 hover:bg-gray-900 text-white text-sm font-medium rounded-md transition-colors flex items-center gap-2"
+                className="px-5 py-2 bg-primary hover:bg-primary-strong text-white text-sm font-medium rounded-md transition-colors flex items-center gap-2"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
@@ -243,10 +243,10 @@ export default function ExportReportCards({ schoolId }: { schoolId: number }) {
             <PrintableCards>
               {rcData.student_results.map((student) => (
                 <div key={student.student_id}
-                  className="print-page bg-white border border-gray-300 rounded-md overflow-hidden">
+                  className="print-page bg-white border border-gray-300 rounded-2xl overflow-hidden shadow-xs">
 
                   {/* Report card header */}
-                  <div className="bg-[#173e2f] text-white px-8 py-5 flex items-center justify-between">
+                  <div className="bg-primary-strong text-white px-8 py-5 flex items-center justify-between">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-widest opacity-75">Report Card</p>
                       <h3 className="text-xl font-bold mt-0.5">{schoolName || 'School'}</h3>
@@ -264,7 +264,7 @@ export default function ExportReportCards({ schoolId }: { schoolId: number }) {
                       <p className="text-xs text-gray-500">Student Name</p>
                       <p className="text-lg font-bold text-gray-800">{student.name}</p>
                       {student.roll_number && (
-                        <p className="text-xs text-gray-400">Roll No: {student.roll_number}</p>
+                        <p className="text-xs text-muted-foreground">Roll No: {student.roll_number}</p>
                       )}
                     </div>
                     <div className="text-right">
@@ -311,7 +311,7 @@ export default function ExportReportCards({ schoolId }: { schoolId: number }) {
                               <td className="py-2.5 font-medium text-gray-800">{sub.subject_name}</td>
                               <td className="py-2.5 text-center text-gray-600">{sub.max_marks}</td>
                               <td className={`py-2.5 text-center font-semibold ${
-                                sub.is_absent ? 'text-gray-400' :
+                                sub.is_absent ? 'text-muted-foreground' :
                                 subjectFailed ? 'text-red-500' : 'text-gray-800'
                               }`}>
                                 {sub.is_absent ? 'AB' : sub.marks_obtained ?? '—'}
@@ -326,7 +326,7 @@ export default function ExportReportCards({ schoolId }: { schoolId: number }) {
                           <td className="py-3 font-bold text-gray-800">Total</td>
                           <td className="py-3 text-center font-bold text-gray-800">{student.total_max}</td>
                           <td className="py-3 text-center font-bold text-gray-800">{student.total_obtained}</td>
-                          <td className="py-3 text-center font-bold text-[#245b46]">{student.percentage}%</td>
+                          <td className="py-3 text-center font-bold text-primary">{student.percentage}%</td>
                         </tr>
                       </tfoot>
                     </table>
@@ -334,8 +334,8 @@ export default function ExportReportCards({ schoolId }: { schoolId: number }) {
 
                   {/* Footer */}
                   <div className="px-8 py-3 border-t border-gray-100 flex items-center justify-between bg-gray-50">
-                    <p className="text-xs text-gray-400">Passing criteria: {rcData.exam.passing_pct}% overall</p>
-                    <p className="text-xs text-gray-400">Generated by WLYL School Management</p>
+                    <p className="text-xs text-muted-foreground">Passing criteria: {rcData.exam.passing_pct}% overall</p>
+                    <p className="text-xs text-muted-foreground">Generated by WLYL School Management</p>
                   </div>
                 </div>
               ))}

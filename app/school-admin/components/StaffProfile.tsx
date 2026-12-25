@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Loading } from '@/components/ui/loading'
 import { readJson } from '@/lib/network/readJson'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -48,17 +49,17 @@ export default function StaffProfile() {
     }
   }
 
-  if (!profile) return <div className="text-center py-12 text-gray-400 text-sm">Loading…</div>
+  if (!profile) return <Loading />
 
   return (
     <div className="max-w-lg space-y-5">
       <div>
         <h2 className="text-lg font-bold text-gray-800">My Profile</h2>
-        <p className="text-sm text-gray-400 mt-0.5">Your account details</p>
+        <p className="text-sm text-muted-foreground mt-0.5">Your account details</p>
       </div>
 
       {/* Info card */}
-      <div className="bg-white border border-gray-100 rounded-xl shadow-sm p-6 space-y-4">
+      <div className="bg-white border border-border rounded-2xl shadow-sm p-6 space-y-4">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-xl flex-shrink-0">
             {profile.full_name?.charAt(0)?.toUpperCase() || '?'}
@@ -72,13 +73,13 @@ export default function StaffProfile() {
           </div>
         </div>
         <div className="border-t border-gray-100 pt-4">
-          <p className="text-xs text-gray-400 font-medium uppercase tracking-wide mb-1">School</p>
+          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">School</p>
           <p className="text-sm text-gray-700 font-medium">{profile.school_name}</p>
         </div>
       </div>
 
       {/* Change password */}
-      <div className="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+      <div className="bg-white border border-border rounded-2xl shadow-sm p-6">
         <h3 className="text-sm font-bold text-gray-700 mb-4">Change Password</h3>
         <form onSubmit={handleChangePassword} className="space-y-3">
           <div>

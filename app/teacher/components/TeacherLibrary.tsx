@@ -94,7 +94,7 @@ export default function TeacherLibrary({ teacher, schoolId }: Props) {
         </button>
         <div className="mb-4">
           <span className="text-lg font-bold text-gray-900">Grade {selectedClass.cls.grade}-{selectedClass.cls.section}</span>
-          <span className="text-sm text-gray-400 ml-2">Digital Library</span>
+          <span className="text-sm text-muted-foreground ml-2">Digital Library</span>
         </div>
         <DigitalLibrary apiUrl={`/api/school/library?school_id=${schoolId}&class_id=${selectedClass.cls.id}`} />
       </div>
@@ -111,7 +111,7 @@ export default function TeacherLibrary({ teacher, schoolId }: Props) {
             </svg>
           </div>
           <h3 className="text-lg font-semibold text-gray-700 mb-2">No Classes Assigned</h3>
-          <p className="text-gray-400 text-sm">Ask your school admin to assign you a subject in Class Management.</p>
+          <p className="text-muted-foreground text-sm">Ask your school admin to assign you a subject in Class Management.</p>
         </div>
       </div>
     )
@@ -129,21 +129,21 @@ export default function TeacherLibrary({ teacher, schoolId }: Props) {
             key={cls.id}
             onClick={() => setSelectedClass({ cls, subjects, isOwn })}
             data-testid={`teacher-library-class-${cls.id}`}
-            className="bg-white rounded-xl border border-gray-200 p-5 text-left hover:border-blue-300 hover:shadow-sm transition-all"
+            className="bg-white rounded-2xl border border-border p-5 text-left hover:border-blue-300 hover:shadow-sm transition-all"
           >
             <div className="flex items-start justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-2xl font-bold text-gray-900">{cls.grade}-{cls.section}</span>
                   {isOwn && (
-                    <span className="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-semibold uppercase tracking-wide">Your Class</span>
+                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-semibold uppercase tracking-wide">Your Class</span>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-1 mt-2">
                   {subjects.length > 0 ? subjects.map(s => (
-                    <span key={s} className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{s}</span>
+                    <span key={s} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{s}</span>
                   )) : (
-                    <span className="text-xs text-gray-400">No subject assigned</span>
+                    <span className="text-xs text-muted-foreground">No subject assigned</span>
                   )}
                 </div>
               </div>

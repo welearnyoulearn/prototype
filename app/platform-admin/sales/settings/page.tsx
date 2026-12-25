@@ -50,9 +50,9 @@ export default function SalesSettingsPage() {
 
   return (
     <div className="max-w-4xl p-6" data-testid="sales-settings-page">
-      <Link href="/platform-admin/sales" className="text-sm text-purple-700 hover:underline">← Sales</Link>
+      <Link href="/platform-admin/sales" className="text-sm text-primary hover:underline">← Sales</Link>
       <h1 className="mt-2 text-xl font-bold text-gray-900">Quote settings</h1>
-      <p className="mt-1 text-sm text-gray-500">Plan prices come from <Link href="/platform-admin/plans" className="text-purple-700 hover:underline">Plans &amp; Pricing</Link>. Quotes already made keep the prices they were made with.</p>
+      <p className="mt-1 text-sm text-gray-500">Plan prices come from <Link href="/platform-admin/plans" className="text-primary hover:underline">Plans &amp; Pricing</Link>. Quotes already made keep the prices they were made with.</p>
       {error && <p role="alert" data-testid="sales-settings-error" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {saved && <p role="status" data-testid="sales-settings-saved" className="mt-4 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">Saved. New quotes use these settings.</p>}
       {!s ? !error && <p className="mt-6 text-sm text-gray-500">Loading…</p> : (

@@ -6,7 +6,8 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
-import { ClipboardCheck, Loader2 } from 'lucide-react'
+import { ClipboardCheck } from 'lucide-react'
+import { Loading } from '@/components/ui/loading'
 import { strongestAndWeakest } from '@/lib/weeklyTest/subjects'
 import type { ParentStatus, ParentTestRow, ParentView } from '@/lib/weeklyTest/parents'
 
@@ -62,7 +63,7 @@ export default function ParentWeeklyTest({ studentId, studentName }: { studentId
           <button type="button" onClick={() => { void load() }} className="min-h-11 px-2 font-semibold underline" data-testid="parent-weekly-test-retry">Try again</button>
         </div>
       )}
-      {!view && !error && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading…</p>}
+      {!view && !error && <Loading inline />}
       {view && (
         <>
           <section className={`rounded-xl border p-4 ${STATUS_TONE[view.status]}`} data-testid="parent-weekly-test-status">

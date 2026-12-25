@@ -6,6 +6,7 @@ import { stateName } from '@/lib/gst'
 import { useStaff } from './StaffContext'
 import type { PlanRow } from '@/lib/billingTypes'
 import SchoolDetailsFields, { EMPTY_DETAILS, sectionProblem, toInput, type DetailsForm, type Section } from '@/components/school/SchoolDetailsFields'
+import { Loading } from '@/components/ui/loading'
 
 // Platform Admin → Add School, step by step (DOCS/SCHOOL-ONBOARDING.md §1):
 //   School → Tax → Profile → Contacts → Size & needs → Plan → Review.
@@ -21,7 +22,7 @@ const STEPS = ['School', 'Tax', 'Profile', 'Contacts', 'Size & needs', 'Plan', '
 const STEP_SECTIONS: Record<number, Section[]> = { 0: ['school'], 1: ['tax'], 2: ['profile'], 3: ['contacts'], 4: ['size', 'needs'] }
 const PLAN_STEP = 5, REVIEW_STEP = 6
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const field = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300'
+const field = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
 const label = 'block text-sm font-medium text-gray-700 mb-1'
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
 
@@ -91,7 +92,7 @@ export default function AddSchoolWizard({ onClose, onCreated, prefill }: { onClo
             <ol className="flex flex-wrap gap-1.5 mt-2 text-xs" aria-label="Steps">
               {STEPS.map((s, i) => (
                 <li key={s} data-testid={`wizard-step-${i}`} aria-current={i === step ? 'step' : undefined}
-                  className={`px-2 py-0.5 rounded-full border ${i === step ? 'bg-purple-600 text-white border-purple-600' : i < step ? 'bg-purple-50 text-purple-700 border-purple-200' : 'text-gray-500 border-gray-200'}`}>
+                  className={`px-2 py-0.5 rounded-full border ${i === step ? 'bg-primary text-white border-primary' : i < step ? 'bg-primary-soft text-primary border-primary/25' : 'text-gray-500 border-gray-200'}`}>
                   {i + 1}. {s}
                 </li>
               ))}
@@ -126,17 +127,17 @@ export default function AddSchoolWizard({ onClose, onCreated, prefill }: { onClo
 
           {step === PLAN_STEP && <>
             <div><span className={label}>Plan *</span>
-              {!plans ? <p className="text-sm text-muted-foreground">Loading plans…</p> : (
+              {!plans ? <Loading label="Loading plans…" inline /> : (
                 <div className="grid sm:grid-cols-2 gap-2" role="radiogroup">
                   {plans.filter(p => canPlan && !p.retired).map(p => (
                     <button key={p.tier} type="button" role="radio" aria-checked={f.tier === p.tier} data-testid={`wizard-plan-${p.tier}`} onClick={() => set('tier', p.tier as Form['tier'])}
-                      className={`text-left rounded-lg border p-3 ${f.tier === p.tier ? 'border-purple-600 ring-2 ring-purple-200' : 'border-gray-200 hover:border-gray-300'}`}>
+                      className={`text-left rounded-lg border p-3 ${f.tier === p.tier ? 'border-primary ring-2 ring-primary/25' : 'border-gray-200 hover:border-gray-300'}`}>
                       <span className="font-semibold text-gray-900">{p.name}</span>
                       <span className="block text-xs text-muted-foreground">{p.yearly != null ? `${inr(p.yearly)} / year` : 'No yearly price'}{p.staffLimit != null ? ` · ${p.staffLimit} staff logins` : ' · unlimited staff'}</span>
                     </button>
                   ))}
                   <button type="button" role="radio" aria-checked={f.tier === 'none'} data-testid="wizard-plan-none" onClick={() => set('tier', 'none')}
-                    className={`text-left rounded-lg border p-3 ${f.tier === 'none' ? 'border-purple-600 ring-2 ring-purple-200' : 'border-gray-200 hover:border-gray-300'}`}>
+                    className={`text-left rounded-lg border p-3 ${f.tier === 'none' ? 'border-primary ring-2 ring-primary/25' : 'border-gray-200 hover:border-gray-300'}`}>
                     <span className="font-semibold text-gray-900">No plan yet</span>
                     <span className="block text-xs text-muted-foreground">{canPlan ? 'Set the plan later on the school’s page' : 'Finance or a senior manager sets the plan'}</span>
                   </button>

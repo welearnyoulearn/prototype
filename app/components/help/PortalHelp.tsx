@@ -25,7 +25,7 @@ const SUGGESTIONS: Record<Role, string[]> = {
   student: ['daily quiz', 'ask my teacher', 'play games'],
 }
 
-const card = 'rounded-xl border border-[#e3e8e3] bg-white'
+const card = 'rounded-xl border border-[var(--look-line,#e3e8e3)] bg-white'
 
 /** The "WLYL Help" tab in each portal (#590): that role's guides, a help chat that answers from them, and
  *  support tickets to the WLYL team. The view and open guide live in the URL (`view`, `guide`), so Back works. */
@@ -96,12 +96,12 @@ export default function PortalHelp({ role }: { role: Role }) {
   }
 
   return (
-    <div ref={top} className="mx-auto w-full max-w-4xl scroll-mt-24 text-[#1b2620]" data-testid={`portal-help-${role}`}>
+    <div ref={top} className="mx-auto w-full max-w-4xl scroll-mt-24 text-[var(--look-ink,#1b2620)]" data-testid={`portal-help-${role}`}>
       {!slug && (
-        <div role="tablist" aria-label="Help" className="mb-5 grid grid-cols-3 gap-1 rounded-xl border border-[#e3e8e3] bg-white p-1">
+        <div role="tablist" aria-label="Help" className="mb-5 grid grid-cols-3 gap-1 rounded-xl border border-[var(--look-line,#e3e8e3)] bg-white p-1">
           {VIEWS.map(v => (
             <button key={v.key} type="button" role="tab" aria-selected={view === v.key} onClick={() => nav({ view: v.key === 'guides' ? undefined : v.key })} data-testid={`portal-help-view-${v.key}`}
-              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold ${view === v.key ? 'bg-[#245b46] text-white' : 'text-[#34443b] hover:bg-[#eef4f0]'}`}>
+              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold ${view === v.key ? 'bg-[var(--look-action,#245b46)] text-white' : 'text-[var(--look-ink,#34443b)] hover:bg-[var(--look-wash,#eef4f0)]'}`}>
               <v.icon className="size-4 shrink-0" aria-hidden />{v.label}
             </button>
           ))}
@@ -112,18 +112,18 @@ export default function PortalHelp({ role }: { role: Role }) {
         : view === 'tickets' ? <HelpTickets role={role} open={params.get('ticket')} onOpen={t => nav({ view: 'tickets', ticket: t ?? undefined })} chat={chat} />
         : (
         <>
-          <section className="rounded-2xl bg-[#1d4a39] px-5 py-7 text-white sm:px-8">
-            <p className="flex items-center gap-2 text-sm font-semibold text-[#a9d8c0]"><LifeBuoy className="size-4" aria-hidden />WLYL Help</p>
+          <section className="rounded-2xl bg-[var(--look-action-strong,#1d4a39)] px-5 py-7 text-white sm:px-8">
+            <p className="flex items-center gap-2 text-sm font-semibold text-[var(--look-on-action,#a9d8c0)]"><LifeBuoy className="size-4" aria-hidden />WLYL Help</p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight !text-white sm:text-3xl">How can we help you?</h1>
             <form onSubmit={submit} role="search" className="mt-5 flex gap-2 rounded-xl bg-white p-1.5">
               <label className="relative min-w-0 flex-1">
                 <span className="sr-only">Search help</span>
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-[#6b7a71]" aria-hidden />
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-[var(--look-text,#6b7a71)]" aria-hidden />
                 <input type="search" value={q} onChange={e => setQ(e.target.value)} maxLength={120} placeholder="What do you want to do?" data-testid="portal-help-search"
-                  className="h-11 w-full rounded-lg !border-0 !bg-transparent !shadow-none pl-10 pr-2 text-base text-[#1b2620] outline-none placeholder:text-[#6b7a71]" />
+                  className="h-11 w-full rounded-lg !border-0 !bg-transparent !shadow-none pl-10 pr-2 text-base text-[var(--look-ink,#1b2620)] outline-none placeholder:text-[var(--look-text,#6b7a71)]" />
               </label>
               <button type="submit" disabled={query.length < 3} data-testid="portal-help-ask"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#245b46] px-4 text-sm font-semibold text-white hover:bg-[#1d4a39] disabled:opacity-60">
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--look-action,#245b46)] px-4 text-sm font-semibold text-white hover:bg-[var(--look-action-strong,#1d4a39)] disabled:opacity-60">
                 <Sparkles className="size-4" aria-hidden />Ask AI
               </button>
             </form>
@@ -139,10 +139,10 @@ export default function PortalHelp({ role }: { role: Role }) {
           {failed ? (
             <div className={`${card} mt-6 p-5`} role="alert">
               <p>Help could not load right now.</p>
-              <button type="button" onClick={load} data-testid="portal-help-retry" className="mt-2 font-semibold text-[#245b46] underline">Try again</button>
+              <button type="button" onClick={load} data-testid="portal-help-retry" className="mt-2 font-semibold text-[var(--look-action,#245b46)] underline">Try again</button>
             </div>
           ) : !home ? (
-            <div className="mt-6 grid gap-3 sm:grid-cols-2" role="status" aria-label="Loading help">{[1, 2, 3, 4].map(i => <div key={i} className="h-24 animate-pulse rounded-xl bg-[#e9eeea]" />)}</div>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2" role="status" aria-label="Loading help">{[1, 2, 3, 4].map(i => <div key={i} className="h-24 animate-pulse rounded-xl bg-[var(--look-wash,#e9eeea)]" />)}</div>
           ) : query ? (
             <section className="mt-6" aria-live="polite">
               <h2 className="text-lg font-semibold">{results.length ? `${results.length} guide${results.length > 1 ? 's' : ''} found` : 'No guides found'}</h2>
@@ -164,10 +164,10 @@ export default function PortalHelp({ role }: { role: Role }) {
       {home && (
         <footer className={`${card} mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 p-5 text-sm`} data-testid="portal-help-contact">
           <p className="mr-auto"><b className="block text-base">Still stuck?</b>Raise a ticket and the WLYL team will help you.</p>
-          <button type="button" onClick={() => nav({ view: 'tickets', ticket: 'new' })} data-testid="portal-help-raise-ticket" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#245b46] px-4 font-semibold text-white hover:bg-[#1d4a39]"><Ticket className="size-4" aria-hidden />Raise a ticket</button>
-          <a href={`mailto:${home.contact.email}`} className="inline-flex items-center gap-1.5 text-[#245b46] hover:underline" data-testid="portal-help-email"><Mail className="size-4" aria-hidden />{home.contact.email}</a>
-          <a href={`tel:${home.contact.phone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-1.5 text-[#245b46] hover:underline" data-testid="portal-help-phone"><Phone className="size-4" aria-hidden />{home.contact.phone}</a>
-          <a href="/help" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-[#245b46] hover:underline" data-testid="portal-help-full"><ExternalLink className="size-4" aria-hidden />All WLYL guides</a>
+          <button type="button" onClick={() => nav({ view: 'tickets', ticket: 'new' })} data-testid="portal-help-raise-ticket" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[var(--look-action,#245b46)] px-4 font-semibold text-white hover:bg-[var(--look-action-strong,#1d4a39)]"><Ticket className="size-4" aria-hidden />Raise a ticket</button>
+          <a href={`mailto:${home.contact.email}`} className="inline-flex items-center gap-1.5 text-[var(--look-action,#245b46)] hover:underline" data-testid="portal-help-email"><Mail className="size-4" aria-hidden />{home.contact.email}</a>
+          <a href={`tel:${home.contact.phone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-1.5 text-[var(--look-action,#245b46)] hover:underline" data-testid="portal-help-phone"><Phone className="size-4" aria-hidden />{home.contact.phone}</a>
+          <a href="/help" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-[var(--look-action,#245b46)] hover:underline" data-testid="portal-help-full"><ExternalLink className="size-4" aria-hidden />All WLYL guides</a>
         </footer>
       )}
     </div>
@@ -182,13 +182,13 @@ function Cards({ guides, onOpen, testId }: { guides: HelpListGuide[]; onOpen: (s
         return (
           <li key={g.slug}>
             <button type="button" onClick={() => onOpen(g.slug)} data-testid={`portal-help-guide-${g.slug}`}
-              className={`${card} flex h-full w-full gap-3 p-4 text-left hover:border-[#9fbcad] hover:bg-[#f7faf8]`}>
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#eef4f0] text-[#245b46]"><Icon className="size-4.5" aria-hidden /></span>
+              className={`${card} flex h-full w-full gap-3 p-4 text-left hover:border-[var(--look-line-active,#9fbcad)] hover:bg-[var(--look-wash,#f7faf8)]`}>
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--look-wash,#eef4f0)] text-[var(--look-action,#245b46)]"><Icon className="size-4.5" aria-hidden /></span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold leading-snug">{g.title}</span>
-                <span className="mt-1 line-clamp-2 block text-sm leading-relaxed text-[#5d6b63]">{g.summary}</span>
+                <span className="mt-1 line-clamp-2 block text-sm leading-relaxed text-[var(--look-text,#5d6b63)]">{g.summary}</span>
               </span>
-              <ArrowRight className="mt-0.5 size-4 shrink-0 text-[#6b7a71]" aria-hidden />
+              <ArrowRight className="mt-0.5 size-4 shrink-0 text-[var(--look-text,#6b7a71)]" aria-hidden />
             </button>
           </li>
         )
@@ -210,8 +210,8 @@ function Guide({ slug, onBack }: { slug: string; onBack: () => void }) {
 
   return (
     <article className={`${card} p-5 sm:p-8`} data-testid="portal-help-guide">
-      <button type="button" onClick={onBack} data-testid="portal-help-back" className="mb-4 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-[#245b46] hover:underline"><ArrowLeft className="size-4" aria-hidden />All guides</button>
-      {guide === null ? <div className="h-64 animate-pulse rounded-xl bg-[#e9eeea]" role="status" aria-label="Loading guide" />
+      <button type="button" onClick={onBack} data-testid="portal-help-back" className="mb-4 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-[var(--look-action,#245b46)] hover:underline"><ArrowLeft className="size-4" aria-hidden />All guides</button>
+      {guide === null ? <div className="h-64 animate-pulse rounded-xl bg-[var(--look-wash,#e9eeea)]" role="status" aria-label="Loading guide" />
         : guide === 'missing' ? <p role="alert">This guide could not be opened. Go back and choose another one.</p>
         : <><h1 className="text-2xl font-semibold tracking-tight">{guide.title}</h1><GuideBody guide={guide} /><HelpFeedback slug={guide.slug} /></>}
     </article>

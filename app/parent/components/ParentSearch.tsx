@@ -3,6 +3,7 @@
 // Student Search (#538), parent side: consent for one child, that child's searches, and deleting them.
 import { useCallback, useEffect, useState } from 'react'
 import type { SearchFlag } from '@/lib/studentSearch/safety'
+import { Loading } from '@/components/ui/loading'
 
 type Data = {
   enabled: boolean
@@ -82,16 +83,16 @@ export default function ParentSearch({ studentId, studentName }: { studentId: nu
   const shown = flaggedOnly ? flagged : data?.searches ?? []
 
   return (
-    <div className="max-w-3xl space-y-5" data-testid="parent-search">
+    <div className="mx-auto w-full max-w-5xl space-y-5" data-testid="parent-search">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-gray-800">Search: {studentName}</h2>
+        <h2 className="text-xl font-bold text-gray-900">Search: {studentName}</h2>
         <button type="button" onClick={() => void load()} className="min-h-10 rounded-lg border bg-white px-4 text-sm" data-testid="parent-search-refresh">Refresh</button>
       </div>
       {problem && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm" role="alert">{problem}</p>}
-      {!data && !problem && <p className="text-sm text-gray-600" role="status">Loading…</p>}
+      {!data && !problem && <Loading inline />}
 
       {data && (
-        <section className="space-y-3 rounded-xl border bg-white p-4 text-sm">
+        <section className="space-y-3 rounded-2xl border bg-white p-4 text-sm shadow-xs">
           <p>Student Search lets {studentName} look up study topics in the school portal. It is optional.</p>
           <ul className="list-disc space-y-1 pl-5">
             <li>Each search’s words and time are saved for {data.keepDays} days and shown to you here.</li>
@@ -118,7 +119,7 @@ export default function ParentSearch({ studentId, studentName }: { studentId: nu
       )}
 
       {data && on && (data.aiEnabled || data.consent?.ai) && (
-        <section className="space-y-3 rounded-xl border bg-white p-4 text-sm" data-testid="parent-search-ai">
+        <section className="space-y-3 rounded-2xl border bg-white p-4 text-sm shadow-xs" data-testid="parent-search-ai">
           <h3 className="font-bold">Google AI answer button (separate choice)</h3>
           <ul className="list-disc space-y-1 pl-5">
             <li>After a search, {studentName} can tap a button that opens Google’s own website with the same words.</li>
@@ -141,7 +142,7 @@ export default function ParentSearch({ studentId, studentName }: { studentId: nu
       )}
 
       {data && (data.searches.length > 0 || on) && (
-        <section className="rounded-xl border bg-white p-4">
+        <section className="rounded-2xl border bg-white p-4 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={flaggedOnly} onChange={e => setFlaggedOnly(e.target.checked)} data-testid="parent-search-flagged" />

@@ -145,7 +145,7 @@ export default function AttendanceCalendar({ endpoint, who }: {
           <button type="button" onClick={() => go(-1)} aria-label="Previous month" data-testid="att-cal-prev" className="sb-icon-btn"><ChevronLeft size={20} aria-hidden="true" /></button>
           <div className="min-w-0 text-center">
             <p data-testid="att-cal-month-label" className="sb-month">{MONTH_NAMES[mm - 1]} {yy}</p>
-            {view && <p className="truncate text-xs font-semibold text-[#6b604f]">{view.student.name}{view.student.grade ? ` · Class ${view.student.grade}${view.student.section ? '-' + view.student.section : ''}` : ''}</p>}
+            {view && <p className="truncate text-xs font-semibold text-[var(--look-text,#6b604f)]">{view.student.name}{view.student.grade ? ` · Class ${view.student.grade}${view.student.section ? '-' + view.student.section : ''}` : ''}</p>}
           </div>
           <button type="button" onClick={() => go(1)} disabled={month >= currentMonth} aria-label="Next month" data-testid="att-cal-next" className="sb-icon-btn"><ChevronRight size={20} aria-hidden="true" /></button>
         </div>
@@ -224,7 +224,7 @@ export default function AttendanceCalendar({ endpoint, who }: {
             {view.trend.length > 1 && (
               <section className="sb-card p-5" data-tone="paper" data-testid="att-trend">
                 <div className="flex items-center gap-3"><Sticker name="chart-increasing" size="md" /><h2 className="sb-display text-2xl">Last few months</h2></div>
-                <p className="mb-3 mt-1 text-sm font-semibold text-[#6b604f]">Attendance % each month — green line is 90%, red is 75%.</p>
+                <p className="mb-3 mt-1 text-sm font-semibold text-[var(--look-text,#6b604f)]">Attendance % each month — green line is 90%, red is 75%.</p>
                 <TrendChart bucket="month" points={view.trend.map(t => ({ key: t.month, ...t.summary }))} />
               </section>
             )}
@@ -335,7 +335,7 @@ export default function AttendanceCalendar({ endpoint, who }: {
                     aria-label={`${longDate(d.date)}: ${d.title ?? st.label}`}
                     aria-pressed={isSelected}
                     className={`relative aspect-square rounded-lg sm:rounded-md border text-sm font-semibold flex flex-col items-center justify-center transition ${st.cell} ${
-                      isToday ? 'ring-2 ring-blue-500 ring-offset-1' : ''} ${isSelected ? 'outline outline-2 outline-gray-900' : ''}`}
+                      isToday ? 'ring-2 ring-[var(--look-action,var(--color-blue-500))] ring-offset-1' : ''} ${isSelected ? 'outline outline-2 outline-gray-900' : ''}`}
                   >
                     <span>{dayNo}</span>
                     {(d.status === 'holiday') && <span className="hidden sm:block text-xs leading-none mt-0.5 px-1 truncate max-w-full">{d.title}</span>}

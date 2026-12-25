@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import TestCalendar from '../../components/TestCalendar'
 import NotificationBell from '../../components/NotificationBell'
 import ParentAckTracker from '@/app/components/ParentAckTracker'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 import { readJson } from '@/lib/network/readJson'
 
 type ClassOption = { id: number; grade: string; section: string }
@@ -77,12 +79,12 @@ export default function ExamSchedule({ schoolId }: Props) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-gray-900">Exam Schedule</h2>
+          <h2 className="text-xl font-bold text-gray-900">Exam Schedule</h2>
           <p className="text-sm text-gray-500">Schedule exams and automatically notify students, class teachers, and parents</p>
         </div>
-        <div className="flex gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center">
           <NotificationBell schoolId={schoolId} group="exams" />
           {([
             { key: 'calendar',  label: 'Calendar' },
@@ -93,7 +95,7 @@ export default function ExamSchedule({ schoolId }: Props) {
           ] as const).map(({ key, label }) => (
             <button key={key} data-testid={`exam-tab-${key}`}
               onClick={() => setView(key)}
-              className={`px-4 py-2 rounded-md text-sm font-semibold transition-colors ${view === key ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+              className={`whitespace-nowrap px-4 py-2 rounded-md text-sm font-semibold transition-colors ${view === key ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
               {label}
             </button>
           ))}
@@ -115,23 +117,23 @@ type NotifSettings = {
   notify_schedule_change: boolean; notify_cancelled: boolean; notify_marks_published: boolean
 }
 
-const NOTIF_GROUPS: { title: string; hint: string; toggles: { key: keyof NotifSettings; label: string; hint: string; icon: string }[] }[] = [
+const NOTIF_GROUPS: { title: string; hint: string; toggles: { key: keyof NotifSettings; label: string; hint: string; icon: React.ReactNode }[] }[] = [
   {
     title: 'Reminders',
     hint: 'Sent automatically in the run-up to an exam.',
     toggles: [
-      { key: 'remind_7_day',    label: '7 days before', hint: 'Upcoming Exam reminder', icon: '📢' },
-      { key: 'remind_1_day',    label: '1 day before',  hint: 'Exam Tomorrow reminder', icon: '🔔' },
-      { key: 'remind_exam_day', label: 'Exam day',      hint: 'Exam Today reminder',    icon: '📝' },
+      { key: 'remind_7_day',    label: '7 days before', hint: 'Upcoming Exam reminder', icon: <Glyph name="megaphone" /> },
+      { key: 'remind_1_day',    label: '1 day before',  hint: 'Exam Tomorrow reminder', icon: <Glyph name="bell" /> },
+      { key: 'remind_exam_day', label: 'Exam day',      hint: 'Exam Today reminder',    icon: <Glyph name="file" /> },
     ],
   },
   {
     title: 'Status Updates',
     hint: 'Sent the moment something about the exam changes.',
     toggles: [
-      { key: 'notify_schedule_change', label: 'Schedule changed',  hint: 'Reschedule, venue, or instruction updates', icon: '🔁' },
-      { key: 'notify_cancelled',       label: 'Exam cancelled',    hint: 'Exam Cancelled notice',                     icon: '❌' },
-      { key: 'notify_marks_published', label: 'Marks published',   hint: 'Results released notice',                  icon: '📊' },
+      { key: 'notify_schedule_change', label: 'Schedule changed',  hint: 'Reschedule, venue, or instruction updates', icon: <Glyph name="repeat" /> },
+      { key: 'notify_cancelled',       label: 'Exam cancelled',    hint: 'Exam Cancelled notice',                     icon: <Glyph name="cancel" /> },
+      { key: 'notify_marks_published', label: 'Marks published',   hint: 'Results released notice',                  icon: <Glyph name="chart" /> },
     ],
   },
 ]
@@ -170,21 +172,21 @@ function NotificationSettings({ schoolId }: { schoolId: number }) {
     } finally { setSaving(null) }
   }
 
-  if (!settings) return <div className="py-12 text-center text-gray-400 text-sm">Loading reminder settings…</div>
+  if (!settings) return <Loading label="Loading reminder settings…" />
 
   return (
     <div className="max-w-2xl bg-white rounded-2xl border border-gray-200 p-6 space-y-5">
       <div>
         <h3 className="text-sm font-bold text-gray-800 mb-1">Reminder &amp; Notification Settings</h3>
-        <p className="text-xs text-gray-400">Choose which automatic notifications are sent to students, parents, and teachers. Turning one off never sends it twice — it simply stops sending.</p>
+        <p className="text-xs text-muted-foreground">Choose which automatic notifications are sent to students, parents, and teachers. Turning one off never sends it twice — it simply stops sending.</p>
       </div>
 
       {saveError && <p className="text-xs font-semibold text-red-500 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{saveError}</p>}
 
       {NOTIF_GROUPS.map(group => (
         <div key={group.title}>
-          <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide mb-0.5">{group.title}</p>
-          <p className="text-[11px] text-gray-300 mb-2">{group.hint}</p>
+          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-0.5">{group.title}</p>
+          <p className="text-xs text-gray-300 mb-2">{group.hint}</p>
           <div className="border border-gray-100 rounded-xl divide-y divide-gray-50 overflow-hidden">
             {group.toggles.map(({ key, label, hint, icon }) => {
               const on = settings[key]
@@ -195,15 +197,15 @@ function NotificationSettings({ schoolId }: { schoolId: number }) {
                     <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0 ${on ? 'bg-emerald-100' : 'bg-gray-100 grayscale opacity-60'}`}>{icon}</span>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-gray-700">{label}</p>
-                      <p className="text-xs text-gray-400 truncate">{hint}</p>
+                      <p className="text-xs text-muted-foreground truncate">{hint}</p>
                     </div>
                   </div>
                   <button onClick={() => toggle(key)} disabled={isSaving} data-testid={`notif-toggle-${key}`}
                     aria-pressed={on}
                     className={`flex items-center gap-2 flex-shrink-0 disabled:opacity-50 ${isSaving ? 'cursor-wait' : 'cursor-pointer'}`}>
-                    <span className={`text-[11px] font-bold w-7 text-right ${on ? 'text-emerald-600' : 'text-gray-400'}`}>{isSaving ? '…' : on ? 'On' : 'Off'}</span>
+                    <span className={`text-[11px] font-bold w-7 text-right ${on ? 'text-emerald-600' : 'text-muted-foreground'}`}>{isSaving ? '…' : on ? 'On' : 'Off'}</span>
                     <span className={`w-11 h-6 rounded-full transition-colors relative ${on ? 'bg-emerald-500' : 'bg-gray-200'}`}>
-                      <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full transition-transform shadow ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                      <span className={`absolute left-0 top-0.5 w-5 h-5 bg-white rounded-full transition-transform shadow ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
                     </span>
                   </button>
                 </div>
@@ -549,29 +551,29 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
             <div className={`flex items-center gap-2 ${i > 0 ? 'flex-1' : ''}`}>
               {i > 0 && <div className={`h-0.5 flex-1 ${step > i ? 'bg-indigo-500' : 'bg-gray-200'}`} />}
               <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
-                step === n ? 'bg-indigo-600 text-white' : step > n ? 'bg-indigo-100 text-indigo-600' : 'bg-gray-100 text-muted-foreground'
+                step === n ? 'bg-primary text-white' : step > n ? 'bg-indigo-100 text-indigo-600' : 'bg-gray-100 text-muted-foreground'
               }`}>
                 {step > n ? '✓' : n}
               </div>
-              <span className={`text-xs font-semibold whitespace-nowrap ${step === n ? 'text-indigo-700' : 'text-muted-foreground'}`}>{label}</span>
+              <span className={`text-xs font-semibold whitespace-nowrap ${step === n ? 'text-indigo-700' : 'text-muted-foreground max-sm:sr-only'}`}>{label}</span>
             </div>
           </div>
         ))}
       </div>
 
       {step === 1 && (
-        <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
+        <div className="bg-white rounded-2xl border border-border p-6 space-y-4 shadow-xs">
           <div>
             <label htmlFor="exam-name" className="block text-xs font-semibold text-gray-600 mb-1">Exam Name *</label>
             <input id="exam-name" type="text" placeholder="e.g. Half Yearly Examination 2025" value={form.exam_name}
               onChange={e => setForm(f => ({ ...f, exam_name: e.target.value }))}
               data-testid="exam-name-input"
-              className="w-full border border-gray-200 rounded-md px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+              className="w-full border border-gray-200 rounded-md px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
           </div>
           <div>
             <label htmlFor="exam-type" className="block text-xs font-semibold text-gray-600 mb-1">Exam Type *</label>
             <select id="exam-type" value={form.exam_type} onChange={e => setForm(f => ({ ...f, exam_type: e.target.value }))}
-              className="w-full max-w-xs border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300">
+              className="w-full max-w-xs border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25">
               {EXAM_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </div>
@@ -585,8 +587,8 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                 { key: 'multiple', label: 'Multiple Exam' },
               ] as const).map(({ key, label }) => (
                 <label key={key} data-testid={`exam-span-${key}`}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold border cursor-pointer ${examSpan === key ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-600 border-gray-200 hover:border-indigo-300'}`}>
-                  <input type="radio" name="exam-span" value={key} checked={examSpan === key} onChange={() => setExamSpan(key)} className="accent-indigo-600" />
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold border cursor-pointer ${examSpan === key ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:border-indigo-300'}`}>
+                  <input type="radio" name="exam-span" value={key} checked={examSpan === key} onChange={() => setExamSpan(key)} className="accent-primary" />
                   {label}
                 </label>
               ))}
@@ -596,7 +598,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                 <label htmlFor="exam-date" className="block text-xs font-semibold text-gray-600 mb-1">Exam Date *</label>
                 <input id="exam-date" type="date" value={examDate} onChange={e => setExamDate(e.target.value)}
                   data-testid="exam-date-input"
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-4 max-w-md">
@@ -604,19 +606,19 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                   <label htmlFor="exam-range-start" className="block text-xs font-semibold text-gray-600 mb-1">Start Date *</label>
                   <input id="exam-range-start" type="date" value={rangeStart} onChange={e => setRangeStart(e.target.value)}
                     data-testid="exam-range-start-input"
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                 </div>
                 <div>
                   <label htmlFor="exam-range-end" className="block text-xs font-semibold text-gray-600 mb-1">End Date *</label>
                   <input id="exam-range-end" type="date" value={rangeEnd} onChange={e => setRangeEnd(e.target.value)} min={rangeStart || undefined}
                     data-testid="exam-range-end-input"
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                 </div>
                 {rangeStart && rangeEnd && rangeStart > rangeEnd && (
                   <p className="col-span-2 text-xs text-red-500">End date must be on or after start date.</p>
                 )}
                 {dateList.length > 0 && (
-                  <p className="col-span-2 text-xs text-gray-400">{dateList.length} day(s): {dateList[0]} → {dateList[dateList.length - 1]}</p>
+                  <p className="col-span-2 text-xs text-muted-foreground">{dateList.length} day(s): {dateList[0]} → {dateList[dateList.length - 1]}</p>
                 )}
               </div>
             )}
@@ -631,8 +633,8 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                 { key: 'multiple', label: 'Multiple Exams Per Day' },
               ] as const).map(({ key, label }) => (
                 <label key={key} data-testid={`exam-daily-sessions-${key}`}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold border cursor-pointer ${dailySessions === key ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-600 border-gray-200 hover:border-indigo-300'}`}>
-                  <input type="radio" name="daily-sessions" value={key} checked={dailySessions === key} onChange={() => setDailySessionsMode(key)} className="accent-indigo-600" />
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold border cursor-pointer ${dailySessions === key ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:border-indigo-300'}`}>
+                  <input type="radio" name="daily-sessions" value={key} checked={dailySessions === key} onChange={() => setDailySessionsMode(key)} className="accent-primary" />
                   {label}
                 </label>
               ))}
@@ -647,13 +649,13 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                       {i === 0 && <label className="block text-xs font-semibold text-gray-600 mb-1">Start Time{dailySessions === 'multiple' ? ' *' : ''}</label>}
                       <input type="time" value={slot.start} onChange={e => updateTimeSlot(i, 'start', e.target.value)}
                         data-testid={`exam-start-time-input-${i}`}
-                        className={`w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${overlaps ? 'border-red-300 focus:ring-red-300' : 'border-gray-200 focus:ring-indigo-300'}`} />
+                        className={`w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${overlaps ? 'border-red-300 focus:ring-red-300' : 'border-gray-200 focus:ring-primary/25'}`} />
                     </div>
                     <div>
                       {i === 0 && <label className="block text-xs font-semibold text-gray-600 mb-1">End Time{dailySessions === 'multiple' ? ' *' : ''}</label>}
                       <input type="time" value={slot.end} onChange={e => updateTimeSlot(i, 'end', e.target.value)}
                         data-testid={`exam-end-time-input-${i}`}
-                        className={`w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${overlaps ? 'border-red-300 focus:ring-red-300' : 'border-gray-200 focus:ring-indigo-300'}`} />
+                        className={`w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${overlaps ? 'border-red-300 focus:ring-red-300' : 'border-gray-200 focus:ring-primary/25'}`} />
                     </div>
                   </div>
                   {dailySessions === 'multiple' && timeSlots.length > 2 && i >= 2 && (
@@ -673,7 +675,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
               )})}
               {dailySessions === 'multiple' && (
                 <button onClick={addTimeSlot} data-testid="exam-add-session-btn"
-                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                  className="text-xs font-semibold text-primary hover:text-primary-strong flex items-center gap-1">
                   + Add another session
                 </button>
               )}
@@ -684,12 +686,12 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
             <label className="block text-xs font-semibold text-gray-600 mb-1">Exam Instructions</label>
             <textarea rows={2} placeholder="e.g. Bring your own calculator and ruler" value={form.instructions}
               onChange={e => setForm(f => ({ ...f, instructions: e.target.value }))}
-              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none" />
+              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 resize-none" />
           </div>
-          <p className="text-xs text-gray-400">Marks entry opens automatically for subject teachers once this date passes — no manual unlock needed.</p>
+          <p className="text-xs text-muted-foreground">Marks entry opens automatically for subject teachers once this date passes — no manual unlock needed.</p>
           <div className="flex justify-end pt-2">
             <button onClick={() => setStep(2)} disabled={!step1Valid} data-testid="wizard-next-1"
-              className="px-6 py-2.5 bg-indigo-600 text-white rounded-md text-sm font-bold disabled:opacity-40 hover:bg-indigo-700 transition-colors">
+              className="px-6 py-2.5 bg-primary text-white rounded-md text-sm font-bold disabled:opacity-40 hover:bg-primary-strong transition-colors">
               Next: Pick Classes →
             </button>
           </div>
@@ -698,7 +700,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
 
       {step === 2 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bg-white rounded-lg border border-gray-200 p-5">
+          <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
             <h3 className="text-sm font-bold text-gray-800 mb-1">Select Classes *</h3>
             <p className="text-xs text-muted-foreground mb-3">Pick one class, several, or a whole grade — every class gets exactly the subjects it teaches.</p>
             <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
@@ -714,7 +716,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                     {gradeClasses.map(c => (
                       <button key={c.id} onClick={() => toggleClass(c.id)} data-testid={`exam-class-${c.id}`}
                         className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
-                          selectedClasses.includes(c.id) ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-600 border-gray-200 hover:border-indigo-300'
+                          selectedClasses.includes(c.id) ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:border-indigo-300'
                         }`}>
                         {c.grade}-{c.section}
                       </button>
@@ -725,7 +727,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
             </div>
           </div>
 
-          <div className="bg-white rounded-lg border border-gray-200 p-5">
+          <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
             <h3 className="text-sm font-bold text-gray-800 mb-1">Subject Preview</h3>
             <p className="text-xs text-muted-foreground mb-3">Exactly what each selected class already teaches — nothing custom or shared across grades.</p>
             {selectedClasses.length === 0 ? (
@@ -739,14 +741,14 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                       <div className="flex items-center justify-between mb-1.5">
                         <div className="flex items-center gap-2">
                           <p className="text-xs font-bold text-gray-700">{classLabel(id)}</p>
-                          <span className="text-[9px] font-semibold text-gray-400 bg-gray-50 border border-gray-200 rounded-full px-1.5 py-0.5" data-testid={`exam-count-badge-${id}`}>
+                          <span className="text-xs font-semibold text-muted-foreground bg-gray-50 border border-gray-200 rounded-full px-1.5 py-0.5" data-testid={`exam-count-badge-${id}`}>
                             {classExams[id] === 'loading' ? '…' : Array.isArray(classExams[id]) ? `${(classExams[id] as ClassExamRow[]).length} exam${(classExams[id] as ClassExamRow[]).length !== 1 ? 's' : ''} scheduled` : '—'}
                           </span>
                         </div>
-                        <button onClick={() => toggleClass(id)} className="text-[10px] text-red-400 hover:text-red-600">remove</button>
+                        <button onClick={() => toggleClass(id)} className="text-[11px] text-red-400 hover:text-red-600">remove</button>
                       </div>
                       {preview === 'loading' ? (
-                        <p className="text-xs text-gray-300">Loading…</p>
+                        <Loading inline />
                       ) : preview === 'error' ? (
                         <p className="text-xs text-red-400">Failed to load subjects</p>
                       ) : Array.isArray(preview) && preview.length === 0 ? (
@@ -768,7 +770,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
           {dateList.length > 0 && selectedClasses.length > 0 && (
             <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-5">
               <h3 className="text-sm font-bold text-gray-800 mb-1">Assign Subjects to Dates</h3>
-              <p className="text-xs text-gray-400 mb-3">
+              <p className="text-xs text-muted-foreground mb-3">
                 {dailySessions === 'single'
                   ? 'Drag one subject onto each date — only one exam is conducted that day, so each date takes exactly one subject.'
                   : 'Each date shows its available time slots — drag one subject into each slot, since only one exam is conducted per slot.'}
@@ -791,16 +793,16 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                           onDragOver={e => e.preventDefault()}
                           onDrop={() => { if (draggedSubject?.classId === classId) { unassignSubject(classId, draggedSubject.subjectId); setDraggedSubject(null) } }}
                           className="border border-dashed border-gray-200 rounded-xl p-2.5 min-h-[80px]">
-                          <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">Available Subjects</p>
+                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Available Subjects</p>
                           <div className="flex flex-wrap gap-1.5">
                             {availableSubjects.length === 0 ? (
-                              <p className="text-[10px] text-gray-300">{allSubjects.length === 0 ? 'No subjects for this class' : 'All subjects assigned'}</p>
+                              <p className="text-xs text-gray-300">{allSubjects.length === 0 ? 'No subjects for this class' : 'All subjects assigned'}</p>
                             ) : availableSubjects.map(s => (
                               <span key={s.id} draggable
                                 onDragStart={() => setDraggedSubject({ classId, subjectId: s.id })}
                                 onDragEnd={() => setDraggedSubject(null)}
                                 data-testid={`exam-drag-subject-${classId}-${s.id}`}
-                                className="text-[10px] bg-indigo-50 border border-indigo-200 text-indigo-700 px-2 py-1 rounded-lg cursor-grab active:cursor-grabbing font-semibold">
+                                className="text-[11px] bg-indigo-50 border border-indigo-200 text-indigo-700 px-2 py-1 rounded-lg cursor-grab active:cursor-grabbing font-semibold">
                                 {s.subject_name}
                               </span>
                             ))}
@@ -815,24 +817,24 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                               <div key={date} className="border border-gray-200 rounded-xl p-2">
                                 <button onClick={() => setOpenDatePanel(isOpen ? null : `${classId}:${date}`)} data-testid={`exam-date-cell-${classId}-${date}`}
                                   className="w-full text-left">
-                                  <p className="text-[10px] font-bold text-gray-700 hover:text-indigo-600">
+                                  <p className="text-xs font-bold text-gray-700 hover:text-primary-strong">
                                     {new Date(date).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
                                   </p>
                                   {existingOnDate.length > 0 && (
-                                    <p className="text-[9px] text-amber-600">{existingOnDate.length} other exam{existingOnDate.length !== 1 ? 's' : ''} that day</p>
+                                    <p className="text-[11px] text-amber-600">{existingOnDate.length} other exam{existingOnDate.length !== 1 ? 's' : ''} that day</p>
                                   )}
                                 </button>
                                 {isOpen && (
                                   <div className="mt-1.5 mb-1.5 bg-gray-50 border border-gray-100 rounded-lg p-1.5">
-                                    <p className="text-[9px] font-semibold text-gray-400 uppercase mb-1">Scheduled on this date</p>
+                                    <p className="text-xs font-semibold text-muted-foreground uppercase mb-1">Scheduled on this date</p>
                                     {classExamRows === 'loading' ? (
-                                      <p className="text-[9px] text-gray-300">Loading…</p>
+                                      <Loading inline />
                                     ) : existingOnDate.length === 0 ? (
-                                      <p className="text-[9px] text-gray-300">Nothing else scheduled</p>
+                                      <p className="text-xs text-gray-300">Nothing else scheduled</p>
                                     ) : (
                                       <ul className="space-y-0.5">
                                         {existingOnDate.map(e => (
-                                          <li key={e.id} className="text-[9px] text-gray-600">{e.exam_name}</li>
+                                          <li key={e.id} className="text-xs text-gray-600">{e.exam_name}</li>
                                         ))}
                                       </ul>
                                     )}
@@ -849,7 +851,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                                         onDrop={() => { if (draggedSubject?.classId === classId) { assignSubjectToSlot(classId, draggedSubject.subjectId, date, slotIndex); setDraggedSubject(null) } }}
                                         data-testid={`exam-date-slot-${classId}-${date}-${slotIndex}`}
                                         className={`border rounded-lg px-2 py-1.5 flex items-center justify-between gap-1 min-h-[30px] ${subject ? 'border-emerald-200 bg-emerald-50' : 'border-dashed border-gray-200'}`}>
-                                        <span className="text-[9px] font-semibold text-gray-400">{slotLabel}</span>
+                                        <span className="text-xs font-semibold text-muted-foreground">{slotLabel}</span>
                                         {subject ? (
                                           <span className="flex items-center gap-1 bg-white border border-emerald-300 text-emerald-700 pl-1.5 pr-1 py-0.5 rounded">
                                             <span draggable
@@ -857,18 +859,18 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                                               onDragEnd={() => setDraggedSubject(null)}
                                               data-testid={`exam-date-subject-${classId}-${date}-${slotIndex}`}
                                               title="Drag to move, or click × to remove"
-                                              className="text-[9px] cursor-grab active:cursor-grabbing font-semibold">
+                                              className="text-[11px] cursor-grab active:cursor-grabbing font-semibold">
                                               {subject.subject_name}
                                             </span>
                                             <button type="button" onClick={() => unassignSlot(classId, date, slotIndex)}
                                               data-testid={`exam-date-subject-remove-${classId}-${date}-${slotIndex}`}
                                               title="Remove — wrong subject assigned?"
-                                              className="text-emerald-500 hover:text-red-600 hover:bg-red-50 rounded-full w-3.5 h-3.5 flex items-center justify-center leading-none text-[10px] font-bold">
+                                              className="text-emerald-500 hover:text-red-600 hover:bg-red-50 rounded-full w-3.5 h-3.5 flex items-center justify-center leading-none text-[11px] font-bold">
                                               ×
                                             </button>
                                           </span>
                                         ) : (
-                                          <span className="text-[9px] text-gray-300">Drop here</span>
+                                          <span className="text-xs text-gray-300">Drop here</span>
                                         )}
                                       </div>
                                     )
@@ -889,18 +891,18 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
           {selectedClasses.length === 1 && (
             <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-5">
               <h3 className="text-sm font-bold text-gray-800 mb-1">Applicable Students</h3>
-              <p className="text-xs text-gray-400 mb-3">By default every active student in {classLabel(selectedClasses[0])} is included. Narrow it to specific students when needed (e.g. a retest).</p>
+              <p className="text-xs text-muted-foreground mb-3">By default every active student in {classLabel(selectedClasses[0])} is included. Narrow it to specific students when needed (e.g. a retest).</p>
               <div className="flex gap-2 mb-3">
                 {(['all', 'specific'] as const).map(s => (
                   <button key={s} onClick={() => setStudentScope(s)} data-testid={`exam-student-scope-${s}`}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${studentScope === s ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-600 border-gray-200'}`}>
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${studentScope === s ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200'}`}>
                     {s === 'all' ? 'Whole Class/Section' : 'Specific Students'}
                   </button>
                 ))}
               </div>
               {studentScope === 'specific' && (
                 classRoster === 'loading' ? (
-                  <p className="text-xs text-gray-300">Loading students…</p>
+                  <Loading label="Loading students…" inline />
                 ) : Array.isArray(classRoster) ? (
                   <div className="max-h-48 overflow-y-auto border border-gray-100 rounded-xl divide-y divide-gray-50">
                     {classRoster.map(s => (
@@ -908,7 +910,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                         <input type="checkbox" checked={selectedStudentIds.includes(s.id)}
                           onChange={() => setSelectedStudentIds(prev => prev.includes(s.id) ? prev.filter(id => id !== s.id) : [...prev, s.id])} />
                         <span className="font-semibold text-gray-700">{s.name}</span>
-                        <span className="text-gray-400">{s.school_roll_number ?? s.roll_number}</span>
+                        <span className="text-muted-foreground">{s.school_roll_number ?? s.roll_number}</span>
                       </label>
                     ))}
                   </div>
@@ -929,7 +931,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
           <div className="lg:col-span-2 flex justify-between pt-1">
             <button onClick={() => setStep(1)} className="px-5 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700">← Back</button>
             <button onClick={() => setStep(3)} disabled={!step2Valid} data-testid="wizard-next-2"
-              className="px-6 py-2.5 bg-indigo-600 text-white rounded-md text-sm font-bold disabled:opacity-40 hover:bg-indigo-700 transition-colors">
+              className="px-6 py-2.5 bg-primary text-white rounded-md text-sm font-bold disabled:opacity-40 hover:bg-primary-strong transition-colors">
               Next: Review →
             </button>
           </div>
@@ -937,13 +939,13 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
       )}
 
       {step === 3 && (
-        <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-5">
+        <div className="bg-white rounded-2xl border border-border p-6 space-y-5 shadow-xs">
           <div>
             <h3 className="text-sm font-bold text-gray-800 mb-3">Review</h3>
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div><span className="text-gray-400">Exam:</span> <span className="font-semibold text-gray-800">{form.exam_name}</span></div>
-              <div><span className="text-gray-400">Type:</span> <span className="font-semibold text-gray-800">{EXAM_TYPE_LABELS[form.exam_type]}</span></div>
-              <div><span className="text-gray-400">Students:</span> <span className="font-semibold text-gray-800">{studentScope === 'all' ? 'Whole class/section' : `${selectedStudentIds.length} specific student(s)`}</span></div>
+              <div><span className="text-muted-foreground">Exam:</span> <span className="font-semibold text-gray-800">{form.exam_name}</span></div>
+              <div><span className="text-muted-foreground">Type:</span> <span className="font-semibold text-gray-800">{EXAM_TYPE_LABELS[form.exam_type]}</span></div>
+              <div><span className="text-muted-foreground">Students:</span> <span className="font-semibold text-gray-800">{studentScope === 'all' ? 'Whole class/section' : `${selectedStudentIds.length} specific student(s)`}</span></div>
             </div>
           </div>
 
@@ -962,7 +964,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                   <div className="divide-y divide-gray-50">
                     {timeSlots.map((slot, slotIndex) => (
                       <div key={slotIndex} className="px-3 py-2">
-                        <p className="text-[10px] font-semibold text-gray-400 mb-1">
+                        <p className="text-xs font-semibold text-muted-foreground mb-1">
                           {slot.start && slot.end ? `${slot.start}–${slot.end}` : dateList.length === 1 && timeSlots.length === 1 ? 'Exam time' : `Session ${slotIndex + 1}`}
                         </p>
                         <div className="flex flex-wrap gap-1.5">
@@ -975,7 +977,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
                               : `All ${allSubjects.length} subject${allSubjects.length !== 1 ? 's' : ''}`
                             return (
                               <span key={classId}
-                                className={`text-[10px] px-2 py-1 rounded-lg font-semibold border ${subjectName ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-gray-50 border-gray-200 text-gray-400'}`}>
+                                className={`text-[11px] px-2 py-1 rounded-lg font-semibold border ${subjectName ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-gray-50 border-gray-200 text-muted-foreground'}`}>
                                 {classLabel(classId)}: {subjectName ?? 'no subject (skipped)'}
                               </span>
                             )
@@ -999,7 +1001,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
               ))}
             </div>
             {classesWithNoSubjects.length > 0 && (
-              <p className="text-xs text-amber-600 mt-2">⚠ {classesWithNoSubjects.map(classLabel).join(', ')} have no subjects assigned — they&rsquo;ll be created but can&rsquo;t collect marks until Class Management assigns subjects.</p>
+              <p className="text-xs text-amber-600 mt-2"><Glyph name="warning" /> {classesWithNoSubjects.map(classLabel).join(', ')} have no subjects assigned — they&rsquo;ll be created but can&rsquo;t collect marks until Class Management assigns subjects.</p>
             )}
           </div>
 
@@ -1032,7 +1034,7 @@ function CreateExamWizard({ schoolId, classes, onDone }: { schoolId: number; cla
           <div className="flex justify-between pt-1">
             <button onClick={() => setStep(2)} className="px-5 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700">← Back</button>
             <button onClick={handleSubmit} disabled={saving} data-testid="exam-create-submit"
-              className="px-6 py-2.5 bg-indigo-600 text-white rounded-md text-sm font-bold disabled:opacity-50 hover:bg-indigo-700 transition-colors">
+              className="px-6 py-2.5 bg-primary text-white rounded-md text-sm font-bold disabled:opacity-50 hover:bg-primary-strong transition-colors">
               {saving ? 'Creating…' : `Create ${selectedClasses.length} Exam(s)`}
             </button>
           </div>
@@ -1156,7 +1158,7 @@ function ManageExams({ schoolId }: { schoolId: number }) {
           className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs" />
         {(filterType || filterGrade || filterSection || filterSubject || filterTeacher || filterStatus || filterDate) && (
           <button onClick={() => { setFilterType(''); setFilterGrade(''); setFilterSection(''); setFilterSubject(''); setFilterTeacher(''); setFilterStatus(''); setFilterDate('') }}
-            className="text-xs font-semibold text-gray-400 hover:text-gray-600 px-2">Clear filters</button>
+            className="text-xs font-semibold text-muted-foreground hover:text-gray-600 px-2">Clear filters</button>
         )}
       </div>
 
@@ -1172,13 +1174,13 @@ function ManageExams({ schoolId }: { schoolId: number }) {
       </div>}
 
       {loading ? (
-        <div className="py-12 text-center text-gray-400 text-sm">Loading exams...</div>
+        <Loading label="Loading exams…" />
       ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 py-10 text-center">
-          <p className="text-sm text-gray-400">No exams match these filters.</p>
+        <div className="bg-white rounded-2xl border border-border py-10 text-center shadow-xs">
+          <p className="text-sm text-muted-foreground">No exams match these filters.</p>
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-100">
@@ -1196,7 +1198,7 @@ function ManageExams({ schoolId }: { schoolId: number }) {
                   <tr key={e.id} className="hover:bg-gray-50/50">
                     <td className="px-4 py-2.5">
                       <p className="font-semibold text-gray-800 text-xs">{e.exam_name}</p>
-                      <p className="text-[10px] text-gray-400">{EXAM_TYPE_LABELS[e.exam_type] ?? e.exam_type}</p>
+                      <p className="text-xs text-muted-foreground">{EXAM_TYPE_LABELS[e.exam_type] ?? e.exam_type}</p>
                     </td>
                     <td className="px-4 py-2.5 text-xs text-gray-600">Gr.{e.grade}-{e.section}</td>
                     <td className="px-4 py-2.5 text-xs text-gray-600">
@@ -1205,7 +1207,7 @@ function ManageExams({ schoolId }: { schoolId: number }) {
                     </td>
                     <td className="px-4 py-2.5 text-xs text-gray-600">{e.room || '—'}</td>
                     <td className="px-4 py-2.5">
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${STATUS_LABELS[e.status]?.color ?? 'bg-gray-100 text-gray-500'}`}>
+                      <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${STATUS_LABELS[e.status]?.color ?? 'bg-gray-100 text-gray-500'}`}>
                         {STATUS_LABELS[e.status]?.label ?? e.status}
                       </span>
                     </td>
@@ -1213,7 +1215,7 @@ function ManageExams({ schoolId }: { schoolId: number }) {
                       {['scheduled', 'collecting'].includes(e.status) && (
                         <>
                           <button onClick={() => { setActionError(''); setActionConflicts([]); setEditing(e) }} data-testid={`manage-exam-edit-${e.id}`}
-                            className="text-xs font-semibold text-indigo-600 hover:underline mr-3">Edit / Reschedule</button>
+                            className="text-xs font-semibold text-primary hover:underline mr-3">Edit / Reschedule</button>
                           <button onClick={() => { setActionError(''); setCancelling(e) }} data-testid={`manage-exam-cancel-${e.id}`}
                             className="text-xs font-semibold text-amber-600 hover:underline mr-3">Cancel</button>
                           <button onClick={() => { setActionError(''); setDeleting(e) }} data-testid={`manage-exam-delete-${e.id}`}
@@ -1275,7 +1277,7 @@ function ConfirmModal({ title, body, confirmLabel, confirmColor, onCancel, onCon
         <p className="text-sm text-gray-500">{body}</p>
         {withReason && (
           <textarea rows={2} placeholder="Reason (optional)" value={reason} onChange={e => setReason(e.target.value)}
-            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none" />
+            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 resize-none" />
         )}
         <div className="flex justify-end gap-2">
           <button onClick={onCancel} className="px-4 py-2 text-sm font-semibold text-gray-500">Never mind</button>
@@ -1349,12 +1351,12 @@ function EditExamModal({ exam, schoolId, onClose, onSaved, onConflict }: {
         <div>
           <label className="block text-xs font-semibold text-gray-600 mb-1">Exam Name</label>
           <input type="text" value={form.exam_name} onChange={e => setForm(f => ({ ...f, exam_name: e.target.value }))}
-            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
         </div>
         <div>
           <label className="block text-xs font-semibold text-gray-600 mb-1">Exam Type</label>
           <select value={form.exam_type} onChange={e => setForm(f => ({ ...f, exam_type: e.target.value }))}
-            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300">
+            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25">
             {EXAM_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </div>
@@ -1363,30 +1365,30 @@ function EditExamModal({ exam, schoolId, onClose, onSaved, onConflict }: {
             <label className="block text-xs font-semibold text-gray-600 mb-1">Date</label>
             <input type="date" value={form.exam_date} onChange={e => setForm(f => ({ ...f, exam_date: e.target.value }))}
               data-testid="edit-exam-date-input"
-              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1">Start</label>
             <input type="time" value={form.start_time} onChange={e => setForm(f => ({ ...f, start_time: e.target.value }))}
-              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1">End</label>
             <input type="time" value={form.end_time} onChange={e => setForm(f => ({ ...f, end_time: e.target.value }))}
-              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
           </div>
         </div>
         <div>
           <label className="block text-xs font-semibold text-gray-600 mb-1">Exam Instructions</label>
           <textarea rows={2} value={form.instructions} disabled={!detailLoaded}
             onChange={e => setForm(f => ({ ...f, instructions: e.target.value }))}
-            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none disabled:bg-gray-50" />
+            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 resize-none disabled:bg-gray-50" />
         </div>
         {error && <p className="text-sm text-red-500">{error}</p>}
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="px-4 py-2 text-sm font-semibold text-gray-500">Cancel</button>
           <button onClick={handleSave} disabled={saving || !detailLoaded} data-testid="edit-exam-save"
-            className="px-4 py-2 text-sm font-bold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 disabled:opacity-50">
+            className="px-4 py-2 text-sm font-bold text-white bg-primary rounded-xl hover:bg-primary-strong disabled:opacity-50">
             {saving ? 'Saving…' : 'Save Changes'}
           </button>
         </div>
@@ -1447,9 +1449,9 @@ function ResultsAndRelease({ schoolId }: { schoolId: number }) {
     <div className="flex flex-col gap-5 lg:flex-row">
       <div className="w-full flex-shrink-0 lg:w-60">
         {examsLoading ? (
-          <div className="py-12 text-center text-muted-foreground text-sm">Loading exams...</div>
+          <Loading label="Loading exams…" />
         ) : examList.length === 0 ? (
-          <div className="bg-white rounded-md border border-gray-200 py-10 text-center">
+          <div className="bg-white rounded-2xl border border-border py-10 text-center shadow-xs">
             <p className="text-sm text-muted-foreground">No exams scheduled yet.</p>
           </div>
         ) : (
@@ -1462,7 +1464,7 @@ function ResultsAndRelease({ schoolId }: { schoolId: number }) {
                 return acc
               }, {})
             ).map(([type, exams]) => (
-              <div key={type} className="bg-white rounded-md border border-gray-200 overflow-hidden">
+              <div key={type} className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="px-4 py-2 bg-indigo-50 border-b border-indigo-100">
                   <span className="text-xs font-bold text-indigo-700 uppercase tracking-wide">{type}</span>
                 </div>
@@ -1487,15 +1489,15 @@ function ResultsAndRelease({ schoolId }: { schoolId: number }) {
 
       <div className="flex-1 min-w-0">
         {!selectedExam ? (
-          <div className="bg-white rounded-md border border-gray-200 py-24 text-center">
+          <div className="bg-white rounded-2xl border border-border py-24 text-center shadow-xs">
             <p className="text-muted-foreground text-sm">Select an exam to view results</p>
           </div>
         ) : marksLoading ? (
-          <div className="bg-white rounded-md border border-gray-200 py-24 text-center">
+          <div className="bg-white rounded-2xl border border-border py-24 text-center shadow-xs">
             <div className="w-5 h-5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin mx-auto" />
           </div>
         ) : !marksData ? (
-          <div className="bg-white rounded-md border border-gray-200 py-24 text-center">
+          <div className="bg-white rounded-2xl border border-border py-24 text-center shadow-xs">
             <p className="text-muted-foreground text-sm">No marks entered yet for this exam.</p>
           </div>
         ) : (
@@ -1512,14 +1514,14 @@ function ResultsAndRelease({ schoolId }: { schoolId: number }) {
                 </div>
                 {!releaseConfirm ? (
                   <button onClick={() => setReleaseConfirm(true)} data-testid="exam-release-button"
-                    className="px-5 py-2.5 bg-violet-600 text-white rounded-md text-sm font-bold hover:bg-violet-700 transition-colors flex-shrink-0">
+                    className="px-5 py-2.5 bg-primary text-white rounded-md text-sm font-bold hover:bg-primary-strong transition-colors flex-shrink-0">
                     Release to Students &amp; Parents
                   </button>
                 ) : (
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <button onClick={() => setReleaseConfirm(false)} className="px-3 py-2 text-xs font-semibold text-gray-500">Cancel</button>
                     <button onClick={() => handleRelease()} disabled={releasing} data-testid="exam-release-confirm"
-                      className="px-5 py-2.5 bg-violet-600 text-white rounded-md text-sm font-bold hover:bg-violet-700 disabled:opacity-50 transition-colors">
+                      className="px-5 py-2.5 bg-primary text-white rounded-md text-sm font-bold hover:bg-primary-strong disabled:opacity-50 transition-colors">
                       {releasing ? 'Releasing…' : 'Confirm Release'}
                     </button>
                   </div>
@@ -1560,7 +1562,7 @@ function ExamAnalysisPanel({ data }: { data: MarksData }) {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-md border border-gray-200 px-5 py-4">
+      <div className="bg-white rounded-2xl border border-border px-5 py-4 shadow-xs">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="font-bold text-gray-900">{exam.exam_name}</h3>
@@ -1582,7 +1584,7 @@ function ExamAnalysisPanel({ data }: { data: MarksData }) {
           { label: 'Class Avg', value: classAvg !== null ? `${classAvg}%` : '—', color: classAvg !== null ? (classAvg >= 60 ? 'text-emerald-600' : classAvg >= 40 ? 'text-amber-500' : 'text-red-500') : 'text-gray-300' },
           { label: 'Topper', value: topper ? `${topper.percentage}%` : '—', color: 'text-indigo-600', sub: topper?.name },
         ].map(({ label, value, color, sub }) => (
-          <div key={label} className="bg-white rounded-md border border-gray-200 p-4 text-center">
+          <div key={label} className="bg-white rounded-2xl border border-border p-4 text-center shadow-xs">
             <p className={`text-2xl font-semibold ${color}`}>{value}</p>
             {sub && <p className="text-xs text-gray-500 truncate mt-0.5">{sub}</p>}
             <p className="text-xs text-muted-foreground mt-1">{label}</p>
@@ -1591,7 +1593,7 @@ function ExamAnalysisPanel({ data }: { data: MarksData }) {
       </div>
 
       {pass_count + fail_count > 0 && (
-        <div className="bg-white rounded-md border border-gray-200 px-5 py-3">
+        <div className="bg-white rounded-2xl border border-border px-5 py-3 shadow-xs">
           <div className="flex items-center justify-between text-xs text-gray-500 mb-1.5">
             <span>Pass Rate</span>
             <span className="font-semibold">{Math.round(pass_count / (pass_count + fail_count) * 100)}%</span>
@@ -1608,7 +1610,7 @@ function ExamAnalysisPanel({ data }: { data: MarksData }) {
       )}
 
       {subject_stats.length > 0 && (
-        <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="px-5 py-3 border-b border-gray-100">
             <p className="font-bold text-gray-800 text-sm">Subject-wise Analysis</p>
           </div>
@@ -1662,7 +1664,7 @@ function ExamAnalysisPanel({ data }: { data: MarksData }) {
         </div>
       )}
 
-      <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+      <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
         <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
           <p className="font-bold text-gray-800 text-sm">Student Results</p>
           <span className="text-xs text-muted-foreground">{students.length} students</span>

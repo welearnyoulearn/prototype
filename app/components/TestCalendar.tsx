@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Glyph } from '@/components/ui/glyph'
 
 type ExamItem = {
   id: number
@@ -80,7 +81,7 @@ const EXAM_TYPE_META: Record<string, { label: string; color: string; dot: string
   unit_test:  { label: 'Unit Test',   color: 'bg-red-100 text-red-700 border-red-200',     dot: 'bg-red-500' },
   mid_term:   { label: 'Mid Term',    color: 'bg-orange-100 text-orange-700 border-orange-200', dot: 'bg-orange-500' },
   final_exam: { label: 'Final Exam',  color: 'bg-purple-100 text-purple-700 border-purple-200', dot: 'bg-purple-500' },
-  practical:  { label: 'Practical',   color: 'bg-blue-100 text-blue-700 border-blue-200',  dot: 'bg-blue-500' },
+  practical:  { label: 'Practical',   color: 'bg-blue-100 text-[var(--look-action,var(--color-blue-700))] border-blue-200',  dot: 'bg-[var(--look-action,var(--color-blue-500))]' },
 }
 
 function meta(type: string) {
@@ -206,7 +207,7 @@ export default function TestCalendar({ schoolId, classId, studentId, teacherId, 
           {todaysExams.map(e => (
             <div key={e.id} className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-bold text-red-800">📝 {e.exam_name} — {countdownLabel(e)}</p>
+                <p className="text-sm font-bold text-red-800"><Glyph name="file" /> {e.exam_name} — {countdownLabel(e)}</p>
                 <p className="text-xs text-red-600 mt-0.5">
                   {timeLabel(e.start_time) ?? ''}{e.end_time ? `–${timeLabel(e.end_time)}` : ''}{e.room ? ` · Room ${e.room}` : ''}
                 </p>
@@ -313,7 +314,7 @@ export default function TestCalendar({ schoolId, classId, studentId, teacherId, 
                   }`}
                 >
                   <div className={`text-xs font-semibold mb-1 w-6 h-6 flex items-center justify-center rounded-full ${
-                    isToday ? 'bg-blue-600 text-white' :
+                    isToday ? 'bg-[var(--look-action,var(--color-blue-600))] text-white' :
                     isPast ? 'text-gray-300' : 'text-gray-700'
                   }`}>{day}</div>
 
@@ -375,9 +376,9 @@ export default function TestCalendar({ schoolId, classId, studentId, teacherId, 
 
                       {(timeLabel(e.start_time) || e.room || durationLabel(e.start_time, e.end_time, e.duration_minutes)) && (
                         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-medium opacity-80 mb-2">
-                          {timeLabel(e.start_time) && <span>🕐 {timeLabel(e.start_time)}{e.end_time ? `–${timeLabel(e.end_time)}` : ''}</span>}
+                          {timeLabel(e.start_time) && <span><Glyph name="clock" /> {timeLabel(e.start_time)}{e.end_time ? `–${timeLabel(e.end_time)}` : ''}</span>}
                           {durationLabel(e.start_time, e.end_time, e.duration_minutes) && <span>⏱ {durationLabel(e.start_time, e.end_time, e.duration_minutes)}</span>}
-                          {e.room && <span>📍 Room {e.room}</span>}
+                          {e.room && <span><Glyph name="place" /> Room {e.room}</span>}
                         </div>
                       )}
 

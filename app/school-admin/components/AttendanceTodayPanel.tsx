@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Glyph } from '@/components/ui/glyph'
 import { saveFailed } from '@/lib/network/saveFailed'
 
 // The school admin's "how is the day going?" panel at the top of the Attendance page:
@@ -75,7 +76,7 @@ export default function AttendanceTodayPanel({ overview, onNavigate, onOpenClass
       {nonWorking ? (
         <div data-testid="attendance-holiday-banner" className="bg-red-50 border border-red-200 rounded-2xl px-4 py-4 flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-start gap-3">
-            <span className="text-2xl" aria-hidden>🎉</span>
+            <span className="text-2xl" aria-hidden><Glyph name="party" /></span>
             <div>
               <p className="text-sm font-bold text-red-800">
                 {nonWorking.kind === 'holiday' ? `Holiday — ${nonWorking.title}` : 'Weekly off'}
@@ -126,7 +127,7 @@ export default function AttendanceTodayPanel({ overview, onNavigate, onOpenClass
                     {c.grade}-{c.section}{c.classTeacher ? ` · ${c.classTeacher}` : ''}
                   </button>
                 ))}
-                {totals.notMarkedMorning.length > 14 && <span className="text-xs text-gray-400 self-center">+{totals.notMarkedMorning.length - 14} more</span>}
+                {totals.notMarkedMorning.length > 14 && <span className="text-xs text-muted-foreground self-center">+{totals.notMarkedMorning.length - 14} more</span>}
               </div>
             </div>
           )}
@@ -148,9 +149,9 @@ export default function AttendanceTodayPanel({ overview, onNavigate, onOpenClass
                 <div className="min-w-0 text-sm">
                   <p className="text-gray-800">
                     <span className="font-semibold">Class {r.grade}-{r.section}</span> · {fmt(r.date)} · {r.session}
-                    {r.marked_by && <span className="text-gray-400"> (marked by {r.marked_by})</span>}
+                    {r.marked_by && <span className="text-muted-foreground"> (marked by {r.marked_by})</span>}
                   </p>
-                  <p className="text-gray-600 mt-0.5">“{r.note}” <span className="text-xs text-gray-400">— {r.reported_by_name}</span></p>
+                  <p className="text-gray-600 mt-0.5">“{r.note}” <span className="text-xs text-muted-foreground">— {r.reported_by_name}</span></p>
                 </div>
                 <div className="flex flex-col gap-1.5 shrink-0">
                   <button type="button" onClick={() => onOpenClass?.(r.class_id)} className="text-xs border border-gray-200 rounded-lg px-2.5 py-1 hover:bg-gray-50">View class</button>

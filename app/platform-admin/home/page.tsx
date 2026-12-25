@@ -20,7 +20,7 @@ const SHOWN = 6
 
 function Card({ title, count, empty, id, children }: { title: string; count: number; empty: string; id: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-5" data-testid={`home-${id}`}>
+    <section className="rounded-2xl border border-border bg-white p-5 shadow-xs" data-testid={`home-${id}`}>
       <h2 className="font-semibold text-gray-900">{title}{count > 0 && ` (${count})`}</h2>
       {count ? children : <p className="mt-2 text-sm text-gray-500">{empty}</p>}
     </section>
@@ -54,13 +54,13 @@ export default function HomePage() {
           </Link></li>))}</ul>
       </Card>
 
-      <section className="rounded-xl border border-gray-200 bg-white p-5" data-testid="home-teams">
+      <section className="rounded-2xl border border-border bg-white p-5 shadow-xs" data-testid="home-teams">
         <h2 className="font-semibold text-gray-900">Tickets by team</h2>
         <p className="text-sm text-gray-500">Late means no progress for {LATE_HOURS.normal} hours, or {LATE_HOURS.urgent} hours when urgent.</p>
         <div className="mt-3 overflow-x-auto"><table className="w-full min-w-80 text-left text-sm">
           <thead className="text-gray-500"><tr><th className="py-2 font-medium">Team</th><th className="py-2 text-right font-medium">Open</th><th className="py-2 text-right font-medium">No owner</th><th className="py-2 text-right font-medium">Late</th></tr></thead>
           <tbody className="divide-y divide-gray-100 tabular-nums">{teams.map(t => (
-            <tr key={t.team} data-testid={`home-team-${t.team}`}><td className="py-2"><Link href={`/platform-admin/support?team=${t.team}`} className="text-purple-700 hover:underline">{TICKET_TEAM_LABEL[t.team]}</Link></td>
+            <tr key={t.team} data-testid={`home-team-${t.team}`}><td className="py-2"><Link href={`/platform-admin/support?team=${t.team}`} className="text-primary hover:underline">{TICKET_TEAM_LABEL[t.team]}</Link></td>
               <td className="py-2 text-right">{t.open}</td><td className="py-2 text-right">{t.unowned}</td><td className={`py-2 text-right ${t.late ? 'font-semibold text-red-700' : ''}`}>{t.late}</td></tr>))}</tbody>
         </table></div>
       </section>
@@ -68,15 +68,15 @@ export default function HomePage() {
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <Card id="plans" title="Plans ending in 30 days or ended" count={plans.length} empty="No plan ends in the next 30 days.">
           <ul className="mt-3 space-y-2 text-sm">{plans.slice(0, SHOWN).map(p => (
-            <li key={p.id} className="flex flex-wrap justify-between gap-x-3"><Link href={`/platform-admin/schools/${p.id}`} className="text-purple-700 hover:underline">{p.name}</Link>
+            <li key={p.id} className="flex flex-wrap justify-between gap-x-3"><Link href={`/platform-admin/schools/${p.id}`} className="text-primary hover:underline">{p.name}</Link>
               <span className={p.ended ? 'text-red-700' : 'text-gray-600'}>{p.ended ? 'Ended' : 'Ends'} {day(p.end_date)} · {p.request === 'contacted' ? 'contacted' : p.request === 'open' ? 'asked to renew' : 'not asked yet'}</span></li>))}</ul>
-          {can('renewals') && <Link href="/platform-admin/renewals" className="mt-3 inline-block text-sm text-purple-700 hover:underline">Open renewals</Link>}
+          {can('renewals') && <Link href="/platform-admin/renewals" className="mt-3 inline-block text-sm text-primary hover:underline">Open renewals</Link>}
         </Card>
         <Card id="setup" title="Schools not set up yet" count={setup.length} empty="Every school has teachers and students.">
           <p className="mt-1 text-sm text-gray-500">No teachers or no students added.</p>
           <ul className="mt-3 space-y-2 text-sm">{setup.slice(0, SHOWN).map(s => (
-            <li key={s.id} className="flex flex-wrap justify-between gap-x-3"><Link href={`/platform-admin/schools/${s.id}`} className="text-purple-700 hover:underline">{s.name}</Link><span className="text-gray-600">Added {day(s.created_at)}</span></li>))}</ul>
-          <Link href="/platform-admin" className="mt-3 inline-block text-sm text-purple-700 hover:underline">Open schools</Link>
+            <li key={s.id} className="flex flex-wrap justify-between gap-x-3"><Link href={`/platform-admin/schools/${s.id}`} className="text-primary hover:underline">{s.name}</Link><span className="text-gray-600">Added {day(s.created_at)}</span></li>))}</ul>
+          <Link href="/platform-admin" className="mt-3 inline-block text-sm text-primary hover:underline">Open schools</Link>
         </Card>
       </div>
     </div>

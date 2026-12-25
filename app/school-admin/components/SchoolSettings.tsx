@@ -12,6 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useConfirm } from '@/components/ui/use-confirm'
 import YearEndResponsibilities from './YearEndResponsibilities'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -589,23 +591,23 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
 
   // ── Tab config ─────────────────────────────────────────────────────────────
 
-  const TABS: { key: SettingsTab; label: string; icon: string }[] = [
-    { key: 'profile',        label: 'School Profile',   icon: '🏫' },
-    { key: 'academic-years', label: 'Academic Years',   icon: '📅' },
-    { key: 'plan',           label: 'Plan & Billing',   icon: '⭐' },
-    { key: 'staff',          label: 'Staff Accounts',   icon: '👥' },
-    { key: 'security',       label: 'Security',         icon: '🔒' },
+  const TABS: { key: SettingsTab; label: string; icon: React.ReactNode }[] = [
+    { key: 'profile',        label: 'School Profile',   icon: <Glyph name="school" /> },
+    { key: 'academic-years', label: 'Academic Years',   icon: <Glyph name="calendar" /> },
+    { key: 'plan',           label: 'Plan & Billing',   icon: <Glyph name="star" /> },
+    { key: 'staff',          label: 'Staff Accounts',   icon: <Glyph name="people" /> },
+    { key: 'security',       label: 'Security',         icon: <Glyph name="lock" /> },
   ]
 
-  if (loading) return <div className="text-center py-12 text-muted-foreground text-sm">Loading settings…</div>
+  if (loading) return <Loading label="Loading settings…" />
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="space-y-5 max-w-5xl">
       {ConfirmDialog}
 
       {/* Header */}
       <div>
-        <h2 className="text-lg font-bold text-gray-800">School Profile</h2>
+        <h2 className="text-xl font-bold text-gray-900">School Profile</h2>
         <p className="text-sm text-muted-foreground mt-0.5">Manage your school profile, academic years, plan and security</p>
       </div>
 
@@ -632,17 +634,17 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
       {/* ══ PROFILE TAB ═══════════════════════════════════════════════════════ */}
       {tab === 'profile' && (
         <div className="space-y-4">
-          <form onSubmit={saveProfile} className="bg-white border border-gray-100 rounded-md  p-6 space-y-5">
+          <form onSubmit={saveProfile} className="bg-white border border-border rounded-2xl  p-6 space-y-5 shadow-xs">
 
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-500 mb-1.5">School Name *</label>
-                <input required className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                <input required className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
                   value={profile.name} onChange={e => setProfile(f => ({ ...f, name: e.target.value }))} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-gray-500 mb-1.5">School Type</label>
-                <select className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                <select className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
                   value={profile.type} onChange={e => setProfile(f => ({ ...f, type: e.target.value }))}>
                   <option value="">Select type…</option>
                   {['Private','Government','Government-Aided','International','CBSE','ICSE','State Board'].map(t => (
@@ -655,12 +657,12 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-500 mb-1.5">City</label>
-                <input className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                <input className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
                   value={profile.city} onChange={e => setProfile(f => ({ ...f, city: e.target.value }))} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-gray-500 mb-1.5">Country</label>
-                <input className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                <input className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
                   value={profile.country} onChange={e => setProfile(f => ({ ...f, country: e.target.value }))} />
               </div>
             </div>
@@ -669,20 +671,20 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
               <div>
                 <label className="block text-xs font-semibold text-gray-500 mb-1.5">Contact Phone</label>
                 <input type="tel" placeholder="+91 99999 99999"
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
                   value={profile.phone} onChange={e => setProfile(f => ({ ...f, phone: e.target.value }))} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-gray-500 mb-1.5">Official Email</label>
                 <input type="email" placeholder="office@school.edu"
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
                   value={profile.email} onChange={e => setProfile(f => ({ ...f, email: e.target.value }))} />
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-gray-500 mb-1.5">Address</label>
-              <textarea rows={2} placeholder="Full address…" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+              <textarea rows={2} placeholder="Full address…" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 resize-none"
                 value={profile.address} onChange={e => setProfile(f => ({ ...f, address: e.target.value }))} />
             </div>
 
@@ -701,7 +703,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                   )}
                   <button type="button" data-testid="btn-upload-logo" disabled={logoUploading}
                     onClick={() => logoFileInputRef.current?.click()}
-                    className="text-sm text-indigo-600 hover:text-indigo-800 border border-indigo-200 px-4 py-2 rounded-lg disabled:opacity-50">
+                    className="text-sm text-primary hover:text-primary-strong border border-primary/30 px-4 py-2 rounded-lg disabled:opacity-50">
                     {logoUploading ? 'Uploading…' : logoUrl ? 'Replace Logo' : 'Upload Logo'}
                   </button>
                   {logoUrl && !logoUploading && (
@@ -721,7 +723,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                       {(['left', 'center', 'right'] as const).map(a => (
                         <button key={a} type="button" data-testid={`btn-logo-align-${a}`}
                           onClick={() => setLogoAlign(a)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium border capitalize ${logoAlign === a ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-200 text-gray-500 hover:border-gray-300'}`}>
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium border capitalize ${logoAlign === a ? 'bg-primary text-white border-primary' : 'border-gray-200 text-gray-500 hover:border-gray-300'}`}>
                           {a}
                         </button>
                       ))}
@@ -734,11 +736,11 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                 {headerBlocks.map((b, idx) => (
                   <div key={idx} className="flex items-center gap-2 border border-gray-200 rounded-lg p-2">
                     <input placeholder="e.g. Affiliated to CBSE · Estd. 1998" data-testid={`input-header-block-text-${idx}`}
-                      className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
                       value={b.text} maxLength={200}
                       onChange={e => setHeaderBlocks(prev => prev.map((r, i) => i === idx ? { ...r, text: e.target.value } : r))} />
                     <select data-testid={`select-header-block-size-${idx}`}
-                      className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary/25"
                       value={b.size}
                       onChange={e => setHeaderBlocks(prev => prev.map((r, i) => i === idx ? { ...r, size: e.target.value as ReceiptHeaderBlock['size'] } : r))}>
                       <option value="sm">Small</option>
@@ -747,7 +749,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                       <option value="xl">X-Large</option>
                     </select>
                     <select data-testid={`select-header-block-align-${idx}`}
-                      className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary/25"
                       value={b.align}
                       onChange={e => setHeaderBlocks(prev => prev.map((r, i) => i === idx ? { ...r, align: e.target.value as ReceiptHeaderBlock['align'] } : r))}>
                       <option value="left">Left</option>
@@ -756,10 +758,10 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                     </select>
                     <button type="button" data-testid={`btn-header-block-bold-${idx}`}
                       onClick={() => setHeaderBlocks(prev => prev.map((r, i) => i === idx ? { ...r, bold: !r.bold } : r))}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border ${b.bold ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-200 text-gray-500'}`}>B</button>
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border ${b.bold ? 'bg-primary text-white border-primary' : 'border-gray-200 text-gray-500'}`}>B</button>
                     <button type="button" data-testid={`btn-header-block-italic-${idx}`}
                       onClick={() => setHeaderBlocks(prev => prev.map((r, i) => i === idx ? { ...r, italic: !r.italic } : r))}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs italic border ${b.italic ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-200 text-gray-500'}`}>I</button>
+                      className={`px-2.5 py-1.5 rounded-lg text-xs italic border ${b.italic ? 'bg-primary text-white border-primary' : 'border-gray-200 text-gray-500'}`}>I</button>
                     <button type="button" data-testid={`btn-header-block-remove-${idx}`}
                       onClick={() => setHeaderBlocks(prev => prev.filter((_, i) => i !== idx))}
                       className="text-red-400 hover:text-red-600 text-xs px-1">✕</button>
@@ -769,14 +771,14 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
               <button type="button" data-testid="btn-add-header-block"
                 disabled={headerBlocks.length >= 6}
                 onClick={() => setHeaderBlocks(prev => [...prev, { ...EMPTY_HEADER_BLOCK }])}
-                className="text-sm text-indigo-600 hover:text-indigo-800 border border-indigo-200 px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                className="text-sm text-primary hover:text-primary-strong border border-primary/30 px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
                 + Add Line{headerBlocks.length >= 6 ? ' (max 6)' : ''}
               </button>
 
               {/* Live preview — mirrors exactly what prints at the top of a fee receipt */}
               <div className="border border-gray-100 rounded-md p-4 bg-gray-50">
                 <p className="text-xs font-semibold text-muted-foreground mb-2">Receipt Preview</p>
-                <div className="bg-white border border-gray-200 rounded-lg p-5 max-w-md mx-auto" data-testid="receipt-header-preview">
+                <div className="bg-white border border-border rounded-2xl p-5 max-w-md mx-auto shadow-xs" data-testid="receipt-header-preview">
                   <div className="border-b-2 border-gray-800 pb-2 mb-3">
                     {logoUrl && logoAlign === 'center' && (
                       <div className="text-center mb-1">
@@ -838,7 +840,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
 
             <div className="flex gap-3 pt-1">
               <button type="submit" disabled={saving} data-testid="btn-save-profile"
-                className={`px-6 py-2.5 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-60 ${saved ? 'bg-green-600 hover:bg-green-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}>
+                className={`px-6 py-2.5 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-60 ${saved ? 'bg-primary hover:bg-primary-strong' : 'bg-primary hover:bg-primary-strong'}`}>
                 {saving ? 'Saving…' : saved ? '✓ Saved' : 'Save Profile & Settings'}
               </button>
             </div>
@@ -858,7 +860,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
             </div>
             {!showAddYear && !editingYear && (
               <button onClick={openAddYear}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors">
+                className="shrink-0 whitespace-nowrap px-4 py-2 bg-primary hover:bg-primary-strong text-white text-sm font-medium rounded-lg transition-colors">
                 + Add Year
               </button>
             )}
@@ -879,17 +881,17 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                   <label className="block text-xs font-medium text-gray-600 mb-1">Label *</label>
                   <input value={yearForm.label} onChange={e => setYearForm(f => ({ ...f, label: e.target.value }))}
                     placeholder="e.g. 2025-26"
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Start Date *</label>
                   <input type="date" value={yearForm.start_date} onChange={e => setYearForm(f => ({ ...f, start_date: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">End Date *</label>
                   <input type="date" value={yearForm.end_date} onChange={e => setYearForm(f => ({ ...f, end_date: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                 </div>
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
@@ -900,7 +902,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
               </label>
               <div className="flex gap-2">
                 <button onClick={saveYear} disabled={yearSaving}
-                  className="px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 disabled:opacity-50">
+                  className="px-5 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary-strong disabled:opacity-50">
                   {yearSaving ? 'Creating…' : 'Create Academic Year'}
                 </button>
                 <button onClick={() => { setShowAddYear(false); setYearsMsg(null) }}
@@ -951,9 +953,9 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
 
           {/* Years list */}
           {yearsLoading ? (
-            <div className="py-10 text-center text-muted-foreground text-sm">Loading…</div>
+            <Loading />
           ) : years.length === 0 ? (
-            <div className="bg-white border border-dashed border-gray-200 rounded-md py-12 text-center">
+            <div className="bg-white border border-dashed border-border rounded-2xl py-12 text-center">
               <p className="text-muted-foreground font-medium">No academic years set up</p>
               <p className="text-gray-300 text-sm mt-1">Add your first academic year to get started</p>
             </div>
@@ -966,7 +968,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                       <div className="flex items-center gap-2">
                         <p className="font-bold text-gray-800">{y.label}</p>
                         {y.is_current && (
-                          <span className="text-xs font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full">ACTIVE</span>
+                          <span className="text-xs font-bold bg-primary text-white px-2 py-0.5 rounded-full">ACTIVE</span>
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
@@ -981,7 +983,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                         <button
                           onClick={() => switchYear(y.id, y.label)}
                           disabled={switchingYear === y.id}
-                          className="text-xs px-3 py-1.5 border border-indigo-200 text-indigo-600 hover:bg-indigo-50 rounded-lg font-medium disabled:opacity-50">
+                          className="text-xs px-3 py-1.5 border border-primary/30 text-primary hover:bg-primary-soft rounded-lg font-medium disabled:opacity-50">
                           {switchingYear === y.id ? 'Switching…' : 'Set Active'}
                         </button>
                       )}
@@ -1000,7 +1002,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                   {historyYearId === y.id && (
                     <div className="border-t border-gray-100 bg-gray-50 px-5 py-4">
                       {historyLoading ? (
-                        <p className="text-xs text-muted-foreground">Loading history…</p>
+                        <Loading label="Loading history…" inline />
                       ) : historySnapshots.length === 0 ? (
                         <p className="text-xs text-muted-foreground">No date changes recorded for this year yet.</p>
                       ) : (
@@ -1024,9 +1026,9 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                               </p>
                               <div className="flex gap-2 mt-2">
                                 <a href={`/api/academic-years/${y.id}/snapshot-export?school_id=${schoolId}&snapshot_id=${snap.id}&type=ledger`} download
-                                  className="text-indigo-600 hover:underline">⬇ Export Ledger (old data)</a>
+                                  className="text-primary hover:underline"><Glyph name="download" /> Export Ledger (old data)</a>
                                 <a href={`/api/academic-years/${y.id}/snapshot-export?school_id=${schoolId}&snapshot_id=${snap.id}&type=defaulters`} download
-                                  className="text-indigo-600 hover:underline">⬇ Export Defaulters (old data)</a>
+                                  className="text-primary hover:underline"><Glyph name="download" /> Export Defaulters (old data)</a>
                               </div>
                             </div>
                           ))}
@@ -1058,10 +1060,10 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
               {(yearConfirm.impact.will_become_overdue > 0 || yearConfirm.impact.will_revert_to_pending > 0) ? (
                 <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-800">
                   {yearConfirm.impact.will_become_overdue > 0 && (
-                    <p>⚠ {yearConfirm.impact.will_become_overdue} pending bill{yearConfirm.impact.will_become_overdue !== 1 ? 's' : ''} will become <strong>overdue</strong>.</p>
+                    <p><Glyph name="warning" /> {yearConfirm.impact.will_become_overdue} pending bill{yearConfirm.impact.will_become_overdue !== 1 ? 's' : ''} will become <strong>overdue</strong>.</p>
                   )}
                   {yearConfirm.impact.will_revert_to_pending > 0 && (
-                    <p>⚠ {yearConfirm.impact.will_revert_to_pending} overdue bill{yearConfirm.impact.will_revert_to_pending !== 1 ? 's' : ''} will revert to <strong>pending</strong>.</p>
+                    <p><Glyph name="warning" /> {yearConfirm.impact.will_revert_to_pending} overdue bill{yearConfirm.impact.will_revert_to_pending !== 1 ? 's' : ''} will revert to <strong>pending</strong>.</p>
                   )}
                 </div>
               ) : (
@@ -1104,11 +1106,11 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
       {tab === 'plan' && (
         <div className="space-y-4">
           {planLoading ? (
-            <div className="py-10 text-center text-muted-foreground text-sm">Loading plan details…</div>
+            <Loading label="Loading plan details…" />
           ) : (
             <>
               {/* Current plan card */}
-              <div className="bg-white border border-gray-100 rounded-md p-5">
+              <div className="bg-white border border-border rounded-2xl p-5 shadow-xs">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Current Plan</p>
@@ -1126,7 +1128,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                   {canRequestPlan && (
                     <div className="text-right">
                       <button data-testid="plan-request-renewal" onClick={renewal.request} disabled={renewal.sending || renewal.sent}
-                        className="text-sm font-medium text-indigo-600 hover:text-indigo-800 border border-indigo-200 px-4 py-2 rounded-lg hover:bg-indigo-50 transition-colors disabled:opacity-60">
+                        className="text-sm font-medium text-primary hover:text-primary-strong border border-primary/30 px-4 py-2 rounded-lg hover:bg-primary-soft transition-colors disabled:opacity-60">
                         {renewal.sent ? 'Request sent' : renewal.sending ? 'Sending…' : 'Request renewal / upgrade'}
                       </button>
                       {renewal.msg && <p className={`text-xs mt-1.5 ${renewal.error ? 'text-red-700' : 'text-green-700'}`} data-testid="plan-request-result">{renewal.msg}</p>}
@@ -1147,7 +1149,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
 
               {/* Price, this month's usage and bills — school administrator / principal only */}
               {canRequestPlan && subscription?.tier !== 'none' && (
-                <div className="bg-white border border-gray-100 rounded-md p-5 space-y-4" data-testid="plan-billing-card">
+                <div className="bg-white border border-border rounded-2xl p-5 space-y-4 shadow-xs" data-testid="plan-billing-card">
                   <MyPlanPrice />
 
                   <MyUsage />
@@ -1157,7 +1159,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
               )}
 
               {canRequestPlan && (
-                <div className="bg-white border border-gray-100 rounded-md p-5" data-testid="plan-export-card">
+                <div className="bg-white border border-border rounded-2xl p-5 shadow-xs" data-testid="plan-export-card">
                   <p className="text-sm font-semibold text-gray-800">Export your school’s data</p>
                   <p className="text-xs text-muted-foreground mt-0.5 mb-3">Download your records as Excel files any time. Passwords are never included.</p>
                   <ExportButtons />
@@ -1170,7 +1172,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                   No plan assigned yet. Contact your WLYL representative to activate a plan and unlock features.
                 </div>
               ) : (
-                <div className="bg-white border border-gray-100 rounded-md p-5 space-y-5">
+                <div className="bg-white border border-border rounded-2xl p-5 space-y-5 shadow-xs">
                   <p className="text-sm font-semibold text-gray-700">Features included in your plan</p>
                   {CATEGORY_ORDER.map(cat => {
                     const features = ALL_FEATURES.filter(f => f.category === cat)
@@ -1183,7 +1185,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                             return (
                               <div key={f.key} className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${on ? 'bg-green-50 text-green-800' : 'bg-gray-50 text-muted-foreground'}`}>
                                 <span className={`text-xs ${on ? 'text-green-500' : 'text-gray-300'}`}>
-                                  {on ? '✓' : '🔒'}
+                                  {on ? '✓' : <Glyph name="lock" />}
                                 </span>
                                 {f.label}
                               </div>
@@ -1252,21 +1254,21 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
 
           {/* Staff list */}
           {staffLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <Loading inline />
           ) : (
             <div className="space-y-2">
               {staffList.length === 0 && (
                 <p className="text-sm text-muted-foreground">No staff accounts yet.</p>
               )}
               {staffList.map(s => (
-                <div key={s.id} className="bg-white border border-gray-100 rounded-md p-4">
-                  <div className="flex items-center gap-3">
+                <div key={s.id} className="bg-white border border-border rounded-2xl p-4 shadow-xs">
+                  <div className="flex flex-wrap items-center gap-3">
                     <div className="w-9 h-9 bg-indigo-100 rounded-full flex items-center justify-center flex-shrink-0">
                       <span className="text-indigo-600 text-sm font-bold">
                         {(s.full_name || s.email).charAt(0).toUpperCase()}
                       </span>
                     </div>
-                    <div className="flex-1 min-w-0">
+                    <div className="min-w-0 flex-1 basis-48">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-semibold text-gray-900">{s.full_name}</p>
                         <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${ROLE_COLORS[s.role] ?? 'bg-gray-100 text-gray-600'}`}>
@@ -1287,11 +1289,11 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                       </div>
                       <p className="text-xs text-muted-foreground truncate mt-0.5">{s.email}</p>
                     </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="flex items-center gap-2 flex-shrink-0 max-sm:ml-12">
                       {s.status === 'active' ? (
                         <>
                           <button onClick={() => resendCredentials(s.id)} disabled={resendingId === s.id}
-                            className="text-xs border border-indigo-200 text-indigo-600 hover:bg-indigo-50 px-2.5 py-1.5 rounded-lg disabled:opacity-50 transition-colors">
+                            className="text-xs border border-primary/30 text-primary hover:bg-primary-soft px-2.5 py-1.5 rounded-lg disabled:opacity-50 transition-colors">
                             {resendingId === s.id ? 'Sending…' : 'Resend Invite Link'}
                           </button>
                           {/* You can never deactivate yourself, and nobody can deactivate the setup account
@@ -1339,18 +1341,18 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                   </div>
                 ) : (
                   <form onSubmit={handleAddStaff} className="space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <input type="text" placeholder="Full name *" value={staffForm.full_name} required
                         onChange={e => setStaffForm(f => ({ ...f, full_name: e.target.value }))}
-                        className="border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+                        className="border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                       <input type="email" placeholder="Email address *" value={staffForm.email} required
                         onChange={e => setStaffForm(f => ({ ...f, email: e.target.value }))}
-                        className="border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+                        className="border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                     </div>
-                    <div className="flex gap-3">
+                    <div className="flex flex-col gap-3 sm:flex-row">
                       <select value={staffForm.role} onChange={e => setStaffForm(f => ({ ...f, role: e.target.value }))}
                         aria-label="Role" data-testid="staff-role"
-                        className="flex-1 border border-gray-200 rounded-md px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300">
+                        className="flex-1 border border-gray-200 rounded-md px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/25">
                         <option value="principal">Principal</option>
                         <option value="vice_principal">Vice Principal</option>
                         <option value="accountant">Accountant</option>
@@ -1359,7 +1361,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                         <option value="school_admin">School Administrator</option>
                       </select>
                       <button type="submit" disabled={staffSaving}
-                        className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold px-6 py-2.5 rounded-md text-sm transition-colors whitespace-nowrap">
+                        className="bg-primary hover:bg-primary-strong disabled:opacity-60 text-white font-semibold px-6 py-2.5 rounded-md text-sm transition-colors whitespace-nowrap">
                         {staffSaving ? 'Sending…' : '+ Add & Send Email'}
                       </button>
                     </div>
@@ -1378,7 +1380,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
 
       {tab === 'security' && (
         <div className="space-y-4">
-          <div className="bg-white border border-gray-100 rounded-md p-6 space-y-5">
+          <div className="bg-white border border-border rounded-2xl p-6 space-y-5 shadow-xs">
             <div>
               <h3 className="text-sm font-semibold text-gray-700">Change Password</h3>
               <p className="text-xs text-muted-foreground mt-0.5">Use a strong password with uppercase letters and numbers</p>
@@ -1400,7 +1402,7 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
                   <label className="block text-xs font-semibold text-gray-500 mb-1.5">{label}</label>
                   <input type="password" value={val} onChange={e => set(e.target.value)}
                     placeholder={ph} autoComplete={auto} required
-                    className="w-full border border-gray-200 rounded-md px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                    className="w-full border border-gray-200 rounded-md px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                 </div>
               ))}
 
@@ -1416,14 +1418,14 @@ export default function SchoolSettings({ schoolId }: { schoolId: number }) {
               )}
 
               <button type="submit" disabled={pwdSaving || !curPwd || !newPwd || !confirmPwd}
-                className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-md transition-colors disabled:opacity-50">
+                className="px-6 py-2.5 bg-primary hover:bg-primary-strong text-white text-sm font-medium rounded-md transition-colors disabled:opacity-50">
                 {pwdSaving ? 'Changing…' : 'Change Password'}
               </button>
             </form>
           </div>
 
           {/* Session info */}
-          <div className="bg-white border border-gray-100 rounded-md p-6">
+          <div className="bg-white border border-border rounded-2xl p-6 shadow-xs">
             <h3 className="text-sm font-semibold text-gray-700 mb-1">Active Session</h3>
             <p className="text-xs text-muted-foreground mb-4">You are currently logged in on this device</p>
             <a href="/api/auth/logout"

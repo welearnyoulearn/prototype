@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { ParentIcon, SchoolIcon, StudentIcon, TeacherIcon } from './PortalIcons'
 import { AuthError, AuthInput, PasswordField } from './AuthShell'
+import { WlylTile } from '@/components/brand/WlylMark'
 import { ButtonLoader } from '@/components/loaders'
 import { setUsageSessionId } from '@/lib/usageSession'
 
@@ -248,7 +249,7 @@ export default function PortalLanding({ operator }: { operator: Operator }) {
       </div>
 
       <header className="pl-header">
-        <Link href="/" className="pl-brand" aria-label="WeLearnYouLearn home"><span>W</span><b>WeLearnYouLearn</b></Link>
+        <Link href="/" className="pl-brand" aria-label="WeLearnYouLearn home"><WlylTile /><b>WeLearnYouLearn</b></Link>
         <p className="pl-secure"><LockKeyhole aria-hidden="true" /> Secure school access</p>
       </header>
 

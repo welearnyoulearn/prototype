@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import AuthShell, { THEMES, AuthError, AuthSuccess, PasswordField } from '@/app/components/AuthShell'
 import { ButtonLoader } from '@/components/loaders'
+import { Loading } from '@/components/ui/loading'
 import { readJson } from '@/lib/network/readJson'
 
 function ResetForm() {
@@ -91,7 +92,7 @@ function ResetForm() {
 export default function TeacherResetPasswordPage() {
   return (
     <AuthShell theme={THEMES.teacher} title="Reset Your Password" subtitle="Enter a new password for your account">
-      <Suspense fallback={<p className="text-center text-gray-400 py-8">Loading...</p>}>
+      <Suspense fallback={<Loading />}>
         <ResetForm />
       </Suspense>
     </AuthShell>

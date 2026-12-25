@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LoadErrorBanner } from './LoadErrorBanner'
 import { plural } from './format'
+import { Loading } from '@/components/ui/loading'
 
 export type ArchiveYear = {
   academic_year: string
@@ -68,9 +69,9 @@ export default function FeeArchiveTab({
       </div>
 
       {archiveLoading && archiveYears.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-100 p-12 text-center text-sm text-gray-400">Loading…</div>
+        <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
       ) : archiveYears.length === 0 ? (
-        <div className="bg-white rounded-xl border border-dashed border-gray-200 p-10 text-center text-sm text-gray-400">No academic years yet.</div>
+        <div className="bg-white rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">No academic years yet.</div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {archiveYears.map(y => {
@@ -82,13 +83,13 @@ export default function FeeArchiveTab({
                   ? { label: 'Reopened', cls: 'bg-amber-100 text-amber-700' }
                   : { label: 'Not Closed', cls: 'bg-red-100 text-red-600' }
             return (
-              <div key={y.academic_year} className="bg-white rounded-xl border border-gray-100 p-5">
+              <div key={y.academic_year} className="bg-white rounded-2xl border border-border p-5 shadow-xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <p className="text-base font-bold text-gray-900">{y.academic_year}</p>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${status.cls}`}>{status.label}</span>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${status.cls}`}>{status.label}</span>
                   </div>
-                  <p className="text-xs text-gray-400">{plural(y.student_count, 'student')} billed</p>
+                  <p className="text-xs text-muted-foreground">{plural(y.student_count, 'student')} billed</p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2 mt-4">
                   {[
@@ -98,13 +99,13 @@ export default function FeeArchiveTab({
                     { l: 'Unpaid',    v: y.summary.total_unpaid,    c: 'text-red-600' },
                   ].map(s => (
                     <div key={s.l} className="bg-gray-50 rounded-lg px-2.5 py-2 text-center">
-                      <p className="text-[10px] text-gray-400">{s.l}</p>
+                      <p className="text-xs text-muted-foreground">{s.l}</p>
                       <p className={`text-sm font-bold mt-0.5 ${s.c}`}>{fmt(s.v)}</p>
                     </div>
                   ))}
                 </div>
                 {y.close_status && (
-                  <p className="text-xs text-gray-400 mt-3">
+                  <p className="text-xs text-muted-foreground mt-3">
                     Closed by {y.close_status.closed_by} on {fmtDate(y.close_status.closed_at)}
                     {y.close_status.carried.count > 0 && ` · ${y.close_status.carried.count} carried (${fmt(y.close_status.carried.total)})`}
                     {y.close_status.writeoff.count > 0 && ` · ${y.close_status.writeoff.count} written off (${fmt(y.close_status.writeoff.total)})`}
@@ -113,7 +114,7 @@ export default function FeeArchiveTab({
                 )}
                 <div className="flex items-center gap-2 mt-4 pt-3 border-t border-gray-50">
                   <button data-testid={`btn-archive-report-${y.academic_year}`} onClick={() => onViewYear(y.academic_year, 'reports')}
-                    className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg font-medium hover:bg-blue-700">
+                    className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg font-medium hover:bg-primary-strong">
                     View Report →
                   </button>
                   <button data-testid={`btn-archive-ledger-${y.academic_year}`} onClick={() => onViewYear(y.academic_year, 'collect')}

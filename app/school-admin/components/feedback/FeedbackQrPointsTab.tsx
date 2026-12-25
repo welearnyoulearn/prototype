@@ -13,6 +13,8 @@ import PosterShareCard from './PosterShareCard'
 import QrPointEditor, { type Draft } from './QrPointEditor'
 import DeleteQrPointDialog from './DeleteQrPointDialog'
 import { ClearFolderDialog } from './FolderMaintenance'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 export interface QrPoint {
   id: number
@@ -44,18 +46,18 @@ type Filter = 'all' | StatusKey
 
 // One-click starting points for the most common QR codes — each opens the
 // editor pre-filled (form + audience + kind), the admin just adds the details.
-const QUICK_STARTS: { emoji: string; label: string; template: Partial<Draft> }[] = [
-  { emoji: '🎉', label: 'Annual Day', template: { kind: 'event', title: 'Annual Day', form_type: 'event', roles: ['parent', 'student', 'teacher', 'visitor'] } },
-  { emoji: '👨‍👩‍👧', label: 'PTM', template: { kind: 'event', title: 'Parent–Teacher Meeting', form_type: 'ptm', roles: ['parent'] } },
-  { emoji: '👩‍🏫', label: 'Staff meeting', template: { kind: 'event', title: "Teachers' Meeting", form_type: 'staff_meeting', roles: ['teacher'] } },
-  { emoji: '🍽️', label: 'Canteen', template: { kind: 'place', title: 'School Canteen', form_type: 'rating', roles: ['student', 'teacher'] } },
-  { emoji: '🚌', label: 'School bus', template: { kind: 'place', title: 'School Bus', form_type: 'rating', roles: ['parent', 'student'] } },
-  { emoji: '📚', label: 'Library', template: { kind: 'place', title: 'Library', form_type: 'rating', roles: ['student', 'teacher'] } },
+const QUICK_STARTS: { emoji: React.ReactNode; label: string; template: Partial<Draft> }[] = [
+  { emoji: <Glyph name="party" />, label: 'Annual Day', template: { kind: 'event', title: 'Annual Day', form_type: 'event', roles: ['parent', 'student', 'teacher', 'visitor'] } },
+  { emoji: <Glyph name="people" />, label: 'PTM', template: { kind: 'event', title: 'Parent–Teacher Meeting', form_type: 'ptm', roles: ['parent'] } },
+  { emoji: <Glyph name="person" />, label: 'Staff meeting', template: { kind: 'event', title: "Teachers' Meeting", form_type: 'staff_meeting', roles: ['teacher'] } },
+  { emoji: <Glyph name="tag" />, label: 'Canteen', template: { kind: 'place', title: 'School Canteen', form_type: 'rating', roles: ['student', 'teacher'] } },
+  { emoji: <Glyph name="bus" />, label: 'School bus', template: { kind: 'place', title: 'School Bus', form_type: 'rating', roles: ['parent', 'student'] } },
+  { emoji: <Glyph name="book" />, label: 'Library', template: { kind: 'place', title: 'Library', form_type: 'rating', roles: ['student', 'teacher'] } },
 ]
 
 const KIND_BANNER: Record<QrPointKind, string> = {
-  event: 'linear-gradient(135deg, #fde7dc, #fbd3c1 55%, #f6b89e)',
-  place: 'linear-gradient(135deg, #e3efe6, #cfe3d5 55%, #b5d3bf)',
+  event: 'linear-gradient(135deg, var(--destructive-soft), color-mix(in srgb, var(--destructive) 26%, #fff) 55%, color-mix(in srgb, var(--destructive) 26%, #fff))',
+  place: 'linear-gradient(135deg, var(--success-soft), color-mix(in srgb, var(--success) 30%, #fff) 55%, color-mix(in srgb, var(--success) 30%, #fff))',
 }
 
 const STATUS_STYLE: Record<StatusKey, { label: string; dot: string; pill: string }> = {
@@ -174,7 +176,7 @@ export default function FeedbackQrPointsTab({
           <h3 className="text-base font-bold text-gray-900">Event &amp; Place QR codes</h3>
           <p className="text-sm text-gray-500">Each gets its own poster, link and report — feedback stays separate from the school-wide QR.</p>
         </div>
-        <button type="button" data-testid="feedback-new-qr-point-btn" onClick={() => openCreate()} className="inline-flex items-center gap-1.5 rounded-md bg-[#245b46] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#173e2f]">
+        <button type="button" data-testid="feedback-new-qr-point-btn" onClick={() => openCreate()} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-strong">
           <Plus size={16} aria-hidden="true" />New QR code
         </button>
       </div>
@@ -182,22 +184,22 @@ export default function FeedbackQrPointsTab({
       {points.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            { emoji: '📍', value: points.length, label: 'QR codes' },
-            { emoji: '🟢', value: counts.active, label: 'accepting feedback' },
-            { emoji: '💬', value: totalResponses, label: 'responses' },
-            { emoji: '🚨', value: totalIssues, label: 'open issues', alert: totalIssues > 0 },
+            { emoji: <Glyph name="place" />, value: points.length, label: 'QR codes' },
+            { emoji: <Glyph name="dot" />, value: counts.active, label: 'accepting feedback' },
+            { emoji: <Glyph name="message" />, value: totalResponses, label: 'responses' },
+            { emoji: <Glyph name="alert" />, value: totalIssues, label: 'open issues', alert: totalIssues > 0 },
           ].map(s => (
             <div key={s.label} className={`rounded-xl border bg-white px-4 py-3 ${s.alert ? 'border-rose-200' : 'border-gray-200'}`}>
               <div className={`text-xl font-extrabold ${s.alert ? 'text-rose-600' : 'text-gray-900'}`}>{s.emoji} {s.value}</div>
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{s.label}</div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</div>
             </div>
           ))}
         </div>
       )}
 
       {/* Quick start */}
-      <div className="rounded-xl border border-dashed border-[#9bb7a4] bg-[#f5f7f3] p-3">
-        <p className="mb-2 text-xs font-bold text-gray-600">⚡ Quick start — pick one and just add the date &amp; venue</p>
+      <div className="rounded-xl border border-dashed border-primary/40 bg-muted p-3">
+        <p className="mb-2 text-xs font-bold text-gray-600"><Glyph name="action" /> Quick start — pick one and just add the date &amp; venue</p>
         <div className="flex flex-wrap gap-2">
           {QUICK_STARTS.map(t => (
             <button
@@ -205,7 +207,7 @@ export default function FeedbackQrPointsTab({
               type="button"
               data-testid={`feedback-qr-quickstart-${t.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
               onClick={() => openCreate(t.template)}
-              className="group inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 transition hover:-translate-y-0.5 hover:border-[#9bb7a4] hover:shadow-sm"
+              className="group inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
             >
               <span className="transition-transform group-hover:scale-125">{t.emoji}</span>{t.label}
             </button>
@@ -216,15 +218,15 @@ export default function FeedbackQrPointsTab({
       {actionError && <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{actionError}</div>}
 
       {loading && points.length === 0 ? (
-        <div className="py-16 text-center text-sm text-gray-400">Loading…</div>
+        <Loading />
       ) : error ? (
         <div className="py-16 text-center text-sm text-red-500">{error}</div>
       ) : points.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white px-6 py-14 text-center" data-testid="feedback-qr-points-empty">
-          <div className="text-5xl">🏷️</div>
+        <div className="rounded-2xl border border-border bg-white px-6 py-14 text-center shadow-xs" data-testid="feedback-qr-points-empty">
+          <div className="text-5xl"><Glyph name="tag" /></div>
           <p className="mt-3 text-base font-bold text-gray-900">No event or place QR codes yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-gray-500">Make one for your next event or a busy spot on campus — print the poster, stick it up, and its feedback lands in its own folder.</p>
-          <button type="button" onClick={() => openCreate()} className="mt-5 inline-flex items-center gap-1.5 rounded-md bg-[#245b46] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#173e2f]">
+          <button type="button" onClick={() => openCreate()} className="mt-5 inline-flex items-center gap-1.5 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-strong">
             <Plus size={16} aria-hidden="true" />Create your first QR code
           </button>
         </div>
@@ -241,26 +243,26 @@ export default function FeedbackQrPointsTab({
                   aria-selected={filter === f}
                   data-testid={`feedback-qr-filter-${f}`}
                   onClick={() => setFilter(f)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${filter === f ? 'bg-[#245b46] text-white' : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${filter === f ? 'bg-primary text-white' : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
                 >
                   {f === 'all' ? 'All' : STATUS_STYLE[f].label} <span className="opacity-70">{counts[f]}</span>
                 </button>
               ))}
             </div>
             <label className="relative w-full sm:w-auto">
-              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input
                 data-testid="feedback-qr-search"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Search by name or venue"
-                className="w-full sm:w-56 rounded-md border border-gray-200 bg-white py-1.5 pl-8 pr-3 text-base sm:text-sm focus:border-[#245b46] focus:outline-none focus:ring-2 focus:ring-[#245b46]/20"
+                className="w-full sm:w-56 rounded-md border border-gray-200 bg-white py-1.5 pl-8 pr-3 text-base sm:text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </label>
           </div>
 
           {visible.length === 0 ? (
-            <p className="py-10 text-center text-sm text-gray-400">No QR codes match — try another filter or search.</p>
+            <p className="py-10 text-center text-sm text-muted-foreground">No QR codes match — try another filter or search.</p>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {visible.map(p => {
@@ -287,7 +289,7 @@ export default function FeedbackQrPointsTab({
                       </button>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wide text-gray-700/80">{kind?.icon} {kind?.label}</span>
+                          <span className="text-xs font-bold uppercase tracking-wide text-gray-700/80">{kind?.icon} {kind?.label}</span>
                           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${st.pill}`}>
                             <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />{st.label}
                           </span>
@@ -299,39 +301,39 @@ export default function FeedbackQrPointsTab({
                     <div className="flex flex-1 flex-col px-4 pb-4 pt-3">
                       {/* Where & when */}
                       <div className="space-y-1 text-xs text-gray-600">
-                        {p.event_date && <div className="flex items-center gap-1.5"><CalendarDays size={13} className="shrink-0 text-gray-400" aria-hidden="true" />{formatPointDate(p.event_date)}</div>}
-                        {p.venue && <div className="flex min-w-0 items-center gap-1.5"><MapPin size={13} className="shrink-0 text-gray-400" aria-hidden="true" /><span className="truncate">{p.venue}</span></div>}
+                        {p.event_date && <div className="flex items-center gap-1.5"><CalendarDays size={13} className="shrink-0 text-muted-foreground" aria-hidden="true" />{formatPointDate(p.event_date)}</div>}
+                        {p.venue && <div className="flex min-w-0 items-center gap-1.5"><MapPin size={13} className="shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{p.venue}</span></div>}
                       </div>
 
                       {/* Form + audience */}
                       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md bg-[#edf2eb] px-2 py-1 text-[11px] font-semibold text-[#173e2f]">{qrPointFormLabel(p.form_type)}</span>
+                        <span className="rounded-md bg-muted px-2 py-1 text-[11px] font-semibold text-primary-strong">{qrPointFormLabel(p.form_type)}</span>
                         {p.roles.map(r => {
                           const { Icon } = ROLE_VISUAL[r]
                           return (
-                            <span key={r} className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-[11px] font-semibold text-gray-600">
+                            <span key={r} className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-xs font-semibold text-gray-600">
                               <Icon size={12} aria-hidden="true" />{FEEDBACK_ROLES.find(x => x.key === r)?.label ?? r}
                             </span>
                           )
                         })}
                       </div>
                       {closing && (
-                        <p className={`mt-2 text-[11px] font-semibold ${status === 'closed' ? 'text-rose-600' : 'text-amber-700'}`}>⏰ {closing}</p>
+                        <p className={`mt-2 text-[11px] font-semibold ${status === 'closed' ? 'text-rose-600' : 'text-amber-700'}`}><Glyph name="clock" /> {closing}</p>
                       )}
 
                       {/* Stats */}
                       <div className="mt-3 grid grid-cols-3 divide-x divide-gray-100 rounded-lg bg-gray-50 py-2 text-center">
-                        <div><div className="text-sm font-extrabold text-gray-900">💬 {p.response_count}</div><div className="text-[10px] text-gray-400">responses</div></div>
-                        <div><div className="text-sm font-extrabold text-gray-900">⭐ {p.avg_rating != null ? p.avg_rating.toFixed(1) : '—'}</div><div className="text-[10px] text-gray-400">avg rating</div></div>
-                        <div><div className={`text-sm font-extrabold ${p.open_issues > 0 ? 'text-rose-600' : 'text-gray-900'}`}>🚨 {p.open_issues}</div><div className="text-[10px] text-gray-400">open issues</div></div>
+                        <div><div className="text-sm font-extrabold text-gray-900"><Glyph name="message" /> {p.response_count}</div><div className="text-xs text-muted-foreground">responses</div></div>
+                        <div><div className="text-sm font-extrabold text-gray-900"><Glyph name="star" /> {p.avg_rating != null ? p.avg_rating.toFixed(1) : '—'}</div><div className="text-xs text-muted-foreground">avg rating</div></div>
+                        <div><div className={`text-sm font-extrabold ${p.open_issues > 0 ? 'text-rose-600' : 'text-gray-900'}`}><Glyph name="alert" /> {p.open_issues}</div><div className="text-xs text-muted-foreground">open issues</div></div>
                       </div>
 
                       {/* Actions */}
                       <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-                        <button type="button" data-testid={`feedback-qr-point-poster-btn-${p.id}`} onClick={() => setPosterFor(p)} className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-[#245b46] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#173e2f]">
+                        <button type="button" data-testid={`feedback-qr-point-poster-btn-${p.id}`} onClick={() => setPosterFor(p)} className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-strong">
                           <QrCode size={14} aria-hidden="true" />Poster &amp; Share
                         </button>
-                        <button type="button" data-testid={`feedback-qr-point-responses-btn-${p.id}`} onClick={() => onViewResponses(p.id)} className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[#9bb7a4] px-3 py-2 text-xs font-semibold text-[#245b46] transition-colors hover:bg-[#edf2eb]">
+                        <button type="button" data-testid={`feedback-qr-point-responses-btn-${p.id}`} onClick={() => onViewResponses(p.id)} className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-primary/40 px-3 py-2 text-xs font-semibold text-primary transition-colors hover:bg-muted">
                           <MessageSquare size={14} aria-hidden="true" />Responses{p.response_count > 0 ? ` (${p.response_count})` : ''}
                         </button>
                         <div className="ml-auto flex shrink-0 gap-1">
@@ -358,7 +360,7 @@ export default function FeedbackQrPointsTab({
                             onClick={() => setDeleting(p)}
                             title="Delete QR code and its feedback"
                             aria-label="Delete"
-                            className="rounded-md border border-gray-200 p-2 text-gray-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                            className="rounded-md border border-gray-200 p-2 text-muted-foreground transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 size={14} aria-hidden="true" />
                           </button>
@@ -409,7 +411,7 @@ export default function FeedbackQrPointsTab({
           {posterFor && (
             <>
               <DialogHeader><DialogTitle className="line-clamp-2 break-words">{posterFor.title} — QR poster</DialogTitle></DialogHeader>
-              <p className="-mt-2 break-all text-xs text-gray-400" data-testid="feedback-qr-point-url">{posterFor.feedback_url}</p>
+              <p className="-mt-2 break-all text-xs text-muted-foreground" data-testid="feedback-qr-point-url">{posterFor.feedback_url}</p>
               <PosterShareCard
                 testIdPrefix="feedback-qr-point"
                 content={{

@@ -6,13 +6,14 @@
 //   3. one session (ChatThread)
 
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Bell, BellOff, ChevronRight, MessageCircle, Plus } from 'lucide-react'
+import { ArrowLeft, Bell, BellOff, ChevronRight, MessageCircle, MessagesSquare, Plus } from 'lucide-react'
 import { MAX_OPEN_THREADS, MAX_STUDENT_MESSAGE, STATUS_LABEL } from '@/lib/teacherChat/rules'
 import { CHAT_HANDOFF_EVENT, takeChatHandoff, type ChatHandoff } from '@/lib/teacherChat/handoff'
 import type { ChatList, Contact } from '@/lib/teacherChat/contacts'
 import ChatThread from './ChatThread'
 import { ParentChatAlerts, TeacherChatSettings } from './ChatSettings'
 import { ApiError, CHAT_API, call, messageId, usePoll, when } from './api'
+import { EmptyState } from '@/components/ui/empty-state'
 
 const LIST_POLL_MS = 30_000
 
@@ -20,7 +21,7 @@ type Props = { role: 'student' | 'teacher' | 'parent'; studentId?: number; stude
 
 const Dot = () => <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-600" role="img" aria-label="Online" />
 const Unread = ({ n, testId }: { n: number; testId: string }) => n > 0
-  ? <span className="shrink-0 rounded-full bg-sky-700 px-2 py-0.5 text-xs font-bold text-white" data-testid={testId}>{n} new</span>
+  ? <span className="shrink-0 rounded-full bg-[var(--look-action,var(--color-sky-700))] px-2 py-0.5 text-xs font-bold text-white" data-testid={testId}>{n} new</span>
   : null
 
 export default function TeacherChat({ role, studentId, studentName, active }: Props) {
@@ -95,7 +96,7 @@ export default function TeacherChat({ role, studentId, studentName, active }: Pr
             </button>
           )}
           {role === 'student' && contact.canStart && !asking && (
-            <button type="button" onClick={() => setAsking({ prefill: '' })} className="inline-flex items-center gap-1.5 rounded-full bg-sky-700 px-4 py-2 text-sm font-bold text-white" data-testid="chat-ask">
+            <button type="button" onClick={() => setAsking({ prefill: '' })} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--look-action,var(--color-sky-700))] px-4 py-2 text-sm font-bold text-white" data-testid="chat-ask">
               <Plus className="h-4 w-4" aria-hidden="true" /> New doubt
             </button>
           )}
@@ -112,8 +113,8 @@ export default function TeacherChat({ role, studentId, studentName, active }: Pr
         <ul className="space-y-2">
           {sessions.map(t => (
             <li key={t.id}>
-              <button type="button" onClick={() => setOpenId(t.id)} className="flex w-full items-center gap-3 rounded-xl border bg-white p-3 text-left hover:border-sky-500" data-testid={`chat-row-${t.id}`}>
-                <MessageCircle className="h-5 w-5 shrink-0 text-sky-700" aria-hidden="true" />
+              <button type="button" onClick={() => setOpenId(t.id)} className="flex w-full items-center gap-3 rounded-xl border bg-white p-3 text-left hover:border-[var(--look-action,var(--color-sky-500))]" data-testid={`chat-row-${t.id}`}>
+                <MessageCircle className="h-5 w-5 shrink-0 text-[var(--look-action,var(--color-sky-700))]" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold">{t.title}</span>
                   <span className="block truncate text-xs text-gray-600">{STATUS_LABEL[t.status]} · {when(t.lastMessageAt)}</span>
@@ -147,13 +148,15 @@ export default function TeacherChat({ role, studentId, studentName, active }: Pr
       {role === 'parent' && studentId && <ParentChatAlerts studentId={studentId} />}
 
       {data && data.contacts.length === 0 && (role !== 'student' || data.setup?.available) && (
-        <p className="rounded-xl border bg-white p-4 text-sm text-gray-500" data-testid="chat-empty">No chats yet.</p>
+        role === 'student'
+          ? <p className="rounded-xl border bg-white p-4 text-sm text-gray-500" data-testid="chat-empty">No chats yet.</p>
+          : <EmptyState icon={MessagesSquare} className="rounded-2xl border border-border bg-card py-14 shadow-xs" title="No chats yet." data-testid="chat-empty" />
       )}
       <ul className="space-y-2">
         {data?.contacts.map(c => (
           <li key={c.key}>
-            <button type="button" onClick={() => { setError(null); setContactKey(c.key) }} className="flex w-full items-center gap-3 rounded-xl border bg-white p-3 text-left hover:border-sky-500" data-testid={`chat-contact-${c.key}`}>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-bold text-sky-800" aria-hidden="true">{(c.name ?? c.subject).charAt(0).toUpperCase()}</span>
+            <button type="button" onClick={() => { setError(null); setContactKey(c.key) }} className="flex w-full items-center gap-3 rounded-xl border bg-white p-3 text-left hover:border-[var(--look-action,var(--color-sky-500))]" data-testid={`chat-contact-${c.key}`}>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-bold text-[var(--look-action-strong,var(--color-sky-800))]" aria-hidden="true">{(c.name ?? c.subject).charAt(0).toUpperCase()}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-sm font-bold">
                   <span className="truncate">{role === 'teacher' ? `${c.name} (${c.className})` : c.name ?? 'No teacher yet'}</span>
@@ -213,7 +216,7 @@ function AskForm({ contact, prefill, onStarted, onCancel }: { contact: Contact; 
       <p className="text-xs text-gray-600">You can have {MAX_OPEN_THREADS} doubts waiting at a time.</p>
       {notice && <p role="alert" className="text-sm font-semibold text-red-700" data-testid="chat-notice">{notice}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={busy || !question.trim()} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50" data-testid="chat-ask-send">Send to teacher</button>
+        <button type="submit" disabled={busy || !question.trim()} className="rounded-lg bg-[var(--look-action,var(--color-sky-700))] px-4 py-2 text-sm font-bold text-white disabled:opacity-50" data-testid="chat-ask-send">Send to teacher</button>
         <button type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-sm font-semibold text-gray-600">Cancel</button>
       </div>
     </form>

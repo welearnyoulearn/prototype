@@ -6,6 +6,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsi
 import { INK, TEAL, GOLD, CORAL, GREEN, BORDER, SURFACE, CREAM } from '@/app/components/ulearn/theme'
 import { UlearnCard } from '@/app/components/ulearn/primitives'
 import NotificationBell from '../../components/NotificationBell'
+import { Loading } from '@/components/ui/loading'
 import { readJson } from '@/lib/network/readJson'
 
 // ── Types — matches GET /api/syllabus/analytics's extended response ────────
@@ -45,11 +46,11 @@ function statusOf(pct: number | null): 'green' | 'amber' | 'red' {
   if (v >= 50) return 'amber'
   return 'red'
 }
-const STATUS_COLOR: Record<'green' | 'amber' | 'red', string> = { green: GREEN, amber: GOLD, red: CORAL }
-const STATUS_BG: Record<'green' | 'amber' | 'red', string> = { green: '#E7F3EB', amber: '#FCF1DF', red: '#FBEAE3' }
+const STATUS_COLOR: Record<'green' | 'amber' | 'red', string> = { green: GREEN, amber: 'var(--warning)', red: 'var(--destructive)' }
+const STATUS_BG: Record<'green' | 'amber' | 'red', string> = { green: 'var(--success-soft)', amber: 'var(--warning-soft)', red: 'var(--destructive-soft)' }
 const STATUS_LABEL: Record<'green' | 'amber' | 'red', string> = { green: 'On track', amber: 'Watch', red: 'Behind' }
 
-const CHART_PALETTE = [TEAL, GOLD, '#5B4E8A', CORAL, GREEN, '#3B6FA0']
+const CHART_PALETTE = ['#0d7d76', '#d98a0b', '#1e5aa8', '#b5365a', '#5b3fa0', '#0e8154']
 
 function PctBar({ pct }: { pct: number }) {
   const status = statusOf(pct)
@@ -66,7 +67,7 @@ function PctBar({ pct }: { pct: number }) {
 function StatusPill({ pct }: { pct: number }) {
   const status = statusOf(pct)
   return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap" style={{ background: STATUS_BG[status], color: STATUS_COLOR[status] }}>
+    <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap" style={{ background: STATUS_BG[status], color: STATUS_COLOR[status] }}>
       <span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR[status] }} />
       {STATUS_LABEL[status]}
     </span>
@@ -252,7 +253,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
       {/* Header + year selector */}
       <div className="rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap" style={{ background: CREAM, border: `1px solid ${BORDER}` }}>
         <div>
-          <h2 className="text-lg font-semibold flex items-center gap-2" style={{ color: INK }}>Syllabus Tracking <NotificationBell schoolId={schoolId} group="syllabus" /></h2>
+          <h2 className="text-xl font-semibold flex items-center gap-2" style={{ color: INK }}>Syllabus Tracking <NotificationBell schoolId={schoolId} group="syllabus" /></h2>
           <p className="text-sm text-gray-500 mt-0.5">Coverage by class, subject and teacher — chapter-level, updated live.</p>
         </div>
         {years.length > 0 && (
@@ -270,26 +271,26 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
         )}
       </div>
 
-      {loading && <div className="text-center py-16 text-gray-400 text-sm">Loading syllabus tracking data…</div>}
-      {error && <div className="px-4 py-3 rounded-xl text-sm" style={{ background: '#FBEAE3', color: '#8A3A22' }}>{error}</div>}
+      {loading && <Loading label="Loading syllabus tracking data…" />}
+      {error && <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>{error}</div>}
 
       {!loading && data && (
         <>
           {/* KPI strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <UlearnCard className="p-4" borderColor={BORDER}>
-              <p className="text-[11px] text-gray-400 font-medium mb-1">Overall coverage</p>
+              <p className="text-xs text-muted-foreground font-medium mb-1">Overall coverage</p>
               <p className="text-2xl font-bold tabular-nums" style={{ color: INK }}>{kpis.overallPct}%</p>
             </UlearnCard>
             <UlearnCard className="p-4" borderColor={BORDER}>
-              <p className="text-[11px] text-gray-400 font-medium mb-1">Classes on track</p>
-              <p className="text-2xl font-bold tabular-nums" style={{ color: GREEN }}>{kpis.onTrack} <span className="text-sm text-gray-400 font-medium">/ {kpis.totalClasses}</span></p>
-              <p className="text-[11px] text-gray-400 mt-1">≥75% coverage</p>
+              <p className="text-xs text-muted-foreground font-medium mb-1">Classes on track</p>
+              <p className="text-2xl font-bold tabular-nums" style={{ color: GREEN }}>{kpis.onTrack} <span className="text-sm text-muted-foreground font-medium">/ {kpis.totalClasses}</span></p>
+              <p className="text-xs text-muted-foreground mt-1">≥75% coverage</p>
             </UlearnCard>
             <UlearnCard className="p-4" borderColor={BORDER}>
-              <p className="text-[11px] text-gray-400 font-medium mb-1">Classes behind</p>
-              <p className="text-2xl font-bold tabular-nums" style={{ color: kpis.behind > 0 ? CORAL : GREEN }}>{kpis.behind} <span className="text-sm text-gray-400 font-medium">/ {kpis.totalClasses}</span></p>
-              <p className="text-[11px] text-gray-400 mt-1">below 50% coverage</p>
+              <p className="text-xs text-muted-foreground font-medium mb-1">Classes behind</p>
+              <p className="text-2xl font-bold tabular-nums" style={{ color: kpis.behind > 0 ? 'var(--destructive)' : GREEN }}>{kpis.behind} <span className="text-sm text-muted-foreground font-medium">/ {kpis.totalClasses}</span></p>
+              <p className="text-xs text-muted-foreground mt-1">below 50% coverage</p>
             </UlearnCard>
           </div>
 
@@ -301,7 +302,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
                 onClick={() => switchMode(m)}
                 data-testid={`syllabus-tracking-mode-${m}`}
                 className="px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors"
-                style={{ background: mode === m ? TEAL : 'transparent', color: mode === m ? 'white' : '#6b7280' }}
+                style={{ background: mode === m ? TEAL : 'transparent', color: mode === m ? 'white' : 'var(--muted-foreground)' }}
               >
                 By {m}
               </button>
@@ -313,11 +314,11 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
             <UlearnCard borderColor={BORDER} className="overflow-hidden">
               <div className="px-4 py-3.5 border-b" style={{ borderColor: BORDER }}>
                 <p className="text-sm font-semibold" style={{ color: INK }}>{mode === 'class' ? 'Classes' : 'Teachers'}</p>
-                <p className="text-xs text-gray-400 mt-0.5">Sorted by lowest coverage first</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Sorted by lowest coverage first</p>
               </div>
               <div className="px-3.5 py-2.5 border-b" style={{ borderColor: BORDER }}>
                 <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border" style={{ borderColor: BORDER }}>
-                  <Search size={13} className="text-gray-400 flex-shrink-0" />
+                  <Search size={13} className="text-muted-foreground flex-shrink-0" />
                   <input
                     aria-label={mode === 'class' ? 'Search classes' : 'Search teachers'}
                     value={listSearch}
@@ -331,7 +332,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
               <div className="max-h-[560px] overflow-y-auto">
                 {mode === 'class' ? (
                   classListItems.length === 0 ? (
-                    <p className="text-xs text-gray-400 text-center py-8">No classes found.</p>
+                    <p className="text-xs text-muted-foreground text-center py-8">No classes found.</p>
                   ) : classListItems.map(item => {
                     const active = item.id === selectedClassId
                     const status = statusOf(item.pct)
@@ -341,11 +342,11 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
                         onClick={() => setSelectedClassId(item.id)}
                         data-testid={`syllabus-tracking-class-${item.id}`}
                         className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left border-b transition-colors"
-                        style={{ borderColor: BORDER, background: active ? '#EDF9F6' : 'white', borderLeft: active ? `3px solid ${TEAL}` : '3px solid transparent' }}
+                        style={{ borderColor: BORDER, background: active ? 'var(--success-soft)' : 'white', borderLeft: active ? `3px solid ${TEAL}` : '3px solid transparent' }}
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-semibold truncate" style={{ color: INK }}>{item.name}</p>
-                          <p className="text-[11px] text-gray-400 mt-0.5">{item.sub}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{item.sub}</p>
                         </div>
                         <span className="text-xs font-bold flex items-center gap-1.5 flex-shrink-0" style={{ color: STATUS_COLOR[status] }}>
                           <span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR[status] }} />
@@ -356,7 +357,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
                   })
                 ) : (
                   teacherListItems.length === 0 ? (
-                    <p className="text-xs text-gray-400 text-center py-8">No teacher-syllabus assignments found.</p>
+                    <p className="text-xs text-muted-foreground text-center py-8">No teacher-syllabus assignments found.</p>
                   ) : teacherListItems.map(item => {
                     const active = item.id === selectedTeacherId
                     const status = statusOf(item.pct)
@@ -366,15 +367,15 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
                         onClick={() => setSelectedTeacherId(item.id)}
                         data-testid={`syllabus-tracking-teacher-${item.id}`}
                         className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left border-b transition-colors"
-                        style={{ borderColor: BORDER, background: active ? '#EDF9F6' : 'white', borderLeft: active ? `3px solid ${TEAL}` : '3px solid transparent' }}
+                        style={{ borderColor: BORDER, background: active ? 'var(--success-soft)' : 'white', borderLeft: active ? `3px solid ${TEAL}` : '3px solid transparent' }}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0" style={{ background: '#EDE9FB', color: '#5B4E8A' }}>
+                          <span className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold flex-shrink-0" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>
                             {initials(item.name)}
                           </span>
                           <div className="min-w-0">
                             <p className="text-sm font-semibold truncate" style={{ color: INK }}>{item.name}</p>
-                            <p className="text-[11px] text-gray-400 mt-0.5">{item.sub}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">{item.sub}</p>
                           </div>
                         </div>
                         <span className="text-xs font-bold flex items-center gap-1.5 flex-shrink-0" style={{ color: STATUS_COLOR[status] }}>
@@ -396,11 +397,11 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
                     <span className="text-base font-semibold" style={{ color: INK }}>
                       {mode === 'class' ? (selectedClass ? `${selectedClass.grade}-${selectedClass.section}` : '—') : (selectedTeacher?.teacher_name ?? '—')}
                     </span>
-                    <span className="text-sm text-gray-400 font-medium tabular-nums">
+                    <span className="text-sm text-muted-foreground font-medium tabular-nums">
                       {mode === 'class' ? (selectedClass?.pct ?? 0) : (selectedTeacher?.pct ?? 0)}% overall
                     </span>
                   </div>
-                  <p className="text-xs text-gray-400 mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     {mode === 'class' ? 'Coverage across every subject taught to this class' : 'Coverage across every class-subject this teacher handles'}
                   </p>
                 </div>
@@ -436,7 +437,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
                     <tbody className="divide-y" style={{ borderColor: BORDER }}>
                       {mode === 'class' ? (
                         classRows.length === 0 ? (
-                          <tr><td colSpan={5} className="text-center py-10 text-gray-400 text-sm">No subjects for this class yet.</td></tr>
+                          <tr><td colSpan={5} className="text-center py-10 text-muted-foreground text-sm">No subjects for this class yet.</td></tr>
                         ) : classRows.map(row => {
                           const status = statusOf(row.pct)
                           const teacherRowIdForNudge = row.teacherId
@@ -446,14 +447,14 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
                               <td className="px-5 py-3.5 text-gray-500">
                                 {row.teacherName ? (
                                   <span className="inline-flex items-center gap-2">
-                                    <span className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold flex-shrink-0" style={{ background: '#EDE9FB', color: '#5B4E8A' }}>{initials(row.teacherName)}</span>
+                                    <span className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold flex-shrink-0" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>{initials(row.teacherName)}</span>
                                     {row.teacherName}
                                   </span>
                                 ) : <span className="text-gray-300">Unassigned</span>}
                               </td>
                               <td className="px-5 py-3.5">
                                 <PctBar pct={row.pct} />
-                                <p className="text-[11px] text-gray-400 mt-1 tabular-nums">{row.covered} of {row.total} chapters</p>
+                                <p className="text-xs text-muted-foreground mt-1 tabular-nums">{row.covered} of {row.total} chapters</p>
                               </td>
                               <td className="px-5 py-3.5"><StatusPill pct={row.pct} /></td>
                               <td className="px-5 py-3.5 text-right">
@@ -471,7 +472,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
                         })
                       ) : (
                         teacherRows.length === 0 ? (
-                          <tr><td colSpan={5} className="text-center py-10 text-gray-400 text-sm">No class-subject assignments for this teacher yet.</td></tr>
+                          <tr><td colSpan={5} className="text-center py-10 text-muted-foreground text-sm">No class-subject assignments for this teacher yet.</td></tr>
                         ) : teacherRows.map(row => {
                           const status = statusOf(row.pct)
                           return (
@@ -480,7 +481,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
                               <td className="px-5 py-3.5 font-semibold" style={{ color: INK }}>{row.subject}</td>
                               <td className="px-5 py-3.5">
                                 <PctBar pct={row.pct} />
-                                <p className="text-[11px] text-gray-400 mt-1 tabular-nums">{row.covered} of {row.total} chapters</p>
+                                <p className="text-xs text-muted-foreground mt-1 tabular-nums">{row.covered} of {row.total} chapters</p>
                               </td>
                               <td className="px-5 py-3.5"><StatusPill pct={row.pct} /></td>
                               <td className="px-5 py-3.5 text-right">
@@ -503,7 +504,7 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
 
                 <div className="flex items-center gap-5 px-5 py-3.5 flex-wrap">
                   {(['green', 'amber', 'red'] as const).map(s => (
-                    <span key={s} className="flex items-center gap-1.5 text-xs text-gray-400">
+                    <span key={s} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <span className="w-2 h-2 rounded-full" style={{ background: STATUS_COLOR[s] }} />
                       {STATUS_LABEL[s]} — {s === 'green' ? '≥75%' : s === 'amber' ? '50–74%' : 'below 50%'}
                     </span>
@@ -514,16 +515,16 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
               {/* Trend chart */}
               <UlearnCard borderColor={BORDER} className="p-5">
                 <p className="text-sm font-semibold" style={{ color: INK }}>Coverage over time</p>
-                <p className="text-xs text-gray-400 mt-0.5 mb-3">
+                <p className="text-xs text-muted-foreground mt-0.5 mb-3">
                   {mode === 'class'
                     ? <>Per subject, for <strong style={{ color: INK }}>{selectedClass ? `${selectedClass.grade}-${selectedClass.section}` : '—'}</strong></>
                     : <>Per class-subject, for <strong style={{ color: INK }}>{selectedTeacher?.teacher_name ?? '—'}</strong></>}
                   {trend && trend.weeks.length > 0 ? ` — last ${trend.weeks.length} week${trend.weeks.length === 1 ? '' : 's'}` : ''}
                 </p>
                 {trendLoading ? (
-                  <div className="h-56 flex items-center justify-center text-sm text-gray-400">Loading trend…</div>
+                  <Loading label="Loading trend…" inline />
                 ) : !trend || trend.weeks.length === 0 ? (
-                  <div className="h-56 flex items-center justify-center text-sm text-gray-400 text-center px-6">
+                  <div className="h-56 flex items-center justify-center text-sm text-muted-foreground text-center px-6">
                     No coverage history yet — weekly tracking snapshots build up over time, one point per week.
                   </div>
                 ) : (
@@ -531,8 +532,8 @@ export default function SyllabusTracking({ schoolId }: { schoolId: number }) {
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={buildChartData(trend)} margin={{ top: 4, right: 12, left: -12, bottom: 0 }}>
                         <CartesianGrid stroke={BORDER} vertical={false} />
-                        <XAxis dataKey="week" tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={{ stroke: BORDER }} tickLine={false} />
-                        <YAxis domain={[0, 100]} tickFormatter={v => `${v}%`} tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
+                        <XAxis dataKey="week" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={{ stroke: BORDER }} tickLine={false} />
+                        <YAxis domain={[0, 100]} tickFormatter={v => `${v}%`} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
                         <Tooltip formatter={(v: unknown) => (typeof v === 'number' ? `${v}%` : String(v))} contentStyle={{ borderColor: BORDER, borderRadius: 8, fontSize: 12 }} />
                         <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
                         {trend.series.map((s, i) => (
@@ -598,7 +599,7 @@ function SortHeader({ label, sortKey, activeKey, dir, onClick }: {
       aria-sort={active ? (dir === 1 ? 'ascending' : 'descending') : 'none'}
       data-testid={`syllabus-tracking-sort-${sortKey}`}
       className="px-5 py-2.5 text-left text-xs font-semibold border-b select-none whitespace-nowrap"
-      style={{ borderColor: BORDER, color: active ? INK : '#9CA3AF' }}
+      style={{ borderColor: BORDER, color: active ? INK : 'var(--muted-foreground)' }}
     >
       <button type="button" onClick={() => onClick(sortKey)} className="inline-flex items-center gap-1">
         {label}
@@ -611,7 +612,7 @@ function SortHeader({ label, sortKey, activeKey, dir, onClick }: {
 function NudgeButton({ sent, sending, disabled, onClick }: { sent: boolean; sending: boolean; disabled: boolean; onClick: () => void }) {
   if (sent) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ color: '#9CA3AF', border: `1px solid ${BORDER}` }}>
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ color: 'var(--muted-foreground)', border: `1px solid ${BORDER}` }}>
         <Check size={12} /> Nudge sent
       </span>
     )

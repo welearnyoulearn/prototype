@@ -28,12 +28,12 @@ function EmptyState({
       {...props}
     >
       {Icon && (
-        <div className="flex size-10 items-center justify-center text-muted-foreground">
-          <Icon className="size-5" aria-hidden="true" />
+        <div className="flex size-14 items-center justify-center rounded-2xl bg-role-soft text-role">
+          <Icon className="size-6" aria-hidden="true" />
         </div>
       )}
       <div className="flex flex-col gap-1">
-        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="font-display text-lg font-semibold tracking-tight text-foreground">{title}</p>
         {description && (
           <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
         )}

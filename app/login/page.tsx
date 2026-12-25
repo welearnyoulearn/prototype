@@ -155,7 +155,7 @@ function LoginForm() {
               <span className="block text-xs text-stone-500 truncate">{lastAccount.email}</span>
             </span>
             <button type="button" data-testid="btn-switch-account" onClick={useDifferentAccount}
-              className="shrink-0 text-xs font-semibold text-blue-700 hover:text-blue-900">
+              className="shrink-0 text-xs font-semibold text-primary hover:text-primary-strong">
               Switch
             </button>
           </div>
@@ -195,7 +195,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#faf6ef] flex items-center justify-center"><div className="text-muted-foreground">Loading...</div></div>}>
+    <Suspense fallback={<div className="min-h-screen bg-muted flex items-center justify-center"><div className="text-muted-foreground">Loading...</div></div>}>
       <LoginForm />
     </Suspense>
   )

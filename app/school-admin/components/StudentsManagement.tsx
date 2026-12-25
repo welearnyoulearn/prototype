@@ -7,6 +7,8 @@ import { isValidName, NAME_INVALID_MESSAGE } from '@/lib/nameValidation'
 import { EMAIL_RE, INDIAN_MOBILE_RE, parsePositiveInteger } from '@/lib/studentValidation'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useConfirm } from '@/components/ui/use-confirm'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 import { readJson } from '@/lib/network/readJson'
 
 type Props = { schoolId: number; refreshKey?: number }
@@ -177,7 +179,7 @@ function DuplicatesPanel({
       )}
 
       {!dupLoading && dupGroups.length === 0 && dupTotalCount === 0 && (
-        <div className="bg-white rounded-md border border-gray-200 py-12 text-center">
+        <div className="bg-white rounded-2xl border border-border py-12 text-center shadow-xs">
           <p className="text-muted-foreground text-sm">Click &quot;Scan for Duplicates&quot; to check for duplicate students</p>
         </div>
       )}
@@ -254,7 +256,7 @@ function DuplicatesPanel({
                 <span>✗</span> Deleting {dupConfirm === 'all' ? dupTotalCount : selectedDupCount} newer duplicate{(dupConfirm === 'all' ? dupTotalCount : selectedDupCount) !== 1 ? 's' : ''}
               </p>
               <p className="flex items-center gap-2 text-amber-700">
-                <span>⚠</span> Fee records will be reassigned to the kept record
+                <span><Glyph name="warning" /></span> Fee records will be reassigned to the kept record
               </p>
             </div>
             <div className="flex gap-3 justify-end">
@@ -521,9 +523,9 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
     return a.localeCompare(b)
   }
 
-  const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-300'
+  const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
 
-  if (initialLoading) return <div className="py-12 text-center text-muted-foreground">Loading students...</div>
+  if (initialLoading) return <Loading label="Loading students…" />
 
   return (
     <div className="flex flex-col xl:flex-row gap-6">
@@ -532,7 +534,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
       {/* Left: List */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-gray-900">Students</h2>
+          <h2 className="text-lg font-semibold text-gray-900">Students</h2>
           <div className="flex items-center gap-3 flex-wrap justify-end">
             <span className="text-sm text-muted-foreground">{counts.total} total · {counts.active} active · {counts.inactive} removed</span>
             <button onClick={reloadStudents} disabled={loading}
@@ -610,20 +612,20 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
         {/* Filters */}
         <div className="flex gap-3 mb-4 flex-wrap">
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or ID..."
-            className="flex-1 min-w-[160px] border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-300" />
+            className="flex-1 min-w-[160px] border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25" />
           <select value={gradeFilter} onChange={e => { setGradeFilter(e.target.value); setSectionFilter('all'); setPage(0) }}
-            className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-300">
+            className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25">
             {grades.map(g => <option key={g} value={g}>{g === 'all' ? 'All Grades' : `Grade ${g}`}</option>)}
           </select>
           <select value={sectionFilter} onChange={e => { setSectionFilter(e.target.value); setPage(0) }}
-            className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-300">
+            className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25">
             {sections.map(s => <option key={s} value={s}>{s === 'all' ? 'All Sections' : `Section ${s}`}</option>)}
           </select>
         </div>
 
         {filtered.length > 0 && (
           <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500" data-testid="students-row-hint">
-            <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" /><b className="font-semibold text-violet-700">Profile</b> opens the full student profile</span>
+            <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" /><b className="font-semibold text-indigo-700">Profile</b> opens the full student profile</span>
             <span className="inline-flex items-center gap-1"><Pencil className="h-3.5 w-3.5 text-green-700" aria-hidden="true" /><b className="font-semibold text-green-700">Edit</b> changes this student&apos;s details</span>
             <span className="inline-flex items-center gap-1"><ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />Click anywhere on a row for a quick view</span>
           </p>
@@ -639,7 +641,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
         ) : (
           <div className="space-y-4">
             {Object.entries(grouped).sort(([a], [b]) => sortGroupKey(a, b)).map(([group, members]) => (
-              <div key={group} className="bg-white rounded-md border border-gray-200 overflow-hidden">
+              <div key={group} className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="px-5 py-3 bg-green-50 border-b border-green-100 flex items-center justify-between">
                   <span className="font-semibold text-green-800 text-sm">{group}</span>
                   <span className="text-xs text-green-600 font-medium">{(() => { const n = Math.max(members.length, classTotal(members[0].grade, (members[0].section ?? '').toUpperCase())); return `${n} student${n !== 1 ? 's' : ''}` })()}</span>
@@ -672,7 +674,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
                         </td>
                         <td className="px-5 py-3 font-medium text-gray-900">
                           <button type="button" data-testid={`student-name-${s.id}`} aria-label={`Open full profile of ${s.name}`}
-                            title="Open full profile" onClick={e => { e.stopPropagation(); setProfileId(s.id) }} className="text-left text-violet-700 hover:underline">{s.name}</button>
+                            title="Open full profile" onClick={e => { e.stopPropagation(); setProfileId(s.id) }} className="text-left text-primary hover:underline">{s.name}</button>
                         </td>
                         <td className="px-5 py-3 text-gray-600 text-xs">{s.parent_name || '—'}</td>
                         <td className="px-5 py-3 text-gray-500 text-xs">{s.parent_phone || s.phone || '—'}</td>
@@ -685,7 +687,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
                           <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                             <button type="button" data-testid={`student-profile-btn-${s.id}`} aria-label={`Open full profile of ${s.name}`}
                               onClick={e => { e.stopPropagation(); setProfileId(s.id) }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-violet-200 px-2.5 py-1 text-xs font-medium text-violet-700 hover:bg-violet-50">
+                              className="inline-flex items-center gap-1 rounded-lg border border-primary/30 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary-soft">
                               <Eye className="h-3.5 w-3.5" aria-hidden="true" />Profile
                             </button>
                             <button type="button" data-testid={`student-edit-btn-${s.id}`} aria-label={`Edit ${s.name}`}
@@ -733,7 +735,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
           })
           if (keys.length === 0) return null
           return (
-            <div className="mt-4 bg-white rounded-md border border-red-100 overflow-hidden">
+            <div className="mt-4 bg-white rounded-2xl border border-red-100 overflow-hidden shadow-xs">
               <div className="px-5 py-3 bg-red-50 border-b border-red-100 flex items-center justify-between">
                 <span className="font-semibold text-red-700 text-sm">Removed Classes</span>
                 <span className="text-xs text-red-500">{keys.length} class{keys.length !== 1 ? 'es' : ''} · {counts.inactive} students deactivated</span>
@@ -756,7 +758,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
       {/* Right: Detail panel */}
       {selected && (
         <div className="w-full xl:w-72 flex-shrink-0">
-          <div className="bg-white rounded-md border border-gray-200 xl:sticky xl:top-6 flex flex-col max-h-[calc(100vh-6rem)] overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border xl:sticky xl:top-6 flex flex-col max-h-[calc(100vh-6rem)] overflow-hidden shadow-xs">
             <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
               <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{editing ? 'Editing student' : 'Quick view'}</span>
               <button onClick={() => setSelected(null)} className="text-muted-foreground hover:text-gray-600 text-lg leading-none">×</button>
@@ -775,7 +777,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
                     {selected.grade && selected.section ? `Grade ${selected.grade} – Section ${selected.section}` : ''}
                   </p>
                   <button type="button" onClick={() => setProfileId(selected.id)} data-testid="student-open-profile"
-                    className="mt-1.5 text-xs font-semibold text-violet-600 border border-violet-200 rounded-lg px-2.5 py-1 hover:bg-violet-50">Open full profile →</button>
+                    className="mt-1.5 text-xs font-semibold text-primary border border-primary/30 rounded-lg px-2.5 py-1 hover:bg-primary-soft">Open full profile →</button>
                 </div>
               </div>
 
@@ -822,7 +824,7 @@ export default function StudentsManagement({ schoolId, refreshKey }: Props) {
               {editing ? (
                 <div className="flex gap-2">
                   <button onClick={handleSave} disabled={saving}
-                    className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
+                    className="flex-1 bg-primary hover:bg-primary-strong text-white py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
                     {saving ? 'Saving...' : 'Save'}
                   </button>
                   <button onClick={() => { setEditing(false); setEditForm({}) }}

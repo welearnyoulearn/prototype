@@ -152,7 +152,7 @@ export default function NoticeCenter({
           {n.pinned && <span className="sb-chip" data-tone="paper"><Pin size={11} aria-hidden="true" />Pinned</span>}
         </span>
         <span className={`text-[15px] leading-snug ${n.seen ? 'font-semibold' : 'font-extrabold'}`}>{tpl?.greeting ? `${tpl.emoji} ` : ''}{l.title}</span>
-        <span className="mt-auto text-xs font-semibold text-[#6b604f]">{n.created_by_name ? `${n.created_by_name} · ` : ''}{fmt(n.published_at ?? n.created_at)}</span>
+        <span className="mt-auto text-xs font-semibold text-[var(--look-text,#6b604f)]">{n.created_by_name ? `${n.created_by_name} · ` : ''}{fmt(n.published_at ?? n.created_at)}</span>
       </button>
     )
   }
@@ -164,10 +164,10 @@ export default function NoticeCenter({
     return (
       <button key={n.id} data-testid={`notice-row-${n.id}`} onClick={() => setOpenId(n.id)}
         className={`w-full text-left flex items-start gap-3 px-4 py-3 hover:bg-gray-50 transition-colors ${n.priority === 'urgent' ? 'bg-red-50/40' : ''}`}>
-        <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center text-[#245b46]" aria-hidden>{tpl?.greeting ? tpl.emoji : <TypeIcon size={17} />}</span>
+        <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center text-[var(--look-action,#245b46)]" aria-hidden>{tpl?.greeting ? tpl.emoji : <TypeIcon size={17} />}</span>
         <span className="flex-1 min-w-0">
           <span className="flex items-center gap-1.5 flex-wrap">
-            {n.pinned && <Pin size={13} className="text-[#245b46]" aria-label="pinned" />}
+            {n.pinned && <Pin size={13} className="text-[var(--look-action,#245b46)]" aria-label="pinned" />}
             <span className={`text-sm leading-snug ${n.seen ? 'font-medium text-gray-700' : 'font-bold text-gray-900'} truncate`}>{l.title}</span>
             {n.priority === 'urgent' && <span className="text-[10px] font-bold uppercase text-red-600">● {tx.urgent}</span>}
             {n.requires_ack && !n.acked && <span className="text-[10px] font-bold uppercase text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-full">{tx.actionTag}</span>}
@@ -183,11 +183,11 @@ export default function NoticeCenter({
     <>
             <div className="px-5 pt-5 pb-3 space-y-3 border-b border-gray-100">
               <div className="flex items-center justify-between">
-                <p id="notice-panel-title" data-testid="notice-panel-title" className="flex items-center gap-2 text-base font-semibold text-gray-900"><Megaphone size={17} className="text-[#245b46]" />{tx.title}</p>
+                <p id="notice-panel-title" data-testid="notice-panel-title" className="flex items-center gap-2 text-base font-semibold text-gray-900"><Megaphone size={17} className="text-[var(--look-action,#245b46)]" />{tx.title}</p>
                 {mode === 'card' && <button data-testid="notice-panel-close" onClick={() => setShowAll(false)} className="text-gray-400 hover:text-gray-600 text-xl leading-none px-2">×</button>}
               </div>
               <label className="relative block"><span className="sr-only">{tx.search}</span><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input data-testid="notices-search" value={query} onChange={e => setQuery(e.target.value)} placeholder={tx.search}
-                className="w-full border border-gray-200 rounded-md py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#245b46]/20 focus:border-[#245b46]" /></label>
+                className="w-full border border-gray-200 rounded-md py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--look-action,#245b46)]/20 focus:border-[var(--look-action,#245b46)]" /></label>
               <div className="flex gap-1.5 flex-wrap">
                 {(['all', 'unread', 'pinned', 'action', 'past'] as Filter[]).map(f => (
                   <button key={f} data-testid={`notices-filter-${f}`}
@@ -210,7 +210,7 @@ export default function NoticeCenter({
   if (mode === 'page') {
     return (
       <>
-        <div data-testid="announcements-tab" className="bg-white border border-gray-200 rounded-lg flex flex-col max-w-3xl mx-auto">{panelInner}</div>
+        <div data-testid="announcements-tab" className="bg-white border border-gray-200 rounded-lg flex flex-col max-w-3xl [html:not(:has([data-look=classic]))_&]:max-w-5xl mx-auto">{panelInner}</div>
         {active && <NoticeModal notice={active} schoolName={schoolName} lang={lang} onClose={closeModal} onAck={acknowledge} />}
       </>
     )
@@ -236,11 +236,11 @@ export default function NoticeCenter({
       )}
 
       {cardItems.length > 0 && !isStudent && (
-        <section data-testid="notice-center" className="bg-white border-y border-gray-200 overflow-hidden" aria-labelledby="notice-center-title">
-          <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+        <section data-testid="notice-center" className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs" aria-labelledby="notice-center-title">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Megaphone size={17} className="text-[#245b46]" aria-hidden="true" />
-              <p id="notice-center-title" className="text-sm font-semibold text-gray-800">{tx.title}</p>
+              <Megaphone size={17} className="text-[var(--look-action,#245b46)]" aria-hidden="true" />
+              <p id="notice-center-title" className="text-base font-semibold text-foreground">{tx.title}</p>
               {unread > 0 && <span data-testid="notice-unread-badge" className="text-[10px] bg-indigo-600 text-white font-bold px-2 py-0.5 rounded-full">{tx.newCount(unread)}</span>}
               {urgent > 0 && <span className="text-[10px] bg-red-100 text-red-700 font-bold px-2 py-0.5 rounded-full">{urgent} {tx.urgent}</span>}
             </div>

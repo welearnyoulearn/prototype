@@ -5,6 +5,7 @@ import Link from 'next/link'
 import AuthShell, { AuthError, AuthInput, type AuthTheme } from '@/app/components/AuthShell'
 import { ButtonLoader } from '@/components/loaders'
 import type { ForgotPasswordResult } from '@/lib/forgotPassword'
+import { Glyph } from '@/components/ui/glyph'
 
 // One forgot-password screen for every portal (#451). Each portal page passes
 // its theme and wording; the result handling is identical everywhere.
@@ -60,7 +61,7 @@ export default function ForgotPasswordForm({
     <AuthShell theme={theme} title="Forgot Password?" subtitle={subtitle}>
       {sentTo ? (
         <div className="text-center py-4" data-testid="forgot-password-sent">
-          <div className="text-4xl mb-3" aria-hidden="true">📬</div>
+          <div className="text-4xl mb-3" aria-hidden="true"><Glyph name="inbox" /></div>
           <h3 className="font-semibold text-gray-900 mb-2">Check your email!</h3>
           <p className="text-sm text-gray-500 mb-2">We&apos;ve sent a reset link to</p>
           <p className="text-base font-semibold text-gray-900 mb-3" data-testid="forgot-password-sent-to">{sentTo.join(', ')}</p>
