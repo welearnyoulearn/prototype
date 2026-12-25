@@ -50,6 +50,7 @@ export async function recordFeeOrder(txn: TxnRow, order: Pick<CashfreeLinkOrder,
   const c = await pool.connect()
   let receipt: string | null = null
   let applied = 0
+  let left = 0
   try {
     await c.query('BEGIN')
     // Year locks first, then rows: the same order as every other fee write (lib/feeRollover.ts).
@@ -66,7 +67,9 @@ export async function recordFeeOrder(txn: TxnRow, order: Pick<CashfreeLinkOrder,
        WHERE l.id = ANY($1) AND l.school_id = $2 AND l.student_id = $3
        ORDER BY ${oldestBillFirstSql('l')}
        FOR UPDATE`, [txn.ledger_ids, txn.school_id, txn.student_id])
-    const { parts, left } = allocateOldestFirst(amount, bills.map(b => ({ id: b.id, balance: paise(b.balance) })))
+    const allocation = allocateOldestFirst(amount, bills.map(b => ({ id: b.id, balance: paise(b.balance) })))
+    const parts = allocation.parts
+    left = allocation.left
 
     if (parts.length) {
       const { rows: [seq] } = await c.query<{ n: string }>(`SELECT nextval('receipt_number_seq') AS n`)
