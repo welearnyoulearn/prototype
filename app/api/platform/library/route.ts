@@ -9,7 +9,7 @@ import { gradeOrderSql } from '@/lib/grades'
 // uploaded against any master subject, across every board and grade —
 // the catalog-wide counterpart of a school's /api/school/library.
 export async function GET() {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const { rows } = await pool.query(
       `SELECT s.id AS subject_id, s.board, s.grade, s.subject_name, s.category,

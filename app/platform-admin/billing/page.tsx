@@ -91,7 +91,7 @@ export default function BillingPage() {
       <div className="flex gap-2 mt-5" role="tablist">
         {(['usage', 'bills'] as Tab[]).map(t => (
           <button key={t} role="tab" aria-selected={tab === t} data-testid={`billing-tab-${t}`} onClick={() => setTab(t)}
-            className={`px-3 py-1.5 rounded-full text-sm border ${tab === t ? 'bg-purple-600 text-white border-purple-600' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
+            className={`px-3 py-1.5 rounded-full text-sm border ${tab === t ? 'bg-primary text-white border-primary' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
             {t === 'usage' ? 'Usage' : 'Bills'}{t === 'bills' && overdue > 0 ? ` (${overdue} overdue)` : ''}
           </button>
         ))}
@@ -106,7 +106,7 @@ export default function BillingPage() {
               { label: 'Emails', value: qty(total('email.sent').quantity), sub: <>counted only</> },
               { label: 'Our service cost', value: usage?.ourCost == null ? '—' : inr(usage.ourCost, 0),
                 sub: usage?.ourCost == null
-                  ? <Link href="/platform-admin/plans" data-testid="usage-add-cost-link" className="text-purple-700 underline">Add our cost on Plans &amp; Pricing</Link>
+                  ? <Link href="/platform-admin/plans" data-testid="usage-add-cost-link" className="text-primary-strong underline">Add our cost on Plans &amp; Pricing</Link>
                   : <>vs {inr(usage.billedExtra, 0)} extra billed</> },
             ].map(m => (
               <div key={m.label} className="px-4 py-3 border-r border-gray-200 last:border-r-0">
@@ -131,7 +131,7 @@ export default function BillingPage() {
             </p>
           )}
 
-          <div className="mt-3 bg-white border border-gray-200 rounded-xl overflow-x-auto">
+          <div className="mt-3 bg-white border border-border rounded-2xl overflow-x-auto shadow-xs">
             <table className="w-full text-sm min-w-[800px]">
               <thead><tr className="text-left"><th className="px-4 py-2.5">School</th><th className="px-4 py-2.5">Plan</th>
                 {chargedMeters.map(m => <th key={m.key} className="px-4 py-2.5">{m.name}</th>)}
@@ -144,12 +144,12 @@ export default function BillingPage() {
                 {!loading && hasUsage && rows.length === 0 && <tr><td colSpan={cols} className="px-4 py-8 text-center text-gray-500" data-testid="usage-no-match">No schools match.</td></tr>}
                 {!loading && hasUsage && rows.slice(start, start + PAGE_SIZE).map(r => (
                   <tr key={r.schoolId} data-testid={`usage-row-${r.schoolId}`} onClick={() => setSchool(r)} className={`cursor-pointer ${r.deactivated ? 'opacity-60' : ''}`}>
-                    <td className="px-4 py-3"><button className="text-left font-semibold text-gray-900 hover:text-purple-700" data-testid={`usage-open-${r.schoolId}`}>{r.schoolName}</button>
+                    <td className="px-4 py-3"><button className="text-left font-semibold text-gray-900 hover:text-primary-strong" data-testid={`usage-open-${r.schoolId}`}>{r.schoolName}</button>
                       <p className="text-xs text-gray-500">{r.schoolCode}{r.deactivated ? ' · Deactivated' : ''}</p></td>
                     <td className="px-4 py-3">{tierName(r.tier)}</td>
                     {chargedMeters.map(m => {
                       const c = r.charged[m.key]
-                      return <td key={m.key} className="px-4 py-3">{c ? <UsageBar used={c.used} included={c.included} paused={c.paused} /> : <span className="text-xs text-gray-400">Not in plan</span>}</td>
+                      return <td key={m.key} className="px-4 py-3">{c ? <UsageBar used={c.used} included={c.included} paused={c.paused} /> : <span className="text-xs text-muted-foreground">Not in plan</span>}</td>
                     })}
                     <td className="px-4 py-3 text-right tabular-nums">{(r.counted['email.sent'] ?? 0).toLocaleString('en-IN')}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{inr(r.ourCost)}</td>
@@ -213,7 +213,7 @@ function BillsTab({ data, loading, error, month, onReload }: { data: BillsRespon
     <div className="flex flex-wrap gap-2 mt-4">
       {STATUS_FILTERS.map(f => (
         <button key={f.key} data-testid={`bills-filter-${f.key}`} onClick={() => { setStatus(f.key); setOffset(0) }} aria-pressed={status === f.key}
-          className={`px-3 py-1 rounded-full text-xs border ${status === f.key ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{f.label}</button>
+          className={`px-3 py-1 rounded-full text-xs border ${status === f.key ? 'bg-primary text-white border-primary' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{f.label}</button>
       ))}
     </div>
 
@@ -224,7 +224,7 @@ function BillsTab({ data, loading, error, month, onReload }: { data: BillsRespon
       </p>
     )}
 
-    <div className="mt-3 bg-white border border-gray-200 rounded-xl overflow-x-auto">
+    <div className="mt-3 bg-white border border-border rounded-2xl overflow-x-auto shadow-xs">
       <table className="w-full text-sm min-w-[800px]">
         <thead><tr className="text-left"><th className="px-4 py-2.5">School</th><th className="px-4 py-2.5">Bill</th><th className="px-4 py-2.5 text-right">Amount</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5" /></tr></thead>
         <tbody>
@@ -237,17 +237,17 @@ function BillsTab({ data, loading, error, month, onReload }: { data: BillsRespon
             const left = sumRupees([b.total, -b.paid])
             return [
               <tr key={b.id} data-testid={`bills-row-${b.id}`}>
-                <td className="px-4 py-3"><Link href={`/platform-admin/schools/${b.schoolId}`} data-testid={`bills-school-${b.id}`} className="font-semibold text-gray-900 hover:text-purple-700">{b.schoolName}</Link></td>
+                <td className="px-4 py-3"><Link href={`/platform-admin/schools/${b.schoolId}`} data-testid={`bills-school-${b.id}`} className="font-semibold text-gray-900 hover:text-primary-strong">{b.schoolName}</Link></td>
                 <td className="px-4 py-3">{b.title}<p className="text-xs text-gray-500">{b.number ?? 'No bill number (nothing to charge)'}</p></td>
                 <td className="px-4 py-3 text-right tabular-nums">{inr(b.total)}<p className="text-xs text-gray-500">{b.total > 0 ? 'incl. GST' : ''}</p></td>
                 <td className="px-4 py-3"><BillStatusChip status={b.status} suffix={b.status === 'part_paid' ? `${inr(left)} left` : b.status === 'overdue' ? `since ${dateIN(b.dueDate)}` : b.status === 'due' ? `by ${dateIN(b.dueDate)}` : undefined} /></td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
                   <button data-testid={`bills-view-${b.id}`} onClick={() => setOpenId(b.id)} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">View</button>
-                  {left > 0 && paying !== b.id && <button data-testid={`bills-record-payment-${b.id}`} onClick={() => setPaying(b.id)} className="ml-2 px-3 py-1.5 rounded-lg text-xs bg-purple-600 text-white hover:bg-purple-700">Record payment</button>}
+                  {left > 0 && paying !== b.id && <button data-testid={`bills-record-payment-${b.id}`} onClick={() => setPaying(b.id)} className="ml-2 px-3 py-1.5 rounded-lg text-xs bg-primary text-white hover:bg-primary-strong">Record payment</button>}
                 </td>
               </tr>,
               paying === b.id && (
-                <tr key={`${b.id}-pay`} className="bg-purple-50/40">
+                <tr key={`${b.id}-pay`} className="bg-primary-soft/40">
                   <td colSpan={5} className="px-4 py-3">
                     <PaymentForm bill={b} left={left} onCancel={() => setPaying(null)} onSaved={() => { setPaying(null); onReload() }} />
                   </td>
@@ -298,7 +298,7 @@ function PaymentForm({ bill, left, onCancel, onSaved }: { bill: Bill; left: numb
         {METHODS.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
       </select></label>
       <label className="text-xs text-gray-600">Reference<input data-testid="payment-reference" value={reference} onChange={e => setReference(e.target.value)} maxLength={100} placeholder="UTR / cheque no." className={field} /></label>
-      <button data-testid="payment-save" disabled={busy} onClick={save} className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">{busy ? 'Saving…' : 'Save payment'}</button>
+      <button data-testid="payment-save" disabled={busy} onClick={save} className="px-4 py-2 rounded-lg text-sm bg-primary text-white hover:bg-primary-strong disabled:opacity-60">{busy ? 'Saving…' : 'Save payment'}</button>
       <button data-testid="payment-cancel" onClick={onCancel} className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50 bg-white">Cancel</button>
     </div>
     {error && <p className="text-xs text-red-700 mt-2" role="alert" data-testid="payment-error">{error}</p>}
@@ -377,7 +377,7 @@ function BillDrawer({ bill, gstPending, onChanged }: { bill: Bill; gstPending: b
           <label className="text-xs text-gray-600">Description<input data-testid="bill-drawer-adjust-description" value={description} onChange={e => setDescription(e.target.value)} maxLength={200} placeholder="e.g. Refund for duplicate messages" className={`${field} w-full`} /></label>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button data-testid="bill-drawer-adjust" disabled={busy} onClick={addAdjustment} className="px-3 py-1.5 rounded-lg text-xs bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">Add to next bill</button>
+          <button data-testid="bill-drawer-adjust" disabled={busy} onClick={addAdjustment} className="px-3 py-1.5 rounded-lg text-xs bg-primary text-white hover:bg-primary-strong disabled:opacity-60">Add to next bill</button>
           {bill.total > 0 && <button data-testid="bill-drawer-resend" disabled={busy} onClick={() => post({ action: 'resend' }, 'Bill emailed again.')} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-60">Resend email</button>}
         </div>
         {msg && <p className={`text-xs ${msg.error ? 'text-red-700' : 'text-green-700'}`} role={msg.error ? 'alert' : 'status'} data-testid="bill-drawer-message">{msg.text}</p>}
@@ -471,7 +471,7 @@ function SchoolDrawer({ row, month, meters, inProgress, onChanged }: { row: Usag
             <div className="mt-2 flex items-end gap-0.5 h-20 border-b border-gray-200" aria-label={`Daily ${meter?.name ?? service}, ${monthLabel(month)}`}>
               {days.map((d, i) => (
                 <div key={d.day} title={`${dateIN(d.day)}: ${d.quantity.toLocaleString('en-IN')}`}
-                  className={`flex-1 rounded-t bg-purple-500 ${inProgress && i === days.length - 1 ? 'opacity-40' : ''}`} style={{ height: `${(d.quantity / max) * 100}%` }} />
+                  className={`flex-1 rounded-t bg-primary ${inProgress && i === days.length - 1 ? 'opacity-40' : ''}`} style={{ height: `${(d.quantity / max) * 100}%` }} />
               ))}
             </div>
             {inProgress && <p className="text-xs text-gray-500 mt-1">Today is partial.</p>}
@@ -535,7 +535,7 @@ function SchoolDrawer({ row, month, meters, inProgress, onChanged }: { row: Usag
               <label className="block text-xs text-gray-600">Reason (required)<input data-testid="school-drawer-price-note" value={form.note} onChange={set('note')} maxLength={200} placeholder="e.g. Exam month" className={`${field} w-full`} /></label>
               {formError && <p className="text-xs text-red-700" role="alert" data-testid="school-drawer-price-error">{formError}</p>}
               <div className="flex gap-2">
-                <button data-testid="school-drawer-price-save" disabled={busy} onClick={save} className="px-3 py-1.5 rounded-lg text-xs bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">{busy ? 'Saving…' : 'Save own price'}</button>
+                <button data-testid="school-drawer-price-save" disabled={busy} onClick={save} className="px-3 py-1.5 rounded-lg text-xs bg-primary text-white hover:bg-primary-strong disabled:opacity-60">{busy ? 'Saving…' : 'Save own price'}</button>
                 <button data-testid="school-drawer-price-cancel" onClick={() => { setAdding(false); setFormError('') }} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">Cancel</button>
               </div>
             </div>

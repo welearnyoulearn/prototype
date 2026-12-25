@@ -12,7 +12,7 @@ import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
 import { PORTAL_NAV_KEY_ALIASES } from '@/lib/features'
 import PortalSidebar from '@/components/portal/PortalSidebar'
 import FeatureLauncher, { type LauncherSection } from '@/components/portal/FeatureLauncher'
-import FeatureLauncherButton from '@/components/portal/FeatureLauncherButton'
+import StudentLauncherButton from '@/components/portal/StudentLauncherButton'
 import { LogOut, Menu } from 'lucide-react'
 import NoticeCenter from '@/components/announcements/NoticeCenter'
 import AnnouncementPopup from '@/components/announcements/AnnouncementPopup'
@@ -25,14 +25,21 @@ import StudentDial from '@/components/dial/StudentDial'
 import StudentDashboard from './components/StudentDashboard'
 import AttendanceCalendar from '../components/AttendanceCalendar'
 import SchoolCalendarView from '../components/SchoolCalendarView'
+import { useOutfitOwner } from './components/outfitStore'
 import StudentProfile from './components/StudentProfile'
+import Infi from './components/Infi'
+import { CelebrationHost } from './components/celebrate'
 import { unregisterPushDevice } from '@/lib/pushClient'
+import SectionBoundary from '@/components/SectionBoundary'
+import { toast } from 'sonner'
+import { readJson } from '@/lib/network/readJson'
+import ErrorScreen from '@/components/ErrorScreen'
 
 // Lazy-loaded — only downloaded when first opened
 function ModuleSkeleton() {
   return (
     <div className="space-y-5" role="status" aria-live="polite" aria-busy="true">
-      <div className="flex items-center gap-3"><Sticker name="pencil" size="lg" tilt={-12} className="motion-safe:animate-bounce" /><p className="sb-hand text-xl">Getting this page ready…</p></div>
+      <div className="flex items-center gap-3"><Infi mood="think" size={84} /><Sticker name="pencil" size="lg" tilt={-12} className="motion-safe:animate-bounce" /><p className="sb-hand text-xl">Getting this page ready…</p></div>
       <Skeleton className="h-12 w-64 rounded-full" />
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         {[1,2,3].map(i => <Skeleton key={i} className="h-32 rounded-[22px]" />)}
@@ -46,7 +53,7 @@ function StudentBootLoader() {
   return (
     <div data-student-ui="" role="status" aria-live="polite" aria-busy="true" className="grid min-h-dvh place-items-center px-6" style={{ background: 'var(--sb-canvas)' }}>
       <div className="sb-card flex flex-col items-center gap-3 px-10 py-9 text-center">
-        <Sticker name="rocket" size="hero" tilt={12} className="motion-safe:animate-bounce" />
+        <span className="infi-with-sticker"><Infi mood="wave" size={150} /><Sticker name="rocket" size="hero" tilt={12} className="motion-safe:animate-bounce" /></span>
         <p className="sb-display text-3xl">Opening your workspace</p>
         <p className="sb-hand">fetching your lessons, marks &amp; more…</p>
       </div>
@@ -61,9 +68,11 @@ const TutorSearchSwitch = dynamic(() => import('./components/TutorSearchSwitch')
 const StudentAiHub      = dynamic(() => import('./components/StudentAiHub'),     { loading: () => <ModuleSkeleton /> })
 const StudentDailyQuiz  = dynamic(() => import('./components/StudentDailyQuiz'), { loading: () => <ModuleSkeleton /> })
 const StudentClassCircle = dynamic(() => import('./components/StudentClassCircle'), { loading: () => <ModuleSkeleton /> })
+const StudentWeeklyTest = dynamic(() => import('./components/StudentWeeklyTest'), { loading: () => <ModuleSkeleton /> })
 const StudentNewspaper  = dynamic(() => import('./components/StudentNewspaper'),  { loading: () => <ModuleSkeleton /> })
 const TeacherChat       = dynamic(() => import('@/components/teacherChat/TeacherChat'), { loading: () => <ModuleSkeleton /> })
 const StudentSearch     = dynamic(() => import('./components/StudentSearch'),     { loading: () => <ModuleSkeleton /> })
+const PortalHelp        = dynamic(() => import('@/app/components/help/PortalHelp'), { loading: () => <ModuleSkeleton /> })
 const StudentGames      = dynamic(() => import('./components/StudentGames'),      { loading: () => <ModuleSkeleton /> })
 
 type Student = {
@@ -81,6 +90,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { key: 'dashboard', label: 'Overview', sticker: 'house' },
       { key: 'daily-quiz', label: 'Daily quiz', sticker: 'brain' },
+      { key: 'weekly-test', label: 'Weekly test', sticker: 'trophy' },
       { key: 'teacher-chat', label: 'Ask your teacher', sticker: 'speech-balloon' },
       { key: 'announcements', label: 'Announcements', sticker: 'megaphone' },
       { key: 'syllabus', label: 'Syllabus', sticker: 'graduation-cap' },
@@ -108,6 +118,7 @@ const NAV_SECTIONS: NavSection[] = [
     label: 'ACCOUNT',
     items: [
       { key: 'profile', label: 'My profile', sticker: 'bust-in-silhouette' },
+      { key: 'help', label: 'WLYL Help', sticker: 'light-bulb' },
     ],
   },
   {
@@ -135,7 +146,7 @@ const SECTION_STICKERS: Record<string, StickerName> = {
 // 'attendance' has no dedicated nav item — it only gates the Dashboard's
 // engagement-score ring, so isNavItemVisible('attendance') is read directly
 // by StudentDashboard, not used for a sidebar entry.
-const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'my-marks', 'attendance', 'calendar', 'newspaper'])
+const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'my-marks', 'attendance', 'calendar', 'newspaper', 'announcements'])
 
 const BOTTOM_NAV: { key: string; label: string; sticker: StickerName }[] = [
   { key: 'dashboard', label: 'Home', sticker: 'house' },
@@ -147,6 +158,7 @@ const BOTTOM_NAV: { key: string; label: string; sticker: StickerName }[] = [
 function StudentPortal() {
   const router = useRouter()
   const [student,     setStudent]     = useState<Student | null>(null)
+  useOutfitOwner(student?.id)
   const [classId,     setClassId]     = useState(0)
   const [academicYear, setAcademicYear] = useState('')
   // Sidebar section nav lives in the URL's `tab` param — real navigation, so
@@ -162,6 +174,8 @@ function StudentPortal() {
   const navCounts: Record<string, number> = { ...baseNavCounts, announcements: unreadAnnouncements }
   const [launcherOpen, setLauncherOpen] = useState(false)
   const [loading,     setLoading]     = useState(true)
+  // The account could not be loaded. Not the same as signed out (401) or a removed account (404), which go to the sign-in page.
+  const [startError, setStartError] = useState<unknown>(null)
   const [enabledFeatures, setEnabledFeatures] = useState<Set<string> | null>(null)
   const [aiAccessTier, setAiAccessTier] = useState<'ai_basic' | 'ai_pro' | 'none' | null>(null)
   const logoutInFlight = useRef(false)
@@ -190,13 +204,14 @@ function StudentPortal() {
     if (key === 'ai-hub') return aiAccessTier === 'ai_basic' || aiAccessTier === 'ai_pro'
     // Off by default for every plan, so it stays hidden until the school is confirmed to have it.
     if (key === 'daily-quiz') return enabledFeatures?.has('daily-quiz') ?? false
+    if (key === 'weekly-test') return enabledFeatures?.has('weekly-test') ?? false
     if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (key === 'newspaper') return enabledFeatures?.has('daily-newspaper') ?? false
     if (key === 'games') return enabledFeatures?.has(PORTAL_NAV_KEY_ALIASES.games) ?? false
     if (key === 'search') return searchEnabled && searchAllowed
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
-    if (enabledFeatures === null) return true
-    return enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[key] ?? key)
+    // Fail closed: hidden until the school's plan confirms it, so a feature the plan leaves out never flashes.
+    return enabledFeatures?.has(PORTAL_NAV_KEY_ALIASES[key] ?? key) ?? false
   }
 
   const trackOpen = useFeatureTracking('student')
@@ -225,8 +240,8 @@ function StudentPortal() {
   useEffect(() => {
     fetch('/api/student/auth/me')
       .then(async r => {
-        if (r.status === 401) { await redirectToLogin(r); return }
-        const data = await r.json()
+        if (r.status === 401 || r.status === 404) { await redirectToLogin(r); return }
+        const data = await readJson(r)
         setStudent(data)
         fetch(`/api/school/enabled-features?school_id=${data.school_id}&portal=student`)
           .then(r => r.ok ? r.json() : null)
@@ -236,8 +251,8 @@ function StudentPortal() {
           .then(r => r.ok ? r.json() : null)
           .then(d => setAiAccessTier((d?.tier as 'ai_basic' | 'ai_pro' | 'none') ?? 'none'))
           .catch(() => setAiAccessTier('none'))
-        const classRes = await fetch(`/api/classes?school_id=${data.school_id}`)
-        if (classRes.ok) {
+        const classRes = await fetch(`/api/classes?school_id=${data.school_id}`).catch(() => null)
+        if (classRes?.ok) {
           const classes = await classRes.json()
           const cls = (classes as { id: number; grade: string; section: string }[])
             .find(c => c.grade === data.grade && c.section === data.section)
@@ -250,7 +265,7 @@ function StudentPortal() {
           .then(d => { if (d?.label) setAcademicYear(d.label) })
           .catch(() => {})
       })
-      .catch(() => router.replace('/student/login'))
+      .catch(setStartError)
       .finally(() => setLoading(false))
   }, [router])
 
@@ -273,16 +288,18 @@ function StudentPortal() {
     logoutInFlight.current = true
     const usageSessionId = getUsageSessionId()
     await unregisterPushDevice()
-    await fetch('/api/student/auth/logout', {
+    const res = await fetch('/api/student/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ usageSessionId }),
-    }).catch(() => {})
+    })
+    if (!res.ok) { logoutInFlight.current = false; toast.error('You are still signed in. Please check your internet and sign out again.'); return }
     clearUsageSessionId()
     router.replace('/student/login')
   }
 
   if (loading) return <StudentBootLoader />
+  if (startError) return <ErrorScreen error={startError} onRetry={() => window.location.reload()} />
 
   if (!student) return null
 
@@ -349,8 +366,9 @@ function StudentPortal() {
           <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label="Student sections">
             {/* All-features window: every icon + name, grouped, one click to open */}
             <div className="pb-2">
-              <FeatureLauncherButton label="All features" unread={totalUnread} onClick={() => setLauncherOpen(true)} />
+              <StudentLauncherButton label="All features" unread={totalUnread} onClick={() => setLauncherOpen(true)} />
               <FeatureLauncher
+                colourful
                 open={launcherOpen}
                 onOpenChange={setLauncherOpen}
                 sections={launcherSections}
@@ -395,14 +413,15 @@ function StudentPortal() {
           <div className="mx-auto w-full max-w-5xl pb-28" style={switchScreen ? { '--student-switch': '54px' } as React.CSSProperties : undefined}>
             <AnnouncementPopup schoolId={student.school_id} />
             {switchScreen && <TutorSearchSwitch active={switchScreen} aiLabel={aiAccessTier === 'ai_pro' ? 'AI Tutor' : 'AI Hub'} onSelect={navigateTo} />}
-            {visitedNav.has('dashboard')   && <div hidden={activeNav !== 'dashboard'}><StudentDashboard student={student} classId={classId} schoolId={student.school_id} onNavigate={navigateTo} isNavItemVisible={isNavItemVisible} /></div>}
-            {visitedNav.has('daily-quiz') && isNavItemVisible('daily-quiz') && <div hidden={activeNav !== 'daily-quiz'}><StudentDailyQuiz doubtsEnabled={enabledFeatures?.has('student-doubts') ?? false} tutorEnabled={aiAccessTier === 'ai_pro'} chatEnabled={isNavItemVisible('teacher-chat')} /></div>}
-            {visitedNav.has('teacher-chat') && isNavItemVisible('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><TeacherChat role="student" active={activeNav === 'teacher-chat'} /></div>}
-            {visitedNav.has('announcements') && <div hidden={activeNav !== 'announcements'}><NoticeCenter schoolId={student.school_id} experience="student" mode="page" /></div>}
-            {visitedNav.has('newspaper') && isNavItemVisible('newspaper') && <div hidden={activeNav !== 'newspaper'}><StudentNewspaper /></div>}
-            {visitedNav.has('games') && isNavItemVisible('games') && <div hidden={activeNav !== 'games'}><StudentGames /></div>}
-            {visitedNav.has('search') && isNavItemVisible('search') && <div hidden={activeNav !== 'search'}><StudentSearch schoolBooks={isNavItemVisible('library')} tutorQuestion={tutorQuestion} onBackToTutor={() => navigateTo('ai-hub')} /></div>}
-            {visitedNav.has('class-circle') && <div hidden={activeNav !== 'class-circle'}><StudentClassCircle /></div>}
+            {visitedNav.has('dashboard')   && <div hidden={activeNav !== 'dashboard'}><SectionBoundary><StudentDashboard student={student} classId={classId} schoolId={student.school_id} onNavigate={navigateTo} isNavItemVisible={isNavItemVisible} /></SectionBoundary></div>}
+            {visitedNav.has('daily-quiz') && isNavItemVisible('daily-quiz') && <div hidden={activeNav !== 'daily-quiz'}><SectionBoundary><StudentDailyQuiz studentId={student.id} doubtsEnabled={enabledFeatures?.has('student-doubts') ?? false} tutorEnabled={aiAccessTier === 'ai_pro'} chatEnabled={isNavItemVisible('teacher-chat')} /></SectionBoundary></div>}
+            {visitedNav.has('weekly-test') && isNavItemVisible('weekly-test') && <div hidden={activeNav !== 'weekly-test'}><SectionBoundary><StudentWeeklyTest /></SectionBoundary></div>}
+            {visitedNav.has('teacher-chat') && isNavItemVisible('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><SectionBoundary><TeacherChat role="student" active={activeNav === 'teacher-chat'} /></SectionBoundary></div>}
+            {visitedNav.has('announcements') && <div hidden={activeNav !== 'announcements'}><SectionBoundary><NoticeCenter schoolId={student.school_id} experience="student" mode="page" /></SectionBoundary></div>}
+            {visitedNav.has('newspaper') && isNavItemVisible('newspaper') && <div hidden={activeNav !== 'newspaper'}><SectionBoundary><StudentNewspaper /></SectionBoundary></div>}
+            {visitedNav.has('games') && isNavItemVisible('games') && <div hidden={activeNav !== 'games'}><SectionBoundary><StudentGames /></SectionBoundary></div>}
+            {visitedNav.has('search') && isNavItemVisible('search') && <div hidden={activeNav !== 'search'}><SectionBoundary><StudentSearch schoolBooks={isNavItemVisible('library')} tutorQuestion={tutorQuestion} onBackToTutor={() => navigateTo('ai-hub')} /></SectionBoundary></div>}
+            {visitedNav.has('class-circle') && <div hidden={activeNav !== 'class-circle'}><SectionBoundary><StudentClassCircle /></SectionBoundary></div>}
             {visitedNav.has('attendance') && isNavItemVisible('attendance') && (
               <div hidden={activeNav !== 'attendance'}>
                 <AttendanceCalendar endpoint="/api/student/attendance" who="student" />
@@ -413,11 +432,12 @@ function StudentPortal() {
                 <SchoolCalendarView experience="student" />
               </div>
             )}
-            {visitedNav.has('my-marks')    && <div hidden={activeNav !== 'my-marks'}><StudentMarks studentId={student.id} schoolId={student.school_id} classId={classId} /></div>}
-            {visitedNav.has('syllabus') && isNavItemVisible('syllabus') && <div hidden={activeNav !== 'syllabus'}><StudentSyllabus schoolId={student.school_id} classId={classId} grade={student.grade} /></div>}
-            {visitedNav.has('library') && isNavItemVisible('library') && <div hidden={activeNav !== 'library'}><DigitalLibrary apiUrl={`/api/school/library?school_id=${student.school_id}`} experience="student" /></div>}
-            {visitedNav.has('profile')     && <div hidden={activeNav !== 'profile'}><StudentProfile student={student} /></div>}
-            {visitedNav.has('ai-hub') && isNavItemVisible('ai-hub') && <div hidden={activeNav !== 'ai-hub'}><StudentAiHub tier={aiAccessTier} onCannotAnswer={isNavItemVisible('search') ? searchInstead : undefined} /></div>}
+            {visitedNav.has('my-marks')    && <div hidden={activeNav !== 'my-marks'}><SectionBoundary><StudentMarks studentId={student.id} schoolId={student.school_id} classId={classId} /></SectionBoundary></div>}
+            {visitedNav.has('syllabus') && isNavItemVisible('syllabus') && <div hidden={activeNav !== 'syllabus'}><SectionBoundary><StudentSyllabus schoolId={student.school_id} classId={classId} grade={student.grade} /></SectionBoundary></div>}
+            {visitedNav.has('library') && isNavItemVisible('library') && <div hidden={activeNav !== 'library'}><SectionBoundary><DigitalLibrary apiUrl={`/api/school/library?school_id=${student.school_id}`} experience="student" studentId={student.id} /></SectionBoundary></div>}
+            {visitedNav.has('profile')     && <div hidden={activeNav !== 'profile'}><SectionBoundary><StudentProfile student={student} /></SectionBoundary></div>}
+            {visitedNav.has('help')        && <div hidden={activeNav !== 'help'}><SectionBoundary><PortalHelp role="student" /></SectionBoundary></div>}
+            {visitedNav.has('ai-hub') && isNavItemVisible('ai-hub') && <div hidden={activeNav !== 'ai-hub'}><SectionBoundary><StudentAiHub tier={aiAccessTier} onCannotAnswer={isNavItemVisible('search') ? searchInstead : undefined} /></SectionBoundary></div>}
           </div>
         </main>
       </div>
@@ -430,6 +450,8 @@ function StudentPortal() {
           </button>
         ))}
       </nav>
+
+      <CelebrationHost />
 
       {enabledFeatures !== null && (
         <StudentDial

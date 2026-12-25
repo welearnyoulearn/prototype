@@ -24,13 +24,23 @@ import SchoolCalendarView from '../components/SchoolCalendarView'
 import PortalSidebar from '@/components/portal/PortalSidebar'
 import FeatureLauncher, { type LauncherSection } from '@/components/portal/FeatureLauncher'
 import FeatureLauncherButton from '@/components/portal/FeatureLauncherButton'
-import { HUES } from '@/components/portal/sectionHues'
-import { CalendarDays, Home, GraduationCap, Phone, School, UserRound } from 'lucide-react'
+import { WlylMark, WlylTile } from '@/components/brand/WlylMark'
+import { CountUp, RingGauge, StatTile } from '@/components/portal/StatTile'
+import { Panel } from '@/components/portal/PageHeader'
+import { CalendarDays, Home, GraduationCap, IndianRupee, Phone, School, UserRound } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { unregisterPushDevice } from '@/lib/pushClient'
 import ParentDailyReport, { ParentDailyReportCard } from './components/ParentDailyReport'
+import ParentWeeklyTest, { ParentWeeklyTestCard } from './components/ParentWeeklyTest'
 import ParentSearch from './components/ParentSearch'
+import PortalHelp from '@/app/components/help/PortalHelp'
 import TeacherChat from '@/components/teacherChat/TeacherChat'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
+import { readJson } from '@/lib/network/readJson'
+import { toast } from 'sonner'
+import ErrorScreen from '@/components/ErrorScreen'
+import { saveFailed } from '@/lib/network/saveFailed'
 
 // Used by printParentReceipt below — fee category names (admin-set),
 // transaction references (parent-typed, directly attacker-controlled) and
@@ -129,6 +139,7 @@ const NAV = [
   { key: 'announcements', label: 'Announcements', icon: 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z' },
   { key: 'overview',   label: 'Overview',          icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
   { key: 'daily-quiz', label: 'Daily Report',         icon: 'M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z' },
+  { key: 'weekly-test', label: 'Weekly Test',      icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z' },
   { key: 'teacher-chat', label: 'Teacher Chats',     icon: 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.9 9.9 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z' },
   { key: 'attendance', label: 'Attendance',         icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
   { key: 'calendar',   label: 'School Calendar',    icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
@@ -139,12 +150,13 @@ const NAV = [
   { key: 'library',    label: 'Digital Library',    icon: 'M12 6.253C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253m0-13v13' },
   { key: 'search',     label: 'Search',             icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z' },
   { key: 'profile',    label: 'Profile',            icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
+  { key: 'help',       label: 'WLYL Help',          icon: 'M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z' },
 ]
 
 // Only nav keys that map to a plan-gated ALL_FEATURES entry get checked
 // against enabledFeatures — everything else (overview, profile) has always
 // been unconditionally available and stays that way. 'syllabus' resolves through PORTAL_NAV_KEY_ALIASES to 'curriculum'.
-const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'attendance', 'fees', 'exams', 'results', 'calendar'])
+const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'attendance', 'fees', 'exams', 'results', 'calendar', 'announcements'])
 
 function fmt(n: number | string) { return `₹${Number(n).toLocaleString('en-IN')}` }
 function timeStr(t: string) { return t ? t.slice(0, 5) : '' }
@@ -162,6 +174,8 @@ function relTime(iso: string) {
 function ParentDashboard() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  // The account could not be loaded. Not the same as signed out (401) or a removed account (404), which go to the sign-in page.
+  const [startError, setStartError] = useState<unknown>(null)
   const [parentInfo, setParentInfo] = useState<ParentInfo | null>(null)
   const [showChildPicker, setShowChildPicker] = useState(false)
   const [student, setStudent] = useState<Student | null>(null)
@@ -190,11 +204,12 @@ function ParentDashboard() {
   function isNavItemVisible(key: string) {
     // Off by default for every plan, so it stays hidden until the school is confirmed to have it.
     if (key === 'daily-quiz') return enabledFeatures?.has('daily-quiz') ?? false
+    if (key === 'weekly-test') return enabledFeatures?.has('weekly-test') ?? false
     if (key === 'search') return enabledFeatures?.has('student-search') ?? false
     if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
-    if (enabledFeatures === null) return true
-    return enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[key] ?? key)
+    // Fail closed: hidden until the school's plan confirms it, so a feature the plan leaves out never flashes.
+    return enabledFeatures?.has(PORTAL_NAV_KEY_ALIASES[key] ?? key) ?? false
   }
 
   // Gates the whole "Pay online via UPI" sub-flow inside the Fees tab —
@@ -203,7 +218,7 @@ function ParentDashboard() {
   // Fee Management on (so the tab, ledger, and history all show) without
   // Online Payments on — in that case the tab still shows everything except
   // the Pay button/QR/transaction-ID flow.
-  const hasOnlinePayments = enabledFeatures === null ? true : enabledFeatures.has('online-payments')
+  const hasOnlinePayments = enabledFeatures?.has('online-payments') ?? false
 
   // Per-section data
 
@@ -212,6 +227,7 @@ function ParentDashboard() {
   const [feePayments, setFeePayments] = useState<FeePayment[]>([])
   const [feeWaivers, setFeeWaivers] = useState<FeeWaiver[]>([])
   const [feeSummary, setFeeSummary] = useState<FeeSummary | null>(null)
+  const [feeFailed, setFeeFailed] = useState(false)
   const [priorDues, setPriorDues] = useState<PriorDues | null>(null)
   const [feeLoading, setFeeLoading] = useState(false)
   const [feeAcYear, setFeeAcYear] = useState('')
@@ -252,7 +268,7 @@ function ParentDashboard() {
     if (resultSubjects[examId] || !student) return
     setResultSubjects(prev => ({ ...prev, [examId]: 'loading' }))
     try {
-      const data = await fetch(`/api/students/${student.id}/exams?school_id=${student.school_id}&class_id=${student.class_id}`).then(r => r.json())
+      const data = await fetch(`/api/students/${student.id}/exams?school_id=${student.school_id}&class_id=${student.class_id}`).then(readJson)
       const exam = Array.isArray(data) ? data.find((e: { exam_id: number }) => e.exam_id === examId) : null
       setResultSubjects(prev => ({ ...prev, [examId]: exam?.subjects ?? 'error' }))
     } catch {
@@ -291,16 +307,16 @@ function ParentDashboard() {
   }
 
   const loadFees = useCallback(async (s: Student, year: string) => {
-    setFeeLoading(true)
+    setFeeLoading(true); setFeeFailed(false)
     try {
       const r = await fetch(`/api/parent/fees?school_id=${s.school_id}&student_id=${s.id}&academic_year=${year}`)
-      const d = await r.json()
+      const d = await readJson(r)
       setFeeLedger(d.ledger || [])
       setFeePayments(d.payments || [])
       setFeeWaivers(d.waivers || [])
       setFeeSummary(d.summary || null)
       setPriorDues(d.prior_dues && d.prior_dues.total > 0 ? d.prior_dues : null)
-    } catch { setFeeLedger([]); setFeePayments([]); setFeeWaivers([]) }
+    } catch { setFeeLedger([]); setFeePayments([]); setFeeWaivers([]); setFeeSummary(null); setFeeFailed(true) }
     setFeeLoading(false)
   }, [])
 
@@ -373,8 +389,8 @@ function ParentDashboard() {
   useEffect(() => {
     fetch('/api/parent/auth/me')
       .then(async r => {
-        if (r.status === 401) { await redirectToLogin(r); return }
-        const data = await r.json()
+        if (r.status === 401 || r.status === 404) { await redirectToLogin(r); return }
+        const data = await readJson(r)
         setParentInfo(data)
         fetch(`/api/school/enabled-features?school_id=${data.school_id}&portal=parent`)
           .then(r => r.ok ? r.json() : null)
@@ -386,7 +402,7 @@ function ParentDashboard() {
           setShowChildPicker(true)
         }
       })
-      .catch(() => router.replace('/parent/login'))
+      .catch(setStartError)
       .finally(() => setLoading(false))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -407,11 +423,12 @@ function ParentDashboard() {
   async function handleLogout() {
     const usageSessionId = getUsageSessionId()
     await unregisterPushDevice()
-    await fetch('/api/parent/auth/logout', {
+    const res = await fetch('/api/parent/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ usageSessionId }),
-    }).catch(() => {})
+    })
+    if (!res.ok) { toast.error('You are still signed in. Please check your internet and sign out again.'); return }
     clearUsageSessionId()
     router.replace('/parent/login')
   }
@@ -457,15 +474,17 @@ function ParentDashboard() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })
-      const d = await r.json()
-      if (r.ok) {
+      // The key is kept on a failure, so trying again can never record the payment twice.
+      if (!r.ok) await saveFailed(r, 'Your payment was not recorded. Please try again.')
+      else {
+        const d = await r.json()
         payIdemKeyRef.current = null
         setPaySuccess({ receipt_number: d.receipt_number, total_amount: d.total_amount || parseFloat(payAmount), entries_count: d.entries_count || 1 })
         setPayingLedger(null); setSelectedLedgerIds(new Set()); setPayAmount(''); setPayUPI('')
         setPayStep('form'); setUpiParentId(''); setQrRevealed(false); stopPayTimer()
         loadFees(student, feeAcYear)
       }
-    } catch { /* silent */ }
+    } catch { toast.error('We could not confirm your payment. Please try again; it will not be counted twice.') }
     setPayLoading(false)
   }
 
@@ -560,25 +579,22 @@ function ParentDashboard() {
 
   // ── Loading / child picker screens ───────────────────────────────────────────
   if (loading) return <FullPageLoader portal="parent" message="Loading parent dashboard" sub="Fetching your child's progress…" />
+  if (startError) return <ErrorScreen error={startError} onRetry={() => window.location.reload()} />
 
   if (showChildPicker && parentInfo) return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-6">
-          <div className="w-14 h-14 bg-secondary rounded-lg flex items-center justify-center mx-auto mb-3">
-            <svg className="w-7 h-7 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          </div>
-          <h2 className="text-xl font-bold text-gray-900">Select a Child</h2>
-          <p className="text-sm text-gray-500 mt-1">Welcome back, {parentInfo.name}</p>
+    <div data-portal="parent" className="portal-loader items-center justify-center p-4">
+      <div className="w-full max-w-md">
+        <div className="mb-6 text-center">
+          <WlylTile className="mx-auto mb-4 !h-12 !w-12" />
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-gray-900">Select a Child</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Welcome back, {parentInfo.name}</p>
         </div>
-        <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-100 shadow-sm overflow-hidden">
+        <div className="divide-y divide-gray-100 overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-md">
           {parentInfo.children.map(child => (
             <button key={child.id} onClick={() => selectChild(child)}
               className="w-full flex items-center gap-4 px-5 py-4 hover:bg-accent transition-colors text-left">
-              <div className="w-10 h-10 bg-secondary rounded-full flex items-center justify-center flex-shrink-0">
-                <span className="text-primary font-bold text-sm">{child.name.charAt(0)}</span>
+              <div className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-full bg-role-soft">
+                <span className="text-sm font-semibold text-role">{child.name.charAt(0)}</span>
               </div>
               <div className="min-w-0">
                 <p className="font-semibold text-gray-900 text-sm">{child.name}</p>
@@ -598,6 +614,14 @@ function ParentDashboard() {
     </div>
   )
 
+  // The child left the school, or was never linked: without this the parent saw an empty white page.
+  if (!student && parentInfo) return (
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center px-6 text-center" data-testid="parent-no-children">
+      <h1 className="text-xl font-bold text-gray-900">{lang === 'te' ? 'మీ ఖాతాకు పిల్లలు ఎవరూ జోడించబడలేదు' : 'No child is linked to your account'}</h1>
+      <p className="mt-2 max-w-sm text-sm leading-relaxed text-gray-600">{lang === 'te' ? 'దయచేసి పాఠశాల కార్యాలయాన్ని సంప్రదించండి.' : `Please ask the office at ${parentInfo.school_name || 'your school'} to link your child, then open this page again.`}</p>
+      <button type="button" onClick={handleLogout} data-testid="parent-no-children-logout" className="mt-6 min-h-11 rounded-lg border border-gray-300 bg-white px-5 text-sm font-semibold text-gray-800">{lang === 'te' ? 'సైన్ అవుట్' : 'Sign out'}</button>
+    </div>
+  )
   if (!student) return null
 
   // ── Portal ────────────────────────────────────────────────────────────────────
@@ -618,9 +642,9 @@ function ParentDashboard() {
   }
   const launcherSections: LauncherSection[] = ([
     { id: 'home', label: T.navGroups.home, icon: <Home className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['overview'] },
-    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['attendance', 'results', 'exams', 'syllabus', 'library', 'search'] },
+    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search'] },
     { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['calendar', 'fees'] },
-    { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile'] },
+    { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile', 'help'] },
   ] as const)
     .map(section => ({ id: section.id, label: section.label, icon: section.icon, items: section.keys.flatMap(launcherItem) }))
     .filter(section => section.items.length > 0)
@@ -640,56 +664,56 @@ function ParentDashboard() {
       <a href="#parent-content" className="portal-skip-link">Skip to content</a>
       {/* Header */}
       <header className="portal-topbar">
-        <div className="flex min-w-0 max-sm:w-full items-center gap-3">
+        <div className="flex min-w-0 max-sm:flex-1 items-center gap-2 sm:gap-3">
           <button onClick={() => setSidebarOpen(o => !o)} aria-label="Open navigation" aria-expanded={sidebarOpen} aria-controls="portal-navigation" data-testid="parent-menu-toggle" className="portal-icon-button lg:hidden">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
-          <Link href="/" className="text-muted-foreground hover:text-gray-600 text-sm hidden sm:inline">{T.home}</Link>
-          <span className="text-gray-300 hidden sm:inline">|</span>
+          <Link href="/" className="portal-icon-button hidden sm:inline-flex" aria-label={T.home.replace('← ', '')} title={T.home.replace('← ', '')}><Home className="h-[18px] w-[18px]" aria-hidden="true" /></Link>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-role-soft text-sm font-semibold text-role" aria-hidden="true">{student.name.charAt(0)}</span>
           <div className="min-w-0">
-            <p className="text-sm font-bold text-gray-900">{student.name}</p>
+            <p className="truncate text-sm font-semibold text-gray-900">{student.name}</p>
             <p className="text-xs text-muted-foreground truncate">{T.grade} {student.grade}-{student.section} · {parentInfo?.school_name}</p>
           </div>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {feeAcYear && (
             <span
               data-testid="academic-year-badge"
               title="Active academic year — all data on this screen is scoped to this year"
-              className="hidden sm:inline-flex items-center gap-1 bg-gray-100 border border-gray-200 text-gray-500 text-xs font-medium px-2.5 py-1 rounded-full"
+              className="wl-topchip max-lg:hidden"
             >
               <CalendarDays size={14} aria-hidden="true" /> {feeAcYear}
             </span>
           )}
           {isNavItemVisible('results') && summary?.unacknowledged_count ? (
             <button onClick={() => navigateTo('results')}
-              className="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-1 rounded-full hover:bg-red-200">
+              className="inline-flex min-h-8 items-center rounded-full bg-destructive-soft px-3 text-xs font-semibold text-destructive hover:bg-red-100 max-md:hidden">
               {T.resultsToSign(summary.unacknowledged_count)}
             </button>
           ) : null}
           {isNavItemVisible('fees') && (feeSummary?.overdue_count ?? 0) > 0 && (
             <button onClick={() => navigateTo('fees')}
-              className="bg-amber-100 text-amber-700 text-xs font-bold px-2.5 py-1 rounded-full hover:bg-amber-200">
+              className="inline-flex min-h-8 items-center rounded-full bg-warning-soft px-3 text-xs font-semibold text-warning hover:bg-amber-100 max-md:hidden">
               {T.feeOverdue(feeSummary!.overdue_count)}
             </button>
           )}
           {parentInfo?.id && <NotificationBell parentId={parentInfo.id} onNavigate={key => navigateTo(key)} />}
-          <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-0.5">
+          <div className="flex items-center gap-0.5 rounded-xl border border-border bg-white/70 p-0.5">
             {(['en', 'te'] as Lang[]).map(l => (
               <button key={l} onClick={() => changeLang(l)} aria-pressed={lang === l} aria-label={l === 'en' ? 'English' : 'తెలుగు'}
-                className={`min-h-10 min-w-10 px-2.5 rounded-md text-xs font-semibold transition-colors ${lang === l ? 'bg-white text-primary' : 'text-muted-foreground hover:text-foreground'}`}>
+                className={`min-h-9 min-w-9 rounded-[10px] px-2 text-xs font-semibold transition-colors ${lang === l ? 'bg-role text-white' : 'text-muted-foreground hover:text-foreground'}`}>
                 {l === 'en' ? 'EN' : 'తె'}
               </button>
             ))}
           </div>
           {(parentInfo?.children?.length ?? 0) > 1 && (
             <button onClick={() => setShowChildPicker(true)}
-              className="text-xs text-muted-foreground hover:text-gray-600 border border-gray-200 px-3 py-1.5 rounded-lg">
+              className="wl-topchip !min-h-9 max-md:hidden">
               {T.switchChild}
             </button>
           )}
           <button onClick={handleLogout}
-            className="text-xs text-muted-foreground hover:text-red-500 border border-gray-200 hover:border-red-200 px-3 py-1.5 rounded-lg transition-colors">
+            className="min-h-10 rounded-[11px] px-3 text-sm font-medium text-gray-600 transition-colors hover:bg-destructive-soft hover:text-destructive">
             Logout
           </button>
         </div>
@@ -699,8 +723,13 @@ function ParentDashboard() {
         {/* Sidebar */}
         <PortalSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} label={lang === 'te' ? 'నావిగేషన్' : 'Parent navigation'} portal="parent">
           <div className="portal-identity">
-            <p className="text-sm font-semibold tracking-tight">WeLearnYouLearn</p>
-            <p className="mt-1 text-xs text-muted-foreground">{parentInfo?.school_name}</p>
+            <div className="flex items-center gap-3">
+              <WlylTile />
+              <div className="min-w-0">
+                <p className="truncate font-display text-[15px] font-semibold tracking-tight">{parentInfo?.school_name}</p>
+                <p className="text-xs text-muted-foreground">WeLearnYouLearn</p>
+              </div>
+            </div>
           </div>
           <nav className="flex-1 overflow-y-auto p-3" aria-label={lang === 'te' ? 'నావిగేషన్' : 'Parent workspace'}>
           {/* All-features window: every icon + name, grouped, one click to open */}
@@ -718,10 +747,10 @@ function ParentDashboard() {
               onSelect={navigateTo}
             />
           </div>
-          {NAV.filter(item => isNavItemVisible(item.key)).map((item, nIdx) => { const hue = HUES[nIdx % HUES.length]; return (
+          {NAV.filter(item => isNavItemVisible(item.key)).map(item => (
             <button key={item.key} onClick={() => navigateTo(item.key)} aria-current={activeNav === item.key ? 'page' : undefined}
-              className="portal-nav-item">
-              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${activeNav === item.key ? hue.solid : hue.icon}`}>
+              className="portal-nav-item" data-testid={`parent-nav-${item.key}`}>
+              <span className="flex w-5 shrink-0 items-center justify-center">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={item.icon} />
                 </svg>
@@ -739,11 +768,17 @@ function ParentDashboard() {
                 </span>
               )}
             </button>
-          )})}
+          ))}
           </nav>
           <div className="portal-account">
             <p className="truncate text-sm font-medium">{parentInfo?.name}</p>
             <p className="mt-1 text-xs text-muted-foreground">{T.yourChild}: {student.name}</p>
+            {(parentInfo?.children?.length ?? 0) > 1 && (
+              <button type="button" onClick={() => { setSidebarOpen(false); setShowChildPicker(true) }} data-testid="parent-switch-child-menu"
+                className="mt-2 min-h-11 w-full rounded-xl border border-border bg-white text-sm font-semibold text-role-deep md:hidden">
+                {T.switchChild}
+              </button>
+            )}
           </div>
         </PortalSidebar>
 
@@ -752,164 +787,162 @@ function ParentDashboard() {
 
           {/* ── OVERVIEW ───────────────────────────────────────────────────── */}
           {visited.has('overview') && (
-          <div hidden={activeNav !== 'overview'} className="max-w-5xl space-y-6">
-            {/* Hero card */}
-            <div className="border-b border-border pb-6">
-              <div className="flex flex-wrap items-start justify-between gap-5">
-                <div>
-                  <p className="text-muted-foreground text-xs font-medium mb-2">{T.yourChild}</p>
-                  <h1 className="text-2xl font-semibold tracking-tight">{student.name}</h1>
-                  <p className="text-muted-foreground text-sm mt-2">{T.grade} {student.grade} · {T.section} {student.section} · {T.roll} {student.roll_number}</p>
-                </div>
-                <div className="text-right">
-                  {isNavItemVisible('attendance') && summary?.attendance_pct !== null && summary?.attendance_pct !== undefined && (
-                    <div>
-                      <div className="text-2xl font-semibold tabular-nums text-primary">{summary.attendance_pct}%</div>
-                      <div className="text-muted-foreground text-xs">{T.nav.attendance} · {T.thisMonth}</div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Quick stats — each tile deep-links to a nav section, so it's
-                hidden right alongside that section rather than pointing
-                somewhere the school's plan doesn't actually include. */}
-            <div className="flex flex-wrap divide-x divide-border border-y border-border bg-white">
-              {isNavItemVisible('exams') && (
-                <button onClick={() => navigateTo('exams')} className="portal-metric min-w-36 flex-1 transition-colors">
-                  <div className="text-2xl font-semibold tabular-nums text-foreground">{summary?.upcoming_exams?.length ?? 0}</div>
-                  <div className="text-xs text-gray-500 mt-1">{T.upcomingExams}</div>
-                </button>
-              )}
-              {isNavItemVisible('results') && (
-                <button onClick={() => navigateTo('results')} className="portal-metric min-w-36 flex-1 transition-colors">
-                  <div className={`text-2xl font-semibold tabular-nums ${summary?.unacknowledged_count ? 'text-red-700' : 'text-foreground'}`}>
-                    {summary?.unacknowledged_count ?? 0}
+          <div hidden={activeNav !== 'overview'} className="mx-auto max-w-6xl space-y-5">
+            {/* Who this is about, and how the month is going */}
+            <section className="wl-hero" aria-label={T.yourChild}>
+              <WlylMark className="wl-hero-mark" />
+              <div className="flex flex-wrap items-center justify-between gap-5">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-white/75">{T.yourChild}</p>
+                  <h1 className="mt-1">{student.name}</h1>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <span className="wl-hero-chip">{T.grade} {student.grade} · {T.section} {student.section}</span>
+                    <span className="wl-hero-chip">{T.roll} {student.roll_number}</span>
                   </div>
-                  <div className="text-xs text-gray-500 mt-1">{T.pendingSignoff}</div>
-                </button>
-              )}
-              {isNavItemVisible('fees') && (
-                <button onClick={() => navigateTo('fees')} className="portal-metric min-w-36 flex-1 transition-colors">
-                  <div className={`text-2xl font-semibold tabular-nums ${(feeSummary?.overdue_count ?? 0) > 0 ? 'text-amber-700' : 'text-foreground'}`}>
-                    {feeSummary ? fmt(feeSummary.total_outstanding) : '—'}
-                  </div>
-                  <div className="text-xs text-gray-500 mt-1">{T.outstandingFees}</div>
-                </button>
-              )}
-            </div>
-
-            {/* Contact & Support — who to call, right from Overview */}
-            {contact && (contact.class_teacher || contact.school) && (
-              <section className="border-b border-border pb-6" aria-labelledby="parent-contact">
-                <p id="parent-contact" className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Contact &amp; Support</p>
-                <div className="flex flex-wrap gap-3">
-                  {contact.class_teacher && (
-                    <div className="flex items-center justify-between gap-3 flex-1 min-w-64 rounded-lg border border-border bg-white px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-gray-800 truncate">{contact.class_teacher.name}</p>
-                        <p className="text-xs text-muted-foreground">Class teacher</p>
-                      </div>
-                      {contact.class_teacher.phone && (
-                        <a href={telHref(contact.class_teacher.phone)} data-testid="call-class-teacher"
-                          className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors" title={`Call ${contact.class_teacher.name}`}>
-                          <Phone size={17} aria-hidden="true" />
-                        </a>
-                      )}
-                    </div>
-                  )}
-                  {contact.school && (
-                    <div className="flex items-center justify-between gap-3 flex-1 min-w-64 rounded-lg border border-border bg-white px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-gray-800 truncate">{contact.school.name}</p>
-                        <p className="text-xs text-muted-foreground">School administration</p>
-                      </div>
-                      {contact.school.phone && (
-                        <a href={telHref(contact.school.phone)} data-testid="call-administration"
-                          className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors" title={`Call ${contact.school.name}`}>
-                          <Phone size={17} aria-hidden="true" />
-                        </a>
-                      )}
-                    </div>
-                  )}
                 </div>
-                {contact.school?.address && (
-                  <p className="mt-3 text-xs text-muted-foreground whitespace-pre-line">{contact.school.address}</p>
+                {isNavItemVisible('attendance') && summary?.attendance_pct !== null && summary?.attendance_pct !== undefined && (
+                  <button type="button" onClick={() => navigateTo('attendance')} data-testid="parent-hero-attendance"
+                    className="flex items-center gap-4 rounded-2xl bg-white/10 p-3 pr-5 text-left hover:bg-white/15 focus-visible:outline-white">
+                    <RingGauge value={summary.attendance_pct} size={78} stroke={8} label={T.nav.attendance} />
+                    <span>
+                      <span className="block text-sm font-semibold">{T.nav.attendance}</span>
+                      <span className="block text-[13px] text-white/75">{T.thisMonth}</span>
+                    </span>
+                  </button>
                 )}
-              </section>
-            )}
+              </div>
+            </section>
 
-            {/* Latest result */}
-            {isNavItemVisible('results') && latestResult && (
-              <section className="border-y border-gray-200 py-5" aria-labelledby="parent-latest-result">
-                <p id="parent-latest-result" className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{T.latestResult}</p>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold text-gray-800">{latestResult.exam_name}</p>
-                    <p className="text-xs text-muted-foreground">{EXAM_TYPE_LABELS[latestResult.exam_type] || latestResult.exam_type} · {latestResult.exam_date}</p>
-                  </div>
-                  <div className="text-right">
-                    <div className={`text-2xl font-semibold ${latestPct !== null ? (latestPct >= latestResult.passing_pct ? 'text-green-600' : 'text-red-600') : 'text-muted-foreground'}`}>
-                      {latestPct !== null ? `${latestPct}%` : '—'}
-                    </div>
-                    {latestResult.total_obtained !== null && <div className="text-xs text-muted-foreground">{latestResult.total_obtained}/{latestResult.total_max}</div>}
-                  </div>
-                </div>
-              </section>
-            )}
-
-            {/* Upcoming exams */}
-            {isNavItemVisible('exams') && summary?.upcoming_exams && summary.upcoming_exams.length > 0 && (
-              <section className="border-y border-gray-200 py-5" aria-labelledby="parent-upcoming-exams">
-                <p id="parent-upcoming-exams" className="text-sm font-semibold text-gray-800 mb-3">{T.upcomingExams}</p>
-                <div className="space-y-2">
-                  {summary.upcoming_exams.slice(0, 5).map(e => {
-                    const days = Math.round((new Date(e.exam_date).getTime() - new Date().setHours(0,0,0,0)) / 86400000)
-                    return (
-                      <div key={e.id} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
-                        <div>
-                          <p className="text-sm font-semibold text-gray-800">{e.exam_name}</p>
-                          <p className="text-xs text-muted-foreground">{e.subjects.slice(0,3).join(', ')}{e.subjects.length > 3 ? ` +${e.subjects.length - 3}` : ''}</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-xs font-semibold text-gray-600">{new Date(e.exam_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</p>
-                          <p className={`text-xs font-bold ${days <= 3 ? 'text-red-600' : days <= 7 ? 'text-orange-500' : 'text-muted-foreground'}`}>
-                            {days === 0 ? T.today : days === 1 ? T.tomorrow : T.daysAway(days)}
-                          </p>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-                <button onClick={() => navigateTo('exams')} className="mt-3 text-xs text-primary font-semibold hover:underline">{T.viewFullCalendar}</button>
-              </section>
-            )}
-
-            {/* Sign-off alerts */}
+            {/* Anything waiting for the parent comes before everything else */}
             {isNavItemVisible('results') && summary?.released_results.filter(r => !r.parent_acknowledged).map(r => {
               const p = r.total_obtained !== null && r.total_max ? Math.round((r.total_obtained / r.total_max) * 100) : null
               return (
-                <div key={r.id} className="bg-amber-50 border-l-2 border-amber-600 px-4 py-3 flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-bold text-amber-900">{r.exam_name} — {T.signOffNeeded}</p>
-                    <p className="text-xs text-amber-700 mt-0.5">{EXAM_TYPE_LABELS[r.exam_type] || r.exam_type} · {r.exam_date}{p !== null ? ` · Score: ${p}%` : ''}</p>
+                <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-warning-soft px-5 py-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-amber-900">{r.exam_name} — {T.signOffNeeded}</p>
+                    <p className="mt-0.5 text-[13px] text-amber-800">{EXAM_TYPE_LABELS[r.exam_type] || r.exam_type} · {r.exam_date}{p !== null ? ` · Score: ${p}%` : ''}</p>
                   </div>
-                  <button onClick={() => { setAckingId(r.id); navigateTo('results') }}
-                    className="shrink-0 bg-amber-700 text-white text-xs font-semibold px-3 py-2 rounded-md hover:bg-amber-800">
+                  <button onClick={() => { setAckingId(r.id); navigateTo('results') }} data-testid={`parent-sign-${r.id}`}
+                    className="min-h-10 shrink-0 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-strong">
                     {T.signNow}
                   </button>
                 </div>
               )
             })}
 
+            {/* Quick stats — each tile deep-links to a nav section, so it's
+                hidden right alongside that section rather than pointing
+                somewhere the school's plan doesn't actually include. */}
+            <div className="wl-stats">
+              {isNavItemVisible('exams') && (
+                <StatTile icon={<CalendarDays />} label={T.upcomingExams} value={<CountUp value={summary?.upcoming_exams?.length ?? 0} />} onClick={() => navigateTo('exams')} testId="parent-stat-exams" />
+              )}
+              {isNavItemVisible('results') && (
+                <StatTile icon={<GraduationCap />} label={T.pendingSignoff} tone={summary?.unacknowledged_count ? 'warning' : 'neutral'} value={<CountUp value={summary?.unacknowledged_count ?? 0} />} onClick={() => navigateTo('results')} testId="parent-stat-results" />
+              )}
+              {isNavItemVisible('fees') && (
+                <StatTile icon={<IndianRupee />} label={T.outstandingFees} tone={(feeSummary?.overdue_count ?? 0) > 0 ? 'danger' : 'neutral'} value={feeSummary ? <CountUp value={feeSummary.total_outstanding} format={fmt} /> : '—'}
+                  hint={(feeSummary?.overdue_count ?? 0) > 0 ? T.feeOverdue(feeSummary!.overdue_count) : undefined} onClick={() => navigateTo('fees')} testId="parent-stat-fees" />
+              )}
+            </div>
 
-            {isNavItemVisible('daily-quiz') && (
-              <ParentDailyReportCard key={student.id} studentId={student.id} studentName={student.name} onOpen={() => navigateTo('daily-quiz')} />
-            )}
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]">
+              <div className="min-w-0 space-y-5">
+                {isNavItemVisible('daily-quiz') && (
+                  <ParentDailyReportCard key={student.id} studentId={student.id} studentName={student.name} onOpen={() => navigateTo('daily-quiz')} />
+                )}
+                {isNavItemVisible('weekly-test') && (
+                  <ParentWeeklyTestCard key={`weekly-${student.id}`} studentId={student.id} studentName={student.name} onOpen={() => navigateTo('weekly-test')} />
+                )}
 
-            {/* Notices: unread marks, animated greeting cards, acknowledgement (Telugu supported) */}
-            <NoticeCenter schoolId={student.school_id} lang={lang} schoolName={parentInfo?.school_name} />
+                {/* Upcoming exams */}
+                {isNavItemVisible('exams') && summary?.upcoming_exams && summary.upcoming_exams.length > 0 && (
+                  <Panel id="parent-upcoming-exams" icon={<CalendarDays />} title={T.upcomingExams}
+                    action={<button onClick={() => navigateTo('exams')} className="min-h-9 shrink-0 text-[13px] font-semibold text-primary hover:underline">{T.viewFullCalendar}</button>}>
+                    <div className="wl-rows">
+                      {summary.upcoming_exams.slice(0, 5).map(e => {
+                        const days = Math.round((new Date(e.exam_date).getTime() - new Date().setHours(0,0,0,0)) / 86400000)
+                        return (
+                          <div key={e.id} className="wl-row">
+                            <span className="grid w-12 shrink-0 place-items-center rounded-xl bg-role-soft py-1.5 leading-none text-role-deep" aria-hidden="true">
+                              <b className="font-display text-lg font-semibold">{new Date(e.exam_date).getDate()}</b>
+                              <span className="mt-0.5 text-xs">{new Date(e.exam_date).toLocaleDateString('en-IN', { month: 'short' })}</span>
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold text-gray-900">{e.exam_name}</p>
+                              <p className="truncate text-[13px] text-muted-foreground">{e.subjects.slice(0,3).join(', ')}{e.subjects.length > 3 ? ` +${e.subjects.length - 3}` : ''}</p>
+                            </div>
+                            <p className={`shrink-0 text-[13px] font-semibold ${days <= 3 ? 'text-destructive' : days <= 7 ? 'text-warning' : 'text-muted-foreground'}`}>
+                              {days === 0 ? T.today : days === 1 ? T.tomorrow : T.daysAway(days)}
+                            </p>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </Panel>
+                )}
+
+                {/* Notices: unread marks, animated greeting cards, acknowledgement (Telugu supported) */}
+                <NoticeCenter schoolId={student.school_id} lang={lang} schoolName={parentInfo?.school_name} />
+              </div>
+
+              <div className="min-w-0 space-y-5">
+                {/* Latest result */}
+                {isNavItemVisible('results') && latestResult && (
+                  <Panel id="parent-latest-result" icon={<GraduationCap />} title={T.latestResult}>
+                    <div className="flex items-center gap-4">
+                      <span className={latestPct !== null ? (latestPct >= latestResult.passing_pct ? 'text-success [--ring-color:#18a66b]' : 'text-destructive [--ring-color:#dd4457]') : 'text-muted-foreground'}>
+                        <RingGauge value={latestPct} size={76} stroke={8} label={T.latestResult} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-gray-900">{latestResult.exam_name}</p>
+                        <p className="mt-0.5 text-[13px] text-muted-foreground">{EXAM_TYPE_LABELS[latestResult.exam_type] || latestResult.exam_type} · {latestResult.exam_date}</p>
+                        {latestResult.total_obtained !== null && <p className="mt-0.5 text-[13px] font-medium text-gray-700">{latestResult.total_obtained}/{latestResult.total_max}</p>}
+                      </div>
+                    </div>
+                  </Panel>
+                )}
+
+                {/* Contact & Support — who to call, right from Overview */}
+                {contact && (contact.class_teacher || contact.school) && (
+                  <Panel id="parent-contact" icon={<Phone />} title="Contact &amp; Support">
+                    <div className="wl-rows">
+                      {contact.class_teacher && (
+                        <div className="wl-row">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-gray-900">{contact.class_teacher.name}</p>
+                            <p className="text-[13px] text-muted-foreground">Class teacher</p>
+                          </div>
+                          {contact.class_teacher.phone && (
+                            <a href={telHref(contact.class_teacher.phone)} data-testid="call-class-teacher"
+                              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary-soft text-primary transition-colors hover:bg-primary hover:text-white" title={`Call ${contact.class_teacher.name}`}>
+                              <Phone size={17} aria-hidden="true" />
+                            </a>
+                          )}
+                        </div>
+                      )}
+                      {contact.school && (
+                        <div className="wl-row">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-gray-900">{contact.school.name}</p>
+                            <p className="text-[13px] text-muted-foreground">School administration</p>
+                          </div>
+                          {contact.school.phone && (
+                            <a href={telHref(contact.school.phone)} data-testid="call-administration"
+                              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary-soft text-primary transition-colors hover:bg-primary hover:text-white" title={`Call ${contact.school.name}`}>
+                              <Phone size={17} aria-hidden="true" />
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {contact.school?.address && (
+                      <p className="mt-2 px-2 text-[13px] text-muted-foreground whitespace-pre-line">{contact.school.address}</p>
+                    )}
+                  </Panel>
+                )}
+              </div>
+            </div>
           </div>
           )}
 
@@ -920,9 +953,16 @@ function ParentDashboard() {
           </div>
           )}
 
+          {/* ── WEEKLY TEST: done or missed, then the child's own results ──── */}
+          {visited.has('weekly-test') && isNavItemVisible('weekly-test') && (
+          <div hidden={activeNav !== 'weekly-test'}>
+            <ParentWeeklyTest key={student.id} studentId={student.id} studentName={student.name} />
+          </div>
+          )}
+
           {/* ── TEACHER CHATS: this child's chats, read only ──────────────── */}
           {visited.has('teacher-chat') && isNavItemVisible('teacher-chat') && (
-          <div hidden={activeNav !== 'teacher-chat'} className="max-w-3xl">
+          <div hidden={activeNav !== 'teacher-chat'} className="mx-auto w-full max-w-5xl">
             <TeacherChat key={student.id} role="parent" studentId={student.id} studentName={student.name} active={activeNav === 'teacher-chat'} />
           </div>
           )}
@@ -963,6 +1003,12 @@ function ParentDashboard() {
           </div>
           )}
 
+          {visited.has('help') && (
+          <div hidden={activeNav !== 'help'}>
+            <PortalHelp role="parent" />
+          </div>
+          )}
+
           {/* ── PROFILE ────────────────────────────────────────────────────── */}
           {visited.has('profile') && parentInfo && (
           <div hidden={activeNav !== 'profile'}>
@@ -974,25 +1020,25 @@ function ParentDashboard() {
               Month calendar, percentages and trend for THIS child only (the API refuses any
               student who is not linked to the logged-in parent). */}
           {visited.has('attendance') && (
-          <div hidden={activeNav !== 'attendance'} className="max-w-3xl space-y-5">
-            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">{T.nav.attendance} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="attendance" />}</h2>
+          <div hidden={activeNav !== 'attendance'} className="mx-auto w-full max-w-5xl space-y-5">
+            <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">{T.nav.attendance} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="attendance" />}</h2>
             <AttendanceCalendar key={student.id} endpoint={`/api/parent/attendance?student_id=${student.id}`} who="parent" />
           </div>
           )}
 
           {/* ── SCHOOL CALENDAR (read-only; the school admin manages it) ── */}
           {visited.has('calendar') && (
-          <div hidden={activeNav !== 'calendar'} className="max-w-3xl space-y-5">
-            <h2 className="text-base font-bold text-gray-800">{T.nav.calendar}</h2>
+          <div hidden={activeNav !== 'calendar'} className="mx-auto w-full max-w-5xl space-y-5">
+            <h2 className="text-xl font-bold text-gray-900">{T.nav.calendar}</h2>
             <SchoolCalendarView />
           </div>
           )}
 
           {/* ── FEES ───────────────────────────────────────────────────────── */}
           {visited.has('fees') && (
-          <div hidden={activeNav !== 'fees'} className="max-w-3xl space-y-5">
+          <div hidden={activeNav !== 'fees'} className="mx-auto w-full max-w-5xl space-y-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-gray-800">{T.feeDetails}</h2>
+              <h2 className="text-xl font-bold text-gray-900">{T.feeDetails}</h2>
               <div className="flex gap-2">
                 <select value={feeAcYear} onChange={e => { setFeeAcYear(e.target.value); loadFees(student, e.target.value); setSelectedLedgerIds(new Set()); setPayingLedger(null) }}
                   className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white">
@@ -1045,7 +1091,7 @@ function ParentDashboard() {
                 {/* Summary */}
                 {feeSummary && (
                   <div className={`grid gap-3 ${feeSummary.total_waived > 0 ? 'grid-cols-4' : 'grid-cols-3'}`}>
-                    <div className="bg-white border border-gray-100 rounded-xl p-4 text-center">
+                    <div className="bg-white border border-border rounded-2xl p-4 text-center shadow-xs">
                       <p className="text-xs text-muted-foreground">{T.totalDue}</p>
                       <p className="text-xl font-semibold text-gray-800 mt-1">{fmt(feeSummary.total_due)}</p>
                     </div>
@@ -1098,7 +1144,7 @@ function ParentDashboard() {
                   const selectedEntries = feeLedger.filter(e => selectedLedgerIds.has(e.id))
                   const totalSelected = selectedEntries.reduce((s, e) => s + Number(e.balance), 0)
                   return (
-                    <div className="bg-blue-600 rounded-xl p-4 text-white">
+                    <div className="bg-primary rounded-xl p-4 text-white">
                       <div className="flex items-center justify-between mb-3">
                         <p className="text-sm font-semibold">{selectedLedgerIds.size} {selectedLedgerIds.size === 1 ? 'entry' : 'entries'} selected · Total {fmt(totalSelected)}</p>
                         <button onClick={() => setSelectedLedgerIds(new Set())} className="text-blue-200 hover:text-white text-xs">Clear</button>
@@ -1106,7 +1152,7 @@ function ParentDashboard() {
                       <div className="flex gap-2">
                         <button
                           onClick={() => { setPayAmount(String(totalSelected)); setPayingLedger({ id: -1 } as FeeLedger) }}
-                          className="flex-1 bg-white text-blue-700 font-semibold py-2 rounded-lg text-sm hover:bg-blue-50"
+                          className="flex-1 bg-white text-primary font-semibold py-2 rounded-lg text-sm hover:bg-primary-soft"
                         >
                           Pay {fmt(totalSelected)}
                         </button>
@@ -1117,7 +1163,7 @@ function ParentDashboard() {
 
                 {/* Payment form (multi or single) */}
                 {hasOnlinePayments && payingLedger && (
-                  <div className="bg-white border border-blue-200 rounded-lg overflow-hidden shadow-sm">
+                  <div className="bg-white border border-blue-200 rounded-2xl overflow-hidden shadow-sm">
                     {/* Payment header */}
                     <div className="bg-blue-600 px-5 py-4">
                       {selectedLedgerIds.size > 0 ? (
@@ -1148,7 +1194,7 @@ function ParentDashboard() {
                             <label className="text-xs font-semibold text-gray-600 block mb-1">Payment Amount (₹)</label>
                             <input type="number" value={payAmount} onChange={e => setPayAmount(e.target.value)}
                               placeholder="Enter amount"
-                              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-lg font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-lg font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/25" />
                             <p className="text-xs text-muted-foreground mt-1">Enter less for partial payment</p>
                           </div>
                           <div className="flex gap-2">
@@ -1157,13 +1203,13 @@ function ParentDashboard() {
                                 setPayStep('qr'); setQrRevealed(false)
                                 if (!upiInfo) {
                                   fetch(`/api/fees/upi-qr/info?school_id=${student.school_id}`)
-                                    .then(r => r.json())
+                                    .then(readJson)
                                     .then(d => { if (d.upi_id) setUpiInfo(d) })
                                     .catch(() => {})
                                 }
                               }}
                               disabled={!payAmount || Number(payAmount) <= 0}
-                              className="flex-1 bg-blue-600 text-white py-3 rounded-xl text-sm font-bold disabled:opacity-40 hover:bg-blue-700">
+                              className="flex-1 bg-primary text-white py-3 rounded-xl text-sm font-bold disabled:opacity-40 hover:bg-primary-strong">
                               Continue — Pay {payAmount ? fmt(payAmount) : '₹0'}
                             </button>
                             <button onClick={cancelPayment}
@@ -1226,14 +1272,14 @@ function ParentDashboard() {
                                         setTimeout(() => setUpiCopied(false), 1500)
                                       }).catch(() => {})
                                     }}
-                                    className="flex-shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-blue-600 hover:bg-blue-50">
+                                    className="flex-shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-primary hover:bg-primary-soft">
                                     {upiCopied ? 'Copied!' : 'Copy'}
                                   </button>
                                 </div>
                               )}
                               <button
                                 onClick={() => setPayStep('txn')}
-                                className="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl text-sm font-bold">
+                                className="w-full bg-primary hover:bg-primary-strong text-white py-3 rounded-xl text-sm font-bold">
                                 ✓ Payment Done — Enter Transaction ID
                               </button>
                             </div>
@@ -1266,7 +1312,7 @@ function ParentDashboard() {
                               placeholder="e.g. 4278563901234567 or T2506161234..."
                               value={payUPI}
                               onChange={e => setPayUPI(e.target.value)}
-                              className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-green-400"
+                              className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/25"
                             />
                             <p className="text-xs text-muted-foreground mt-1">Found in your UPI app under payment history / receipt</p>
                           </div>
@@ -1280,7 +1326,7 @@ function ParentDashboard() {
                             <button
                               onClick={() => submitPayment(payUPI || undefined)}
                               disabled={payLoading || !payUPI.trim()}
-                              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl text-sm font-bold disabled:opacity-40">
+                              className="flex-1 bg-primary hover:bg-primary-strong text-white py-3 rounded-xl text-sm font-bold disabled:opacity-40">
                               {payLoading ? 'Submitting…' : 'Submit for Verification'}
                             </button>
                             <button onClick={() => setPayStep('qr')} className="px-4 border border-gray-200 text-gray-500 rounded-xl text-sm hover:bg-gray-50">
@@ -1296,12 +1342,17 @@ function ParentDashboard() {
                 )}
 
                 {/* Ledger with checkboxes */}
-                {feeLedger.length === 0 ? (
-                  <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center">
+                {feeFailed ? (
+                  <div role="alert" data-testid="parent-fees-failed" className="bg-white rounded-2xl border border-amber-200 p-10 text-center">
+                    <p className="text-sm text-gray-700">{lang === 'te' ? 'ఫీజు వివరాలు లోడ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.' : 'Fee details could not be loaded. Please try again.'}</p>
+                    <button type="button" data-testid="parent-fees-retry" onClick={() => loadFees(student, feeAcYear)} className="mt-4 min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-white">{lang === 'te' ? 'మళ్లీ ప్రయత్నించండి' : 'Try again'}</button>
+                  </div>
+                ) : feeLedger.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-dashed border-border p-12 text-center">
                     <p className="text-muted-foreground text-sm">{T.noFeeEntries(feeAcYear)}</p>
                   </div>
                 ) : (
-                  <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+                  <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                     <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
                       <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{T.feeLedger} — {feeAcYear}</p>
                       {hasOnlinePayments && feeLedger.some(e => ['pending','partial','overdue'].includes(e.status)) && !payingLedger && (
@@ -1313,7 +1364,7 @@ function ParentDashboard() {
                             setPayAmount(String(totalBal))
                             setPayingLedger({ id: -1 } as FeeLedger)
                           }}
-                          className="text-xs bg-blue-600 text-white px-3 py-1 rounded-lg hover:bg-blue-700 font-medium"
+                          className="text-xs bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary-strong font-medium"
                         >
                           Pay All Pending
                         </button>
@@ -1324,7 +1375,7 @@ function ParentDashboard() {
                         const isPending = ['pending','partial','overdue'].includes(entry.status)
                         const isSelected = selectedLedgerIds.has(entry.id)
                         return (
-                          <div key={entry.id} className={`px-4 py-3 flex items-center gap-3 hover:bg-gray-50 ${isSelected ? 'bg-blue-50' : ''}`}>
+                          <div key={entry.id} className={`px-4 py-3 flex items-center gap-2 sm:gap-3 hover:bg-gray-50 ${isSelected ? 'bg-blue-50' : ''}`}>
                             {hasOnlinePayments && isPending && !payingLedger && (
                               <input type="checkbox" checked={isSelected}
                                 onChange={e => {
@@ -1333,18 +1384,18 @@ function ParentDashboard() {
                                   else next.delete(entry.id)
                                   setSelectedLedgerIds(next)
                                 }}
-                                className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 flex-shrink-0" />
+                                className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-primary/25 flex-shrink-0" />
                             )}
                             {(!hasOnlinePayments || !isPending || payingLedger) && <div className="w-4 flex-shrink-0" />}
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium text-gray-800">
                                 {entry.category_name}
-                                {entry.source_academic_year && <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">carried from {entry.source_academic_year}</span>}
+                                {entry.source_academic_year && <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">carried from {entry.source_academic_year}</span>}
                               </p>
                               <p className="text-xs text-muted-foreground">{entry.period_label} · {T.dueDate} {entry.due_date}</p>
                             </div>
-                            <div className="flex items-center gap-3 flex-shrink-0">
-                              <div className="text-right">
+                            <div className="flex items-center gap-3 flex-shrink-0 max-sm:max-w-36 max-sm:flex-wrap max-sm:justify-end max-sm:gap-2">
+                              <div className="text-right max-sm:w-full">
                                 <p className="text-sm font-bold text-gray-800">{fmt(entry.amount_due)}</p>
                                 {Number(entry.balance) > 0 && <p className="text-xs text-red-500">{T.balance} {fmt(entry.balance)}</p>}
                               </div>
@@ -1353,7 +1404,7 @@ function ParentDashboard() {
                               </span>
                               {hasOnlinePayments && isPending && !payingLedger && selectedLedgerIds.size === 0 && (
                                 <button onClick={() => { setPayingLedger(entry); setPayAmount(String(entry.balance)); setSelectedLedgerIds(new Set()) }}
-                                  className="text-xs bg-blue-600 text-white px-3 py-1 rounded-lg hover:bg-blue-700 font-medium">
+                                  className="text-xs bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary-strong font-medium">
                                   {T.pay}
                                 </button>
                               )}
@@ -1390,7 +1441,7 @@ function ParentDashboard() {
 
                 {/* Payment history */}
                 {feePayments.length > 0 && (
-                  <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+                  <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                     <div className="px-4 py-3 border-b border-gray-100">
                       <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{T.paymentHistory}</p>
                     </div>
@@ -1426,7 +1477,7 @@ function ParentDashboard() {
                               {pmt.payment_status === 'completed' && (
                                 <button
                                   onClick={() => printParentReceipt(pmt)}
-                                  className="mt-1 text-xs text-blue-600 hover:text-blue-800 underline"
+                                  className="mt-1 text-xs text-primary hover:text-primary-strong underline"
                                 >
                                   Download Receipt
                                 </button>
@@ -1445,8 +1496,8 @@ function ParentDashboard() {
 
           {/* ── EXAM CALENDAR ─────────────────────────────────────────────── */}
           {visited.has('exams') && (
-          <div hidden={activeNav !== 'exams'} className="max-w-3xl space-y-4">
-            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">{T.examCalendar} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="exams" />}</h2>
+          <div hidden={activeNav !== 'exams'} className="mx-auto w-full max-w-5xl space-y-4">
+            <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">{T.examCalendar} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="exams" />}</h2>
             <TestCalendar mode="parent" schoolId={student.school_id} studentId={student.id} />
             {summary?.upcoming_exams && summary.upcoming_exams.length > 0 ? (
               <div className="space-y-3">
@@ -1478,7 +1529,7 @@ function ParentDashboard() {
                 })}
               </div>
             ) : (
-              <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center">
+              <div className="bg-white rounded-2xl border border-dashed border-border p-12 text-center">
                 <p className="text-muted-foreground text-sm">{T.noUpcomingExams}</p>
               </div>
             )}
@@ -1487,17 +1538,17 @@ function ParentDashboard() {
 
           {/* ── RESULTS ───────────────────────────────────────────────────── */}
           {visited.has('results') && (
-          <div hidden={activeNav !== 'results'} className="max-w-2xl space-y-4">
-            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">{T.nav.results} & {T.parentSignoff} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="marks" />}</h2>
+          <div hidden={activeNav !== 'results'} className="mx-auto w-full max-w-5xl space-y-4">
+            <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">{T.nav.results} & {T.parentSignoff} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="marks" />}</h2>
             {(!summary?.released_results || summary.released_results.length === 0) ? (
-              <div className="bg-white rounded-xl border border-gray-200 py-16 text-center">
+              <div className="bg-white rounded-2xl border border-border py-16 text-center shadow-xs">
                 <p className="text-muted-foreground text-sm">{T.noResults}</p>
               </div>
             ) : summary.released_results.map(r => {
               const p = r.total_obtained !== null && r.total_max ? Math.round((r.total_obtained / r.total_max) * 100) : null
               const pass = p !== null ? p >= r.passing_pct : null
               return (
-                <div key={r.id} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                <div key={r.id} className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                   <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
                     <div>
                       <p className="font-semibold text-gray-800 text-sm">{r.exam_name}</p>
@@ -1513,14 +1564,14 @@ function ParentDashboard() {
                     </div>
                   </div>
                   <button onClick={() => toggleResultDetail(r.id)}
-                    className="w-full flex items-center justify-between px-4 py-2 text-xs font-semibold text-blue-600 border-b border-gray-100 hover:bg-blue-50/50 transition-colors">
+                    className="w-full flex items-center justify-between px-4 py-2 text-xs font-semibold text-primary border-b border-gray-100 hover:bg-primary-soft/50 transition-colors">
                     {expandedResultId === r.id ? 'Hide subject-wise marks' : 'View subject-wise marks'}
                     <span className={`transition-transform ${expandedResultId === r.id ? 'rotate-180' : ''}`}>⌄</span>
                   </button>
                   {expandedResultId === r.id && (
                     <div className="px-4 py-3 border-b border-gray-100 bg-gray-50/50">
                       {resultSubjects[r.id] === 'loading' ? (
-                        <p className="text-xs text-muted-foreground text-center py-2">Loading subjects…</p>
+                        <Loading label="Loading subjects…" inline />
                       ) : resultSubjects[r.id] === 'error' || !resultSubjects[r.id] ? (
                         <p className="text-xs text-red-500 text-center py-2">Couldn&rsquo;t load subject marks.</p>
                       ) : (
@@ -1565,7 +1616,7 @@ function ParentDashboard() {
                         {ackError && <p className="text-xs text-red-600">{ackError}</p>}
                         <div className="flex gap-2">
                           <button onClick={() => acknowledgeMarks(r.id)} disabled={ackSaving}
-                            className="flex-1 bg-blue-600 text-white text-sm rounded-lg py-2 font-semibold disabled:opacity-50">
+                            className="flex-1 bg-primary text-white text-sm rounded-lg py-2 font-semibold disabled:opacity-50">
                             {ackSaving ? T.saving : T.confirm}
                           </button>
                           <button onClick={() => { setAckingId(null); setAckError('') }}
@@ -1575,7 +1626,7 @@ function ParentDashboard() {
                     ) : (
                       <button onClick={() => setAckingId(r.id)}
                         className="w-full flex items-center justify-center gap-2 border border-dashed border-amber-300 text-amber-700 text-xs font-semibold rounded-lg py-2 hover:bg-amber-50 transition-colors">
-                        ✍ {T.signoffHint}
+                        <Glyph name="pencil" /> {T.signoffHint}
                       </button>
                     )}
                   </div>

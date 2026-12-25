@@ -3,7 +3,7 @@
 **Platform Admin feature key:** `announcements`
 **Portal:** School Admin (publish) → all portals (read)
 **Status:** Built (working on dev)
-**Last verified against the code:** 2026-09-21
+**Last verified against the code:** 2026-12-23
 
 ---
 
@@ -32,6 +32,7 @@ School admin / principal / vice principal publish; teachers, students and parent
 - Only the school's own admin / principal / vice principal can publish, edit or delete (server-checked). The author name comes from the signed-in user's profile.
 - Class targeting: a student sees a notice for their current class; a parent for any of their children's classes; a teacher for the classes they teach or are class teacher of.
 - A notice with an expiry stays visible through the end of that day in India time.
+- Plan gating: when the school's plan leaves out `announcements`, the Announcements tab is hidden in the teacher, student and parent portals as well as school admin, class broadcasts are refused, and announcement notifications are neither pushed nor listed.
 - Not built yet: attachments (PDF / images), one-tap emergency broadcast, reminders/nudges to people who have not seen a notice, WhatsApp / email / SMS delivery.
 
 ## Code evidence

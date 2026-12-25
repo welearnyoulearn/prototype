@@ -35,7 +35,7 @@ function StreakFlame({ days }: { days: number }) {
   const lit = days > 0
   return (
     <div className="flex flex-col items-center">
-      <div className={`flex h-14 w-14 items-center justify-center rounded-lg border ${lit ? 'border-amber-200 bg-amber-50 text-amber-600' : 'border-gray-200 bg-gray-50 text-gray-400'}`}>
+      <div className={`flex h-14 w-14 items-center justify-center rounded-lg border ${lit ? 'border-amber-200 bg-amber-50 text-amber-600' : 'border-gray-200 bg-gray-50 text-muted-foreground'}`}>
         <Flame className="h-7 w-7" aria-hidden="true" />
       </div>
       <p className="mt-1.5 text-xs font-semibold text-gray-700">{days} day{days !== 1 ? 's' : ''}</p>
@@ -63,7 +63,7 @@ function BadgeChip({ badge, index }: { badge: Badge; index: number }) {
         {badge.label}
       </p>
       {!badge.earned && (
-        <Lock className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-gray-400" aria-label="Locked" />
+        <Lock className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-muted-foreground" aria-label="Locked" />
       )}
     </motion.div>
   )

@@ -21,7 +21,7 @@ const COLUMNS = { name: 'name', unitLabel: 'unit_label', ourCostPerUnit: 'our_co
 
 // GET /api/platform/usage-meters — every service we count.
 export async function GET() {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin(['pricing', 'schools.view', 'usage'])
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const { rows } = await pool.query<Meter>(`${METERS_SQL} ORDER BY sort_order, key`)
@@ -34,7 +34,7 @@ export async function GET() {
 
 // PATCH /api/platform/usage-meters — body { key, name?, unitLabel?, ourCostPerUnit?, isBillable?, isActive? }
 export async function PATCH(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('pricing')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null))

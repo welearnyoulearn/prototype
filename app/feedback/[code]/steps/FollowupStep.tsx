@@ -1,6 +1,6 @@
 'use client'
 
-import { INK, TEAL, BORDER, SURFACE } from '@/app/components/ulearn/theme'
+import { INK, TEAL, BORDER, SURFACE } from '../palette'
 import VoiceRecorder from './VoiceRecorder'
 import { QUICK_PICKS } from '../types'
 import MascotHeader, { moodForRating } from './MascotHeader'

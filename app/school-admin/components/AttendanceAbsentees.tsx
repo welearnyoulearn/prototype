@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Download, Phone, Printer, Sunrise, Sunset } from 'lucide-react'
+import { Loading } from '@/components/ui/loading'
 
 // The Day register's "Absentees" view: everyone absent in one session, class by class, on one page —
 // so the admin can phone home without opening each class.
@@ -74,7 +75,7 @@ export default function AttendanceAbsentees({ date, onOpenClass }: { date: strin
       </div>
 
       {error && <div className="bg-red-50 border border-red-100 text-red-700 text-sm px-4 py-3 rounded-xl">{error}</div>}
-      {loading && <p className="text-sm text-gray-400 py-6 text-center">Loading…</p>}
+      {loading && <Loading inline />}
 
       {data && !loading && (
         data.non_working ? (
@@ -129,13 +130,13 @@ export default function AttendanceAbsentees({ date, onOpenClass }: { date: strin
                       <li key={a.student_id} data-testid={`absentee-${a.student_id}`} className="px-4 py-2.5 flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-gray-800 truncate">{a.roll !== null ? `${a.roll}. ` : ''}{a.name}</p>
-                          <p className="text-xs text-gray-400 truncate">{a.parent_name ?? 'Parent'}{a.parent_phone ? '' : ' · no phone'}</p>
+                          <p className="text-xs text-muted-foreground truncate">{a.parent_name ?? 'Parent'}{a.parent_phone ? '' : ' · no phone'}</p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${a.whole_day ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700'}`}>
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${a.whole_day ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700'}`}>
                             {a.whole_day ? 'Whole day' : `${label} only`}
                           </span>
-                          {a.parent_phone && <a href={`tel:${a.parent_phone}`} className="inline-flex items-center gap-1 text-xs font-semibold text-[#245b46] border border-[#c7d8cc] rounded-md px-2 py-1 hover:bg-[#edf2eb]"><Phone size={12} aria-hidden="true" />{a.parent_phone}</a>}
+                          {a.parent_phone && <a href={`tel:${a.parent_phone}`} className="inline-flex items-center gap-1 text-xs font-semibold text-primary border border-border rounded-md px-2 py-1 hover:bg-muted"><Phone size={12} aria-hidden="true" />{a.parent_phone}</a>}
                         </div>
                       </li>
                     ))}

@@ -41,9 +41,13 @@ function message(kind: Kind, r: Row, daysLeft: number): { subject: string; body:
       return { subject: 'Your WLYL plan has expired', body:
         `<p>The grace period for the ${plan} is over.${enforced ? ' Portal access for teachers, students and parents is now paused, and administrators can only export data and request a renewal' : ' Access may be paused soon'}.
          <strong>None of your data has been deleted</strong> — everything returns as soon as the plan is renewed.</p>` }
-    default:
-      return { subject: `Your WLYL plan ends in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`, body:
-        `<p>The ${plan} ends on <strong>${r.end}</strong> (${daysLeft} day${daysLeft === 1 ? '' : 's'} from now). Contact us to renew and keep every feature without a break.</p>` }
+    default: {
+      // On the last day this used to read "ends in 0 days".
+      const when = daysLeft === 0 ? 'today' : `in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`
+      const from = daysLeft === 0 ? 'today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} from now`
+      return { subject: `Your WLYL plan ends ${when}`, body:
+        `<p>The ${plan} ends on <strong>${r.end}</strong> (${from}). Contact us to renew and keep every feature without a break.</p>` }
+    }
   }
 }
 
@@ -52,7 +56,7 @@ async function run() {
   const { rows } = await pool.query<Row>(
     `SELECT sc.id AS school_id, sc.name, sc.email, ss.tier, sc.plan_end_date::text AS "end"
      FROM schools sc JOIN school_subscriptions ss ON ss.school_id = sc.id
-     WHERE ss.tier <> 'none' AND sc.plan_end_date IS NOT NULL`
+     WHERE ss.tier <> 'none' AND sc.plan_end_date IS NOT NULL AND sc.deleted_at IS NULL`
   )
   const summary = { checked: rows.length, sent: 0, skipped: 0, failed: 0 }
   for (const r of rows) {

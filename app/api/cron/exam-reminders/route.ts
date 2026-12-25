@@ -17,9 +17,11 @@
 // Schedule: daily via vercel.json cron, same time as exam-status-sweep.
 // Protected: requires Authorization: Bearer <CRON_SECRET> header.
 
+import { bearerMatches } from '@/lib/cronAuth'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { drainPendingPushes } from '@/lib/push'
 import pool from '@/lib/db'
+import { schoolHasFeature } from '@/lib/auth'
 
 export async function GET(req: NextRequest) {
   return run(req)
@@ -42,13 +44,20 @@ async function run(req: NextRequest) {
     return NextResponse.json({ error: 'Cron is not configured' }, { status: 503 })
   }
   const auth = req.headers.get('authorization') ?? ''
-  if (auth !== `Bearer ${cronSecret}`) {
+  if (!bearerMatches(auth, cronSecret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   try {
     let remindersSent = 0
     let examsProcessed = 0
+    // Schools whose plan doesn't include Exams get no reminders. Checked before the claim, so a school that
+    // switches Exams back on still gets the next reminder.
+    const examsOn = new Map<number, boolean>()
+    const hasExams = async (schoolId: number) => {
+      if (!examsOn.has(schoolId)) examsOn.set(schoolId, await schoolHasFeature(schoolId, 'exam-marks'))
+      return examsOn.get(schoolId) === true
+    }
 
     for (const reminder of REMINDERS) {
       const { rows: exams } = await pool.query(`
@@ -65,6 +74,7 @@ async function run(req: NextRequest) {
       `, [reminder.offsetDays, reminder.type])
 
       for (const exam of exams) {
+        if (!(await hasExams(exam.school_id))) continue
         examsProcessed++
         // Claim this (exam, reminder_type) before sending — if two cron runs
         // race, only one wins the INSERT and sends.
@@ -75,7 +85,7 @@ async function run(req: NextRequest) {
         if (claimed.rows.length === 0) continue
 
         const studentIds = exam.student_scope === 'specific'
-          ? (await pool.query(`SELECT student_id FROM exam_applicable_students WHERE exam_id = $1`, [exam.id])).rows.map((r: { student_id: number }) => r.student_id)
+          ? (await pool.query(`SELECT eas.student_id FROM exam_applicable_students eas JOIN students s ON s.id = eas.student_id AND s.status = 'active' WHERE eas.exam_id = $1`, [exam.id])).rows.map((r: { student_id: number }) => r.student_id)
           : (await pool.query(
               `SELECT id FROM students WHERE school_id = $1 AND grade = $2 AND section = $3 AND status = 'active'`,
               [exam.school_id, exam.grade, exam.section]

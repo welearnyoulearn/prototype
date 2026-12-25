@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Bot, CheckCircle2, Loader2, MessageCircleQuestion, RotateCcw, Send, Sparkles, XCircle } from 'lucide-react'
+import { celebrate as celebrateWithInfi } from '@/app/student/components/celebrate'
 import type { AttemptQuestion, AttemptView } from './DailyQuiz'
 import { TUTOR_NAV_KEY, saveTutorHandoff } from '@/lib/tutorHandoff'
 
@@ -186,6 +187,7 @@ function StudentDoubtCard({ d, onChange, onClarified }: { d: DoubtView; onChange
   const confirm = () => run(async () => {
     const r = await call<{ points: number }>(`/api/student/doubts/${d.id}/confirm`, { method: 'POST', body: '{}' })
     setCelebrate(r.points); onChange(); onClarified?.()
+    celebrateWithInfi('You cracked it!')
   })
   const reopen = () => run(async () => {
     await call(`/api/student/doubts/${d.id}/reopen`, { method: 'POST', body: JSON.stringify({ note: note.trim() || undefined }) })

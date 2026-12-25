@@ -1,11 +1,15 @@
+import { SCHOOL_ROLES as SCHOOL_STAFF_ROLES } from '@/lib/school/roles'
 import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import {
-  verifyPasswordForLogin, JWTPayload, setAuthCookie, setPlatformAuthCookie,
+  verifyPasswordForLogin, JWTPayload, setAuthCookie,
   createStaffSession, getSessionIdFromCookie, revokeSession,
 } from '@/lib/auth'
 import { recordSessionStart } from '@/lib/usageTracking'
+import { completePlatformSignIn } from '@/lib/staff/platformSignIn'
+import { signTwoStepTicket } from '@/lib/staff/twoStep'
 import { checkAuthRateLimit, clearAuthRateLimit, LOGIN_LIMIT } from '@/lib/authRateLimit'
+import { isPlatformAdminHost, platformAdminHost } from '@/lib/platformHost'
 
 export async function POST(req: NextRequest) {
 
@@ -41,12 +45,25 @@ export async function POST(req: NextRequest) {
     const user = result.rows[0]
 
     // This endpoint is for school portal only — reject other roles
-    const SCHOOL_ROLES = ['school_admin', 'principal', 'vice_principal', 'platform_admin']
+    const SCHOOL_ROLES: string[] = [...SCHOOL_STAFF_ROLES, 'platform_admin']
     const valid = await verifyPasswordForLogin(password, user.password_hash)
     if (!valid || !SCHOOL_ROLES.includes(user.role) || user.status === 'inactive') {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
     }
     await clearAuthRateLimit(req, 'staff-login', normalizedEmail)
+    // Platform Admin signs in only on its own address (#605). Checked after the password,
+    // so the message never tells a stranger which emails are Platform Admin accounts.
+    if (user.role === 'platform_admin' && !isPlatformAdminHost(req.headers.get('host'))) {
+      return NextResponse.json({ error: `Platform Admin signs in at ${platformAdminHost()}`, code: 'WRONG_HOST' }, { status: 403 })
+    }
+
+    // WLYL staff: a second step when two-step sign-in is on (#620), then the shared ending.
+    if (user.role === 'platform_admin') {
+      if (user.two_step_enabled_at) {
+        return NextResponse.json({ success: true, role: user.role, twoStepRequired: true, twoStepTicket: signTwoStepTicket(user.id) })
+      }
+      return NextResponse.json(await completePlatformSignIn(req, user, 'password'))
+    }
 
     // Track last login timestamp
     pool.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]).catch(() => {})
@@ -60,19 +77,12 @@ export async function POST(req: NextRequest) {
       profileCompleted: user.profile_completed,
     }
 
-    // Platform Admin gets its own cookie so logging into School Admin in the
-    // same browser can't silently overwrite/invalidate the Platform Admin session.
-    if (user.role === 'platform_admin') {
-      payload.sid = await createStaffSession(user.id)
-      await setPlatformAuthCookie(payload)
-    } else {
-      // One school-staff session per browser: logging in as someone else ends the
-      // previous person's session on the server, not just in the cookie.
-      const previousSid = await getSessionIdFromCookie()
-      if (previousSid) await revokeSession(previousSid).catch(() => {})
-      payload.sid = await createStaffSession(user.id)
-      await setAuthCookie(payload)
-    }
+    // One school-staff session per browser: logging in as someone else ends the
+    // previous person's session on the server, not just in the cookie.
+    const previousSid = await getSessionIdFromCookie()
+    if (previousSid) await revokeSession(previousSid).catch(() => {})
+    payload.sid = await createStaffSession(user.id)
+    await setAuthCookie(payload)
 
     const usageSessionId = await recordSessionStart({
       schoolId: user.school_id ?? null,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool from '@/lib/db'
 import { getSession } from '@/lib/auth'
+import { schoolCan } from '@/lib/school/roles'
 import { ALL_FEATURES } from '@/lib/features'
 
 export type SchoolTrafficResponse = {
@@ -20,7 +21,7 @@ const FEATURE_LABEL = new Map(ALL_FEATURES.map(f => [f.key, f.label]))
 export async function GET(req: NextRequest) {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!['school_admin', 'principal'].includes(session.role) || !session.schoolId) {
+  if (!schoolCan(session.role, 'traffic') || !session.schoolId) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
   const schoolId = session.schoolId // from the session only, never the query

@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react'
 import { ExternalLink, RefreshCw, Undo2, Ban } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/use-confirm'
+import { Loading } from '@/components/ui/loading'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Newspaper } from 'lucide-react'
 
 // Platform Admin → Newspaper: what children are reading. Editions are made automatically every night, so there is
 // nothing to approve here. The one control is Pull: take a note, or a whole edition, away from students at once
@@ -96,8 +99,8 @@ export default function PlatformNewspaperPage() {
       <div className="mx-auto max-w-5xl space-y-8 px-6 py-8">
         {report && <p className="rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800" data-testid="newspaper-build-report">{report}</p>}
         {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" data-testid="newspaper-admin-error">{error}</p>}
-        {editions === null && !error && <p className="text-sm text-gray-500">Loading…</p>}
-        {editions && editions.length === 0 && <p className="text-sm text-gray-500" data-testid="newspaper-empty">No editions in the last 7 days yet. The first one is made tonight, or build one now.</p>}
+        {editions === null && !error && <Loading inline />}
+        {editions && editions.length === 0 && <EmptyState icon={Newspaper} className="rounded-2xl border border-border bg-card py-14 shadow-xs" title="No editions in the last 7 days yet. The first one is made tonight, or build one now." data-testid="newspaper-empty" />}
 
         {days.map(day => (
           <section key={day} aria-labelledby={`day-${day}`}>
@@ -123,7 +126,7 @@ export default function PlatformNewspaperPage() {
                     {ed.items.map(it => (
                       <li key={it.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3" data-testid={`newspaper-note-${it.id}`}>
                         <div className="min-w-0 flex-1">
-                          <p className={`text-sm font-medium ${it.status === 'pulled' ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{it.position}. {it.headline} <span className="font-normal text-gray-500">· {it.category}</span></p>
+                          <p className={`text-sm font-medium ${it.status === 'pulled' ? 'text-muted-foreground line-through' : 'text-gray-900'}`}>{it.position}. {it.headline} <span className="font-normal text-gray-500">· {it.category}</span></p>
                           <p className="mt-1 text-sm text-gray-600">{it.note}</p>
                           {it.source_name && (
                             <p className="mt-1 text-xs text-gray-500">

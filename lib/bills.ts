@@ -314,7 +314,7 @@ export async function runMonthlyBills(month: string): Promise<{ created: number;
       await sendAndStamp(id).catch(err => console.error('[bills] send failed', id, err))
     } catch (err) {
       console.error('[bills] bill failed', s.id, err)
-      failed.push({ schoolId: s.id, schoolName: s.name, error: err instanceof Error ? err.message : String(err) })
+      failed.push({ schoolId: s.id, schoolName: s.name, error: err instanceof BillError ? err.message : 'something went wrong on the server' })
     }
   }
   await pool.query(`INSERT INTO billing_runs (bill_month, created, failed) VALUES ($1::date, $2, $3)`, [start, created, JSON.stringify(failed)])
@@ -347,7 +347,9 @@ export async function sendOverdueReminders(): Promise<number> {
   const { rows } = await pool.query<{ id: number }>(
     `SELECT id FROM saas_invoices
      WHERE kind IN ('usage', 'plan') AND paid_amount < total_amount AND due_date < $1::date
-       AND (last_reminder_at IS NULL OR last_reminder_at < NOW() - make_interval(days => $2))`,
+       AND (last_reminder_at IS NULL OR last_reminder_at < NOW() - make_interval(days => $2))
+       -- A school that was removed is not still being billed.
+       AND NOT EXISTS (SELECT 1 FROM schools sc WHERE sc.id = saas_invoices.school_id AND sc.deleted_at IS NOT NULL)`,
     [todayIST(), REMINDER_DAYS],
   )
   let count = 0

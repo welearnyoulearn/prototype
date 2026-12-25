@@ -2,6 +2,207 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Weekly Test & Class Ranking
+
+### Added
+- Student portal → **Weekly test**: 30 questions per class every week, 15 from that week's daily quizzes and 15 new to the class from the question bank, on the topics completed that week. A short week is filled from the previous week's daily quizzes, so every week has a test. Opens Sunday 7 AM, closes Tuesday 9 PM (the server refuses answers after that), results Thursday 7 AM.
+- Results: every student's score and rank, number of participants, own answers with the right ones; history of all past tests.
+- New feature key `weekly-test`, OFF at every tier. API: `/api/student/weekly-test/**`, job `/api/cron/weekly-test` (7 schedules, each at most once a day as Vercel's Hobby plan requires).
+- Notices to students: "open" on Sunday 7 AM, reminders at 7 AM, 4 PM and 8 PM until Tuesday for those who haven't finished, "results are out" on Thursday 7 AM.
+- Parent portal → **Weekly Test**, the same way as the Daily Quiz: this week's test done or missed, and from Thursday their own child's score, class rank and subjects (never a classmate's). Notices: open, one reminder on Tuesday 8 PM if not finished, completed or missed, and the result. `GET /api/parent/weekly-test`.
+- Schema 93: `class_weekly_tests`, `class_weekly_test_questions`, `class_weekly_test_attempts`, `class_weekly_test_answers`.
+
+### Changed
+- The Daily Quiz avoids questions that are in the class's weekly test until that test's results are out.
+
+### Tests
+- `lib/weeklyTest/rules.test.ts`, `lib/weeklyTest/subjects.test.ts`, `lib/weeklyTest/service.test.ts` (needs a local database), `e2e/weekly-test.spec.ts`.
+
+## [Unreleased] - Sales portal (#597)
+
+### Added
+- **Platform Admin → Sales**: quotes with a live price (plan, term, staff logins, add-ons, one-time charges, special discount, GST), shared by PDF or WhatsApp, marked won or lost. Replaces the separate wlyl-quotes tool. Doc: `wiki/features/sales-portal.md`.
+- Discounts above the approval limit wait for a sales manager; nobody can quote above the highest discount. The server checks every price again.
+- On a won quote, **Add school** opens the Add School wizard filled in from the quote and links the school; **Set plan from this quote** applies the quoted plan and price.
+- **Sales kit** (deck, leaflet, posters, videos, playbook, printable price sheet) and **Quote settings** (GST, term discounts, discount limits, validity, add-ons, one-time charges).
+- New staff role **sales manager**. Sales and sales manager start on Sales. Only sales, sales manager, senior manager and founder see the section.
+- API: `/api/platform/sales/config`, `/settings`, `/quotes`, `/quotes/{id}`, `/quotes/{id}/status`, `/quotes/{id}/school`, `/quotes/{id}/plan`, `/kit`, `/kit/{id}`. Upload folder `sales-kit`.
+- Schema 92: `sales_settings`, `sales_quotes`, `sales_kit_items`.
+
+### Changed
+- Manager now runs the onboarding and support teams; sales people are managed by the sales manager.
+
+### Tests
+- `lib/sales/calc.test.ts`, `lib/sales/quotes.test.ts`; `lib/staff/roles.test.ts` covers who sees Sales.
+
+## [Unreleased] - Errors and bad internet handled everywhere (#628)
+
+### Added
+- Every `/api` call goes through `lib/network/safeFetch.ts` (installed by `instrumentation-client.ts`): loads are retried and wait while offline, saves are never repeated, and server or database text is replaced with a plain message.
+- One slim connection notice (offline, back online, slow, some information not loaded), replacing the full-screen offline cover.
+- Error pages (`app/error.tsx`, `global-error.tsx`, `not-found.tsx`); in the staff and student portals a crash in one section leaves the rest usable. An open tab reloads once after a release when an old page file is gone.
+- Teachers see attendance waiting on the device and can send it again (#525).
+
+### Fixed
+- A server failure at start no longer signs people out, says "No Plan Assigned" or mentions PostgreSQL; it offers a retry.
+- Parent: a fee payment that was not recorded showed nothing; it now says so, and trying again cannot record it twice. Fees that failed to load no longer read "No fee entries". An account with no child linked was an empty page.
+- Saves that failed silently: fee heads, expenses attachments, exam mark set-up, textbook library, attendance reports, feedback, notices, Watchline switch. Sign-out says so when it did not happen.
+- API routes that returned raw database messages.
+
+### Tests
+- `lib/network/safeFetch.test.ts`, `e2e/error-handling.spec.ts` (no database needed).
+
+## [Unreleased] - New school roles (#626)
+
+### Added
+- **Accountant** (fee collection, fee reports, expenses), **Receptionist** (students, fee collection, notices) and **Academic Coordinator** (classes, syllabus, exams, marks, attendance) staff roles. The school admin picks them under Settings → Staff, with a line saying what each can do.
+- Each role sees only its own menu items, and the server refuses calls outside its area with 403 `ROLE_NOT_ALLOWED` (`lib/school/apiAccess.ts`, checked in `proxy.ts` and in the staff session check).
+
+### Changed
+- The school role list is the one in `lib/school/roles.ts` everywhere (login, portal landing, syllabus writes, setup checklist, staff invites).
+- Changing a staff member's role signs them out.
+
+### Tests
+- `lib/school/apiAccess.test.ts`; `lib/school/roles.test.ts` updated.
+
+## [Unreleased] - School audit trail (#624)
+
+### Added
+- **School portal → Tools → Activity log** for the school admin and the principal: who added, edited, removed, promoted or merged students, reset their logins; edited or removed teachers; saved marks (flagged after release) or released results; marked or corrected attendance; added, switched off, switched on or re-invited staff logins. Filters by area, newest first. API: `GET /api/school-admin/activity`.
+- `audit` school permission (school admin, principal).
+- Schema 90: `school_audit_log`.
+
+### Tests
+- `lib/school/auditPath.test.ts`; `lib/school/roles.test.ts` updated.
+
+## [Unreleased] - School roles: one permission table (#622)
+
+### Changed
+- School staff permissions live in `lib/school/roles.ts`: school admin (everything), principal (everything except settings, staff logins and year-end fee settings), vice principal (the day-to-day portal). Routes and the school portal menu read it; `/api/auth/me` returns `permissions`.
+- The school staff session reads the role and school from the database on every request, so role changes apply at once.
+
+### Fixed
+- Changing school details (`PUT /api/schools/{id}`) and re-sending a staff invite are limited to the school admin, matching the menu.
+
+### Tests
+- `lib/school/roles.test.ts`.
+
+## [Unreleased] - Two-step sign-in for Platform Admin (#620)
+
+### Added
+- Platform Admin → Two-step sign-in: set up with an authenticator app (QR code), 8 recovery codes, new codes, turn off.
+- A code step after the password on both Platform sign-in pages, accepting the 6-digit code or a recovery code.
+- `PLATFORM_REQUIRE_TWO_STEP=true` makes it compulsory for all staff.
+- Audit log lines for turning it on or off, new recovery codes and using a recovery code; sign-ins record how they were made.
+
+### Changed
+- Team → Send a new sign-in link also clears the person's two-step sign-in.
+- The end of a staff sign-in moved to `lib/staff/platformSignIn.ts`, shared by both steps. The `/admin` page now sends a first sign-in to set a password, as `/login` already did.
+- Schema 89: `users.two_step_secret`, `two_step_pending`, `two_step_enabled_at`, `two_step_recovery`, `two_step_last_step`.
+
+## [Unreleased] - Every Platform Admin change in the audit log (#618)
+
+### Added
+- `lib/staff/auditedRoute.ts` and `lib/staff/auditPath.ts`: one wrapper that writes an audit line after any successful Platform change.
+- Platform staff sign-ins are recorded in the audit log with the IP.
+
+### Changed
+- 29 Platform write routes (syllabus, quiz bank, help, tickets, renewals, feature overrides, quiz settings, newspaper, tasks and others) now write an audit line.
+- The Audit Log screen labels these lines ("Added · subjects › chapters") and the API caps a page at 200 rows.
+
+## [Unreleased] - Encrypted backups (#616)
+
+### Security
+- With `BACKUP_ENCRYPTION_KEY` set, the daily R2 backup is encrypted with AES-256-GCM before upload; restore decrypts it and refuses a wrong key or a changed file. Older plain backups still restore. Unset key: no change, a warning in the log.
+
+### Tests
+- `lib/backupCrypto.test.ts`.
+
+## [Unreleased] - Private expense bills (#614)
+
+### Security
+- New expense bills are uploaded to Cloudinary as `authenticated` files, so a copied link no longer opens them. `GET /api/expenses/attachments/{id}` checks fee access and redirects to a download link that expires after 10 minutes; the expense screen links there. Bills uploaded earlier stay public files and still open.
+
+### Tests
+- `lib/expenseBills.test.ts`; `e2e/security-authz.spec.ts` (bills refused without fee access).
+
+## [Unreleased] - Database certificate check; digest-only reset tokens (#612)
+
+### Security
+- New `PG_CA_CERT`: when set, the database connection verifies the server certificate (`lib/db.ts`).
+- Password reset and invite links are looked up only by their SHA-256 digest; plaintext tokens from before hashing are no longer accepted (`lib/passwordReset.ts`).
+
+## [Unreleased] - Unused phones sign out; fairer login limits (#610)
+
+### Security
+- Parent, teacher and student apps sign out after 90 days without being opened (`MOBILE_IDLE_DAYS`); active users stay signed in.
+- Login and password-reset limits are counted per device+account, per internet address (looser, so a school on one connection isn't locked out) and per account (so one person can't lock someone out with a few wrong tries). A successful login no longer resets the address counter.
+
+### Tests
+- `lib/portalSessionPolicy.test.ts` updated.
+
+## [Unreleased] - Browser security headers (#608)
+
+### Security
+- Every response sets `X-Frame-Options`, a `frame-ancestors`/`object-src`/`base-uri` CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS; `X-Powered-By` is no longer sent (`next.config.mjs`).
+
+### Tests
+- `e2e/security-headers.spec.ts`.
+
+## [Unreleased] - Platform Admin on its own address (#605)
+
+### Security
+- New `PLATFORM_ADMIN_HOST`: when set, Platform Admin sign-in, pages, `/api/platform/*` and the platform session work only on that host (`lib/platformHost.ts`, `proxy.ts`, `app/api/auth/login`, `getPlatformSession`). Unset = no change.
+
+### Tests
+- `lib/platformHost.test.ts`.
+
+## [Unreleased] - Scheduled jobs and restore require their secret (#603)
+
+### Security
+- `billing`, `birthday-sweep`, `notification-retention`, `usage-digest`, `newspaper` and `syllabus-coverage-snapshot` crons refuse calls when `CRON_SECRET` is unset (503) instead of running open. Every job and log cleanup compares the secret in constant time (`lib/cronAuth.ts`).
+- `POST /api/restore` takes its own `RESTORE_SECRET` (falls back to `CRON_SECRET` until set) and reads only `db/supabase-<time>.jsonl.gz` backup files.
+
+### Tests
+- `e2e/cron-auth.spec.ts`; `e2e/billing-bills-api.spec.ts` no longer skips when the secret is unset.
+
+## [Unreleased] - WLYL teams: roles and workspaces (#594)
+
+### Added
+- Nine WLYL staff roles (founder, senior manager, manager, sales, onboarding, support, finance, content, technical). Every platform API checks a named permission; each role has its own menu and first page. Plan: `DOCS/WLYL-TEAMS-PLAN.md`.
+- **Platform Admin → Team**: add a person with a role, change role, switch off or on, send a new sign-in link. Replaces the "Admin team" window on Schools. API: `PATCH /api/platform/admins/{id}`, `GET /api/platform/me`; `POST /api/platform/admins` now needs `platform_role`.
+- Support tickets have a team, an owner and pass-up (manager, senior manager, founder); filters for mine, nobody's and escalated.
+- **Home** for founders and managers: tickets waiting for their decision, open and late tickets per team, plans ending soon, schools not set up. API: `GET /api/platform/overview`. Passing a ticket up emails the people at that level.
+- **Demo School**: address and sign-ins of a school with invented data on the test website, so staff can see a problem themselves; linked from every ticket. Managers edit it; the live website is refused. API: `GET/PUT /api/platform/demo`.
+- Sales can add new schools. Sales and onboarding add them without a plan; finance or a senior manager sets it.
+- Schema 88: `users.platform_role`; `support_demo_school`; `support_tickets.team`, `assigned_to`, `escalated_to`. Existing platform admins become founders.
+
+### Changed
+- Opening a school's own records (students, teachers, fees, exams) as WLYL staff needs the `schools.data` permission. Plan renewal emails go only to staff who work on renewals.
+- Deleting a school records who did it in the audit log.
+
+### Fixed
+- Restoring a school that does not exist returns 404 instead of 500.
+- Renewals showed "grace to null" instead of the date the grace period ends.
+
+### Tests
+- `lib/staff/roles.test.ts`; `e2e/staff-roles.spec.ts` (every role against 30 API calls, menus, Team, ticket hand-over).
+
+## [Unreleased] - Help Centre (#590)
+
+### Added
+- Public Help Centre at `/help` (no login), laid out like a wiki: topic sidebar, header search, role pages at `/help/for/<role>`, breadcrumbs, "On this page" contents, next/previous and related guides. Home: search as you type in plain words, popular guides, sections per role; `/help/<slug>` shows numbered steps with optional screenshots, an optional YouTube video and "Was this helpful?".
+- **WLYL Help** tab in the School Admin, Teacher, Student and Parent portals: that role's guides, search, Ask AI and support contact, opened without leaving the portal. API: `GET /api/help/guides?role=`, `GET /api/help/guides/{slug}`; `POST /api/help/ask` takes an optional `role`.
+- **Help chat and support tickets**: WLYL Help answers from the guides; if that does not solve it, school staff, teachers, parents and students raise a ticket (`WLYL-1024`), follow it, reply, and close or reopen it. API: `/api/support/tickets`, `/api/support/tickets/{id}`, `/api/help/report`.
+- **Platform Admin → Support Tickets**: queue with contact details, the chat, replies, private notes and status, plus reported AI answers (help chat, AI tutor, quiz hints). API: `/api/platform/tickets`, `/api/platform/tickets/{id}`, `/api/platform/ai-reports`. Schema 86.
+- 83 more help guides (109 in all). `POST /api/help/ask` takes `previous` and returns `steps` (the closest guide) when there is no AI answer; signed-in people get 40 questions an hour each instead of 20 per address.
+- Ask box on `/help`: a short AI answer written only from the best-matching guides, with links to them; falls back to the search results when AI is off, unsure, rate-limited or the question is flagged.
+- Platform Admin → Help Centre: add, edit, publish/unpublish and delete guides, upload a screenshot per step, top searches and searches with no result.
+- Tables `help_guides` and `help_searches`; first guides seeded from `lib/help/seedGuides.ts`. API: `POST /api/help/ask`, `POST /api/help/feedback`, `POST /api/help/search-log`, `GET/POST /api/platform/help`, `PUT/DELETE /api/platform/help/{id}`.
+
+### Tests
+- `lib/help/guides.test.ts` (search, YouTube links, guide validation, ask prompt); `e2e/help-centre.spec.ts`.
+
 ## [Unreleased] - Games work offline in the Student app (#586)
 
 ### Added

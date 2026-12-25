@@ -206,7 +206,7 @@ export default function AnnouncementComposer({
   if (!chosen) {
     return (
       <div data-testid="ann-gallery" className="bg-white border-y border-gray-200 overflow-hidden">
-        <div className="px-6 py-5 border-b border-gray-200 bg-[#f5f7f3] flex items-center justify-between gap-3">
+        <div className="px-6 py-5 border-b border-gray-200 bg-muted flex items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-gray-900">Start from a template</h3>
             <p className="text-sm text-gray-500 mt-0.5">Festival greetings open as an animated card for teachers, students and parents.</p>
@@ -217,7 +217,7 @@ export default function AnnouncementComposer({
           <div className="flex gap-2 flex-wrap">
             {(['festival', 'holiday', 'school'] as TemplateCategory[]).map(c => (
               <button key={c} data-testid={`ann-cat-${c}`} onClick={() => setCategory(c)}
-                className={`px-4 py-2 rounded-md text-sm font-semibold transition-colors ${category === c ? 'bg-[#245b46] text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+                className={`px-4 py-2 rounded-md text-sm font-semibold transition-colors ${category === c ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
                 {CATEGORY_LABEL[c]}
               </button>
             ))}
@@ -234,7 +234,7 @@ export default function AnnouncementComposer({
                 <div className="px-3 pt-4 pb-3 text-center">
                   <div className="text-4xl leading-none group-hover:scale-110 transition-transform">{t.emoji}</div>
                   <p className="text-sm font-extrabold mt-2 leading-tight">{t.label}</p>
-                  <p className="text-[10px] opacity-80 mt-0.5">{t.greeting ? 'Animated greeting card' : 'Notice with banner'}</p>
+                  <p className="text-[11px] opacity-80 mt-0.5">{t.greeting ? 'Animated greeting card' : 'Notice with banner'}</p>
                 </div>
               </button>
             ))}
@@ -245,19 +245,19 @@ export default function AnnouncementComposer({
   }
 
   // ── Step 2: write, target, schedule, preview ──────────────────────────────
-  const inputCls = 'w-full border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#245b46]/20 focus:border-[#245b46] transition-colors'
+  const inputCls = 'w-full border border-gray-200 rounded-md px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors'
   const label = 'block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2'
 
   return (
     <div data-testid="ann-form" className="grid lg:grid-cols-5 gap-5 items-start">
       <div className="lg:col-span-3 bg-white border-y border-gray-200 overflow-hidden">
-        <div className="px-6 py-5 border-b border-gray-200 bg-[#f5f7f3] flex items-center justify-between gap-3">
+        <div className="px-6 py-5 border-b border-gray-200 bg-muted flex items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-gray-900">{editing ? 'Edit announcement' : template ? `New: ${template.label}` : 'New announcement'}</h3>
             <p className="text-sm text-gray-500 mt-0.5">{editing ? 'Changes show to the selected audience straight away' : 'Write it, choose who gets it, check the preview'}</p>
           </div>
           {!editing && (
-            <button data-testid="ann-change-template" onClick={() => setChosen(false)} className="text-xs text-indigo-600 hover:underline whitespace-nowrap">Change template</button>
+            <button data-testid="ann-change-template" onClick={() => setChosen(false)} className="text-xs text-primary hover:underline whitespace-nowrap">Change template</button>
           )}
         </div>
 
@@ -286,14 +286,14 @@ export default function AnnouncementComposer({
             <label className={label}>Send to *</label>
             <div className="flex flex-wrap gap-2">
               <button type="button" data-testid="ann-audience-all" onClick={() => toggleAudience('all')}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold border transition-colors ${audience.includes('all') ? 'bg-[#245b46] border-[#245b46] text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-[#9bb7a4]'}`}>
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold border transition-colors ${audience.includes('all') ? 'bg-primary border-primary text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-primary/40'}`}>
                 <Globe2 size={15} aria-hidden="true" />Everyone
               </button>
               {AUDIENCES.map(a => {
                 const on = !audience.includes('all') && audience.includes(a.key)
                 return (
                   <button key={a.key} type="button" data-testid={`ann-audience-${a.key}`} onClick={() => toggleAudience(a.key)}
-                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold border transition-colors ${on ? 'bg-[#245b46] border-[#245b46] text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-[#9bb7a4]'}`}>
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold border transition-colors ${on ? 'bg-primary border-primary text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-primary/40'}`}>
                     <a.icon size={15} aria-hidden="true" />{a.label}
                   </button>
                 )
@@ -306,7 +306,7 @@ export default function AnnouncementComposer({
             <label className={label}>Which classes?</label>
             <div className="flex flex-wrap gap-2 mb-2">
               <button type="button" data-testid="ann-classes-all" onClick={() => setClassSel({})}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${targetClasses === null ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${targetClasses === null ? 'bg-primary border-primary text-white' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
                 Whole school
               </button>
               {grades.map(g => {
@@ -321,19 +321,19 @@ export default function AnnouncementComposer({
             </div>
             {Object.keys(classSel).sort((a, b) => gradeOrder(a) - gradeOrder(b)).map(g => (
               <div key={g} className="flex items-center gap-1.5 flex-wrap mb-1.5 pl-1">
-                <span className="text-[11px] font-semibold text-gray-400 w-16">Grade {g}</span>
+                <span className="text-xs font-semibold text-muted-foreground w-16">Grade {g}</span>
                 {sectionsOf(g).map(sec => {
                   const on = classSel[g].all || classSel[g].sections.includes(sec)
                   return (
                     <button key={sec} type="button" data-testid={`ann-section-${g}-${sec}`} onClick={() => toggleSection(g, sec)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-all ${on ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-all ${on ? 'bg-primary border-primary text-white' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
                       {sec}
                     </button>
                   )
                 })}
               </div>
             ))}
-            <p data-testid="ann-recipients" className="text-xs mt-2 border-l-2 border-[#245b46] bg-[#edf2eb] px-3 py-2 text-[#173e2f] font-medium">
+            <p data-testid="ann-recipients" className="text-xs mt-2 border-l-2 border-primary bg-muted px-3 py-2 text-primary-strong font-medium">
               {recipients
                 ? `This will reach ${recipients.total} ${recipients.total === 1 ? 'person' : 'people'} — ${recipients.teachers} teacher${recipients.teachers === 1 ? '' : 's'} · ${recipients.students} student${recipients.students === 1 ? '' : 's'} · ${recipients.parents} parent${recipients.parents === 1 ? '' : 's'}`
                 : 'Counting who will receive this…'}
@@ -363,11 +363,11 @@ export default function AnnouncementComposer({
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="flex items-start gap-3 p-3 rounded-md border border-gray-200 cursor-pointer hover:bg-gray-50">
               <input data-testid="ann-pinned" type="checkbox" className="mt-1" checked={pinned} onChange={e => setPinned(e.target.checked)} />
-              <span><span className="flex items-center gap-1.5 text-sm font-semibold text-gray-800"><Pin size={14} />Pin to top</span><span className="block text-xs text-gray-400">Stays above newer notices</span></span>
+              <span><span className="flex items-center gap-1.5 text-sm font-semibold text-gray-800"><Pin size={14} />Pin to top</span><span className="block text-xs text-muted-foreground">Stays above newer notices</span></span>
             </label>
             <label className="flex items-start gap-3 p-3 rounded-md border border-gray-200 cursor-pointer hover:bg-gray-50">
               <input data-testid="ann-requires-ack" type="checkbox" className="mt-1" checked={requiresAck} onChange={e => setRequiresAck(e.target.checked)} />
-              <span><span className="flex items-center gap-1.5 text-sm font-semibold text-gray-800"><CheckCircle2 size={14} />Ask for acknowledgement</span><span className="block text-xs text-gray-400">People tap “I have read this”; you see who did</span></span>
+              <span><span className="flex items-center gap-1.5 text-sm font-semibold text-gray-800"><CheckCircle2 size={14} />Ask for acknowledgement</span><span className="block text-xs text-muted-foreground">People tap “I have read this”; you see who did</span></span>
             </label>
           </div>
 
@@ -383,14 +383,14 @@ export default function AnnouncementComposer({
             )}
             <div>
               <label className={label}>Hide after (optional)</label>
-              <input data-testid="ann-expires" type="date" className="border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" value={expires} onChange={e => setExpires(e.target.value)} />
-              <p className="text-xs text-gray-400 mt-1">Leave blank to keep it up. After this day it moves to the Archive.</p>
+              <input data-testid="ann-expires" type="date" className="border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" value={expires} onChange={e => setExpires(e.target.value)} />
+              <p className="text-xs text-muted-foreground mt-1">Leave blank to keep it up. After this day it moves to the Archive.</p>
             </div>
           </div>
 
           {/* Translations */}
           <div>
-            <button type="button" data-testid="ann-toggle-translations" onClick={() => setShowTrans(v => !v)} className="text-sm font-semibold text-indigo-600 hover:underline">
+            <button type="button" data-testid="ann-toggle-translations" onClick={() => setShowTrans(v => !v)} className="text-sm font-semibold text-primary hover:underline">
               {showTrans ? '− Hide' : '+ Add'} Telugu / Hindi version
             </button>
             {showTrans && (
@@ -402,7 +402,7 @@ export default function AnnouncementComposer({
                     <textarea data-testid={`ann-content-${l}`} rows={3} className={`${inputCls} resize-none`} placeholder="Message" value={trans[l].content} onChange={e => setTrans(t => ({ ...t, [l]: { ...t[l], content: e.target.value } }))} />
                   </div>
                 ))}
-                <p className="text-xs text-gray-400">Readers who use the app in that language see this version; everyone else sees the English text above.</p>
+                <p className="text-xs text-muted-foreground">Readers who use the app in that language see this version; everyone else sees the English text above.</p>
               </div>
             )}
           </div>
@@ -410,13 +410,13 @@ export default function AnnouncementComposer({
           <div className="flex gap-3 pt-2 flex-wrap">
             {(!editing || initial?.status === 'draft') && (
               <button data-testid="ann-submit" disabled={saving} onClick={() => save('publish')}
-                className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#245b46] hover:bg-[#173e2f] text-white text-sm font-semibold rounded-md transition-colors disabled:opacity-60">
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary-strong text-white text-sm font-semibold rounded-md transition-colors disabled:opacity-60">
                 {saving ? 'Saving…' : mode === 'schedule' ? <><Clock3 size={15} />Schedule</> : <><Send size={15} />{editing ? 'Publish now' : 'Publish'}</>}
               </button>
             )}
             {editing && initial?.status !== 'draft' && (
               <button data-testid="ann-submit" disabled={saving} onClick={() => save('save')}
-                className="px-6 py-2.5 bg-[#245b46] hover:bg-[#173e2f] text-white text-sm font-semibold rounded-md transition-colors disabled:opacity-60">
+                className="px-6 py-2.5 bg-primary hover:bg-primary-strong text-white text-sm font-semibold rounded-md transition-colors disabled:opacity-60">
                 {saving ? 'Saving…' : 'Save changes'}
               </button>
             )}
@@ -435,26 +435,26 @@ export default function AnnouncementComposer({
       <div className="lg:col-span-2 lg:sticky lg:top-4 space-y-3">
         <div className="flex items-center justify-between">
           <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Live preview</p>
-          <button data-testid="ann-preview-open" onClick={() => setPreviewOpen(true)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#245b46] hover:underline"><Eye size={14} />Open recipient preview</button>
+          <button data-testid="ann-preview-open" onClick={() => setPreviewOpen(true)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"><Eye size={14} />Open recipient preview</button>
         </div>
         <div data-testid="ann-preview">
           {template && (template.greeting || headline) ? (
             template.greeting
               ? <GreetingCard template={template} headline={headline || title || template.headline} message={content} schoolName={schoolName} compact />
               : (
-                <div className="bg-white rounded-lg overflow-hidden border border-gray-200">
+                <div className="bg-white rounded-2xl overflow-hidden border border-border shadow-xs">
                   <GreetingCard template={template} headline={headline || title || template.headline} variant="banner" />
                   <div className="p-5"><p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{content || 'Your message…'}</p></div>
                 </div>
               )
           ) : (
-            <div className="bg-white rounded-lg overflow-hidden border border-gray-200 p-5 space-y-2">
+            <div className="bg-white rounded-2xl overflow-hidden border border-border p-5 space-y-2 shadow-xs">
               <p className="text-base font-extrabold text-gray-900">{title || 'Your title'}</p>
               <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{content || 'Your message…'}</p>
             </div>
           )}
         </div>
-        <p className="text-[11px] text-gray-400">
+        <p className="text-xs text-muted-foreground">
           {template?.greeting ? 'People see this card pop up the first time they open the app.' : 'This is how the notice opens when someone taps it.'}
         </p>
       </div>

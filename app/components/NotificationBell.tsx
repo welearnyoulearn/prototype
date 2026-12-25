@@ -64,11 +64,11 @@ const TYPE_COLORS: Record<string, string> = {
   marks_entry_required: 'text-orange-700 bg-orange-50',
   marks_entry_nudge: 'text-amber-700 bg-amber-50',
   marks_submitted: 'text-green-700 bg-green-50',
-  marks_published: 'text-blue-700 bg-blue-50',
+  marks_published: 'text-[var(--look-action,var(--color-blue-700))] bg-blue-50',
   exam_scheduled: 'text-indigo-700 bg-indigo-50',
   exam_entry_open: 'text-orange-700 bg-orange-50',
   exam_reviewed: 'text-purple-700 bg-purple-50',
-  marks_released: 'text-blue-700 bg-blue-50',
+  marks_released: 'text-[var(--look-action,var(--color-blue-700))] bg-blue-50',
   ack_nudge: 'text-amber-700 bg-amber-50',
   ack_completed: 'text-green-700 bg-green-50',
   exam_updated: 'text-amber-700 bg-amber-50',
@@ -77,6 +77,7 @@ const TYPE_COLORS: Record<string, string> = {
   exam_reminder_1day: 'text-amber-700 bg-amber-50',
   exam_reminder_today: 'text-red-700 bg-red-50',
   teacher_broadcast: 'text-teal-700 bg-teal-50',
+  support_ticket: 'text-green-700 bg-green-50',
 }
 
 const TYPE_NAV: Record<string, string> = {
@@ -101,6 +102,10 @@ const TYPE_NAV: Record<string, string> = {
   daily_quiz_ready: 'daily-quiz',       // student / parent: open the Daily Quiz
   daily_quiz_reminder: 'daily-quiz',
   daily_quiz_results: 'daily-quiz',
+  weekly_test_ready: 'weekly-test',     // student / parent: Sunday, the test is open
+  weekly_test_reminder: 'weekly-test',  // student: not finished yet (Sunday to Tuesday)
+  weekly_test_results: 'weekly-test',   // student / parent: Thursday, scores and ranks are out
+  weekly_test_completion: 'weekly-test', // parent: Tuesday night, completed or missed
   quiz_weekly_report: 'daily-quiz',     // parent: the child's learning week
   doubt_answered: 'daily-quiz',         // student: teacher answered → My doubts on the Daily quiz page
   doubt_new: 'doubts',                  // teacher: a student asked
@@ -114,6 +119,7 @@ const TYPE_NAV: Record<string, string> = {
   chat_repeated_subject: 'teacher-chat', // teacher: several students asking about one subject
   chat_parent_reply: 'teacher-chat',    // parent: a teacher replied to the child
   chat_parent_summary: 'teacher-chat',  // parent: the day's chats
+  support_ticket: 'help',               // everyone: the WLYL team answered a support ticket
 }
 
 export type NotificationPortal = 'teacher' | 'admin' | 'student' | 'parent'
@@ -229,47 +235,47 @@ export default function NotificationBell({ teacherId, schoolId, studentId, paren
   }
 
 
-  async function markAllRead() {
+  // Saves "read" on the server. The bell drops a row only when this succeeds: if the save fails (a login that
+  // ran out, a server error) the row stays, instead of vanishing and coming back on the next poll.
+  async function saveRead(body: Record<string, unknown>): Promise<boolean> {
     try {
-      await fetch('/api/notifications', {
+      const res = await fetch('/api/notifications', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          teacherId ? { teacher_id: teacherId }
-          : studentId ? { student_id: studentId }
-          : parentId ? { parent_id: parentId }
-          : { school_id: schoolId }
-        ),
+        body: JSON.stringify(body),
       })
-      setNotifications([])
-      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
-    } catch { /* silent */ }
+      if (!res.ok) throw new Error(`Mark as read failed (${res.status})`)
+      return true
+    } catch (error) {
+      console.error(error)
+      return false
+    }
+  }
+
+  async function markAllRead() {
+    const saved = await saveRead(
+      teacherId ? { teacher_id: teacherId }
+      : studentId ? { student_id: studentId }
+      : parentId ? { parent_id: parentId }
+      : { school_id: schoolId }
+    )
+    if (!saved) return
+    setNotifications([])
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
   }
 
   async function markIdsRead(ids: number[]) {
     if (ids.length === 0) return
-    try {
-      await fetch('/api/notifications', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notification_ids: ids.slice(0, 200) }),
-      })
-      const done = new Set(ids)
-      setNotifications(prev => prev.filter(n => !done.has(n.id)))
-      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
-    } catch { /* silent */ }
+    if (!await saveRead({ notification_ids: ids.slice(0, 200) })) return
+    const done = new Set(ids)
+    setNotifications(prev => prev.filter(n => !done.has(n.id)))
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
   }
 
   async function markOneRead(id: number) {
-    try {
-      await fetch('/api/notifications', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notification_id: id }),
-      })
-      setNotifications(prev => prev.filter(n => n.id !== id))
-      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
-    } catch { /* silent */ }
+    if (!await saveRead({ notification_id: id })) return
+    setNotifications(prev => prev.filter(n => n.id !== id))
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT))
   }
 
 
@@ -404,7 +410,7 @@ export default function NotificationBell({ teacherId, schoolId, studentId, paren
                       <p className={`text-sm leading-tight ${!n.is_read ? 'font-semibold text-gray-900' : 'font-medium text-gray-700'}`}>
                         {n.title || n.type}
                       </p>
-                      {!n.is_read && <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-1.5" />}
+                      {!n.is_read && <span className="w-2 h-2 bg-[var(--look-action,var(--color-blue-500))] rounded-full flex-shrink-0 mt-1.5" />}
                     </div>
                     {n.message && (
                       <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{n.message}</p>
@@ -412,7 +418,7 @@ export default function NotificationBell({ teacherId, schoolId, studentId, paren
                     <div className="flex items-center gap-2 mt-1">
                       <p className="text-xs text-muted-foreground">{timeAgo(n.created_at)}</p>
                       {TYPE_NAV[n.type] && onNavigate && (
-                        <span className="text-xs text-blue-500 font-medium">tap to view →</span>
+                        <span className="text-xs text-[var(--look-action,var(--color-blue-500))] font-medium">tap to view →</span>
                       )}
                     </div>
                   </div>

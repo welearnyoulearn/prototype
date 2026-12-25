@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import AuthShell, { THEMES, AuthError, PasswordField } from '@/app/components/AuthShell'
 import { ButtonLoader } from '@/components/loaders'
+import { Loading } from '@/components/ui/loading'
+import { readJson } from '@/lib/network/readJson'
 
 function ResetForm() {
   const router = useRouter()
@@ -22,7 +24,7 @@ function ResetForm() {
   useEffect(() => {
     if (!token) { setValid(false); return }
     fetch(`/api/parent/auth/reset-password?token=${token}`)
-      .then(r => r.json()).then(d => setValid(d.valid)).catch(() => setValid(false))
+      .then(readJson).then(d => setValid(d.valid)).catch(() => setValid(false))
   }, [token])
 
   async function handleSubmit(e: React.FormEvent) {
@@ -42,7 +44,7 @@ function ResetForm() {
     } catch { setError('Connection error.') } finally { setLoading(false) }
   }
 
-  if (valid === null) return <p className="text-center text-gray-400 py-8">Validating link...</p>
+  if (valid === null) return <p className="text-center text-muted-foreground py-8">Validating link...</p>
   if (!valid) return (
     <div className="text-center py-4">
       <div className="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -81,7 +83,7 @@ function ResetForm() {
 export default function ParentResetPasswordPage() {
   return (
     <AuthShell theme={THEMES.parent} title="Reset Your Password" subtitle="Enter a new password for your parent account">
-      <Suspense fallback={<p className="text-center text-gray-400 py-8">Loading...</p>}>
+      <Suspense fallback={<Loading />}>
         <ResetForm />
       </Suspense>
     </AuthShell>

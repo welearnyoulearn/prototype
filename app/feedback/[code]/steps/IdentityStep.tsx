@@ -1,6 +1,6 @@
 'use client'
 
-import { INK, TEAL, BORDER, SURFACE } from '@/app/components/ulearn/theme'
+import { INK, TEAL, BORDER, SURFACE } from '../palette'
 import MascotHeader from './MascotHeader'
 import { PrimaryButton, SecondaryButton } from './WizardButtons'
 

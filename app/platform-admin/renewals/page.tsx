@@ -3,9 +3,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useConfirm } from '@/components/ui/use-confirm'
+import { useStaff } from '../components/StaffContext'
 import { overLimitMessage } from '@/lib/planChangeMessage'
 import { addYears, renewedEnd, type PlanStatus } from '@/lib/planExpiry'
 import { PLAN_STATUS_STYLE, planStatusLabel } from '@/lib/planStatusUi'
+import { Loading } from '@/components/ui/loading'
+import { EmptyState } from '@/components/ui/empty-state'
+import { CalendarCheck } from 'lucide-react'
 
 // Platform Admin → Renewals: the queue of schools that asked to renew. Contact the school, then
 // apply the next plan and end date right here; applying it closes the request and records what
@@ -16,7 +20,7 @@ type Req = {
   note: string | null; created_at: string; handled_at: string | null; handled_by_email: string | null
   requested_by_name: string | null; requested_by_email: string | null
   school_name: string; school_code: string | null; city: string | null; school_phone: string | null; school_email: string | null
-  tier: string; plan_end_date: string | null; plan_status: PlanStatus; days_left: number | null
+  tier: string; plan_end_date: string | null; plan_status: PlanStatus; days_left: number | null; grace_ends: string | null
   next_tier: string | null; next_end_date: string | null
 }
 type Tab = 'active' | 'renewed' | 'dismissed' | 'all'
@@ -33,6 +37,7 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kol
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export default function RenewalsPage() {
+  const { can } = useStaff()
   const { confirm, ConfirmDialog } = useConfirm()
   const [tab, setTab] = useState<Tab>('active')
   const [reqs, setReqs] = useState<Req[]>([])
@@ -101,15 +106,15 @@ export default function RenewalsPage() {
   const waiting = reqs.filter(r => r.status === 'open' || r.status === 'contacted').length
 
   return (
-    <div className="p-6 max-w-5xl">
+    <div className="mx-auto w-full max-w-6xl p-6">
       {ConfirmDialog}
       <h1 className="text-xl font-bold text-gray-900">Renewals</h1>
-      <p className="text-sm text-gray-500 mt-1">Schools that asked to renew. Contact them, then set the next plan and end date here — applying it gives the school full access again.</p>
+      <p className="text-sm text-gray-500 mt-1">Schools that asked to renew. {can('schools.plan') ? 'Contact them, then set the next plan and end date here. Applying it gives the school full access again.' : 'Contact them, write down what you agreed and mark them contacted. Finance or a senior manager then sets the plan.'}</p>
 
       <div className="flex gap-2 mt-5" role="tablist">
         {TABS.map(t => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} data-testid={`renewals-tab-${t.key}`} onClick={() => setTab(t.key)}
-            className={`px-3 py-1.5 rounded-full text-sm border ${tab === t.key ? 'bg-purple-600 text-white border-purple-600' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
+            className={`px-3 py-1.5 rounded-full text-sm border ${tab === t.key ? 'bg-primary text-white border-primary' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
             {t.label}{t.key === 'active' && tab === 'active' && waiting > 0 ? ` (${waiting})` : ''}
           </button>
         ))}
@@ -118,17 +123,17 @@ export default function RenewalsPage() {
       {error && <p className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert" data-testid="renewals-error">{error}</p>}
       {notice && <p className="mt-4 text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2" data-testid="renewals-notice">{notice}</p>}
 
-      {loading ? <p className="mt-6 text-sm text-gray-500">Loading…</p>
-        : reqs.length === 0 ? <p className="mt-6 text-sm text-gray-500" data-testid="renewals-empty">{tab === 'active' ? 'No schools are waiting for a renewal.' : 'Nothing here.'}</p>
+      {loading ? <Loading inline />
+        : reqs.length === 0 ? <EmptyState icon={CalendarCheck} className="rounded-2xl border border-border bg-card py-14 shadow-xs mt-6" title={tab === 'active' ? 'No schools are waiting for a renewal.' : 'Nothing here.'} data-testid="renewals-empty" />
         : (
           <ul className="mt-5 space-y-4">
             {reqs.map(r => {
               const waitingReq = r.status === 'open' || r.status === 'contacted'
               return (
-                <li key={r.id} data-testid={`renewal-${r.id}`} className="bg-white border border-gray-200 rounded-xl p-5">
+                <li key={r.id} data-testid={`renewal-${r.id}`} className="bg-white border border-border rounded-2xl p-5 shadow-xs">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <Link href={`/platform-admin/schools/${r.school_id}`} className="font-semibold text-gray-900 hover:text-purple-700">{r.school_name}</Link>
+                      <Link href={`/platform-admin/schools/${r.school_id}`} className="font-semibold text-gray-900 hover:text-primary-strong">{r.school_name}</Link>
                       <span className="text-xs text-gray-500 ml-2">{r.school_code}{r.city ? ` · ${r.city}` : ''}</span>
                       <p className="text-xs text-gray-500 mt-1">Requested {when(r.created_at)} by {r.requested_by_name || 'the administrator'}{r.requested_by_email ? ` <${r.requested_by_email}>` : ''}</p>
                     </div>
@@ -140,10 +145,10 @@ export default function RenewalsPage() {
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-1 mt-3 text-sm text-gray-700">
                     <span>Plan: <strong className="capitalize">{r.tier === 'none' ? 'No plan' : r.tier}</strong></span>
                     <span className={`text-xs px-2 py-0.5 rounded-full border ${PLAN_STATUS_STYLE[r.plan_status]}`}>
-                      {planStatusLabel(r.plan_status, r.days_left, null, r.plan_end_date) || 'No plan'}
+                      {planStatusLabel(r.plan_status, r.days_left, r.grace_ends, r.plan_end_date) || 'No plan'}
                     </span>
-                    {r.school_phone && <span>Phone: <a className="text-purple-700" href={`tel:${r.school_phone}`}>{r.school_phone}</a></span>}
-                    {(r.requested_by_email || r.school_email) && <span>Email: <a className="text-purple-700" href={`mailto:${r.requested_by_email || r.school_email}`}>{r.requested_by_email || r.school_email}</a></span>}
+                    {r.school_phone && <span>Phone: <a className="text-primary-strong" href={`tel:${r.school_phone}`}>{r.school_phone}</a></span>}
+                    {(r.requested_by_email || r.school_email) && <span>Email: <a className="text-primary-strong" href={`mailto:${r.requested_by_email || r.school_email}`}>{r.requested_by_email || r.school_email}</a></span>}
                   </div>
 
                   {r.status === 'renewed' && (
@@ -159,14 +164,14 @@ export default function RenewalsPage() {
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                     {(notes[r.id] ?? '') !== (r.note ?? '') && (
                       <button data-testid={`renewal-save-note-${r.id}`} disabled={busy === r.id} onClick={() => patch(r, { note: notes[r.id] ?? '' }, 'Note saved.')}
-                        className="mt-1 text-xs text-purple-700 underline disabled:opacity-60">Save note</button>
+                        className="mt-1 text-xs text-primary-strong underline disabled:opacity-60">Save note</button>
                     )}
                   </div>
 
                   {waitingReq && form?.id !== r.id && (
                     <div className="flex flex-wrap gap-2 mt-4">
-                      <button data-testid={`renewal-renew-${r.id}`} onClick={() => openForm(r)} disabled={busy === r.id}
-                        className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">Set next plan…</button>
+                      {can('schools.plan') && <button data-testid={`renewal-renew-${r.id}`} onClick={() => openForm(r)} disabled={busy === r.id}
+                        className="px-4 py-2 rounded-lg text-sm bg-primary text-white hover:bg-primary-strong disabled:opacity-60">Set next plan…</button>}
                       {r.status === 'open' && (
                         <button data-testid={`renewal-contacted-${r.id}`} onClick={() => patch(r, { status: 'contacted' }, 'Marked as contacted.')} disabled={busy === r.id}
                           className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-60">Mark contacted</button>
@@ -181,7 +186,7 @@ export default function RenewalsPage() {
                   )}
 
                   {form?.id === r.id && (
-                    <div className="mt-4 rounded-lg border border-purple-200 bg-purple-50/40 p-4" data-testid={`renewal-form-${r.id}`}>
+                    <div className="mt-4 rounded-lg border border-primary/25 bg-primary-soft/40 p-4" data-testid={`renewal-form-${r.id}`}>
                       <p className="text-sm font-semibold text-gray-800">Next plan for {r.school_name}</p>
                       <div className="flex flex-wrap items-end gap-4 mt-3">
                         <label className="text-xs text-gray-600">Plan
@@ -202,7 +207,7 @@ export default function RenewalsPage() {
                       <p className="text-xs text-gray-500 mt-2">Applying starts the plan today and runs it to the end date. The school gets full access again straight away.</p>
                       <div className="flex gap-2 mt-3">
                         <button data-testid="renewal-form-apply" onClick={() => apply(r)} disabled={busy === r.id || !form.end}
-                          className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">{busy === r.id ? 'Applying…' : 'Apply plan'}</button>
+                          className="px-4 py-2 rounded-lg text-sm bg-primary text-white hover:bg-primary-strong disabled:opacity-60">{busy === r.id ? 'Applying…' : 'Apply plan'}</button>
                         <button onClick={() => setForm(null)} className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50 bg-white">Cancel</button>
                       </div>
                     </div>

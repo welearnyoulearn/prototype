@@ -4,6 +4,7 @@ import { requirePlatformAdmin } from '@/lib/auth'
 import { saveSchoolOverride, schoolSettings } from '@/lib/dailyQuiz'
 import { quizErrorResponse } from '@/lib/dailyQuizRoutes'
 import { positiveId } from '@/lib/quizBank'
+import { audited } from '@/lib/staff/auditedRoute'
 
 const md = z.string().regex(/^\d{2}-\d{2}$/).nullable()
 const hm = z.string().regex(/^\d{2}:\d{2}$/).nullable()
@@ -15,7 +16,7 @@ const body = z.object({
 
 // GET /api/platform/quiz-settings/schools/[id] — one school's override, the global settings, and the result.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const admin = await requirePlatformAdmin()
+  const admin = await requirePlatformAdmin('content')
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const id = positiveId((await params).id)
   if (!id) return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
@@ -26,8 +27,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 // PUT /api/platform/quiz-settings/schools/[id] { seasonStart, ..., grades } — set a school's override. A null
 // field follows the global setting; all null removes the override.
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const admin = await requirePlatformAdmin()
+async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const admin = await requirePlatformAdmin('content')
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const id = positiveId((await params).id)
   const parsed = body.safeParse(await req.json().catch(() => undefined))
@@ -36,3 +37,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json(await saveSchoolOverride(id, parsed.data, admin.userId))
   } catch (err) { return quizErrorResponse(err, 'school settings') }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const PUT = audited(handlePUT)

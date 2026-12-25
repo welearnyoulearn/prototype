@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import AuthShell, { THEMES, AuthError, PasswordField } from '@/app/components/AuthShell'
 import { ButtonLoader, InlineLoader } from '@/components/loaders'
+import { readJson } from '@/lib/network/readJson'
 
 function ResetPasswordForm() {
   const router = useRouter()
@@ -22,7 +23,7 @@ function ResetPasswordForm() {
   useEffect(() => {
     if (!token) { setValid(false); return }
     fetch(`/api/auth/reset-password?token=${token}`)
-      .then(r => r.json()).then(d => setValid(d.valid)).catch(() => setValid(false))
+      .then(readJson).then(d => setValid(d.valid)).catch(() => setValid(false))
   }, [token])
 
   async function handleSubmit(e: React.FormEvent) {
@@ -58,7 +59,7 @@ function ResetPasswordForm() {
       </div>
       <h3 className="font-semibold text-gray-900 mb-2">Link expired or invalid</h3>
       <p className="text-sm text-gray-500 mb-4">This reset link has expired or already been used.</p>
-      <Link href="/forgot-password" className="text-blue-600 font-medium text-sm hover:text-blue-800 transition">Request a new link →</Link>
+      <Link href="/forgot-password" className="text-primary font-medium text-sm hover:text-primary-strong transition">Request a new link →</Link>
     </div>
   )
 

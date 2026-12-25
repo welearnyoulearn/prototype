@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getSession } from '@/lib/auth'
+import { schoolCan } from '@/lib/school/roles'
 import { todayIST } from '@/lib/istDate'
 import type { PlanTerm } from '@/lib/billingTypes'
 
@@ -8,7 +9,7 @@ import type { PlanTerm } from '@/lib/billingTypes'
 export async function GET() {
   const session = await getSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!['school_admin', 'principal'].includes(session.role) || !session.schoolId) {
+  if (!schoolCan(session.role, 'plan') || !session.schoolId) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
   const schoolId = session.schoolId // from the session only, never the query

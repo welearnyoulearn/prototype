@@ -5,6 +5,8 @@ import { rollLabel, classForYear } from './format'
 import { carriedBilled } from './dues'
 import { useCallback, useEffect, useState, Fragment, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { GRADE_SEQUENCE } from '@/lib/grades'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 import type {
   CancelCorrectBundle, PassbookData, PassbookReceipt, PassbookSearchResult,
   PassbookTimeline, PassbookYearGroup, PaymentRecord, WaiverCorrectBundle,
@@ -130,11 +132,11 @@ export default function FeePassbookTab({
     <div className="space-y-4">
       {/* Directory: grade dropdown + search + list (hidden once a passbook is open) */}
       {!pbData && (
-        <div className="bg-white rounded-xl border border-gray-100 p-4">
+        <div className="bg-white rounded-2xl border border-border p-4 shadow-xs">
           <div className="flex items-center justify-between mb-3">
             <div>
               <label className="text-sm font-semibold text-gray-700">Student Directory</label>
-              <p className="text-xs text-gray-400">Pick a class, or search by name / roll number, then click a student to open their passbook.</p>
+              <p className="text-xs text-muted-foreground">Pick a class, or search by name / roll number, then click a student to open their passbook.</p>
             </div>
             <button onClick={loadPbAllStudents} className="text-xs border border-gray-200 text-gray-500 px-3 py-1.5 rounded-lg hover:bg-gray-50">Refresh</button>
           </div>
@@ -146,19 +148,19 @@ export default function FeePassbookTab({
             </select>
             <input type="text" placeholder="Search name or roll number…" value={pbSearch}
               onChange={e => { setPbSearch(e.target.value); setPbPage(1) }}
-              className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/25" />
           </div>
 
           {pbAllLoading ? (
-            <p className="text-sm text-gray-400 py-8 text-center">Loading students…</p>
+            <Loading label="Loading students…" />
           ) : (() => {
             const q = pbSearch.trim().toLowerCase()
             const list = pbAllStudents.filter(s =>
               (!pbGrade || String(s.grade) === pbGrade) &&
               (!q || s.name.toLowerCase().includes(q) || (s.roll_number || '').toLowerCase().includes(q) || String(s.school_roll_number ?? '') === q)
             )
-            if (pbAllStudents.length === 0) return <p className="text-sm text-gray-400 py-8 text-center">No students found for this school.</p>
-            if (list.length === 0) return <p className="text-sm text-gray-400 py-8 text-center">No students match your filter.</p>
+            if (pbAllStudents.length === 0) return <p className="text-sm text-muted-foreground py-8 text-center">No students found for this school.</p>
+            if (list.length === 0) return <p className="text-sm text-muted-foreground py-8 text-center">No students match your filter.</p>
             const totalPages = Math.max(1, Math.ceil(list.length / PB_PAGE_SIZE))
             const page = Math.min(pbPage, totalPages)
             const start = (page - 1) * PB_PAGE_SIZE
@@ -169,13 +171,13 @@ export default function FeePassbookTab({
                 <div className="divide-y divide-gray-50">
                   {pageRows.map(s => (
                     <button key={s.id} data-testid={`student-row-${s.id}`} onClick={() => onLoad(s.id)}
-                      className="w-full text-left px-4 py-2.5 hover:bg-blue-50 flex items-center justify-between group">
+                      className="w-full text-left px-4 py-2.5 hover:bg-primary-soft flex items-center justify-between group">
                       <span className="flex items-center gap-2">
                         <span className="text-sm font-medium text-gray-800">{s.name}</span>
                         {s.status === 'inactive' && <span className="text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded font-medium">Inactive</span>}
                       </span>
                       <span className="flex items-center gap-3">
-                        <span className="text-xs text-gray-400">Gr.{s.grade}{s.section}{rollLabel(s.school_roll_number) ? ` · ${rollLabel(s.school_roll_number)}` : ''}</span>
+                        <span className="text-xs text-muted-foreground">Gr.{s.grade}{s.section}{rollLabel(s.school_roll_number) ? ` · ${rollLabel(s.school_roll_number)}` : ''}</span>
                         <span className="text-xs text-blue-600 opacity-0 group-hover:opacity-100">Open →</span>
                       </span>
                     </button>
@@ -204,14 +206,14 @@ export default function FeePassbookTab({
       )}
 
       {pbLoading ? (
-        <div className="bg-white rounded-xl border border-gray-100 p-12 text-center text-sm text-gray-400">Loading passbook…</div>
+        <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading label="Loading passbook…" /></div>
       ) : pbData ? (
         <>
           <button data-testid="btn-passbook-back" onClick={onClose}
-            className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1">← Back to student list</button>
+            className="text-sm text-primary hover:text-primary-strong flex items-center gap-1">← Back to student list</button>
 
           {/* Header card */}
-          <div className="bg-white rounded-xl border border-gray-100 p-5">
+          <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
             {(() => {
               const st = pbData.student
               const cls = classForYear(st, pbData.class_by_year, academicYear)
@@ -242,16 +244,16 @@ export default function FeePassbookTab({
                       </div>
                     </div>
                     <button onClick={onPrintStatement}
-                      className="text-sm border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50 flex-shrink-0">🖨 Print Statement</button>
+                      className="text-sm border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50 flex-shrink-0"><Glyph name="print" /> Print Statement</button>
                   </div>
                   <div data-testid="passbook-personal-details" className="mt-4 rounded-lg border border-gray-100 p-3">
-                    <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide mb-2">Personal details</p>
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-2">Personal details</p>
                     <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2.5">
                       {fields.map(f => (
                         <div key={f.l} className="min-w-0">
-                          <dt className="text-xs text-gray-400">{f.l}</dt>
+                          <dt className="text-xs text-muted-foreground">{f.l}</dt>
                           <dd className="text-sm font-medium text-gray-800 [overflow-wrap:anywhere]">
-                            {f.v ? (f.href ? <a href={f.href} className="text-indigo-700 hover:underline">{f.v}</a> : f.v) : <span className="text-gray-300 font-normal">Not provided</span>}
+                            {f.v ? (f.href ? <a href={f.href} className="text-primary hover:underline">{f.v}</a> : f.v) : <span className="text-gray-300 font-normal">Not provided</span>}
                           </dd>
                         </div>
                       ))}
@@ -269,11 +271,11 @@ export default function FeePassbookTab({
                 { l: 'Outstanding',  v: pbSummary.outstanding,   c: 'text-red-600' },
               ].map(s => (
                 <div key={s.l} className="bg-gray-50 rounded-lg px-3 py-2.5 text-center">
-                  <p className="text-xs text-gray-400">{s.l}</p>
+                  <p className="text-xs text-muted-foreground">{s.l}</p>
                   <p className={`text-lg font-bold mt-0.5 ${s.c}`}>{fmt(s.v)}</p>
                 </div>
               ))}
-              {pbSummary.carried_forward ? <p className="col-span-full text-center text-[11px] text-gray-400">{fmt(pbSummary.carried_forward)} moved to the next year's bills — not counted in Billed.</p> : null}
+              {pbSummary.carried_forward ? <p className="col-span-full text-center text-xs text-muted-foreground">{fmt(pbSummary.carried_forward)} moved to the next year's bills — not counted in Billed.</p> : null}
               {(() => { const c = carriedBilled(pbYearOnly.flatMap(y => y.entries)); return c > 0 ? <p data-testid="passbook-carried-in" className="col-span-full text-center text-[11px] text-amber-700">Billed includes {fmt(c)} carried in from earlier years.</p> : null })()}
             </div>
           </div>
@@ -312,7 +314,7 @@ export default function FeePassbookTab({
               )}
 
               {pbYearOnly.length === 0 ? (
-                <div className="bg-white rounded-xl border border-gray-100 p-8 text-center text-sm text-gray-400">No bills recorded for {academicYear}.</div>
+                <div className="bg-white rounded-2xl border border-border p-8 text-center text-sm text-muted-foreground shadow-xs">No bills recorded for {academicYear}.</div>
               ) : pbYearOnly.map(yearGroup => (
                 <div key={yearGroup.academic_year} className={`bg-white rounded-xl border overflow-hidden ${yearGroup.is_current ? 'border-blue-200' : 'border-gray-100'}`}>
                   {/* Year header */}
@@ -342,7 +344,7 @@ export default function FeePassbookTab({
                   <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-xs text-gray-400 border-b border-gray-50">
+                      <tr className="text-xs text-muted-foreground border-b border-gray-50">
                         <th className="text-left px-4 py-2 font-medium">Fee Head · Period</th>
                         <th className="text-right px-4 py-2 font-medium">Billed</th>
                         <th className="text-right px-4 py-2 font-medium">Paid</th>
@@ -356,7 +358,7 @@ export default function FeePassbookTab({
                       {yearGroup.entries.map(e => (
                         <tr key={e.id} className="border-b border-gray-50 hover:bg-gray-50">
                           <td className="px-4 py-2.5 text-gray-700">
-                            <span className={`inline-block w-2 h-2 rounded-full mr-1.5 ${feeColors(e.category_name).dot}`} aria-hidden="true" /><span className={`font-semibold ${feeColors(e.category_name).text}`}>{e.category_name}</span> · <span className="text-gray-400">{e.period_label}</span>
+                            <span className={`inline-block w-2 h-2 rounded-full mr-1.5 ${feeColors(e.category_name).dot}`} aria-hidden="true" /><span className={`font-semibold ${feeColors(e.category_name).text}`}>{e.category_name}</span> · <span className="text-muted-foreground">{e.period_label}</span>
                             {e.source_academic_year && (
                               <span className="ml-2 text-xs bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded font-medium" title={`Carried from ${e.source_academic_year}`}>↩ {e.source_academic_year}</span>
                             )}
@@ -388,11 +390,11 @@ export default function FeePassbookTab({
                       <div key={p.id} className="px-4 py-2.5 flex items-center justify-between">
                         <div>
                           <p className="text-sm text-gray-700 font-mono">{p.receipt_number}</p>
-                          <p className="text-xs text-gray-400">{p.paid_date} · {p.payment_mode.toUpperCase()}{p.rejection_reason ? ` · Rejected: ${p.rejection_reason}` : ''}</p>
+                          <p className="text-xs text-muted-foreground">{p.paid_date} · {p.payment_mode.toUpperCase()}{p.rejection_reason ? ` · Rejected: ${p.rejection_reason}` : ''}</p>
                         </div>
                         <div className="text-right">
                           <p className="text-sm font-bold text-gray-700">{fmt(p.amount)}</p>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${p.payment_status === 'rejected' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
+                          <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${p.payment_status === 'rejected' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
                             {p.payment_status === 'rejected' ? 'Rejected' : 'Pending'}
                           </span>
                         </div>
@@ -401,9 +403,9 @@ export default function FeePassbookTab({
                   </div>
                 </div>
               )}
-              <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 {pbPayments.length === 0 ? (
-                  <p className="text-sm text-gray-400 p-8 text-center">No payments recorded for {academicYear}.</p>
+                  <p className="text-sm text-muted-foreground p-8 text-center">No payments recorded for {academicYear}.</p>
                 ) : (
                   <div className="overflow-x-auto">
                   <table className="w-full text-sm">
@@ -423,17 +425,17 @@ export default function FeePassbookTab({
                         return (
                         <Fragment key={p.id}>
                           <tr className={`border-b border-gray-50 ${isCancelled ? 'bg-gray-50/60' : 'hover:bg-gray-50'}`}>
-                            <td className={`px-4 py-2.5 font-mono text-xs ${isCancelled ? 'text-gray-400 line-through' : 'text-indigo-600'}`}>{p.receipt_number}</td>
+                            <td className={`px-4 py-2.5 font-mono text-xs ${isCancelled ? 'text-muted-foreground line-through' : 'text-indigo-600'}`}>{p.receipt_number}</td>
                             <td className="px-4 py-2.5 text-gray-600">{fmtDate(p.paid_date)}</td>
-                            <td className={`px-4 py-2.5 text-right font-bold ${isCancelled ? 'text-gray-400 line-through' : 'text-green-700'}`}>{fmt(p.amount)}</td>
+                            <td className={`px-4 py-2.5 text-right font-bold ${isCancelled ? 'text-muted-foreground line-through' : 'text-green-700'}`}>{fmt(p.amount)}</td>
                             <td className="px-4 py-2.5 uppercase text-gray-500 text-xs">{p.payment_mode}</td>
                             <td className="px-4 py-2.5 text-gray-500">{p.collected_by_name || '—'}</td>
                             <td className="px-4 py-2.5 text-right">
                               <div className="flex items-center justify-end gap-1.5">
                                 {isCancelled ? (
-                                  <span className="text-[10px] bg-gray-200 text-gray-500 px-2 py-0.5 rounded-full font-medium">Cancelled</span>
+                                  <span className="text-xs bg-gray-200 text-gray-500 px-2 py-0.5 rounded-full font-medium">Cancelled</span>
                                 ) : cancelCorrect.pmtId === p.id ? (
-                                  <button data-testid={`btn-passbook-payment-close-${p.id}`} onClick={() => cancelCorrect.setPmtId(null)} className="text-xs text-gray-400 hover:text-gray-600">Close</button>
+                                  <button data-testid={`btn-passbook-payment-close-${p.id}`} onClick={() => cancelCorrect.setPmtId(null)} className="text-xs text-muted-foreground hover:text-gray-600">Close</button>
                                 ) : (
                                   <button data-testid={`btn-passbook-payment-cancel-correct-${p.id}`} onClick={() => {
                                     const le = pbData?.ledger.find(e => e.id === p.ledger_id)
@@ -451,22 +453,22 @@ export default function FeePassbookTab({
                                     <button data-testid={`btn-payment-mode-cancel-${p.id}`} onClick={() => cancelCorrect.setMode('cancel')}
                                       className={`text-xs px-3 py-1.5 rounded-lg font-medium ${cancelCorrect.mode === 'cancel' ? 'bg-red-600 text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>Cancel Payment</button>
                                     <button data-testid={`btn-payment-mode-correct-${p.id}`} onClick={() => { cancelCorrect.setMode('correct'); cancelCorrect.setAmount(String(p.amount)) }}
-                                      className={`text-xs px-3 py-1.5 rounded-lg font-medium ${cancelCorrect.mode === 'correct' ? 'bg-blue-600 text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>Correct Amount</button>
+                                      className={`text-xs px-3 py-1.5 rounded-lg font-medium ${cancelCorrect.mode === 'correct' ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>Correct Amount</button>
                                   </div>
 
                                   {/* Consequence preview */}
                                   <div className="bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
                                     {cancelCorrect.mode === 'cancel' ? (
-                                      <>⚠ This will reverse <strong>{fmt(p.amount)}</strong> from the student&apos;s ledger. The bill balance will increase by {fmt(p.amount)} and its status may revert to pending/overdue. Receipt {p.receipt_number} stays on record marked cancelled.</>
+                                      <><Glyph name="warning" /> This will reverse <strong>{fmt(p.amount)}</strong> from the student&apos;s ledger. The bill balance will increase by {fmt(p.amount)} and its status may revert to pending/overdue. Receipt {p.receipt_number} stays on record marked cancelled.</>
                                     ) : (
-                                      <>⚠ This cancels receipt {p.receipt_number} ({fmt(p.amount)}) and records a fresh payment of <strong>{cancelCorrect.amount ? fmt(parseFloat(cancelCorrect.amount) || 0) : '₹0'}</strong> with a new receipt number. Net ledger change: {fmt((parseFloat(cancelCorrect.amount) || 0) - Number(p.amount))}.</>
+                                      <><Glyph name="warning" /> This cancels receipt {p.receipt_number} ({fmt(p.amount)}) and records a fresh payment of <strong>{cancelCorrect.amount ? fmt(parseFloat(cancelCorrect.amount) || 0) : '₹0'}</strong> with a new receipt number. Net ledger change: {fmt((parseFloat(cancelCorrect.amount) || 0) - Number(p.amount))}.</>
                                     )}
                                   </div>
 
                                   {cancelCorrect.mode === 'correct' && (
                                     <div>
                                       <label className="text-xs font-medium text-gray-600">
-                                        Corrected amount (₹){cancelCorrect.maxCorrect !== null && <span className="ml-1 text-gray-400 font-normal">— max ₹{cancelCorrect.maxCorrect.toFixed(2)}</span>}
+                                        Corrected amount (₹){cancelCorrect.maxCorrect !== null && <span className="ml-1 text-muted-foreground font-normal">— max ₹{cancelCorrect.maxCorrect.toFixed(2)}</span>}
                                       </label>
                                       <input data-testid={`input-payment-correct-amount-${p.id}`} type="number" min="0" inputMode="decimal" value={cancelCorrect.amount}
                                         onKeyDown={blockNonNumericKeys}
@@ -486,7 +488,7 @@ export default function FeePassbookTab({
                                   {cancelCorrect.msg && <p className={`text-xs ${cancelCorrect.msg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{cancelCorrect.msg}</p>}
                                   <div className="flex gap-2">
                                     <button data-testid={`btn-payment-confirm-${p.id}`} onClick={() => cancelCorrect.submit('passbook')} disabled={cancelCorrect.busy || !cancelCorrect.reason.trim()}
-                                      className={`text-sm text-white px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 ${cancelCorrect.mode === 'cancel' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                                      className={`text-sm text-white px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 ${cancelCorrect.mode === 'cancel' ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary-strong'}`}>
                                       {cancelCorrect.busy ? 'Working…' : cancelCorrect.mode === 'cancel' ? `Confirm Cancel (${fmt(p.amount)})` : 'Confirm Correction'}
                                     </button>
                                     <button data-testid={`btn-payment-cancel-form-${p.id}`} onClick={() => cancelCorrect.setPmtId(null)} className="text-sm text-gray-500 px-3 py-1.5">Cancel</button>
@@ -509,9 +511,9 @@ export default function FeePassbookTab({
               complete original receipt (all fee lines that were part of that
               transaction), not just whichever single line was clicked. */}
           {pbSection === 'receipts' && (
-            <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
               {pbReceipts.length === 0 ? (
-                <p className="text-sm text-gray-400 p-8 text-center">No receipts for {academicYear}.</p>
+                <p className="text-sm text-muted-foreground p-8 text-center">No receipts for {academicYear}.</p>
               ) : (
                 <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -527,16 +529,16 @@ export default function FeePassbookTab({
                   <tbody>
                     {pbReceipts.map(r => (
                       <tr key={r.receipt_number} className={`border-b border-gray-50 ${r.cancelled ? 'bg-gray-50/60' : 'hover:bg-gray-50'}`}>
-                        <td className={`px-4 py-2.5 font-mono text-xs ${r.cancelled ? 'text-gray-400 line-through' : 'text-indigo-600'}`}>{r.receipt_number}</td>
+                        <td className={`px-4 py-2.5 font-mono text-xs ${r.cancelled ? 'text-muted-foreground line-through' : 'text-indigo-600'}`}>{r.receipt_number}</td>
                         <td className="px-4 py-2.5 text-gray-600">{fmtDate(r.paid_date)}</td>
                         <td className="px-4 py-2.5 text-gray-500">{r.lineCount} {r.lineCount === 1 ? 'item' : 'items'}</td>
-                        <td className={`px-4 py-2.5 text-right font-bold ${r.cancelled ? 'text-gray-400 line-through' : 'text-green-700'}`}>{fmt(r.total)}</td>
+                        <td className={`px-4 py-2.5 text-right font-bold ${r.cancelled ? 'text-muted-foreground line-through' : 'text-green-700'}`}>{fmt(r.total)}</td>
                         <td className="px-4 py-2.5 text-right">
                           {r.cancelled ? (
-                            <span className="text-[10px] bg-gray-200 text-gray-500 px-2 py-0.5 rounded-full font-medium">Cancelled</span>
+                            <span className="text-xs bg-gray-200 text-gray-500 px-2 py-0.5 rounded-full font-medium">Cancelled</span>
                           ) : (
                             <button onClick={() => onPrintReceipt(r.receipt_number)} title="Print full receipt"
-                              className="text-xs border border-indigo-200 text-indigo-600 px-2.5 py-1 rounded-lg hover:bg-indigo-50">🖨 Print</button>
+                              className="text-xs border border-primary/30 text-primary px-2.5 py-1 rounded-lg hover:bg-primary-soft"><Glyph name="print" /> Print</button>
                           )}
                         </td>
                       </tr>
@@ -550,7 +552,7 @@ export default function FeePassbookTab({
 
           {/* Waivers */}
           {pbSection === 'waivers' && (
-            <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
               <div className="px-4 py-2.5 border-b border-gray-100 flex items-center justify-between">
                 <p className="text-sm font-semibold text-gray-700">Waivers — {academicYear}</p>
                 <button onClick={async () => {
@@ -560,7 +562,7 @@ export default function FeePassbookTab({
                   }
                   setPbShowRevoked(v => !v)
                 }}
-                  className={`text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors ${pbShowRevoked ? 'bg-red-50 text-red-600 border-red-200' : 'text-gray-400 border-gray-200 hover:bg-gray-50'}`}>
+                  className={`text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors ${pbShowRevoked ? 'bg-red-50 text-red-600 border-red-200' : 'text-muted-foreground border-gray-200 hover:bg-gray-50'}`}>
                   {pbShowRevoked ? 'Hide Revoked' : 'Show Revoked'}
                 </button>
               </div>
@@ -570,7 +572,7 @@ export default function FeePassbookTab({
                   ? [...activeWaivers, ...pbRevokedWaivers.filter(r => r.bill_year === academicYear)].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
                   : activeWaivers
                 return allWaivers.length === 0 ? (
-                <p className="text-sm text-gray-400 p-8 text-center">No waivers granted for {academicYear}.</p>
+                <p className="text-sm text-muted-foreground p-8 text-center">No waivers granted for {academicYear}.</p>
               ) : (
                 <div className="divide-y divide-gray-50">
                   {allWaivers.map(w => (
@@ -578,10 +580,10 @@ export default function FeePassbookTab({
                       <div className="flex items-center justify-between">
                         <div>
                           <div className="flex items-center gap-2">
-                            <p className={`text-sm font-medium ${w.is_revoked ? 'line-through text-gray-400' : 'text-gray-800'}`}>{w.fee_head_name} · {w.period_label}</p>
-                            {w.is_revoked && <span className="text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-medium">Revoked</span>}
+                            <p className={`text-sm font-medium ${w.is_revoked ? 'line-through text-muted-foreground' : 'text-gray-800'}`}>{w.fee_head_name} · {w.period_label}</p>
+                            {w.is_revoked && <span className="text-[11px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-medium">Revoked</span>}
                           </div>
-                          <p className="text-xs text-gray-400">{w.reason}{w.granted_by_name ? ` · by ${w.granted_by_name}` : ''} · {fmtDate(w.created_at)}</p>
+                          <p className="text-xs text-muted-foreground">{w.reason}{w.granted_by_name ? ` · by ${w.granted_by_name}` : ''} · {fmtDate(w.created_at)}</p>
                           {w.is_revoked && w.revoke_reason && (
                             <p className="text-xs text-red-400 mt-0.5">Revoke reason: {w.revoke_reason}{w.revoked_by ? ` · by ${w.revoked_by}` : ''}</p>
                           )}
@@ -589,10 +591,10 @@ export default function FeePassbookTab({
                         <div className="flex items-center gap-3">
                           <div className="text-right">
                             <p className={`text-sm font-bold ${w.is_revoked ? 'text-gray-300 line-through' : 'text-purple-700'}`}>−{fmt(w.waiver_amount)}</p>
-                            <p className="text-[10px] text-purple-400 capitalize">{w.waiver_type.replace('_', ' ')}</p>
+                            <p className="text-[11px] text-purple-400 capitalize">{w.waiver_type.replace('_', ' ')}</p>
                           </div>
                           {!w.is_revoked && (waiverCorrect.waiverId === w.id
-                            ? <button data-testid={`btn-waiver-close-${w.id}`} onClick={() => { waiverCorrect.setWaiverId(null); waiverCorrect.setMsg('') }} className="text-xs text-gray-400 hover:text-gray-600">Close</button>
+                            ? <button data-testid={`btn-waiver-close-${w.id}`} onClick={() => { waiverCorrect.setWaiverId(null); waiverCorrect.setMsg('') }} className="text-xs text-muted-foreground hover:text-gray-600">Close</button>
                             : <button data-testid={`btn-waiver-revoke-correct-${w.id}`} onClick={() => waiverCorrect.open(w)}
                                 className="text-xs border border-red-200 text-red-500 px-2.5 py-1 rounded-lg hover:bg-red-50">Revoke / Correct</button>
                           )}
@@ -604,7 +606,7 @@ export default function FeePassbookTab({
                             <button data-testid={`btn-waiver-mode-revoke-${w.id}`} onClick={() => waiverCorrect.setMode('revoke')}
                               className={`flex-1 text-xs py-1.5 rounded-lg border font-medium ${waiverCorrect.mode === 'revoke' ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-600 border-gray-200'}`}>Revoke Waiver</button>
                             <button data-testid={`btn-waiver-mode-correct-${w.id}`} onClick={() => waiverCorrect.setMode('correct')}
-                              className={`flex-1 text-xs py-1.5 rounded-lg border font-medium ${waiverCorrect.mode === 'correct' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200'}`}>Correct Amount</button>
+                              className={`flex-1 text-xs py-1.5 rounded-lg border font-medium ${waiverCorrect.mode === 'correct' ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200'}`}>Correct Amount</button>
                           </div>
                           <div className="bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
                             {waiverCorrect.mode === 'revoke'
@@ -626,7 +628,7 @@ export default function FeePassbookTab({
                           {waiverCorrect.msg && <p className={`text-xs font-medium ${waiverCorrect.msg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{waiverCorrect.msg}</p>}
                           <div className="flex gap-2">
                             <button data-testid={`btn-waiver-confirm-${w.id}`} onClick={waiverCorrect.submit} disabled={waiverCorrect.busy || !waiverCorrect.reason.trim()}
-                              className={`text-sm text-white px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 ${waiverCorrect.mode === 'revoke' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                              className={`text-sm text-white px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 ${waiverCorrect.mode === 'revoke' ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary-strong'}`}>
                               {waiverCorrect.busy ? 'Working…' : waiverCorrect.mode === 'revoke' ? 'Confirm Revoke' : 'Confirm Correction'}
                             </button>
                             <button data-testid={`btn-waiver-close-form-${w.id}`} onClick={() => waiverCorrect.setWaiverId(null)} className="text-sm text-gray-500 px-3 py-1.5">Close</button>
@@ -643,13 +645,13 @@ export default function FeePassbookTab({
 
           {/* Timeline (bank passbook) */}
           {pbSection === 'timeline' && (
-            <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
               <div className="px-4 py-2.5 border-b border-gray-100">
                 <p className="text-sm font-semibold text-gray-700">Complete Financial Timeline</p>
-                <p className="text-xs text-gray-400">Every charge, payment, waiver and revision — chronological with running balance.</p>
+                <p className="text-xs text-muted-foreground">Every charge, payment, waiver and revision — chronological with running balance.</p>
               </div>
               {pbTimeline.length === 0 ? (
-                <p className="text-sm text-gray-400 p-8 text-center">No activity for {academicYear}.</p>
+                <p className="text-sm text-muted-foreground p-8 text-center">No activity for {academicYear}.</p>
               ) : (
                 <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -665,7 +667,7 @@ export default function FeePassbookTab({
                   </thead>
                   <tbody>
                     {pbTimeline.map((t, i) => {
-                      const icon = t.type === 'bill' ? '📌' : t.type === 'payment' ? '💸' : t.type === 'waiver' ? '🎁' : '✏️'
+                      const icon = <Glyph name={t.type === 'bill' ? 'pin' : t.type === 'payment' ? 'cash' : t.type === 'waiver' ? 'gift' : 'pencil'} />
                       return (
                         <tr key={i} className="border-b border-gray-50 hover:bg-gray-50">
                           <td className="px-4 py-2.5 text-gray-500 text-xs whitespace-nowrap">{fmtDate(t.date)}</td>
@@ -676,7 +678,7 @@ export default function FeePassbookTab({
                           <td className="px-4 py-2.5 text-right text-red-500">{t.debit > 0 ? fmt(t.debit) : ''}</td>
                           <td className="px-4 py-2.5 text-right text-green-600">{t.credit > 0 ? fmt(t.credit) : ''}</td>
                           <td className="px-4 py-2.5 text-right font-semibold text-gray-800">{fmt(t.balance)}</td>
-                          <td className="px-4 py-2.5 text-gray-400 text-xs">{t.by}</td>
+                          <td className="px-4 py-2.5 text-muted-foreground text-xs">{t.by}</td>
                         </tr>
                       )
                     })}

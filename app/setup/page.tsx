@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { FullPageLoader } from '@/components/loaders'
+import { WlylTile } from '@/components/brand/WlylMark'
 
 export default function SetupPage() {
   const router = useRouter()
@@ -42,17 +43,15 @@ export default function SetupPage() {
   if (exists === null) return <FullPageLoader portal="platform-admin" message="Checking setup status" />
 
   return (
-    <div className="min-h-screen bg-[#17221b] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-purple-600 rounded-2xl mb-4 shadow-lg">
-            <span className="text-white font-black text-2xl">W</span>
-          </div>
-          <h1 className="text-2xl font-bold text-white">WLYL Setup</h1>
-          <p className="text-slate-400 text-sm mt-1">First-time platform admin setup</p>
+          <WlylTile className="mx-auto mb-4 size-14!" />
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">WLYL Setup</h1>
+          <p className="text-muted-foreground text-sm mt-1">First-time platform admin setup</p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-2xl overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border shadow-md overflow-hidden">
           {exists ? (
             <div className="p-8 text-center">
               <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -63,7 +62,7 @@ export default function SetupPage() {
               <h2 className="text-lg font-bold text-gray-900 mb-2">Platform Admin Already Exists</h2>
               <p className="text-sm text-gray-500 mb-5">Setup has already been completed. Please log in with your admin credentials.</p>
               <Link href="/login?role=platform"
-                className="block w-full bg-purple-600 hover:bg-purple-700 text-white text-center font-semibold py-3 rounded-xl text-sm transition">
+                className="block w-full bg-primary hover:bg-primary-strong text-white text-center font-semibold py-3 rounded-xl text-sm transition">
                 Go to Login →
               </Link>
             </div>
@@ -79,9 +78,9 @@ export default function SetupPage() {
             </div>
           ) : (
             <>
-              <div className="bg-purple-600 px-8 py-5">
+              <div className="bg-[#2d3566] px-8 py-5">
                 <h2 className="text-white font-bold text-lg">Create Platform Admin</h2>
-                <p className="text-purple-200 text-sm mt-0.5">This page is only available once — before any admin exists.</p>
+                <p className="text-white/75 text-sm mt-0.5">This page is only available once — before any admin exists.</p>
               </div>
               <div className="px-8 py-6">
                 {error && (
@@ -92,24 +91,24 @@ export default function SetupPage() {
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">Admin Email</label>
                     <input type="email" value={email} onChange={e => setEmail(e.target.value)} required
                       placeholder="admin@wlyl.com"
-                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
                     <input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8}
                       placeholder="At least 8 characters"
-                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                      Setup Secret <span className="text-gray-400 font-normal text-xs">(from .env.local → SETUP_SECRET)</span>
+                      Setup Secret <span className="text-muted-foreground font-normal text-xs">(from .env.local → SETUP_SECRET)</span>
                     </label>
                     <input type="password" value={secret} onChange={e => setSecret(e.target.value)} required
                       placeholder="wlyl-setup-2024"
-                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                   </div>
                   <button type="submit" disabled={loading}
-                    className="w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3 rounded-xl text-sm transition disabled:opacity-60">
+                    className="w-full bg-primary hover:bg-primary-strong text-white font-semibold py-3 rounded-xl text-sm transition disabled:opacity-60">
                     {loading ? 'Creating...' : 'Create Platform Admin →'}
                   </button>
                 </form>
@@ -120,7 +119,7 @@ export default function SetupPage() {
             </>
           )}
         </div>
-        <p className="text-center mt-4"><Link href="/" className="text-slate-500 text-xs hover:text-slate-300">← Back to home</Link></p>
+        <p className="text-center mt-4"><Link href="/" className="text-slate-500 text-xs hover:text-foreground">← Back to home</Link></p>
       </div>
     </div>
   )
