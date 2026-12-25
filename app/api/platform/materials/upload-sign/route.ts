@@ -20,7 +20,7 @@ function sanitizeSegment(seg: string): string {
 // so there's no Vercel function body-size limit either), plus the object
 // key to store and later serve via /api/materials/file.
 export async function POST(req: NextRequest) {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const { filename, content_type, subject_id, material_type } = await req.json()
     if (typeof filename !== 'string' || !filename.trim()) {
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error('materials upload-sign POST error:', err)
     const message = err instanceof Error && err.message.startsWith('R2 not configured')
-      ? err.message
+      ? 'File storage is not set up on the server yet'
       : 'Failed to prepare upload'
     return NextResponse.json({ error: message }, { status: 500 })
   }

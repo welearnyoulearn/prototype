@@ -1,6 +1,6 @@
 'use client'
 
-import { INK, TEAL, SURFACE } from '@/app/components/ulearn/theme'
+import { INK, TEAL, SURFACE } from '../palette'
 import { FeedbackCategory } from '../types'
 import MascotHeader, { moodForRating } from './MascotHeader'
 import MoodFace from '../MoodFace'

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { Dialog } from 'radix-ui'
 import { Bell, Search, X } from 'lucide-react'
 import type { NavNote } from '@/app/components/navNotifications'
-import { hueForSection } from './sectionHues'
+import { hueForSection, studentHueForSection } from './sectionHues'
 
 export type LauncherItem = { key: string; label: string; icon: ReactNode }
 /** `id` keeps test ids stable when `label` is translated. */
@@ -32,7 +32,7 @@ const DEFAULT_TEXT: LauncherText = {
 
 // "All features" window: every feature the portal offers, as icon + name tiles grouped by section,
 // so anyone can jump anywhere in one click without expanding the sidebar sections.
-export default function FeatureLauncher({ open, onOpenChange, sections, activeNav, counts, latest, hints = {}, text = DEFAULT_TEXT, onSelect }: {
+export default function FeatureLauncher({ open, onOpenChange, sections, activeNav, counts, latest, hints = {}, text = DEFAULT_TEXT, colourful = false, onSelect }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   sections: LauncherSection[]
@@ -42,6 +42,8 @@ export default function FeatureLauncher({ open, onOpenChange, sections, activeNa
   /** Subtitle for a feature with updates that has no notification text (e.g. "2 overdue"). */
   hints?: Record<string, string>
   text?: LauncherText
+  /** Student portal: a colour per section instead of the calm single role colour. */
+  colourful?: boolean
   onSelect: (key: string) => void
 }) {
   const [query, setQuery] = useState('')
@@ -71,12 +73,12 @@ export default function FeatureLauncher({ open, onOpenChange, sections, activeNa
           }}
           tabIndex={-1}
           data-testid="feature-launcher"
-          className="fixed left-1/2 top-1/2 z-[calc(var(--z-modal)+1)] flex max-h-[calc(100dvh-1.5rem)] w-[min(760px,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-[#dce2db] bg-[#fbfcfa] shadow-2xl"
+          className="fixed left-1/2 top-1/2 z-[calc(var(--z-modal)+1)] flex max-h-[calc(100dvh-1.5rem)] w-[min(760px,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-[var(--look-line,#dce2db)] bg-[var(--look-wash,#fbfcfa)] shadow-2xl"
         >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#dce2db] px-4 py-3">
-            <Dialog.Title className="text-base font-semibold text-[#202a25]">{text.title}</Dialog.Title>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--look-line,#dce2db)] px-4 py-3">
+            <Dialog.Title className="text-base font-semibold text-[var(--look-ink,#202a25)]">{text.title}</Dialog.Title>
             <div className="relative order-last w-full sm:order-none sm:ml-auto sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7a867e]" aria-hidden="true" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--look-text,#7a867e)]" aria-hidden="true" />
               <input
                 type="search"
                 value={query}
@@ -84,10 +86,10 @@ export default function FeatureLauncher({ open, onOpenChange, sections, activeNa
                 placeholder={text.findPlaceholder}
                 aria-label={text.findPlaceholder}
                 data-testid="launcher-search"
-                className="h-9 w-full rounded-lg border border-[#dce2db] bg-white pl-9 pr-3 text-base text-[#3b4a40] sm:text-[13px] placeholder:text-[#7a867e] focus-visible:outline-2 focus-visible:outline-[#235b46]"
+                className="h-9 w-full rounded-lg border border-[var(--look-line,#dce2db)] bg-white pl-9 pr-3 text-base text-[var(--look-ink,#3b4a40)] sm:text-[13px] placeholder:text-[var(--look-text,#7a867e)] focus-visible:outline-2 focus-visible:outline-[var(--look-action,#235b46)]"
               />
             </div>
-            <Dialog.Close className="ml-auto flex h-9 w-9 flex-shrink-0 sm:ml-0 items-center justify-center rounded-lg text-[#47574c] hover:bg-[#e3ece4] focus-visible:outline-2 focus-visible:outline-[#235b46]" aria-label={text.close} data-testid="launcher-close">
+            <Dialog.Close className="ml-auto flex h-9 w-9 flex-shrink-0 sm:ml-0 items-center justify-center rounded-lg text-[var(--look-text,#47574c)] hover:bg-[var(--look-wash,#e3ece4)] focus-visible:outline-2 focus-visible:outline-[var(--look-action,#235b46)]" aria-label={text.close} data-testid="launcher-close">
               <X className="h-5 w-5" aria-hidden="true" />
             </Dialog.Close>
           </div>
@@ -109,12 +111,12 @@ export default function FeatureLauncher({ open, onOpenChange, sections, activeNa
                           type="button"
                           onClick={() => go(item.key)}
                           data-testid={`launcher-update-${item.key}`}
-                          className="flex w-full items-center gap-3 rounded-lg border border-red-100 bg-white p-2 text-left transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-[#235b46]"
+                          className="flex w-full items-center gap-3 rounded-lg border border-red-100 bg-white p-2 text-left transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-[var(--look-action,#235b46)]"
                         >
-                          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[#edf2eb] text-[#235b46] [&_svg]:!h-4 [&_svg]:!w-4">{item.icon}</span>
+                          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--look-wash,#edf2eb)] text-[var(--look-action,#235b46)] [&_svg]:!h-4 [&_svg]:!w-4">{item.icon}</span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[13px] font-semibold text-[#202a25]">{item.label}</span>
-                            <span className="block truncate text-xs text-[#55635a]">
+                            <span className="block truncate text-[13px] font-semibold text-[var(--look-ink,#202a25)]">{item.label}</span>
+                            <span className="block truncate text-xs text-[var(--look-text,#55635a)]">
                               {notes[0]?.title ?? hints[item.key]}{more > 0 ? ` · ${text.more(more)}` : notes.length > 1 ? ` · ${text.more(notes.length - 1)}` : ''}
                             </span>
                           </span>
@@ -128,9 +130,9 @@ export default function FeatureLauncher({ open, onOpenChange, sections, activeNa
                 </ul>
               </section>
             )}
-            {filtered.length === 0 && <p className="py-8 text-center text-sm text-[#55635a]" data-testid="launcher-empty">{text.noMatch(query.trim())}</p>}
+            {filtered.length === 0 && <p className="py-8 text-center text-sm text-[var(--look-text,#55635a)]" data-testid="launcher-empty">{text.noMatch(query.trim())}</p>}
             {filtered.map(section => {
-              const hue = hueForSection(section.id ?? section.label, sections.findIndex(x => (x.id ?? x.label) === (section.id ?? section.label)))
+              const hue = colourful ? studentHueForSection(section.id ?? section.label, sections.findIndex(x => (x.id ?? x.label) === (section.id ?? section.label))) : hueForSection()
               return (
               <section key={section.id ?? section.label} aria-label={section.label} data-testid={`launcher-section-${(section.id ?? section.label).toLowerCase()}`}>
                 <div className="mb-2 flex items-center gap-2">
@@ -149,10 +151,10 @@ export default function FeatureLauncher({ open, onOpenChange, sections, activeNa
                         data-testid={`launcher-${item.key}`}
                         title={(latest[item.key] ?? []).map(n => n.title).join(' • ') || hints[item.key] || undefined}
                         aria-current={isActive ? 'page' : undefined}
-                        className={`relative flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-colors focus-visible:outline-2 focus-visible:outline-[#235b46] ${isActive ? hue.active : `bg-white ${hue.tile}`}`}
+                        className={`relative flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-colors focus-visible:outline-2 focus-visible:outline-[var(--look-action,#235b46)] ${isActive ? hue.active : `bg-white ${hue.tile}`}`}
                       >
                         <span className={`flex h-11 w-11 items-center justify-center rounded-xl [&_svg]:!h-5 [&_svg]:!w-5 ${isActive ? hue.solid : hue.icon}`}>{item.icon}</span>
-                        <span className="text-[13px] font-medium leading-tight text-[#202a25]">{item.label}</span>
+                        <span className="text-[13px] font-medium leading-tight text-[var(--look-ink,#202a25)]">{item.label}</span>
                         {(counts[item.key] ?? 0) > 0 && (
                           <span
                             data-testid={`launcher-bell-${item.key}`}

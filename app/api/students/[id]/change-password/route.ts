@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getStudentSession, hashPassword, verifyPassword, validateNewPassword, revokePortalSessions } from '@/lib/auth'
+import { auditedSchool } from '@/lib/school/audit'
 
 // POST /api/students/[id]/change-password
 // Legacy body shape: { current_password, new_password, school_id }.
 // The authenticated student identity, never those caller-controlled fields, owns the target.
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -57,3 +58,5 @@ export async function POST(
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+export const POST = auditedSchool(handlePOST)

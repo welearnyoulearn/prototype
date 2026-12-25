@@ -11,7 +11,7 @@ import QuizChatButton from '@/components/teacherChat/QuizChatButton'
  * Student portal → Daily quiz (#433), with points, streak and the class leaderboard (#434) and, when the
  * school has Student Doubts, Ask your teacher on every reviewed question and "My doubts" (#435, #450).
  */
-export default function StudentDailyQuiz({ doubtsEnabled, tutorEnabled = false, chatEnabled = false }: { doubtsEnabled: boolean; tutorEnabled?: boolean; chatEnabled?: boolean }) {
+export default function StudentDailyQuiz({ studentId, doubtsEnabled, tutorEnabled = false, chatEnabled = false }: { studentId: number; doubtsEnabled: boolean; tutorEnabled?: boolean; chatEnabled?: boolean }) {
   // Bumped when a quiz is finished or a doubt raised, so the panels below reload.
   const [finished, setFinished] = useState(0)
   const [doubtsChanged, setDoubtsChanged] = useState(0)
@@ -37,7 +37,7 @@ export default function StudentDailyQuiz({ doubtsEnabled, tutorEnabled = false, 
         footer={
           <>
             {doubtsEnabled && <StudentDoubtsPanel refreshKey={doubtsChanged} onClarified={() => setFinished(n => n + 1)} />}
-            <QuizProgress key={finished} experience="student" query="" />
+            <QuizProgress key={finished} experience="student" query="" studentId={studentId} />
           </>
         }
       />

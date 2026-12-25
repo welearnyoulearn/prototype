@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
 import { requireFeeAccess, schoolHasFeature } from '@/lib/auth'
 import { getStaffSubjectOptions } from '@/lib/staffSubjectOptions'
+import { route } from '@/lib/api'
 
 const MANDATORY_COLS = new Set(['Name', 'Email', 'Subject', 'Phone'])
 
@@ -15,7 +16,7 @@ const MANDATORY_COLS = new Set(['Name', 'Email', 'Subject', 'Phone'])
 // school hasn't subscribed to anything (no Syllabus feature, or feature
 // present but unused), fall back to the full platform master catalog —
 // still a clean typo-proof list, just not narrowed to this school yet.
-export async function GET(req: NextRequest) {
+export const GET = route(async (req: NextRequest) => {
   const school_id = req.nextUrl.searchParams.get('school_id')
   if (!school_id) return NextResponse.json({ error: 'school_id required' }, { status: 400 })
   const schoolId = Number(school_id)
@@ -130,4 +131,4 @@ export async function GET(req: NextRequest) {
       'Content-Disposition': 'attachment; filename="staff_template.xlsx"',
     },
   })
-}
+})

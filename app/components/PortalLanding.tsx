@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { isSchoolRole } from '@/lib/school/roles'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 import { ParentIcon, SchoolIcon, StudentIcon, TeacherIcon } from './PortalIcons'
 import { AuthError, AuthInput, PasswordField } from './AuthShell'
+import { WlylTile } from '@/components/brand/WlylMark'
 import { ButtonLoader } from '@/components/loaders'
 import { setUsageSessionId } from '@/lib/usageSession'
 
@@ -92,8 +94,8 @@ function SignInForm({ portal, onBack }: { portal: (typeof portals)[number]; onBa
 
       if (portal.id === 'admin') {
         if (data.role === 'platform_admin') {
-          window.location.href = data.firstLogin ? '/change-password?first=1&portal=platform' : '/platform-admin'
-        } else if (['school_admin', 'principal', 'vice_principal'].includes(data.role)) {
+          window.location.href = data.firstLogin ? '/change-password?first=1&portal=platform' : data.home ?? '/platform-admin'
+        } else if (isSchoolRole(data.role)) {
           if (data.account) {
             try { localStorage.setItem('wlyl_last_staff_account', JSON.stringify({ name: data.account.name, email: data.account.email, role: data.account.role })) } catch {}
           }
@@ -247,7 +249,7 @@ export default function PortalLanding({ operator }: { operator: Operator }) {
       </div>
 
       <header className="pl-header">
-        <Link href="/" className="pl-brand" aria-label="WeLearnYouLearn home"><span>W</span><b>WeLearnYouLearn</b></Link>
+        <Link href="/" className="pl-brand" aria-label="WeLearnYouLearn home"><WlylTile /><b>WeLearnYouLearn</b></Link>
         <p className="pl-secure"><LockKeyhole aria-hidden="true" /> Secure school access</p>
       </header>
 

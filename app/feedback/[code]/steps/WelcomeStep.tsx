@@ -2,7 +2,7 @@
 
 import type { ComponentType } from 'react'
 import { ArrowRight, CalendarDays, Clock3, Lock, MapPin, Mic, Sparkles } from 'lucide-react'
-import { TEAL, CORAL } from '@/app/components/ulearn/theme'
+import { TEAL, CORAL } from '../palette'
 import { FEEDBACK_ROLES, VOICE_LIMIT_SHORT, formatFeedbackDate } from '@/lib/feedback-defaults'
 import { FeedbackRole, QrPointPublic } from '../types'
 import { GZ_CARD_SHADOW, GZ_CARD_SHADOW_HOVER, GZ_INK, GZ_MUTED } from '../genz'

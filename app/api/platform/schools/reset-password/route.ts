@@ -11,7 +11,7 @@ import { issueResetToken } from '@/lib/passwordReset'
 // later have their own logins and are left alone.
 export async function POST(req: NextRequest) {
   try {
-    const session = await requirePlatformAdmin()
+    const session = await requirePlatformAdmin('schools.reset')
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     try {

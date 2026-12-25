@@ -4,9 +4,13 @@ import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallbac
 import { cookies, headers } from 'next/headers'
 import { NextRequest } from 'next/server'
 import type { Pool as PgPool, PoolClient } from 'pg'
-import pool from './db'
+import pool, { ensureDB } from './db'
+import { can, type Permission, type StaffRole } from './staff/roles'
+import { isSchoolRole, schoolCan, schoolRoleLabel, type SchoolPermission, type SchoolRole } from './school/roles'
+import { schoolMayCallApi, SCHOOL_PATH_HEADER, SCHOOL_METHOD_HEADER } from './school/apiAccess'
 import { JWT_SECRET, COOKIE_ADMIN, COOKIE_PLATFORM, COOKIE_TEACHER, COOKIE_STUDENT, COOKIE_PARENT } from './auth-constants'
 import { PASSWORD_RULES } from './passwordPolicy'
+import { isPlatformAdminHost } from './platformHost'
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7 // 7 days — teacher/student/parent/platform cookies
 
@@ -20,13 +24,15 @@ export { COOKIE_ADMIN, COOKIE_PLATFORM, COOKIE_TEACHER, COOKIE_STUDENT, COOKIE_P
 // ─── JWT Payload types ────────────────────────────────────────────────────────
 export type JWTPayload = {
   userId: number
-  role: 'platform_admin' | 'school_admin' | 'principal' | 'vice_principal'
+  role: 'platform_admin' | SchoolRole
   schoolId?: number
   schoolCode?: string
   firstLogin: boolean
   profileCompleted: boolean
   sid?: string  // user_sessions.id — required for school-staff cookies, absent for platform admin
+  platformRole?: StaffRole  // runtime-only: a WLYL staff member's role, read from users.platform_role on every request
   displayName?: string  // runtime-only (not stored in the JWT): users.full_name, else email — for audit trails
+  twoStepOn?: boolean  // runtime-only: a WLYL staff member has two-step sign-in turned on (#620)
 }
 
 export type TeacherJWTPayload = {
@@ -282,8 +288,8 @@ async function validateStaffSession(touch: boolean, db: PgPool | PoolClient = po
   const payload = verifyToken(token)
   if (!payload?.sid) return null
 
-  const { rows: [row] } = await db.query<{ stale: boolean; full_name: string | null; email: string | null }>(
-    `SELECT (s.last_seen_at < NOW() - INTERVAL '30 seconds') AS stale, u.full_name, u.email
+  const { rows: [row] } = await db.query<{ stale: boolean; full_name: string | null; email: string | null; role: string; school_id: number | null }>(
+    `SELECT (s.last_seen_at < NOW() - INTERVAL '30 seconds') AS stale, u.full_name, u.email, u.role, u.school_id
      FROM user_sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.id = $1 AND s.user_id = $2
@@ -293,12 +299,21 @@ async function validateStaffSession(touch: boolean, db: PgPool | PoolClient = po
        AND COALESCE(u.status, 'active') <> 'inactive'`,
     [payload.sid, payload.userId, SESSION_IDLE_MINUTES]
   )
-  if (!row) return null
+  // The role and school come from the database on every request, not from the cookie, so a role change made by the
+  // school admin applies at once. Anyone who is no longer school staff is signed out here.
+  if (!row || !isSchoolRole(row.role)) return null
+  // A role change signs the person out, so the role in the cookie (which proxy.ts checks) always matches this one.
+  if (payload.role !== row.role) return null
+  // Each role may only make the portal calls its area allows (#626). proxy.ts stamps the path on every request; a
+  // request without it is only trusted for the roles that have the whole day-to-day portal.
+  const h = await headers()
+  const path = h.get(SCHOOL_PATH_HEADER), method = h.get(SCHOOL_METHOD_HEADER)
+  if (path && method ? !schoolMayCallApi(row.role, path, method) : !schoolCan(row.role, 'portal')) return null
 
   if (touch && row.stale) {
     await db.query(`UPDATE user_sessions SET last_seen_at = NOW() WHERE id = $1`, [payload.sid])
   }
-  return { ...payload, displayName: row.full_name?.trim() || row.email || undefined }
+  return { ...payload, role: row.role, schoolId: row.school_id ?? payload.schoolId, displayName: row.full_name?.trim() || row.email || undefined }
 }
 
 // Validates the school-staff session: signed cookie, session row live (not revoked,
@@ -319,14 +334,22 @@ export async function touchSession(): Promise<JWTPayload | null> {
   return validateStaffSession(true)
 }
 
-export async function getPlatformSession(): Promise<JWTPayload | null> {
+// WLYL staff. `need` names the permission this caller is about to use (lib/staff/roles.ts); without it any signed-in
+// staff member passes, so leave it out only where nothing is read or changed for them.
+// PLATFORM_REQUIRE_TWO_STEP=true: staff without two-step sign-in can only reach its setup (#620).
+export const platformTwoStepRequired = () => process.env.PLATFORM_REQUIRE_TWO_STEP === 'true'
+
+export async function getPlatformSession(need?: Permission | readonly Permission[], opts?: { forTwoStepSetup?: boolean }): Promise<JWTPayload | null> {
+  // Platform Admin works only on PLATFORM_ADMIN_HOST when that is set (#605).
+  if (!isPlatformAdminHost((await headers()).get('host'))) return null
   const cookieStore = await cookies()
   const token = cookieStore.get(COOKIE_PLATFORM)?.value
   if (!token) return null
   const payload = verifyToken(token)
   if (!payload?.sid || payload.role !== 'platform_admin') return null
-  const { rows } = await pool.query<{ full_name: string | null; email: string | null }>(
-    `SELECT u.full_name, u.email FROM user_sessions s
+  await ensureDB()
+  const { rows } = await pool.query<{ full_name: string | null; email: string | null; platform_role: StaffRole | null; two_step_on: boolean }>(
+    `SELECT u.full_name, u.email, u.platform_role, (u.two_step_enabled_at IS NOT NULL) AS two_step_on FROM user_sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.id = $1 AND s.user_id = $2
        AND s.revoked_at IS NULL AND s.expires_at > NOW()
@@ -334,22 +357,30 @@ export async function getPlatformSession(): Promise<JWTPayload | null> {
        AND u.role = 'platform_admin' AND COALESCE(u.status, 'active') = 'active'`,
     [payload.sid, payload.userId, SESSION_IDLE_MINUTES],
   )
-  if (!rows.length) return null
+  if (!rows.length || (need && !can(rows[0].platform_role, need))) return null
+  if (platformTwoStepRequired() && !rows[0].two_step_on && !opts?.forTwoStepSetup) return null
   await pool.query(`UPDATE user_sessions SET last_seen_at = NOW() WHERE id = $1 AND last_seen_at < NOW() - INTERVAL '30 seconds'`, [payload.sid])
-  return { ...payload, displayName: rows[0].full_name?.trim() || rows[0].email || undefined }
+  return { ...payload, platformRole: rows[0].platform_role ?? undefined, displayName: rows[0].full_name?.trim() || rows[0].email || undefined, twoStepOn: rows[0].two_step_on }
 }
 
-export async function requirePlatformAdmin(): Promise<JWTPayload | null> {
-  const session = await getPlatformSession()
+// The guard for every Platform Admin API. The permission is required, so a new route cannot forget to choose one.
+export async function requirePlatformAdmin(need: Permission | readonly Permission[]): Promise<JWTPayload | null> {
+  const session = await getPlatformSession(need)
   if (!session || session.role !== 'platform_admin' || session.firstLogin) return null
   return session
 }
 
+// Any school staff member (school admin, principal, vice principal). Use requireSchoolPermission when a route needs more.
 export async function requireSchoolAdmin(): Promise<JWTPayload | null> {
   const session = await getSession()
-  if (!session) return null
-  const SCHOOL_ROLES = ['school_admin', 'principal', 'vice_principal']
-  if (!SCHOOL_ROLES.includes(session.role)) return null
+  if (!session || !isSchoolRole(session.role)) return null
+  return session
+}
+
+// School staff whose role has `need` (lib/school/roles.ts), signed in to a school.
+export async function requireSchoolPermission(need: SchoolPermission | readonly SchoolPermission[], opts: { db?: PgPool | PoolClient } = {}): Promise<JWTPayload | null> {
+  const session = await getSession({ db: opts.db })
+  if (!session?.schoolId || !schoolCan(session.role, need)) return null
   return session
 }
 
@@ -540,17 +571,15 @@ export function getParentSessionFromRequest(req: NextRequest): ParentJWTPayload 
 // connection while the caller is still holding the only one.
 // Audit-trail identity: the person's name (or email) plus their role, so a trail shows WHICH
 // staff member acted, not just that "an admin" did. Falls back to the role alone.
-const ROLE_LABEL: Record<string, string> = { school_admin: 'School Admin', principal: 'Principal', vice_principal: 'Vice Principal' }
 function auditActor(displayName: string | undefined, roleLabel: string): string {
   // Capped at 100: fee_waivers.granted_by_name and fee_payments.collected_by_name are VARCHAR(100).
   return (displayName ? `${displayName} (${roleLabel})` : roleLabel).slice(0, 100)
 }
 
-export async function requireFeeAccess(requestedSchoolId: string | number | null | undefined, db?: PgPool | PoolClient):
+export async function requireFeeAccess(requestedSchoolId: string | number | null | undefined, db?: PgPool | PoolClient, staffNeed: Permission = 'schools.data'):
   Promise<{ schoolId: number; role: string; userId: number; actor: string } | null> {
-  // Platform admin: full access to any school (own cookie — see COOKIE_PLATFORM).
-  // No pool access at all — just cookie verification — so `db` isn't needed here.
-  const platformSession = await getPlatformSession()
+  // WLYL staff whose role may open schools' records: any school (own cookie — see COOKIE_PLATFORM).
+  const platformSession = await getPlatformSession(staffNeed)
   if (platformSession?.role === 'platform_admin') {
     const sid = requestedSchoolId != null ? Number(requestedSchoolId) : (platformSession.schoolId ?? 0)
     if (!sid) return null
@@ -561,12 +590,11 @@ export async function requireFeeAccess(requestedSchoolId: string | number | null
   const session = await getSession({ db })
   if (!session) return null
 
-  const SCHOOL_ROLES = ['school_admin', 'principal', 'vice_principal']
-  if (SCHOOL_ROLES.includes(session.role) && session.schoolId) {
+  if (isSchoolRole(session.role) && session.schoolId) {
     if (requestedSchoolId != null && Number(requestedSchoolId) !== Number(session.schoolId)) {
       return null   // cross-tenant attempt
     }
-    return { schoolId: session.schoolId, role: session.role, userId: session.userId, actor: auditActor(session.displayName, ROLE_LABEL[session.role] ?? 'School Admin') }
+    return { schoolId: session.schoolId, role: session.role, userId: session.userId, actor: auditActor(session.displayName, schoolRoleLabel(session.role)) }
   }
 
   return null
@@ -709,7 +737,7 @@ export async function getAnySession(): Promise<SyllabusSession | null> {
 // and written by teachers, not just school-admin staff.
 export async function requireSyllabusAccess(requestedSchoolId: string | number | null | undefined):
   Promise<SyllabusSession | null> {
-  const platformSession = await getPlatformSession()
+  const platformSession = await getPlatformSession(['schools.data', 'content'])
   if (platformSession?.role === 'platform_admin') {
     const sid = requestedSchoolId != null ? Number(requestedSchoolId) : (platformSession.schoolId ?? 0)
     if (!sid) return null
@@ -730,8 +758,8 @@ export async function requireSyllabusWriteAccess(requestedSchoolId: string | num
   Promise<SyllabusSession | null> {
   const session = await requireSyllabusAccess(requestedSchoolId)
   if (!session) return null
-  const WRITE_ROLES = ['teacher', 'school_admin', 'principal', 'vice_principal', 'platform_admin']
-  if (!WRITE_ROLES.includes(session.role)) return null
+  // School staff reach here only for calls their area allows (lib/school/apiAccess.ts: syllabus is `academics`).
+  if (!['teacher', 'platform_admin'].includes(session.role) && !isSchoolRole(session.role)) return null
   return session
 }
 
@@ -753,7 +781,7 @@ export async function canAccessSyllabusClass(
   )
   if (!classRow) return false
 
-  if (['platform_admin', 'school_admin', 'principal', 'vice_principal'].includes(session.role)) return true
+  if (session.role === 'platform_admin' || isSchoolRole(session.role)) return true
   if (!session.actorId) return false
 
   if (session.role === 'teacher') {
@@ -801,6 +829,6 @@ export async function canWriteSyllabusClass(
   classId: string | number,
   subject?: string | null,
 ): Promise<boolean> {
-  if (!['teacher', 'school_admin', 'principal', 'vice_principal', 'platform_admin'].includes(session.role)) return false
+  if (!['teacher', 'platform_admin'].includes(session.role) && !isSchoolRole(session.role)) return false
   return canAccessSyllabusClass(session, classId, subject)
 }

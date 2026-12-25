@@ -1,6 +1,7 @@
 import pool from '@/lib/db'
 import { getSession, getTeacherSession, getStudentSession, getParentSession } from '@/lib/auth'
 import { audienceRoles, classMatches, type TargetClass } from '@/lib/announcements'
+import { isSchoolRole } from '@/lib/school/roles'
 
 export type ReaderRole = 'teacher' | 'student' | 'parent'
 
@@ -17,7 +18,6 @@ export type Viewer =
   | { kind: 'staff'; schoolId: number; userId: number }
   | { kind: 'reader'; reader: Reader }
 
-const STAFF_ROLES = ['school_admin', 'principal', 'vice_principal']
 
 export function parseReaderRole(raw: string | null | undefined): ReaderRole | undefined {
   return raw === 'teacher' || raw === 'student' || raw === 'parent' ? raw : undefined
@@ -32,7 +32,7 @@ export function parseReaderRole(raw: string | null | undefined): ReaderRole | un
 export async function getViewer(as?: ReaderRole): Promise<Viewer | null> {
   if (!as) {
     const staff = await getSession({ passive: true })
-    if (staff && STAFF_ROLES.includes(staff.role) && staff.schoolId) return { kind: 'staff', schoolId: staff.schoolId, userId: staff.userId }
+    if (staff && isSchoolRole(staff.role) && staff.schoolId) return { kind: 'staff', schoolId: staff.schoolId, userId: staff.userId }
   }
 
   const teacher = !as || as === 'teacher' ? await getTeacherSession() : null

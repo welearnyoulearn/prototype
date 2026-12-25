@@ -95,8 +95,7 @@ export async function GET(req: NextRequest) {
       })
     } catch (err) {
       console.error('[admin/overview]', err)
-      const msg = err instanceof Error ? err.message : String(err)
-      return NextResponse.json({ error: msg || 'Overview fetch failed' }, { status: 500 })
+      return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
     }
 } catch (err: unknown) {
     console.error('[API]', err)

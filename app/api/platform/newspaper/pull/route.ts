@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
+import { audited } from '@/lib/staff/auditedRoute'
 
 const bodySchema = z.object({
   type: z.enum(['item', 'edition']),
@@ -12,9 +13,9 @@ const bodySchema = z.object({
 // POST /api/platform/newspaper/pull { type: "item" | "edition", id, restore? }
 // The one manual control: take a note (or a whole edition) away from students at once, or put it back.
 // Points already paid stay paid. Who can call: platform admins only.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
-    const session = await requirePlatformAdmin()
+    const session = await requirePlatformAdmin('content')
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const body = bodySchema.safeParse(await req.json().catch(() => null))
     if (!body.success) return NextResponse.json({ error: 'type must be "item" or "edition" and id a number' }, { status: 400 })
@@ -30,3 +31,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)

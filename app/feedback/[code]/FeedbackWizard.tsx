@@ -10,7 +10,7 @@ import AdvancedFormStep from './steps/AdvancedFormStep'
 import FollowupStep from './steps/FollowupStep'
 import ThankYouStep from './steps/ThankYouStep'
 import { AdvancedFormType, FeedbackCategory, FeedbackRole, QrPointPublic, WizardStep } from './types'
-import { TEAL, INK, CORAL } from '@/app/components/ulearn/theme'
+import { TEAL, INK, CORAL } from './palette'
 import { GZ_CARD_SHADOW, GzBrandPanel } from './genz'
 import { HeroIcon } from './CategoryIcon'
 

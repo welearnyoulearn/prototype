@@ -32,7 +32,7 @@ export function featureRequirementForApiPath(pathname: string, method = 'GET'): 
   if (pathname === '/api/students' || pathname.startsWith('/api/students/')) return one('students')
 
   if ((pathname === '/api/classes' || pathname.startsWith('/api/classes/')) && read) return any('class-management', CLASS_READ_FEATURES)
-  if (/^\/api\/classes\/[^/]+\/broadcast(?:\/|$)/.test(pathname)) return any('announcements', ['announcements', 'class-management'])
+  if (/^\/api\/classes\/[^/]+\/broadcast(?:\/|$)/.test(pathname)) return one('announcements')
   if (pathname === '/api/classes' || pathname.startsWith('/api/classes/')) return one('class-management')
 
   if (pathname.startsWith('/api/fees/') || pathname === '/api/fees' || pathname.startsWith('/api/parent/fees')) return one('fee-management')
@@ -55,6 +55,7 @@ export function featureRequirementForApiPath(pathname: string, method = 'GET'): 
   if (pathname.startsWith('/api/announcements')) return one('announcements')
   if (pathname.startsWith('/api/academic-years/rollover')) return one('year-rollover')
   if (pathname.startsWith('/api/teacher/quiz-bank') || pathname.startsWith('/api/student/quiz') || pathname.startsWith('/api/parent/quiz') || pathname.startsWith('/api/school/quiz-report')) return one('daily-quiz')
+  if (pathname.startsWith('/api/student/weekly-test') || pathname.startsWith('/api/parent/weekly-test')) return one('weekly-test')
   if (pathname.startsWith('/api/student/doubts') || pathname.startsWith('/api/parent/doubts') || pathname.startsWith('/api/teacher/doubts') || pathname.startsWith('/api/school/doubts-report')) return one('student-doubts')
   if (['student', 'parent', 'teacher', 'school'].some(portal => pathname === `/api/${portal}/chat` || pathname.startsWith(`/api/${portal}/chat/`))) return one('teacher-chat')
   return null
@@ -67,5 +68,26 @@ export function featureForApiPath(pathname: string): string | null {
 export const GATED_FEATURE_KEYS = [
   'staff', 'students', 'class-management', 'attendance', 'curriculum', 'exam-marks',
   'library', 'announcements', 'export', 'year-rollover', 'fee-management',
-  'expenses', 'calendar', 'feedback-management', 'daily-quiz', 'student-doubts', 'teacher-chat',
+  'expenses', 'calendar', 'feedback-management', 'daily-quiz', 'student-doubts', 'teacher-chat', 'weekly-test',
 ] as const
+
+// The plan feature a notification belongs to, from its type. A notification for a feature the school's
+// plan does not include is neither pushed (lib/push.ts) nor listed in the bell (GET /api/notifications),
+// so a downgrade stops every reminder and alert for that feature at once. null = not tied to a feature
+// (support tickets, birthdays, account messages) and always delivered.
+export function featureForNotificationType(type: string | null | undefined): string | null {
+  if (!type) return null
+  if (type.startsWith('exam_') || type.startsWith('marks_') || type.startsWith('ack_')) return 'exam-marks'
+  if (type.startsWith('fee_') || type.startsWith('payment')) return 'fee-management'
+  if (type.startsWith('doubt_')) return 'student-doubts'
+  if (type.startsWith('chat_')) return 'teacher-chat'
+  if (type.startsWith('quiz_') || type === 'daily_quiz') return 'daily-quiz'
+  if (type.startsWith('newspaper') || type === 'daily_newspaper') return 'daily-newspaper'
+  if (type.startsWith('syllabus_')) return 'curriculum'
+  if (type.startsWith('game')) return 'student-games'
+  if (type.startsWith('feedback_')) return 'feedback-management'
+  if (type.startsWith('announcement') || type === 'teacher_broadcast') return 'announcements'
+  if (type.startsWith('calendar_') || type.startsWith('event_')) return 'calendar'
+  if (type.startsWith('attendance') || type.includes('absent')) return 'attendance'
+  return null
+}

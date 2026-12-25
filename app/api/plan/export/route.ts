@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
 import pool from '@/lib/db'
 import { getSession } from '@/lib/auth'
+import { schoolCan } from '@/lib/school/roles'
 import { STAFF_ROLES } from '@/lib/staffAccounts'
 import { formatISTDateTime } from '@/lib/istDate'
 
@@ -44,7 +45,7 @@ function cell(v: unknown): ExcelJS.CellValue {
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession()
-    if (!session || !session.schoolId || !['school_admin', 'principal'].includes(session.role)) {
+    if (!session || !session.schoolId || !schoolCan(session.role, 'plan')) {
       return NextResponse.json({ error: 'Only the school administrator or principal can export school data' }, { status: 403 })
     }
     const schoolId = Number(session.schoolId)

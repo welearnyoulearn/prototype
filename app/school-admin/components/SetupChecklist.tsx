@@ -17,20 +17,20 @@ export default function SetupChecklist({ onNavigate }: { onNavigate?: (key: stri
   if (!list || list.complete) return null
   const pct = Math.round((list.done / list.total) * 100)
   return (
-    <section className="rounded-xl border border-[#dce2db] bg-white p-5" data-testid="setup-checklist">
+    <section className="rounded-2xl border border-border bg-white p-5 shadow-xs" data-testid="setup-checklist">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold text-gray-900">Set up your school</h2>
-        <span className="text-sm text-[#67736b]" data-testid="setup-checklist-progress">{list.done} of {list.total} done</span>
+        <span className="text-sm text-muted-foreground" data-testid="setup-checklist-progress">{list.done} of {list.total} done</span>
       </div>
-      <div className="mt-2 h-2 w-full rounded-full bg-[#eef2eb]" aria-hidden="true"><div className="h-2 rounded-full bg-[#245b46]" style={{ width: `${pct}%` }} /></div>
+      <div className="mt-2 h-2 w-full rounded-full bg-muted" aria-hidden="true"><div className="h-2 rounded-full bg-primary" style={{ width: `${pct}%` }} /></div>
       <ol className="mt-4 space-y-2">
         {list.items.map(i => (
           <li key={i.key} className="flex items-start justify-between gap-3" data-testid={`setup-item-${i.key}`} data-done={i.done}>
             <span className="flex items-start gap-2">
-              <span className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${i.done ? 'bg-[#245b46] text-white' : 'border border-gray-300'}`}>{i.done ? '✓' : ''}</span>
-              <span><span className={i.done ? 'text-gray-500 line-through' : 'text-gray-900'}>{i.label}</span>{!i.done && <span className="block text-xs text-[#67736b]">{i.hint}</span>}</span>
+              <span className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${i.done ? 'bg-primary text-white' : 'border border-gray-300'}`}>{i.done ? '✓' : ''}</span>
+              <span><span className={i.done ? 'text-gray-500 line-through' : 'text-gray-900'}>{i.label}</span>{!i.done && <span className="block text-xs text-muted-foreground">{i.hint}</span>}</span>
             </span>
-            {!i.done && onNavigate && <button onClick={() => onNavigate(i.tab)} data-testid={`setup-open-${i.key}`} className="shrink-0 rounded-md border border-[#dce2db] px-2.5 py-1 text-xs text-[#465449] hover:bg-[#eef2eb]">Open</button>}
+            {!i.done && onNavigate && <button onClick={() => onNavigate(i.tab)} data-testid={`setup-open-${i.key}`} className="shrink-0 rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted">Open</button>}
           </li>
         ))}
       </ol>

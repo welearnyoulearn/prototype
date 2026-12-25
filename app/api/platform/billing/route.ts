@@ -10,7 +10,7 @@ const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()
 
 // GET /api/platform/billing?month=YYYY-MM — bills dated that month plus every unpaid older bill, and the last automatic run.
 export async function GET(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('billing')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const m = monthSchema.safeParse(req.nextUrl.searchParams.get('month') ?? undefined)
   if (!m.success) return NextResponse.json({ error: 'month must be YYYY-MM' }, { status: 400 })

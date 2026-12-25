@@ -2,10 +2,11 @@ import { NextRequest, NextResponse, after } from 'next/server'
 import pool from '@/lib/db'
 import { autoPrepareForChapter } from '@/lib/quizBank'
 import { requirePlatformAdmin } from '@/lib/auth'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // POST /api/platform/topics
-export async function POST(req: NextRequest) {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+async function handlePOST(req: NextRequest) {
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const client = await pool.connect()
   try {
     const { id, chapter_id, topic_name, topic_order = 0, content_text = '', content_pdf_url = '', resources = [], questions = [] } = await req.json()
@@ -86,12 +87,12 @@ export async function POST(req: NextRequest) {
 }
 
 // DELETE /api/platform/topics?id=
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get('id')
   if (!id) {
     return NextResponse.json({ error: 'id required' }, { status: 400 })
   }
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
     await pool.query('DELETE FROM master_topics WHERE id = $1', [id])
@@ -101,3 +102,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to delete master topic' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)
+export const DELETE = audited(handleDELETE)

@@ -4,6 +4,68 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Student portal: Infi and celebrations (#642)
+**Type:** Feature
+**Portals:** Student (website)
+**Branch:** `claude/funny-hopper-hyp1oe`
+**Started:** 2026-12-25
+**Summary:** Step 1 of making the student side more fun; it only adds. Infi, the app's owl, joins the home, sign-in, loading and empty screens, and real wins are celebrated. See [student-portal.md](../features/student-portal.md).
+**Progress:**
+- [x] Infi, celebrations, tests, docs
+- [x] Step 2: home sky and daily hello, quiz reactions, streak flame, sticker album, podium
+- [x] Step 3: plainer pages, syllabus map, attendance stars, games, newspaper, library
+- [x] Step 5: festival days on the home page, outfits for Infi
+- [ ] Review, PR, merge
+- [ ] Next steps: the same ideas in the app; festival themes and outfits
+
+### Weekly Test & Class Ranking
+**Type:** Feature
+**Portals:** Student, Parent
+**Branch:** `feature/weekly-test`
+**Started:** 2026-12-23
+**Summary:** One 30-question test per class per week with a Thursday class ranking and history. See [weekly-test.md](../features/weekly-test.md).
+**Progress:**
+- [x] Questions, timetable, student screens, ranking, history, tests, docs
+- [x] Parent page, home card and notices
+- [ ] Review, PR, merge
+- [ ] Switch on for a pilot school
+
+### Sales portal (#597)
+**Type:** Feature
+**Portals:** Platform Admin
+**Branch:** `feature/597-sales-portal` (on top of `feature/594-wlyl-teams`)
+**Started:** 2026-12-23
+**Summary:** Quotes, discount approval, onboarding from a won quote, sales kit and quote settings in Platform Admin; new sales manager role. Replaces wlyl-quotes. Doc: `wiki/features/sales-portal.md`.
+**Progress:**
+- [x] Roles, price rules, APIs, screens, tests, docs
+- [ ] Review, PR, merge after #595
+- [ ] Add the deck, leaflet, posters, playbook and videos to the kit
+- [ ] Move saved quotes from wlyl-quotes, then retire it
+
+### WLYL teams: roles and workspaces (#594)
+**Type:** Feature
+**Portals:** Platform Admin
+**Branch:** `feature/594-wlyl-teams`
+**Started:** 2026-12-22
+**Summary:** A role for every WLYL staff member, checked by every platform API; a workspace per team; Team screen; ticket teams, owners and pass-up. Plan and later phases: `DOCS/WLYL-TEAMS-PLAN.md`.
+**Progress:**
+- [x] Roles, permission checks, Team screen, ticket ownership, tests, docs
+- [ ] Review, PR, merge
+- [ ] Founders give each existing admin the right role
+
+### Help Centre (#590)
+**Type:** Feature
+**Portals:** Public (`/help`), School Admin, Teacher, Student, Parent, Platform Admin, three mobile apps
+**Branch:** `feature/590-help-centre`
+**Started:** 2026-12-19
+**Summary:** Public as-you-type search over step-by-step guides for every role and app, an AI Ask box answered only from the guides, "Was this helpful?", a top / no-result search report, and a Platform Admin editor. Per-screen ❓ button, tours and Telugu/Hindi come later.
+**Progress:**
+- [x] Tables, seed guides, search, public pages, admin editor, API docs, tests
+- [x] WLYL Help tab, help chat, support tickets, ticket desk, 109 guides
+- [ ] Help screens in the Parent, Teacher and Student apps (their own repos, `feature/wlyl-help`)
+- [ ] Review, PR, merge
+- [ ] Team adds screenshots and videos to the seed guides
+
 ### Student memory games (#582)
 **Type:** Feature
 **Portals:** Student

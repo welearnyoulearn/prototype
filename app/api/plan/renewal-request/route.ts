@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
+import { rolesWith } from '@/lib/staff/roles'
 import pool from '@/lib/db'
 import { getSession } from '@/lib/auth'
+import { schoolCan } from '@/lib/school/roles'
 import { sendMail } from '@/lib/email'
 import { escapeHtml as esc } from '@/lib/html'
 import { planStatus } from '@/lib/planExpiry'
@@ -13,7 +15,7 @@ import { tierLabel } from '@/lib/staffAccounts'
 export async function POST() {
   try {
     const session = await getSession()
-    if (!session || !session.schoolId || !['school_admin', 'principal'].includes(session.role)) {
+    if (!session || !session.schoolId || !schoolCan(session.role, 'plan')) {
       return NextResponse.json({ error: 'Only the school administrator or principal can request a renewal' }, { status: 403 })
     }
     const schoolId = Number(session.schoolId)
@@ -48,7 +50,7 @@ export async function POST() {
     ).catch(err => console.error('[plan/renewal-request audit]', err))
 
     const { rows: admins } = await pool.query<{ email: string }>(
-      `SELECT email FROM users WHERE role = 'platform_admin' AND status = 'active'`)
+      `SELECT email FROM users WHERE role = 'platform_admin' AND status = 'active' AND platform_role = ANY($1)`, [rolesWith('renewals')])
     const recipients = admins.length > 0 ? admins.map(a => a.email) : [process.env.SUPPORT_EMAIL || 'support@welearnyoulearn.com']
     const html = `<div style="font-family:sans-serif;max-width:520px;padding:24px">
       <h2 style="color:#7c3aed">Plan renewal request</h2>

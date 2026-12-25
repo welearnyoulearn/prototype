@@ -14,6 +14,8 @@
 | **Parent** | `/parent` | email or phone + password | Own children: attendance, results, fees, announcements, calendar, syllabus, library |
 | *Visitor* (no login) | `/feedback/<code>` | scans a QR poster | Submitting feedback only |
 
+The WLYL team itself has nine roles inside Platform Admin (founder, senior manager, manager, sales, onboarding, support, finance, content, technical), each with its own menu and access: see [`DOCS/WLYL-TEAMS-PLAN.md`](../../WLYL-TEAMS-PLAN.md). "Platform Admin" below means the whole team.
+
 Personas, goals and pains (for slides):
 
 | Persona | Goal | Pain today | What WLYL gives |

@@ -14,8 +14,8 @@ import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
 import PortalSidebar from '@/components/portal/PortalSidebar'
 import FeatureLauncher, { type LauncherSection } from '@/components/portal/FeatureLauncher'
 import FeatureLauncherButton from '@/components/portal/FeatureLauncherButton'
-import { hueForSection } from '@/components/portal/sectionHues'
-import { CalendarDays, Eye, Home, LayoutGrid, ListChecks, LogOut, Megaphone, Menu, MessageCircleQuestion, MessagesSquare, School, UserRound } from 'lucide-react'
+import { WlylTile } from '@/components/brand/WlylMark'
+import { CalendarDays, Eye, Home, LayoutGrid, LifeBuoy, ListChecks, LogOut, Megaphone, Menu, MessageCircleQuestion, MessagesSquare, School, UserRound } from 'lucide-react'
 import NoticeCenter from '@/components/announcements/NoticeCenter'
 import AnnouncementPopup from '@/components/announcements/AnnouncementPopup'
 import { useUnreadAnnouncements } from '@/components/announcements/useUnreadAnnouncements'
@@ -25,6 +25,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import SmartSnapshot from './components/SmartSnapshot'
 import TeacherSyllabus from './components/TeacherSyllabus'
 import { unregisterPushDevice } from '@/lib/pushClient'
+import { readJson } from '@/lib/network/readJson'
+import SectionBoundary from '@/components/SectionBoundary'
+import { toast } from 'sonner'
+import ErrorScreen from '@/components/ErrorScreen'
 
 // Lazy-loaded — only downloaded when first opened
 function ModuleSkeleton() {
@@ -40,6 +44,7 @@ function ModuleSkeleton() {
   )
 }
 // Turbopack requires inline object literals for next/dynamic options
+const PortalHelp = dynamic(() => import('@/app/components/help/PortalHelp'), { loading: () => <ModuleSkeleton /> })
 const ClassView      = dynamic(() => import('./components/ClassView'),      { loading: () => <ModuleSkeleton /> })
 const TeacherProfile = dynamic(() => import('./components/TeacherProfile'), { loading: () => <ModuleSkeleton /> })
 const Attendance     = dynamic(() => import('./components/Attendance'),     { loading: () => <ModuleSkeleton /> })
@@ -91,6 +96,7 @@ const NAV_KEY_TO_FEATURE: Record<string, string> = {
   'quiz-bank': 'daily-quiz',
   doubts: 'student-doubts',
   'teacher-chat': 'teacher-chat',
+  announcements: 'announcements',
 }
 
 // Section icons for the "All features" window (the sidebar itself shows section labels only).
@@ -98,6 +104,7 @@ const SECTION_ICONS: Record<string, React.ReactNode> = {
   'MAIN': <Home className="w-3.5 h-3.5" aria-hidden="true" />,
   'MY CLASSES': <School className="w-3.5 h-3.5" aria-hidden="true" />,
   'MY ACCOUNT': <UserRound className="w-3.5 h-3.5" aria-hidden="true" />,
+  'HELP': <LifeBuoy className="w-3.5 h-3.5" aria-hidden="true" />,
 }
 
 const NAV_SECTIONS: NavSection[] = [
@@ -129,12 +136,20 @@ const NAV_SECTIONS: NavSection[] = [
       { key: 'profile', label: 'My Profile', icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg> },
     ],
   },
+  {
+    label: 'HELP',
+    items: [
+      { key: 'help', label: 'WLYL Help', icon: <LifeBuoy className="w-4 h-4" aria-hidden="true" /> },
+    ],
+  },
 ]
 
 function TeacherPortal() {
   const router = useRouter()
   const [teacher, setTeacher]     = useState<Teacher | null>(null)
   const [loading, setLoading]     = useState(true)
+  // The account could not be loaded. Not the same as signed out (401) or a removed account (404), which go to the sign-in page.
+  const [startError, setStartError] = useState<unknown>(null)
   // Sidebar section nav lives in the URL's `tab` param — real navigation, so
   // the browser/phone Back button moves through the portal's own screens.
   const { current: activeNav, navigate: navigateSection } = useSectionNav<string>('snapshot')
@@ -165,7 +180,7 @@ function TeacherPortal() {
   function handleNavigate(key: string, payload?: { examId?: number; classId?: number; tab?: string }) {
     if (key === 'class-view' && payload?.classId && teacher) {
       fetch(`/api/classes/${payload.classId}?school_id=${teacher.school_id}`)
-        .then(r => r.json())
+        .then(readJson)
         .then(data => {
           if (data?.id) {
             setSelectedClass({ id: data.id, grade: data.grade, section: data.section, class_teacher_name: null })
@@ -187,11 +202,12 @@ function TeacherPortal() {
   const handleLogout = useCallback(async () => {
     const usageSessionId = getUsageSessionId()
     await unregisterPushDevice()
-    await fetch('/api/teacher/auth/logout', {
+    const res = await fetch('/api/teacher/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ usageSessionId }),
     })
+    if (!res.ok) { toast.error('You are still signed in. Please check your internet and sign out again.'); return }
     clearUsageSessionId()
     router.replace('/teacher/login')
   }, [router])
@@ -219,14 +235,14 @@ function TeacherPortal() {
   useEffect(() => {
     fetch('/api/teacher/auth/me')
       .then(async r => {
-        if (r.status === 401) { router.replace('/teacher/login'); return null }
-        return r.json()
+        if (r.status === 401 || r.status === 404) { router.replace('/teacher/login'); return null }
+        return readJson(r)
       })
       .then(data => {
         if (!data) return
         setTeacher(data)
       })
-      .catch(() => router.replace('/teacher/login'))
+      .catch(setStartError)
       .finally(() => setLoading(false))
   }, [router])
 
@@ -274,6 +290,7 @@ function TeacherPortal() {
   }, [teacher?.school_id])
 
   if (loading) return <FullPageLoader portal="teacher" sub="Getting your classes and schedule ready…" />
+  if (startError) return <ErrorScreen error={startError} onRetry={() => window.location.reload()} />
 
   if (!teacher) return null
 
@@ -284,14 +301,14 @@ function TeacherPortal() {
       icon: SECTION_ICONS[section.label] ?? <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />,
       items: section.items.filter(item => {
         const featureKey = NAV_KEY_TO_FEATURE[item.key]
-        return !item.comingSoon && (!featureKey || enabledFeatures === null || enabledFeatures.has(featureKey))
+        return !item.comingSoon && (!featureKey || (enabledFeatures?.has(featureKey) ?? false))
       }),
     }))
     .filter(section => section.items.length > 0)
   const totalUnread = launcherSections.flatMap(s => s.items).reduce((n, i) => n + (navCounts[i.key] ?? 0), 0)
 
   return (
-    <FeaturesProvider value={enabledFeatures ?? new Set()}>
+    <FeaturesProvider value={enabledFeatures}>
     <div className="portal-root" data-portal="teacher">
       <a href="#teacher-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
       <header className="portal-topbar">
@@ -300,16 +317,14 @@ function TeacherPortal() {
             <Menu size={20} aria-hidden="true" />
           </button>
           <nav className="flex min-w-0 items-center gap-2 text-sm" aria-label="Current location">
-            <span className="hidden shrink-0 font-semibold text-[#235b46] sm:block">Teacher workspace</span>
-            <span className="hidden text-[#a5afa8] sm:block" aria-hidden="true">/</span>
             {activeNav === 'class-view' && selectedClass ? (
               <>
-                <button onClick={() => navigateTo('snapshot')} className="hidden min-h-10 text-[#647068] hover:text-[#235b46] md:block">Overview</button>
-                <span className="hidden text-[#a5afa8] md:block" aria-hidden="true">/</span>
-                <span className="truncate font-medium text-[#202a25]">Class {selectedClass.grade}{selectedClass.section}</span>
+                <button onClick={() => navigateTo('snapshot')} className="hidden min-h-10 text-muted-foreground hover:text-primary md:block">Overview</button>
+                <span className="hidden text-muted-foreground md:block" aria-hidden="true">/</span>
+                <span className="truncate font-medium text-foreground">Class {selectedClass.grade}{selectedClass.section}</span>
               </>
             ) : (
-              <span className="truncate font-medium text-[#202a25]">
+              <span className="truncate font-display text-[17px] font-semibold tracking-tight text-foreground">
                 {NAV_SECTIONS.flatMap(s => s.items).find(i => i.key === activeNav)?.label || 'Overview'}
               </span>
             )}
@@ -321,13 +336,13 @@ function TeacherPortal() {
               title={isViewingPastYear
                 ? `Viewing ${selectedAcademicYear} (closed) — read-only. Switch back to ${schoolCurrentYear} in Profile to make changes.`
                 : 'Active academic year — all data on this screen is scoped to this year'}
-              className={`hidden items-center gap-1.5 text-xs sm:inline-flex ${isViewingPastYear ? 'text-amber-800' : 'text-[#647068]'}`}>
+              className={`wl-topchip max-sm:hidden ${isViewingPastYear ? '!border-amber-300 !bg-amber-50 !text-amber-800' : ''}`}>
               {isViewingPastYear ? <Eye size={14} aria-hidden="true" /> : <CalendarDays size={14} aria-hidden="true" />}
               {selectedAcademicYear || academicYear}{isViewingPastYear && <span>· Read only</span>}
             </span>
           )}
           <NotificationBell teacherId={teacher.id} onNavigate={handleNavigate} />
-          <button onClick={handleLogout} className="portal-icon-button text-[#647068] hover:text-red-700" aria-label="Sign out">
+          <button onClick={handleLogout} className="portal-icon-button text-muted-foreground hover:text-red-700" aria-label="Sign out">
             <LogOut size={18} aria-hidden="true" />
           </button>
         </div>
@@ -336,8 +351,13 @@ function TeacherPortal() {
       <div className="portal-body">
         <PortalSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} label="Teacher navigation" portal="teacher">
           <div className="portal-identity">
-            <p className="text-base font-semibold tracking-tight text-[#235b46]">WeLearnYouLearn</p>
-            <p className="mt-1 text-xs leading-relaxed text-[#647068]">{teacher.school_name}</p>
+            <div className="flex items-center gap-3">
+              <WlylTile />
+              <div className="min-w-0">
+                <p className="truncate font-display text-[15px] font-semibold tracking-tight" title={teacher.school_name}>{teacher.school_name}</p>
+                <p className="text-xs text-muted-foreground">Teacher workspace</p>
+              </div>
+            </div>
           </div>
           <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Teacher sections">
             {/* All-features window: every icon + name, grouped by section, one click to open */}
@@ -353,19 +373,19 @@ function TeacherPortal() {
                 onSelect={navigateTo}
               />
             </div>
-            {NAV_SECTIONS.map((section, sIdx) => {
-              const hue = hueForSection(section.label, sIdx)
+            {NAV_SECTIONS.map(section => {
               const visibleItems = section.items.filter(item => {
                 const featureKey = NAV_KEY_TO_FEATURE[item.key]
-                return !featureKey || enabledFeatures === null || enabledFeatures.has(featureKey)
+                // Fail closed: a plan-gated item stays hidden until the school's plan confirms it.
+                return !featureKey || (enabledFeatures?.has(featureKey) ?? false)
               })
               if (visibleItems.length === 0) return null
               return (
-                <div key={section.label} className="mb-4">
-                  <p className={`portal-nav-label ${hue.head}`}>{section.label}</p>
+                <div key={section.label} className="mb-2">
+                  <p className="portal-nav-label">{section.label}</p>
                   {visibleItems.map(item => (
-                    <button key={item.key} onClick={() => { if (!item.comingSoon) navigateTo(item.key) }} className="portal-nav-item" aria-current={activeNav === item.key ? 'page' : undefined} disabled={item.comingSoon}>
-                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${activeNav === item.key ? hue.solid : hue.icon}`} aria-hidden="true">{item.icon}</span>
+                    <button key={item.key} onClick={() => { if (!item.comingSoon) navigateTo(item.key) }} className="portal-nav-item" aria-current={activeNav === item.key ? 'page' : undefined} disabled={item.comingSoon} data-testid={`teacher-nav-${item.key}`}>
+                      <span className="flex w-5 shrink-0 items-center justify-center" aria-hidden="true">{item.icon}</span>
                       <span className="flex-1">{item.label}</span>
                       <NavBadge count={navCounts[item.key]} navKey={item.key} />
                       {item.comingSoon && <span className="text-xs">Soon</span>}
@@ -377,10 +397,10 @@ function TeacherPortal() {
           </nav>
           <div className="portal-account">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#e6eee8] text-sm font-semibold text-[#235b46]" aria-hidden="true">{teacher.name.charAt(0)}</span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-role-soft text-sm font-semibold text-role" aria-hidden="true">{teacher.name.charAt(0)}</span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-[#202a25]">{teacher.name}</p>
-                <p className="mt-0.5 text-xs text-[#647068]">
+                <p className="truncate text-sm font-medium text-foreground">{teacher.name}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {teacher.class_teacher_assignments?.length
                     ? `Class teacher · ${teacher.class_teacher_assignments.length} class${teacher.class_teacher_assignments.length === 1 ? '' : 'es'}`
                     : teacher.department || 'Teacher'}
@@ -392,21 +412,22 @@ function TeacherPortal() {
 
         <main id="teacher-content" tabIndex={-1} className="portal-main">
           <div className="mx-auto w-full max-w-7xl">
-          {visitedNav.has('snapshot')       && <div hidden={activeNav !== 'snapshot'}><SmartSnapshot teacher={teacher} schoolId={teacher.school_id} onNavigate={navigateTo} onViewClass={cls => { setSelectedClass(cls); navigateTo('class-view') }} /></div>}
-          {visitedNav.has('class-view') && selectedClass && <div hidden={activeNav !== 'class-view'}><ClassView key={selectedClass.id} classId={selectedClass.id} grade={selectedClass.grade} section={selectedClass.section} schoolId={teacher.school_id} teacherName={teacher.name} teacherId={teacher.id} isClassTeacher={selectedClass.class_teacher_id === teacher.id || teacher.class_teacher_assignments?.some(c => c.id === selectedClass.id)} teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} onBack={() => navigateTo('snapshot')} initialTab={classViewInitialTab} openExamId={classViewOpenExamId} /></div>}
-          {visitedNav.has('attendance')     && <div hidden={activeNav !== 'attendance'}><Attendance teacherId={teacher.id} schoolId={teacher.school_id} /></div>}
-          {visitedNav.has('calendar')       && <div hidden={activeNav !== 'calendar'}><SchoolCalendarView /></div>}
+          {visitedNav.has('snapshot')       && <div hidden={activeNav !== 'snapshot'}><SectionBoundary><SmartSnapshot teacher={teacher} schoolId={teacher.school_id} onNavigate={navigateTo} onViewClass={cls => { setSelectedClass(cls); navigateTo('class-view') }} /></SectionBoundary></div>}
+          {visitedNav.has('class-view') && selectedClass && <div hidden={activeNav !== 'class-view'}><SectionBoundary><ClassView key={selectedClass.id} classId={selectedClass.id} grade={selectedClass.grade} section={selectedClass.section} schoolId={teacher.school_id} teacherName={teacher.name} teacherId={teacher.id} isClassTeacher={selectedClass.class_teacher_id === teacher.id || teacher.class_teacher_assignments?.some(c => c.id === selectedClass.id)} teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} onBack={() => navigateTo('snapshot')} initialTab={classViewInitialTab} openExamId={classViewOpenExamId} /></SectionBoundary></div>}
+          {visitedNav.has('attendance')     && <div hidden={activeNav !== 'attendance'}><SectionBoundary><Attendance teacherId={teacher.id} schoolId={teacher.school_id} /></SectionBoundary></div>}
+          {visitedNav.has('calendar')       && <div hidden={activeNav !== 'calendar'}><SectionBoundary><SchoolCalendarView /></SectionBoundary></div>}
           {teacher && <AnnouncementPopup schoolId={teacher.school_id} />}
-          {visitedNav.has('announcements')  && <div hidden={activeNav !== 'announcements'}><NoticeCenter schoolId={teacher.school_id} mode="page" /></div>}
-          {visitedNav.has('profile')        && <div hidden={activeNav !== 'profile'}><TeacherProfile teacher={teacher} onUpdate={setTeacher as (t: unknown) => void} availableYears={availableYears} selectedAcademicYear={selectedAcademicYear} schoolCurrentYear={schoolCurrentYear} onSelectYear={setSelectedAcademicYear} /></div>}
-          {visitedNav.has('my-classes')     && <div hidden={activeNav !== 'my-classes'}><MyClasses teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} onViewClass={cls => { setSelectedClass(cls); navigateTo('class-view') }} onGoToSyllabus={cls => handleNavigate('class-view', { classId: cls.id, tab: 'Syllabus' })} /></div>}
-          {visitedNav.has('my-students')    && <div hidden={activeNav !== 'my-students'}><MyStudents teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} /></div>}
-          {visitedNav.has('syllabus')       && <div hidden={activeNav !== 'syllabus'}><TeacherSyllabus teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} academicYear={selectedAcademicYear} readOnly={isViewingPastYear} /></div>}
-          {visitedNav.has('quiz-bank')      && <div hidden={activeNav !== 'quiz-bank'}><TeacherQuizBank /></div>}
-          {visitedNav.has('doubts')         && <div hidden={activeNav !== 'doubts'}><TeacherDoubts /></div>}
-          {visitedNav.has('teacher-chat') && enabledFeatures?.has('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><TeacherChat role="teacher" active={activeNav === 'teacher-chat'} /></div>}
-          {visitedNav.has('library')        && <div hidden={activeNav !== 'library'}><TeacherLibrary teacher={{ id: teacher.id, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} /></div>}
-          {visitedNav.has('exam-schedule')  && <div hidden={activeNav !== 'exam-schedule'}><TeacherExamSchedule teacherId={teacher.id} schoolId={teacher.school_id} /></div>}
+          {visitedNav.has('announcements')  && <div hidden={activeNav !== 'announcements'}><SectionBoundary><NoticeCenter schoolId={teacher.school_id} mode="page" /></SectionBoundary></div>}
+          {visitedNav.has('profile')        && <div hidden={activeNav !== 'profile'}><SectionBoundary><TeacherProfile teacher={teacher} onUpdate={setTeacher as (t: unknown) => void} availableYears={availableYears} selectedAcademicYear={selectedAcademicYear} schoolCurrentYear={schoolCurrentYear} onSelectYear={setSelectedAcademicYear} /></SectionBoundary></div>}
+          {visitedNav.has('my-classes')     && <div hidden={activeNav !== 'my-classes'}><SectionBoundary><MyClasses teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} onViewClass={cls => { setSelectedClass(cls); navigateTo('class-view') }} onGoToSyllabus={cls => handleNavigate('class-view', { classId: cls.id, tab: 'Syllabus' })} /></SectionBoundary></div>}
+          {visitedNav.has('my-students')    && <div hidden={activeNav !== 'my-students'}><SectionBoundary><MyStudents teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} /></SectionBoundary></div>}
+          {visitedNav.has('syllabus')       && <div hidden={activeNav !== 'syllabus'}><SectionBoundary><TeacherSyllabus teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} academicYear={selectedAcademicYear} readOnly={isViewingPastYear} /></SectionBoundary></div>}
+          {visitedNav.has('quiz-bank')      && <div hidden={activeNav !== 'quiz-bank'}><SectionBoundary><TeacherQuizBank /></SectionBoundary></div>}
+          {visitedNav.has('doubts')         && <div hidden={activeNav !== 'doubts'}><SectionBoundary><TeacherDoubts /></SectionBoundary></div>}
+          {visitedNav.has('teacher-chat') && enabledFeatures?.has('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><SectionBoundary><TeacherChat role="teacher" active={activeNav === 'teacher-chat'} /></SectionBoundary></div>}
+          {visitedNav.has('library')        && <div hidden={activeNav !== 'library'}><SectionBoundary><TeacherLibrary teacher={{ id: teacher.id, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} /></SectionBoundary></div>}
+          {visitedNav.has('help')           && <div hidden={activeNav !== 'help'}><SectionBoundary><PortalHelp role="teacher" /></SectionBoundary></div>}
+          {visitedNav.has('exam-schedule')  && <div hidden={activeNav !== 'exam-schedule'}><SectionBoundary><TeacherExamSchedule teacherId={teacher.id} schoolId={teacher.school_id} /></SectionBoundary></div>}
           </div>
         </main>
       </div>

@@ -38,13 +38,13 @@ export default async function PricingPage() {
           <thead><tr><th>Plan</th><th>Monthly</th><th>Yearly</th></tr></thead>
           <tbody>{plans.map(p => (
             <tr key={p.tier}>
-              <td><strong>{p.name}</strong>{p.description ? <span className="block text-sm text-[#626e66]">{p.description}</span> : null}</td>
+              <td><strong>{p.name}</strong>{p.description ? <span className="block text-sm text-muted-foreground">{p.description}</span> : null}</td>
               <td>{p.monthly != null && p.monthly > 0 ? inr(p.monthly) : 'On request'}</td>
               <td>{p.yearly != null && p.yearly > 0 ? inr(p.yearly) : 'On request'}</td>
             </tr>))}</tbody>
         </table>
       ) : <p>Plan prices are shared on request — <Link href="/contact">contact us</Link>.</p>}
-      <p className="text-sm text-[#626e66]">The price agreed in a school&apos;s plan applies until its renewal. See the <Link href="/refund-policy">Refund &amp; Cancellation Policy</Link>.</p>
+      <p className="text-sm text-muted-foreground">The price agreed in a school&apos;s plan applies until its renewal. See the <Link href="/refund-policy">Refund &amp; Cancellation Policy</Link>.</p>
     </LegalPage>
   )
 }

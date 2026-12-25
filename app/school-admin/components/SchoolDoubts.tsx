@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react'
 import { Star } from 'lucide-react'
+import { Glyph } from '@/components/ui/glyph'
 
 type Report = {
   byTeacher: { teacher: string; open: number; overdue: number; explained: number; clarified: number }[]
@@ -26,7 +27,7 @@ export default function SchoolDoubts() {
   if (!report) return null
   return (
     <div className="grid gap-6 lg:grid-cols-[2fr_1fr]" data-testid="school-doubts">
-      <section className="overflow-x-auto rounded-xl border bg-white" aria-labelledby="sd-doubts">
+      <section className="overflow-x-auto rounded-2xl border bg-white shadow-xs" aria-labelledby="sd-doubts">
         <h2 id="sd-doubts" className="px-4 pt-4 font-semibold text-gray-900">Student doubts</h2>
         <p className="px-4 text-xs text-gray-500">Overdue = waiting more than 2 school days for the teacher.</p>
         {report.byTeacher.length === 0 ? (
@@ -50,12 +51,12 @@ export default function SchoolDoubts() {
           </table>
         )}
       </section>
-      <section className="rounded-xl border bg-white p-4" aria-labelledby="sd-stars">
+      <section className="rounded-2xl border bg-white p-4 shadow-xs" aria-labelledby="sd-stars">
         <h2 id="sd-stars" className="flex items-center gap-1.5 font-semibold text-gray-900"><Star className="h-4 w-4 fill-amber-400 text-amber-500" aria-hidden="true" /> Star teachers this month</h2>
         <p className="text-xs text-gray-500">WLYL Stars are earned when a student a teacher helped proves they understood.</p>
         {report.starTeachers.length === 0 ? <p className="mt-3 text-sm text-gray-500">No Stars yet this month.</p> : (
           <ol className="mt-3 space-y-1 text-sm">
-            {report.starTeachers.map((s, i) => <li key={s.teacher} className="flex justify-between"><span>{i + 1}. {s.teacher}</span><strong>{s.stars} ⭐</strong></li>)}
+            {report.starTeachers.map((s, i) => <li key={s.teacher} className="flex justify-between"><span>{i + 1}. {s.teacher}</span><strong>{s.stars} <Glyph name="star" /></strong></li>)}
           </ol>
         )}
       </section>

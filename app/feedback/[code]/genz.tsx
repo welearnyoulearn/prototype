@@ -1,5 +1,5 @@
 import { Clock3, Lock, Mic, Send } from 'lucide-react'
-import { TEAL } from '@/app/components/ulearn/theme'
+import { TEAL } from './palette'
 import { VOICE_LIMIT_SHORT } from '@/lib/feedback-defaults'
 import { CommunityScene } from './people'
 

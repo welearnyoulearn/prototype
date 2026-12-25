@@ -108,37 +108,37 @@ export default function OpenDuesRegister({ schoolId, compact = false, onManage, 
         <p className="text-xs text-gray-500">These are not in the current year&apos;s totals. Each needs an owner and a date to resolve it.</p>
       </div>
       {compact && onManage && (
-        <button data-testid="open-dues-manage" onClick={onManage} className="text-xs text-blue-600 hover:text-blue-800">Manage in Year-End →</button>
+        <button data-testid="open-dues-manage" onClick={onManage} className="text-xs text-primary hover:text-primary-strong">Manage in Year-End →</button>
       )}
     </div>
   )
 
   if (compact) {
     return (
-      <div data-testid="open-dues-register" className="bg-white rounded-xl border border-amber-200 p-5 space-y-3">
+      <div data-testid="open-dues-register" className="bg-white rounded-2xl border border-amber-200 p-5 space-y-3 shadow-xs">
         {header}
         <div className="divide-y divide-gray-50">
           {data.rows.slice(0, 5).map(r => (
             <div key={r.id} className="py-2 flex items-center justify-between gap-3 text-sm">
               <div className="min-w-0">
-                <p className="font-medium text-gray-800 truncate">{r.student_name} <span className="text-xs text-gray-400">{r.academic_year}</span></p>
-                <p className="text-xs text-gray-400">{r.owner_name ? `Owner: ${r.owner_name}` : 'No owner yet'} · open {plural(r.age_days, 'day')}</p>
-                <p className="text-xs text-gray-400" data-testid={`open-dues-collected-${r.student_id}`}>{collectedLabel(r)}</p>
+                <p className="font-medium text-gray-800 truncate">{r.student_name} <span className="text-xs text-muted-foreground">{r.academic_year}</span></p>
+                <p className="text-xs text-muted-foreground">{r.owner_name ? `Owner: ${r.owner_name}` : 'No owner yet'} · open {plural(r.age_days, 'day')}</p>
+                <p className="text-xs text-muted-foreground" data-testid={`open-dues-collected-${r.student_id}`}>{collectedLabel(r)}</p>
               </div>
               <div className="text-right flex-shrink-0">
                 <p className="font-bold text-red-600">{fmt(r.balance_now)}</p>
-                <p className={`text-[10px] ${r.overdue ? 'text-red-600 font-semibold' : 'text-gray-400'}`}>{deadlineLabel(r)}</p>
+                <p className={`text-[11px] ${r.overdue ? 'text-red-600 font-semibold' : 'text-muted-foreground'}`}>{deadlineLabel(r)}</p>
               </div>
             </div>
           ))}
         </div>
-        {data.rows.length > 5 && <p className="text-xs text-gray-400">+ {data.rows.length - 5} more</p>}
+        {data.rows.length > 5 && <p className="text-xs text-muted-foreground">+ {data.rows.length - 5} more</p>}
       </div>
     )
   }
 
   return (
-    <div data-testid="open-dues-register" className="bg-white rounded-xl border border-amber-200 p-5 space-y-3">
+    <div data-testid="open-dues-register" className="bg-white rounded-2xl border border-amber-200 p-5 space-y-3 shadow-xs">
       {header}
       {msg && <p data-testid="open-dues-message" className={`text-sm font-medium ${msg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{msg}</p>}
       {action && (
@@ -183,12 +183,12 @@ export default function OpenDuesRegister({ schoolId, compact = false, onManage, 
                 <tr key={r.id} data-testid={`open-dues-row-${r.student_id}`} className="border-b border-gray-50 align-top">
                   <td className="py-2 pr-3">
                     <p className="font-medium text-gray-800">{r.student_name}</p>
-                    <p className="text-xs text-gray-400">Gr.{r.grade}{r.section} · {r.academic_year}</p>
-                    <p className="text-[10px] text-gray-400" data-testid={`open-dues-collected-${r.student_id}`}>{collectedLabel(r)}</p>
+                    <p className="text-xs text-muted-foreground">Gr.{r.grade}{r.section} · {r.academic_year}</p>
+                    <p className="text-xs text-muted-foreground" data-testid={`open-dues-collected-${r.student_id}`}>{collectedLabel(r)}</p>
                   </td>
                   <td className="py-2 pr-3 text-right font-bold text-red-600 whitespace-nowrap">{fmt(r.balance_now)}</td>
                   <td className="py-2 pr-3 text-gray-600 whitespace-nowrap">{plural(r.age_days, 'day')}</td>
-                  <td className={`py-2 pr-3 whitespace-nowrap ${r.overdue ? 'text-red-600 font-semibold' : 'text-gray-600'}`}>{r.deadline ?? '—'}<span className="block text-[10px] font-normal">{deadlineLabel(r)}</span></td>
+                  <td className={`py-2 pr-3 whitespace-nowrap ${r.overdue ? 'text-red-600 font-semibold' : 'text-gray-600'}`}>{r.deadline ?? '—'}<span className="block text-[11px] font-normal">{deadlineLabel(r)}</span></td>
                   <td className="py-2 pr-3">
                     <select data-testid={`open-dues-owner-${r.student_id}`} value={d.owner ?? (r.owner_user_id ? String(r.owner_user_id) : '')} onChange={e => set({ owner: e.target.value })}
                       className="text-xs border border-gray-200 rounded-lg px-2 py-1 bg-white max-w-[9rem]">
@@ -208,7 +208,7 @@ export default function OpenDuesRegister({ schoolId, compact = false, onManage, 
                     <div className="flex flex-wrap gap-1.5 min-w-[14rem] mb-1.5">
                       {onCollect && (
                         <button data-testid={`open-dues-collect-${r.student_id}`} onClick={() => onCollect(r.academic_year)}
-                          className="text-xs border border-blue-300 text-blue-700 px-2 py-1 rounded-lg font-medium hover:bg-blue-50">Collect / waive</button>
+                          className="text-xs border border-primary/30 text-primary px-2 py-1 rounded-lg font-medium hover:bg-primary-soft">Collect / waive</button>
                       )}
                       {r.carry_to && (
                         <button data-testid={`open-dues-carry-${r.student_id}`} onClick={() => { setAction({ row: r, kind: 'carry' }); setReason(''); setMsg('') }}
@@ -219,7 +219,7 @@ export default function OpenDuesRegister({ schoolId, compact = false, onManage, 
                     </div>
                     {dirty && (
                       <button data-testid={`open-dues-save-${r.student_id}`} disabled={saving === r.id} onClick={() => save(r)}
-                        className="text-xs bg-blue-600 text-white px-3 py-1 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">{saving === r.id ? 'Saving…' : 'Save'}</button>
+                        className="text-xs bg-primary text-white px-3 py-1 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-50">{saving === r.id ? 'Saving…' : 'Save'}</button>
                     )}
                   </td>
                 </tr>

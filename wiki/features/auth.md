@@ -11,7 +11,7 @@ Each portal has its own login and its own cookie. Schools are never selected by 
 
 | Portal | Cookie | Login identifier | Session |
 |---|---|---|---|
-| Platform Admin | `wlyl-platform` | email + password | JWT 7 days; admin subdomain only |
+| Platform Admin | `wlyl-platform` | email + password | JWT 7 days; only on `PLATFORM_ADMIN_HOST` when set (#605) |
 | School Admin / Principal / VP | `wlyl-auth` | **own email** + password (School ID is not a login) | JWT (12 h cap) + revocable `user_sessions` row: **20 min idle / 12 h max**, browser-session cookie |
 | Teacher | `wlyl-teacher` | email + password | Web: 20 min idle, 12 h cap. Teacher mobile app (`x-wlyl-client: mobile` at login): until logout, password change or reset, deactivation, removal or a login-email change; 50-year safety net |
 | Student | `wlyl-student` | system student id (`wlyl-stu-…`) + password | Web: 20 min idle, 12 h cap. Student mobile app (`x-wlyl-client: mobile` at login): until logout, password change or reset, a credentials reset by the school, deactivation, or Student Portal Access switched off; 50-year safety net (#552) |
@@ -48,6 +48,11 @@ each API route re-checks the session in Node (lib/auth.ts)
 - **Setting a password** (first login or voluntary change, all five portals): `validateNewPassword()` (`lib/auth.ts`) is the one rule — 8–128 characters, upper + lower case, a number, a symbol, not a common password, not the login identifier itself; its character-class checks live in `lib/passwordPolicy.ts` so the New Password screen's live checklist can never drift from what the server actually enforces. First-login screens never ask for the current/temp password — the signed-in session (JWT `firstLogin`/`passwordChanged`, tamper-proof) is what decides that, not anything the client sends. (#277)
 - The login page keeps `wlyl_last_staff_account` (name, email, role) in `localStorage` — never a password or session.
 - Platform "Reset Password" for a school resets only the owner (the account with a `school_code`).
+
+## Mobile sessions and login limits (#610)
+
+- Parent, teacher and student apps (`x-wlyl-client: mobile`) stay signed in while used; a phone not opened for 90 days (`MOBILE_IDLE_DAYS`) is signed out. Logout, password change/reset, deactivation and credential resets still end it at once.
+- Login limiter (`lib/authRateLimit.ts`, `LOGIN_LIMIT`): 8 tries per device and account, 100 per internet address (schools share one), 30 per account from anywhere, in 15 minutes. Password reset (`RECOVERY_LIMIT`): 4 / 40 / 10 an hour. A successful login clears the device and account counters, never the address counter.
 
 ## Known gaps
 

@@ -3,6 +3,7 @@ import pool from '@/lib/db'
 import { matchTeacher } from '@/lib/matchTeacher'
 import { invalidateCache } from '@/lib/responseCache'
 import { requireFeeAccess } from '@/lib/auth'
+import { UserError } from '@/lib/api'
 import { resolveAcademicYear } from '@/lib/academicYear'
 
 // POST /api/school/subscribe
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
       // 1. Fetch master subject details
       const masterSubRes = await client.query('SELECT * FROM master_subjects WHERE id = $1', [master_subject_id])
       if (masterSubRes.rows.length === 0) {
-        throw new Error('Master subject not found')
+        throw new UserError('Master subject not found', 404)
       }
       const masterSub = masterSubRes.rows[0]
 
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
         [school_id, masterSub.grade, masterSub.subject_name, academic_year]
       )
       if (existingSub.rows.length > 0) {
-        throw new Error(`School is already subscribed to ${masterSub.subject_name} for Grade ${masterSub.grade} (Year ${academic_year})`)
+        throw new UserError(`School is already subscribed to ${masterSub.subject_name} for Grade ${masterSub.grade} (Year ${academic_year})`, 409)
       }
 
       // 3. Create school subject
@@ -149,8 +150,8 @@ export async function POST(req: NextRequest) {
       throw err
     }
   } catch (err: unknown) {
+    if (err instanceof UserError) return NextResponse.json({ error: err.message }, { status: err.status })
     console.error('School subscribe POST error:', err)
-    const message = err instanceof Error ? err.message : 'Failed to subscribe to master subject'
-    return NextResponse.json({ error: message }, { status: message.startsWith('School is already subscribed') ? 409 : 500 })
+    return NextResponse.json({ error: 'The subject could not be added. Please try again.' }, { status: 500 })
   }
 }

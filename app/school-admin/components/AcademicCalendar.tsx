@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { todayIST, weekdayOf, monthBounds } from '@/lib/attendanceRules'
+import { Loading } from '@/components/ui/loading'
 import {
   CALENDAR_TYPE_UI, MONTH_NAMES, WEEKDAY_SHORT, eventCoversDate, fmtLong, fmtRange, useCalendarRange,
   type CalendarEvent,
@@ -161,7 +162,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
     finally { setWeeklySaving(false) }
   }
 
-  const input = 'w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500'
+  const input = 'w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary'
 
   return (
     <div data-testid="academic-calendar" className="space-y-5">
@@ -172,7 +173,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
           <p className="text-sm text-gray-500 mt-0.5">Holidays, exams, events and meetings. Teachers, students and parents see this calendar.</p>
         </div>
         <button type="button" onClick={() => openAdd(selected)} data-testid="cal-add-btn"
-          className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm">
+          className="bg-primary hover:bg-primary-strong text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm">
           + Add to calendar
         </button>
       </div>
@@ -199,7 +200,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
         >
           <div className="flex items-center justify-between">
             <h3 className="text-base font-bold text-gray-900">{form.id ? 'Edit entry' : 'Add to calendar'}</h3>
-            <button type="button" onClick={() => setForm(null)} aria-label="Close" className="text-gray-400 hover:text-gray-600">✕</button>
+            <button type="button" onClick={() => setForm(null)} aria-label="Close" className="text-muted-foreground hover:text-gray-600">✕</button>
           </div>
 
           <div>
@@ -282,7 +283,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
 
           <div className="flex gap-2 pt-1">
             <button type="submit" disabled={saving || !!needsConfirm} data-testid="cal-form-save"
-              className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl disabled:opacity-50">
+              className="bg-primary hover:bg-primary-strong text-white text-sm font-semibold px-5 py-2.5 rounded-xl disabled:opacity-50">
               {saving ? 'Saving…' : form.id ? 'Save changes' : 'Add'}
             </button>
             <button type="button" onClick={() => setForm(null)} data-testid="cal-form-cancel"
@@ -299,7 +300,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
             <div className="text-center">
               <p data-testid="cal-month-label" className="text-base font-bold text-gray-900">{MONTH_NAMES[mm - 1]} {yy}</p>
               {month !== today.slice(0, 7) && (
-                <button type="button" onClick={() => { setMonth(today.slice(0, 7)); setSelected(today) }} className="text-xs text-blue-600 hover:underline">Back to this month</button>
+                <button type="button" onClick={() => { setMonth(today.slice(0, 7)); setSelected(today) }} className="text-xs text-primary hover:underline">Back to this month</button>
               )}
             </div>
             <button type="button" onClick={() => go(1)} aria-label="Next month" data-testid="cal-next" className="w-10 h-10 rounded-xl text-gray-500 hover:bg-gray-100 text-lg">›</button>
@@ -308,7 +309,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter">
             {(['all', ...TYPES] as const).map(t => (
               <button key={t} type="button" onClick={() => setFilter(t)} data-testid={`cal-filter-${t}`} aria-pressed={filter === t}
-                className={`text-xs font-medium px-2.5 py-1 rounded-full border ${filter === t ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}>
+                className={`text-xs font-medium px-2.5 py-1 rounded-full border ${filter === t ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}>
                 {t === 'all' ? 'All' : CALENDAR_TYPE_UI[t].label}
               </button>
             ))}
@@ -316,7 +317,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
 
           <div>
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-1.5" aria-hidden>
-              {WEEKDAY_SHORT.map(d => <div key={d} className="text-center text-[11px] font-semibold text-gray-400">{d}</div>)}
+              {WEEKDAY_SHORT.map(d => <div key={d} className="text-center text-xs font-semibold text-muted-foreground">{d}</div>)}
             </div>
             <div className={`grid grid-cols-7 gap-1 sm:gap-1.5 ${cal.loading ? 'opacity-50' : ''}`}>
               {Array.from({ length: lead }).map((_, i) => <div key={`b${i}`} />)}
@@ -330,14 +331,14 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
                     aria-label={`${fmtLong(d)}${evs.length ? ': ' + evs.map(e => e.title).join(', ') : ''}`}
                     className={`min-h-12 sm:min-h-20 rounded-lg sm:rounded-xl border p-1 sm:p-1.5 text-left flex flex-col transition ${
                       holiday ? CALENDAR_TYPE_UI.holiday.cell : off ? 'bg-slate-50 border-slate-100 text-slate-400' : 'bg-white border-gray-100 hover:border-gray-300'
-                    } ${d === today ? 'ring-2 ring-blue-500 ring-offset-1' : ''} ${selected === d ? 'outline outline-2 outline-gray-900' : ''}`}>
+                    } ${d === today ? 'ring-2 ring-primary/40 ring-offset-1' : ''} ${selected === d ? 'outline outline-2 outline-primary' : ''}`}>
                     <span className={`text-xs sm:text-sm font-semibold ${holiday ? 'text-red-700' : ''}`}>{Number(d.slice(8))}</span>
                     <span className="flex gap-0.5 mt-auto sm:hidden">
                       {evs.slice(0, 3).map(e => <span key={e.id} className={`w-1.5 h-1.5 rounded-full ${CALENDAR_TYPE_UI[e.event_type].dot}`} />)}
                     </span>
                     <span className="hidden sm:flex flex-col gap-0.5 mt-0.5 w-full">
-                      {evs.slice(0, 2).map(e => <span key={e.id} className={`truncate text-[10px] leading-tight rounded px-1 py-0.5 ${CALENDAR_TYPE_UI[e.event_type].chip}`}>{e.title}</span>)}
-                      {evs.length > 2 && <span className="text-[10px] text-gray-400">+{evs.length - 2} more</span>}
+                      {evs.slice(0, 2).map(e => <span key={e.id} className={`truncate text-[11px] leading-tight rounded px-1 py-0.5 ${CALENDAR_TYPE_UI[e.event_type].chip}`}>{e.title}</span>)}
+                      {evs.length > 2 && <span className="text-xs text-muted-foreground">+{evs.length - 2} more</span>}
                     </span>
                   </button>
                 )
@@ -351,17 +352,17 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
               <>
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-semibold text-gray-700">{fmtLong(selected)}</p>
-                  <button type="button" onClick={() => openAdd(selected)} data-testid="cal-add-on-day" className="text-xs font-semibold text-blue-600 hover:underline">+ Add on this day</button>
+                  <button type="button" onClick={() => openAdd(selected)} data-testid="cal-add-on-day" className="text-xs font-semibold text-primary hover:underline">+ Add on this day</button>
                 </div>
                 {selectedEvents.length === 0
                   ? <p className="text-gray-500">{weeklyOff.includes(weekdayOf(selected)) ? 'Weekly off.' : 'Nothing scheduled.'}</p>
                   : selectedEvents.map(e => (
                     <div key={e.id} className="flex items-start justify-between gap-3 bg-white border border-gray-100 rounded-lg px-3 py-2" data-testid={`cal-entry-${e.id}`}>
                       <div className="min-w-0">
-                        <span className={`text-[11px] font-semibold rounded-full px-2 py-0.5 mr-2 ${CALENDAR_TYPE_UI[e.event_type].chip}`}>{CALENDAR_TYPE_UI[e.event_type].label}</span>
+                        <span className={`text-xs font-semibold rounded-full px-2 py-0.5 mr-2 ${CALENDAR_TYPE_UI[e.event_type].chip}`}>{CALENDAR_TYPE_UI[e.event_type].label}</span>
                         <span className="font-medium text-gray-800">{e.title}</span>
-                        <span className="text-xs text-gray-400 ml-2">{fmtRange(e)}</span>
-                        {e.audience === 'staff' && <span className="text-[11px] text-gray-500 ml-2">· staff only</span>}
+                        <span className="text-xs text-muted-foreground ml-2">{fmtRange(e)}</span>
+                        {e.audience === 'staff' && <span className="text-xs text-gray-500 ml-2">· staff only</span>}
                         {e.description && <p className="text-gray-500 text-xs mt-0.5">{e.description}</p>}
                       </div>
                       <div className="flex gap-1.5 shrink-0">
@@ -381,7 +382,7 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
                     </div>
                   ))}
               </>
-            ) : <span className="text-gray-400">Tap a day to see or add entries.</span>}
+            ) : <span className="text-muted-foreground">Tap a day to see or add entries.</span>}
           </div>
         </div>
 
@@ -390,17 +391,17 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
           <div className="bg-white border border-gray-200 rounded-2xl p-4" data-testid="cal-upcoming">
             <div className="flex items-baseline justify-between mb-2">
               <p className="text-sm font-semibold text-gray-800">Coming up</p>
-              <p className="text-[11px] text-gray-400">{holidaysThisYear} holiday{holidaysThisYear === 1 ? '' : 's'} in {year}</p>
+              <p className="text-xs text-muted-foreground">{holidaysThisYear} holiday{holidaysThisYear === 1 ? '' : 's'} in {year}</p>
             </div>
-            {cal.loading ? <p className="text-sm text-gray-400">Loading…</p>
-              : upcoming.length === 0 ? <p className="text-sm text-gray-400">Nothing scheduled yet. Add the year&apos;s holidays so teachers and parents can plan.</p>
+            {cal.loading ? <Loading inline />
+              : upcoming.length === 0 ? <p className="text-sm text-muted-foreground">Nothing scheduled yet. Add the year&apos;s holidays so teachers and parents can plan.</p>
               : (
                 <ul className="divide-y divide-gray-100">
                   {upcoming.map(e => (
                     <li key={e.id} className="py-2">
                       <button type="button" onClick={() => { setMonth(e.event_date.slice(0, 7)); setSelected(e.event_date) }} className="w-full text-left flex items-start justify-between gap-2">
-                        <span><span className={`text-[10px] font-semibold rounded-full px-1.5 py-0.5 mr-1.5 ${CALENDAR_TYPE_UI[e.event_type].chip}`}>{CALENDAR_TYPE_UI[e.event_type].label}</span><span className="text-sm text-gray-800">{e.title}</span></span>
-                        <span className="text-xs text-gray-400 whitespace-nowrap">{fmtRange(e)}</span>
+                        <span><span className={`text-xs font-semibold rounded-full px-1.5 py-0.5 mr-1.5 ${CALENDAR_TYPE_UI[e.event_type].chip}`}>{CALENDAR_TYPE_UI[e.event_type].label}</span><span className="text-sm text-gray-800">{e.title}</span></span>
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">{fmtRange(e)}</span>
                       </button>
                     </li>
                   ))}
@@ -416,14 +417,14 @@ export default function AcademicCalendar({ schoolId }: { schoolId: number }) {
                 <button key={label} type="button" aria-pressed={cal.ready && weeklyOff.includes(i)} data-testid={`weekly-off-${i}`}
                   disabled={!cal.ready}
                   onClick={() => setWeeklyDraft(w => { const cur = w ?? cal.weeklyOff; return cur.includes(i) ? cur.filter(x => x !== i) : [...cur, i] })}
-                  className={`disabled:opacity-40 text-xs font-semibold w-11 h-9 rounded-lg border ${weeklyOff.includes(i) ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}>{label}</button>
+                  className={`disabled:opacity-40 text-xs font-semibold w-11 h-9 rounded-lg border ${weeklyOff.includes(i) ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}>{label}</button>
               ))}
             </div>
             {weeklyError && <p role="alert" data-testid="weekly-off-error" className="text-xs text-red-600 mt-2">{weeklyError}</p>}
             {weeklyDirty && (
               <div className="flex gap-2 mt-3">
                 <button type="button" onClick={() => void saveWeeklyOff()} disabled={weeklySaving} data-testid="weekly-off-save"
-                  className="text-sm font-semibold bg-blue-600 text-white rounded-lg px-3 py-1.5 disabled:opacity-50">{weeklySaving ? 'Saving…' : 'Save'}</button>
+                  className="text-sm font-semibold bg-primary text-white rounded-lg px-3 py-1.5 disabled:opacity-50">{weeklySaving ? 'Saving…' : 'Save'}</button>
                 <button type="button" onClick={() => { setWeeklyDraft(null); setWeeklyError('') }} className="text-sm border border-gray-200 rounded-lg px-3 py-1.5">Reset</button>
               </div>
             )}

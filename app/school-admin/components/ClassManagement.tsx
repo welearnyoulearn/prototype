@@ -8,6 +8,7 @@ import { GRADE_SEQUENCE } from '@/lib/grades'
 import { InlineLoader } from '@/components/loaders'
 import { useConfirm } from '@/components/ui/use-confirm'
 import { attendancePercent } from '@/lib/attendanceRules'
+import { Loading } from '@/components/ui/loading'
 
 type Props = { schoolId: number; onNavigate?: (tab: string, subTab?: string) => void }
 
@@ -233,7 +234,7 @@ export default function ClassManagement({ schoolId, onNavigate }: Props) {
           <div className="flex items-center gap-1">
             <button onClick={() => setShowAdd(v => !v)}
               aria-label={showAdd ? 'Close add class form' : 'Add class'}
-              className="w-6 h-6 flex items-center justify-center bg-violet-600 hover:bg-violet-700 text-white rounded-md text-sm font-bold transition-colors">+</button>
+              className="w-6 h-6 flex items-center justify-center bg-primary hover:bg-primary-strong text-white rounded-md text-sm font-bold transition-colors">+</button>
           </div>
         </div>
 
@@ -245,12 +246,12 @@ export default function ClassManagement({ schoolId, onNavigate }: Props) {
         )}
 
         {showAdd && (
-          <form onSubmit={addClass} className="mx-3 mt-3 bg-violet-50 border border-violet-200 rounded-md p-3 space-y-2">
+          <form onSubmit={addClass} className="mx-3 mt-3 bg-indigo-50 border border-indigo-200 rounded-md p-3 space-y-2">
             <div className="flex gap-2">
               <div className="flex-1">
                 <label htmlFor="new-class-grade" className="block text-xs font-medium text-gray-500 mb-0.5">Grade <span aria-hidden="true">*</span></label>
                 <select id="new-class-grade" required value={newClass.grade} onChange={e => setNewClass(f => ({ ...f, grade: e.target.value }))}
-                  className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-violet-300 w-full">
+                  className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-primary/25 w-full">
                   <option value="">Select</option>
                   {GRADE_SEQUENCE.map(grade => <option key={grade} value={grade}>{grade}</option>)}
                 </select>
@@ -258,13 +259,13 @@ export default function ClassManagement({ schoolId, onNavigate }: Props) {
               <div className="w-14">
                 <label htmlFor="new-class-section" className="block text-xs font-medium text-gray-500 mb-0.5">Sec <span aria-hidden="true">*</span></label>
                 <input id="new-class-section" required maxLength={1} value={newClass.section} onChange={e => setNewClass(f => ({ ...f, section: e.target.value.toUpperCase() }))}
-                  className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-violet-300 w-full" placeholder="A" />
+                  className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-primary/25 w-full" placeholder="A" />
               </div>
             </div>
             <p className="text-xs text-muted-foreground">Assign class teacher after creating from the class overview</p>
             <div className="flex gap-1.5">
               <button type="submit" disabled={addingClass}
-                className="flex-1 bg-violet-600 text-white text-xs py-1.5 rounded-lg font-medium hover:bg-violet-700 disabled:opacity-50">
+                className="flex-1 bg-primary text-white text-xs py-1.5 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-50">
                 {addingClass ? (setupMsg ?? 'Setting up...') : 'Create & Setup'}
               </button>
               <button type="button" onClick={() => setShowAdd(false)}
@@ -287,10 +288,10 @@ export default function ClassManagement({ schoolId, onNavigate }: Props) {
                     id={`class-item-${cls.id}`}
                     onClick={() => setSelectedId(cls.id)}
                     className={`group flex items-center justify-between px-4 py-2.5 cursor-pointer transition-colors ${
-                      selectedId === cls.id ? 'bg-violet-50 border-r-2 border-violet-500' : 'hover:bg-gray-50'
+                      selectedId === cls.id ? 'bg-indigo-50 border-r-2 border-indigo-500' : 'hover:bg-gray-50'
                     }`}>
                     <div className="min-w-0 flex-1">
-                      <p className={`text-sm font-semibold ${selectedId === cls.id ? 'text-violet-700' : 'text-gray-800'}`}>
+                      <p className={`text-sm font-semibold ${selectedId === cls.id ? 'text-indigo-700' : 'text-gray-800'}`}>
                         {cls.grade}-{cls.section}
                       </p>
                       <p className="text-xs text-muted-foreground truncate">
@@ -332,7 +333,7 @@ export default function ClassManagement({ schoolId, onNavigate }: Props) {
                       <p className="text-xs text-muted-foreground">{rc.student_count} student{Number(rc.student_count) !== 1 ? 's' : ''} deactivated</p>
                     </div>
                     <button type="button" onClick={() => restoreClass(rc.id)} disabled={restoringId === rc.id}
-                      className="text-xs text-violet-700 bg-violet-50 border border-violet-200 px-2 py-1 rounded-md disabled:opacity-50">
+                      className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-1 rounded-md disabled:opacity-50">
                       {restoringId === rc.id ? 'Restoring…' : 'Restore'}
                     </button>
                   </div>
@@ -359,8 +360,8 @@ export default function ClassManagement({ schoolId, onNavigate }: Props) {
           />
         ) : (
           <div className="flex flex-col items-center justify-center h-full py-24 text-center px-8">
-            <div className="w-16 h-16 bg-violet-50 rounded-lg flex items-center justify-center mb-4">
-              <svg className="w-8 h-8 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="w-16 h-16 bg-indigo-50 rounded-lg flex items-center justify-center mb-4">
+              <svg className="w-8 h-8 text-role" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
             </div>
@@ -395,7 +396,7 @@ export default function ClassManagement({ schoolId, onNavigate }: Props) {
             {deleteTarget.student_count > 0 && (
               <div className="space-y-2 mb-4">
                 <label className="flex items-start gap-2.5 p-3 rounded-md border cursor-pointer transition-colors"
-                  style={{ borderColor: deleteMode === 'deactivate' ? '#7c3aed' : '#e5e7eb', background: deleteMode === 'deactivate' ? '#f5f3ff' : 'white' }}>
+                  style={{ borderColor: deleteMode === 'deactivate' ? 'var(--primary)' : 'var(--border)', background: deleteMode === 'deactivate' ? 'var(--primary-soft)' : 'white' }}>
                   <input type="radio" name="deleteMode" checked={deleteMode === 'deactivate'} onChange={() => setDeleteMode('deactivate')}
                     className="mt-0.5" data-testid="delete-mode-deactivate" />
                   <div>
@@ -405,7 +406,7 @@ export default function ClassManagement({ schoolId, onNavigate }: Props) {
                 </label>
 
                 <label className="flex items-start gap-2.5 p-3 rounded-md border cursor-pointer transition-colors"
-                  style={{ borderColor: deleteMode === 'reassign' ? '#7c3aed' : '#e5e7eb', background: deleteMode === 'reassign' ? '#f5f3ff' : 'white' }}>
+                  style={{ borderColor: deleteMode === 'reassign' ? 'var(--primary)' : 'var(--border)', background: deleteMode === 'reassign' ? 'var(--primary-soft)' : 'white' }}>
                   <input type="radio" name="deleteMode" checked={deleteMode === 'reassign'} onChange={() => setDeleteMode('reassign')}
                     className="mt-0.5" data-testid="delete-mode-reassign" />
                   <div className="flex-1">
@@ -414,7 +415,7 @@ export default function ClassManagement({ schoolId, onNavigate }: Props) {
                     {deleteMode === 'reassign' && (
                       <select value={deleteTargetClassId} onChange={e => setDeleteTargetClassId(e.target.value)}
                         data-testid="delete-reassign-target"
-                        className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-violet-300 w-full">
+                        className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-primary/25 w-full">
                         <option value="">— Select section —</option>
                         {classes.filter(c => c.grade === deleteTarget.grade && c.id !== deleteTarget.id).map(c => (
                           <option key={c.id} value={c.id}>Section {c.section} ({c.student_count} students)</option>
@@ -425,7 +426,7 @@ export default function ClassManagement({ schoolId, onNavigate }: Props) {
                 </label>
 
                 <label className="flex items-start gap-2.5 p-3 rounded-md border cursor-pointer transition-colors"
-                  style={{ borderColor: deleteMode === 'manual' ? '#7c3aed' : '#e5e7eb', background: deleteMode === 'manual' ? '#f5f3ff' : 'white' }}>
+                  style={{ borderColor: deleteMode === 'manual' ? 'var(--primary)' : 'var(--border)', background: deleteMode === 'manual' ? 'var(--primary-soft)' : 'white' }}>
                   <input type="radio" name="deleteMode" checked={deleteMode === 'manual'} onChange={() => setDeleteMode('manual')}
                     className="mt-0.5" data-testid="delete-mode-manual" />
                   <div>
@@ -648,7 +649,7 @@ function ClassDetail({
               {editingClassTeacher ? (
                 <div className="flex items-center gap-2 flex-wrap">
                   <select value={ctId} onChange={e => setCtId(e.target.value)}
-                    className="border border-violet-300 rounded-lg px-3 py-1.5 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-violet-300 min-w-[200px]">
+                    className="border border-indigo-300 rounded-lg px-3 py-1.5 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 min-w-[200px]">
                     <option value="">— No class teacher —</option>
                     {(() => {
                       // Every teaching staff member is listed; one outside this grade gets it added on save.
@@ -668,7 +669,7 @@ function ClassDetail({
                     })()}
                   </select>
                   <button onClick={() => saveClassTeacher()} disabled={savingCT}
-                    className="text-sm bg-violet-600 text-white px-3 py-1.5 rounded-lg hover:bg-violet-700 disabled:opacity-50 font-medium">
+                    className="text-sm bg-primary text-white px-3 py-1.5 rounded-lg hover:bg-primary-strong disabled:opacity-50 font-medium">
                     {savingCT ? 'Saving...' : 'Save'}
                   </button>
                   <button onClick={() => { setEditingClassTeacher(false); setCtId(String(cls.class_teacher_id || '')) }}
@@ -677,7 +678,7 @@ function ClassDetail({
               ) : (
                 <div className="flex items-center gap-2">
                   {cls.class_teacher_name ? (
-                    <span className="inline-flex items-center gap-1.5 bg-violet-100 text-violet-800 text-sm px-3 py-1 rounded-full font-medium">
+                    <span className="inline-flex items-center gap-1.5 bg-indigo-100 text-indigo-800 text-sm px-3 py-1 rounded-full font-medium">
                       <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"/></svg>
                       {cls.class_teacher_name}
                     </span>
@@ -688,7 +689,7 @@ function ClassDetail({
                     </span>
                   )}
                   <button onClick={() => setEditingClassTeacher(true)}
-                    className="text-xs text-violet-500 hover:text-violet-700 underline underline-offset-2">
+                    className="text-xs text-primary hover:text-primary-strong underline underline-offset-2">
                     {cls.class_teacher_name ? 'Change' : 'Assign'}
                   </button>
                 </div>
@@ -712,7 +713,7 @@ function ClassDetail({
                   <h3 id="teacher-conflict-title" className="font-bold text-gray-900 text-sm">Teacher Already Assigned</h3>
                   <p className="text-xs text-gray-500 mt-1">
                     <strong>{ctConflict.teacherName}</strong> is already the Class Teacher of{' '}
-                    <span className="font-semibold text-violet-700">Grade {ctConflict.existingClass.grade} – {ctConflict.existingClass.section}</span>.
+                    <span className="font-semibold text-indigo-700">Grade {ctConflict.existingClass.grade} – {ctConflict.existingClass.section}</span>.
                   </p>
                   <p className="text-xs text-amber-700 mt-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                     A teacher can serve as class teacher for multiple classes, but this may cause scheduling conflicts. Do you want to proceed?
@@ -725,7 +726,7 @@ function ClassDetail({
                   Cancel — pick another
                 </button>
                 <button onClick={() => saveClassTeacher(true)} disabled={savingCT}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50 transition-colors">
+                  className="px-4 py-2 rounded-lg text-sm font-semibold bg-primary text-white hover:bg-primary-strong disabled:opacity-50 transition-colors">
                   {savingCT ? 'Saving...' : 'Assign Anyway'}
                 </button>
               </div>
@@ -742,7 +743,7 @@ function ClassDetail({
               if (t === 'students') void loadStudents()
             }}
               className={`px-4 py-2 text-xs font-medium border-b-2 transition-colors ${
-                tab === t ? 'border-violet-600 text-violet-700' : 'border-transparent text-gray-500 hover:text-gray-800'
+                tab === t ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-800'
               }`}>
               {t === 'overview' ? 'Overview' : t === 'subjects' ? `Subjects (${subjects.length})` : t === 'students' ? `Students (${cls.student_count})` : 'Syllabus'}
             </button>
@@ -758,11 +759,11 @@ function ClassDetail({
           <div className="space-y-5">
             {/* Class Teacher Banner */}
             <div className={`rounded-md border p-4 flex items-center justify-between gap-4 ${
-              cls.class_teacher_name ? 'bg-violet-50 border-violet-200' : 'bg-amber-50 border-amber-200'
+              cls.class_teacher_name ? 'bg-indigo-50 border-indigo-200' : 'bg-amber-50 border-amber-200'
             }`}>
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${
-                  cls.class_teacher_name ? 'bg-violet-600 text-white' : 'bg-amber-200 text-amber-700'
+                  cls.class_teacher_name ? 'bg-primary text-white' : 'bg-amber-200 text-amber-700'
                 }`}>
                   {cls.class_teacher_name ? cls.class_teacher_name.charAt(0).toUpperCase() : '?'}
                 </div>
@@ -776,7 +777,7 @@ function ClassDetail({
               <button onClick={() => setEditingClassTeacher(true)}
                 className={`text-xs font-medium px-3 py-1.5 rounded-lg border transition-colors ${
                   cls.class_teacher_name
-                    ? 'border-violet-300 text-violet-700 hover:bg-violet-100'
+                    ? 'border-primary/30 text-primary hover:bg-primary-soft'
                     : 'border-amber-300 text-amber-700 hover:bg-amber-100'
                 }`}>
                 {cls.class_teacher_name ? 'Change' : 'Assign Now'}
@@ -785,9 +786,9 @@ function ClassDetail({
 
             {/* Summary cards */}
             <div className={`grid gap-3 grid-cols-2`}>
-              <div className="bg-violet-50 border border-violet-200 rounded-md p-4 text-center">
-                <p className="text-3xl font-semibold text-violet-700">{cls.student_count}</p>
-                <p className="text-xs text-violet-600 mt-1">Students</p>
+              <div className="bg-indigo-50 border border-indigo-200 rounded-md p-4 text-center">
+                <p className="text-3xl font-semibold text-indigo-700">{cls.student_count}</p>
+                <p className="text-xs text-indigo-600 mt-1">Students</p>
               </div>
               <div className="bg-blue-50 border border-blue-200 rounded-md p-4 text-center">
                 <p className="text-3xl font-semibold text-blue-700">{subjects.length}</p>
@@ -797,7 +798,7 @@ function ClassDetail({
 
             {/* Teachers & Subjects */}
             {subjects.length > 0 && (
-              <div className="bg-white border border-gray-200 rounded-md overflow-hidden">
+              <div className="bg-white border border-border rounded-2xl overflow-hidden shadow-xs">
                 <div className="px-4 py-2.5 border-b border-gray-100 bg-gray-50">
                   <p className="text-xs font-semibold text-gray-600">Teachers & Subjects</p>
                 </div>
@@ -805,7 +806,7 @@ function ClassDetail({
                   {subjects.map(s => (
                     <div key={s.id} className="flex items-center justify-between px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-1.5 h-1.5 rounded-full bg-violet-400" />
+                        <div className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
                         <span className="text-sm font-medium text-gray-800">{s.subject_name}</span>
                         <span className="text-xs text-muted-foreground">{s.periods_per_week}/wk</span>
                       </div>
@@ -820,13 +821,13 @@ function ClassDetail({
 
             {/* Attendance last 7 days — only when the school has the Attendance Tracking feature */}
             {hasAttendance && (
-              <div className="bg-white border border-gray-200 rounded-md overflow-hidden">
+              <div className="bg-white border border-border rounded-2xl overflow-hidden shadow-xs">
                 <div className="px-4 py-2.5 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
                   <p className="text-xs font-semibold text-gray-600">Attendance — Last 7 Days</p>
                   <button onClick={loadAttendanceSummary} className="text-xs text-muted-foreground hover:text-gray-600">Refresh</button>
                 </div>
                 {attLoading ? (
-                  <div className="py-6 text-center text-muted-foreground text-xs">Loading...</div>
+                  <Loading inline />
                 ) : attSummary.length === 0 ? (
                   <div className="py-6 text-center text-muted-foreground text-xs">No attendance marked in the last 7 days</div>
                 ) : (
@@ -893,7 +894,7 @@ function ClassDetail({
                 {subjects.length > 0 && <span className="text-xs text-muted-foreground">{totalPPW} periods/week</span>}
               </div>
               {subLoading ? (
-                <div className="py-6 text-center text-muted-foreground text-xs">Loading...</div>
+                <Loading inline />
               ) : subjects.length === 0 ? (
                 <div className="py-8 text-center text-muted-foreground text-sm">No subjects yet. Apply defaults or add from suggestions below.</div>
               ) : (
@@ -901,7 +902,7 @@ function ClassDetail({
                   {subjects.map(s => (
                     <div key={s.id} className="flex items-center justify-between px-4 py-2.5 hover:bg-white transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-1.5 h-1.5 rounded-full bg-violet-400 flex-shrink-0" />
+                        <div className="w-1.5 h-1.5 rounded-full bg-indigo-400 flex-shrink-0" />
                         <div>
                           <p className="font-medium text-gray-900 text-sm">{s.subject_name}</p>
                           <p className="text-xs text-muted-foreground">{s.periods_per_week} per week</p>
@@ -912,7 +913,7 @@ function ClassDetail({
                           <div className="flex items-center gap-1.5">
                             <select value={inlineTeacher} onChange={e => setInlineTeacher(e.target.value)}
                               autoFocus
-                              className="border border-violet-300 rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-violet-400 max-w-[180px]">
+                              className="border border-indigo-300 rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-primary/25 max-w-[180px]">
                               <option value="">Select teacher...</option>
                               {(() => {
                                 // Every teaching staff member is listed with their subject. A subject
@@ -938,7 +939,7 @@ function ClassDetail({
                               })()}
                             </select>
                             <button aria-label={`Save teacher for ${s.subject_name}`} onClick={() => assignTeacherInline(s.id)} disabled={!inlineTeacher || savingSubjectTeacher}
-                              className="text-xs px-2 py-1 bg-violet-600 text-white rounded-lg hover:bg-violet-700 disabled:opacity-50">{savingSubjectTeacher ? '…' : '✓'}</button>
+                              className="text-xs px-2 py-1 bg-primary text-white rounded-lg hover:bg-primary-strong disabled:opacity-50">{savingSubjectTeacher ? '…' : '✓'}</button>
                             <button onClick={() => { setAssigningTeacherId(null); setInlineTeacher('') }}
                               className="text-xs text-muted-foreground hover:text-gray-600">✕</button>
                           </div>
@@ -972,13 +973,13 @@ function ClassDetail({
                 here anymore. A one-time migration backfilled any gap that
                 existed from before this was fixed. */}
             {!subscribedSubjects && (
-              <div className="bg-violet-50 border border-violet-200 rounded-md p-4 flex items-center justify-between gap-3 flex-wrap">
+              <div className="bg-indigo-50 border border-indigo-200 rounded-md p-4 flex items-center justify-between gap-3 flex-wrap">
                 <div>
-                  <p className="text-sm font-medium text-violet-800">No subjects subscribed for Grade {cls.grade} yet</p>
-                  <p className="text-xs text-violet-500 mt-0.5">Subscribe subjects in Syllabus Customizer — they&rsquo;ll be added here automatically with a teacher auto-assigned.</p>
+                  <p className="text-sm font-medium text-indigo-800">No subjects subscribed for Grade {cls.grade} yet</p>
+                  <p className="text-xs text-indigo-500 mt-0.5">Subscribe subjects in Syllabus Customizer — they&rsquo;ll be added here automatically with a teacher auto-assigned.</p>
                 </div>
                 <button onClick={() => onNavigate?.('curriculum')}
-                  className="px-3 py-1.5 bg-violet-600 text-white text-xs font-semibold rounded-lg hover:bg-violet-700 transition-colors flex-shrink-0">
+                  className="px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-lg hover:bg-primary-strong transition-colors flex-shrink-0">
                   Go to Syllabus Customizer →
                 </button>
               </div>
@@ -990,7 +991,7 @@ function ClassDetail({
         {/* ── STUDENTS ── */}
         {tab === 'students' && (
           <div className="space-y-3">
-            <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
               <div className="px-4 py-3 border-b border-gray-100 flex justify-between items-center">
                 <div>
                   <span className="text-xs font-semibold text-gray-600">Students in {cls.grade}-{cls.section}</span>
@@ -999,7 +1000,7 @@ function ClassDetail({
                 <button
                   onClick={() => onNavigate?.('students', 'onboard')}
                   data-testid="class-add-student"
-                  className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-violet-200 text-violet-600 hover:bg-violet-50 transition-colors">
+                  className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-primary/30 text-primary hover:bg-primary-soft transition-colors">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                   </svg>
@@ -1014,7 +1015,7 @@ function ClassDetail({
               ) : students.length === 0 ? (
                 <div className="py-8 text-center text-muted-foreground text-sm">
                   No students enrolled yet.
-                  <button onClick={() => onNavigate?.('students', 'onboard')} className="block mx-auto mt-2 text-violet-500 hover:text-violet-700 underline text-xs">
+                  <button onClick={() => onNavigate?.('students', 'onboard')} className="block mx-auto mt-2 text-primary hover:text-primary-strong underline text-xs">
                     Add the first student →
                   </button>
                 </div>
@@ -1025,12 +1026,12 @@ function ClassDetail({
                       <span className="text-xs text-gray-300 w-5 flex-shrink-0">{i + 1}</span>
                       <button type="button" onClick={() => setProfileId(s.id)} data-testid={`class-student-${s.id}`}
                         className="flex-1 min-w-0 text-left" aria-label={`Open full profile of ${s.name}`}>
-                        <p className="font-medium text-violet-700 hover:underline text-sm">{s.name}</p>
+                        <p className="font-medium text-primary hover:underline text-sm">{s.name}</p>
                         <p className="text-xs text-muted-foreground">Roll: {s.roll_number || '—'}</p>
                       </button>
                       {s.phone && <span className="text-xs text-muted-foreground">{s.phone}</span>}
                       <button type="button" onClick={() => setProfileId(s.id)} data-testid={`class-student-profile-${s.id}`}
-                        className="text-xs font-semibold text-violet-600 border border-violet-200 rounded-lg px-2.5 py-1 hover:bg-violet-50">Profile →</button>
+                        className="text-xs font-semibold text-primary border border-primary/30 rounded-lg px-2.5 py-1 hover:bg-primary-soft">Profile →</button>
                     </div>
                   ))}
                 </div>
