@@ -30,6 +30,7 @@ const en = {
   nav: {
     overview:     'Overview',
     'daily-quiz': 'Daily Report',
+    'weekly-test': 'Weekly Test',
     'teacher-chat': 'Teacher Chats',
     announcements: 'Announcements',
     syllabus:     'Syllabus',
@@ -193,6 +194,7 @@ const te: typeof en = {
   nav: {
     overview:     'అవలోకనం',
     'daily-quiz': 'రోజువారీ నివేదిక',
+    'weekly-test': 'వారపు పరీక్ష',
     'teacher-chat': 'టీచర్ చాట్‌లు',
     announcements: 'ప్రకటనలు',
     syllabus:     'పాఠ్యక్రమం',

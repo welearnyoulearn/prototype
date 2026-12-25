@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "WLYL School Management API",
-    "version": "2026-12-22",
+    "version": "2026-12-23",
     "description": "Every API route in the WLYL platform, generated from the route handlers on the `dev` branch.\n\n## How to read this\n\n- **Sections and subcategories.** The sidebar groups routes by area, such as Fees & finance, then by topic, such as Waivers.\n- **Who can call.** The coloured badges on each route show which signed-in users it accepts. A red **Public** badge means the route has no sign-in check in code.\n- **Checks.** Extra rules inside the route, such as \"parent must own this student\", are listed under Checks.\n- **Feature flag.** Routes that are switched off unless the school's plan includes a feature say which one.\n\n## Signing in\n\nEach portal has its own session cookie: `wlyl-platform`, `wlyl-auth` (school admin), `wlyl-teacher`, `wlyl-student` and `wlyl-parent`. Sign in to the app in this browser, then use **Test Request** on any route. Scheduled jobs take `Authorization: Bearer $CRON_SECRET`."
   },
   "servers": [
@@ -58776,6 +58776,515 @@
             "color": "#6d28d9"
           }
         ]
+      }
+    },
+    "/api/parent/weekly-test": {
+      "get": {
+        "tags": [
+          "Parent portal"
+        ],
+        "summary": "Weekly test of one child",
+        "description": "This week’s test (not started, in progress, completed, missed) and every past test with the child’s own score, class rank and subjects. Scores and ranks are null before the results are announced. Never a classmate’s name or score, and no questions.\n\n**Who can call:** Parent.\n\n**Checks:** Parent session; the student is the parent’s own child in the same school; school has weekly-test.",
+        "operationId": "getParentWeeklyTest",
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "student_id",
+            "in": "query",
+            "required": true,
+            "description": "One of the parent's children",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Today view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "quiz": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "late": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "recent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden, or the daily-quiz feature is off"
+          },
+          "404": {
+            "description": "Student not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#b45309"
+          }
+        ],
+        "x-source-file": "app/api/parent/weekly-test/route.ts"
+      }
+    },
+    "/api/student/weekly-test": {
+      "get": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "This week’s test and past tests",
+        "description": "State of the current week (open, marking, results, no_test…), opening, closing and results times, participants, the student’s own progress and their history. Scores and ranks are null before the results are announced.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "operationId": "getStudentWeeklyTest",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "404": {
+            "description": "Student not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/weekly-test/route.ts"
+      }
+    },
+    "/api/student/weekly-test/{id}/start": {
+      "post": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "Start or carry on",
+        "description": "Returns the 30 questions in the student’s own order with the answers saved so far. Never returns the answer key.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "operationId": "postStudentWeeklyTestStart",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Weekly test id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad id"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "404": {
+            "description": "Not a test of the student’s class"
+          },
+          "409": {
+            "description": "NOT_OPEN, DEADLINE_PASSED or ALREADY_FINISHED"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/weekly-test/[id]/start/route.ts"
+      }
+    },
+    "/api/student/weekly-test/{id}/answers": {
+      "put": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "Save or change one answer",
+        "description": "Refused once the test is finished or the deadline (Tuesday 9 PM IST) has passed.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "operationId": "putStudentWeeklyTestAnswers",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Weekly test id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "404": {
+            "description": "Not started, or the question is not in this test"
+          },
+          "409": {
+            "description": "DEADLINE_PASSED or ALREADY_FINISHED"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/weekly-test/[id]/answers/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "question_id",
+                  "chosen_index"
+                ],
+                "properties": {
+                  "question_id": {
+                    "type": "integer"
+                  },
+                  "chosen_index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/student/weekly-test/{id}/submit": {
+      "post": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "Finish the test",
+        "description": "Marks the test; unanswered questions count as wrong. The score is not returned. Finishing twice is harmless.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "operationId": "postStudentWeeklyTestSubmit",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Weekly test id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad id"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "404": {
+            "description": "Not started"
+          },
+          "409": {
+            "description": "DEADLINE_PASSED"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/weekly-test/[id]/submit/route.ts"
+      }
+    },
+    "/api/student/weekly-test/{id}/results": {
+      "get": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "Class ranking",
+        "description": "Every participant’s name, score and rank, participants and class size, highest and average score, and the student’s own answers with the key. From Thursday 7 AM IST.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "operationId": "getStudentWeeklyTestResults",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Weekly test id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad id"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "404": {
+            "description": "Not the student’s class and they did not take it"
+          },
+          "409": {
+            "description": "RESULTS_NOT_OUT"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/weekly-test/[id]/results/route.ts"
+      }
+    },
+    "/api/cron/weekly-test": {
+      "get": {
+        "tags": [
+          "Daily quiz"
+        ],
+        "summary": "Prepare, close and announce weekly tests",
+        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM), tells parents completed or missed, and sends \"results are out\" (Thursday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
+        "operationId": "getCronWeeklyTest",
+        "security": [
+          {
+            "cron": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "description": "Label only",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "503": {
+            "description": "CRON_SECRET not configured"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Cron",
+            "color": "#475569"
+          }
+        ],
+        "x-source-file": "app/api/cron/weekly-test/route.ts"
+      },
+      "post": {
+        "tags": [
+          "Daily quiz"
+        ],
+        "summary": "Prepare, close and announce weekly tests",
+        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM), tells parents completed or missed, and sends \"results are out\" (Thursday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
+        "operationId": "postCronWeeklyTest",
+        "security": [
+          {
+            "cron": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "description": "Label only",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "503": {
+            "description": "CRON_SECRET not configured"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Cron",
+            "color": "#475569"
+          }
+        ],
+        "x-source-file": "app/api/cron/weekly-test/route.ts"
       }
     }
   },

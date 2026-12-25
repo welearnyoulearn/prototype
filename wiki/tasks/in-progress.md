@@ -4,6 +4,18 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Weekly Test & Class Ranking
+**Type:** Feature
+**Portals:** Student, Parent
+**Branch:** `feature/weekly-test`
+**Started:** 2026-12-23
+**Summary:** One 30-question test per class per week with a Thursday class ranking and history. See [weekly-test.md](../features/weekly-test.md).
+**Progress:**
+- [x] Questions, timetable, student screens, ranking, history, tests, docs
+- [x] Parent page, home card and notices
+- [ ] Review, PR, merge
+- [ ] Switch on for a pilot school
+
 ### Sales portal (#597)
 **Type:** Feature
 **Portals:** Platform Admin
