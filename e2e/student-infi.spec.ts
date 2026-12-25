@@ -1,4 +1,4 @@
-// Infi the owl and the celebrations on the student website (#642).
+// Infi the owl and the celebrations on the student website and the home sky, streak flame, sticker album and podium (#642).
 //
 // It seeds its own school and student straight into the database, so it only runs against a throwaway LOCAL database
 // (see student-games.spec.ts for the command). The quiz and birthday replies are stubbed: what is under test is how
@@ -115,4 +115,55 @@ test('reduced motion: Infi stands still and there is no confetti', async ({ page
   await expect(infi).toHaveAttribute('data-mood', 'cheer')
   expect(await infi.locator('.infi-body').evaluate(el => getComputedStyle(el).animationName)).toBe('none')
   await expect(confetti(page)).toHaveCount(0)
+})
+
+const badge = (type: string, label: string, emoji: string) => ({ type, label, emoji, desc: label })
+async function stubProgress(page: Page, streak: number, badges: ReturnType<typeof badge>[]) {
+  const top = [[1, 'Diya Reddy', 60, false], [1, 'Infi Test', 60, true], [3, 'Aarav Kumar', 45, false], [4, 'Myra Das', 20, false]]
+    .map(([rank, name, points, isMe]) => ({ rank, name, points, isMe }))
+  await page.route('**/api/student/quiz/progress', r => r.fulfill({ json: {
+    studentName: 'Infi Test', totalPoints: 100, weekPoints: 60, streak, badges, week: null, improved: null, classGoal: null,
+    leaderboard: { me: { rank: 1, points: 60 }, classSize: 20, top },
+  } }))
+}
+
+test('the first hello of the day plays once, under a sky that matches the time', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 28, 22, 0))
+  await openPortal(page, 'dashboard')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Good evening')
+  await expect(page.getByTestId('student-daily-hello')).toBeVisible()
+  await expect(page.getByTestId('student-sky')).toHaveAttribute('data-time', 'night')
+  await page.reload()
+  await expect(page.getByTestId('student-infi')).toBeVisible()
+  await expect(page.getByTestId('student-daily-hello')).toHaveCount(0)
+})
+
+test('Infi reacts to progress in a quiz without hinting at the answer', async ({ page }) => {
+  await takeQuiz(page, 2)
+  await page.getByTestId('daily-quiz-see-answers').click()
+  await expect(page.getByTestId('quiz-review-buddy')).toContainText('Every single one right')
+  await page.getByTestId('daily-quiz-review-back').click()
+  await page.getByTestId('daily-quiz-start').click()
+  await expect(page.getByTestId('quiz-buddy')).toContainText('You’ve got this!')
+  await page.getByTestId('daily-quiz-option-1').click()
+  await expect(page.getByTestId('quiz-buddy')).toContainText('Just one more to go!')
+})
+
+test('the streak flame, sticker album and podium show the real numbers', async ({ page }) => {
+  await stubProgress(page, 6, [badge('quiz_starter', 'Quiz Starter', '🧠'), badge('quiz_streak_5', '5-Day Streak', '🔥')])
+  await openPortal(page, 'daily-quiz')
+  await expect(page.getByTestId('streak-flame')).toHaveAttribute('data-level', '2')
+  await expect(page.getByTestId('streak-flame')).toContainText('14 more to reach 20 days')
+  await expect(page.getByTestId('quiz-badge-quiz_streak_5')).toBeVisible()
+  await expect(page.locator('[data-testid^="quiz-badge-locked-"]')).toHaveCount(4)
+  await expect(page.getByTestId('podium-1')).toContainText('Infi Test (you)')
+  await expect(page.getByTestId('podium-1')).toContainText('Diya Reddy') // a shared rank shares the step
+  await expect(page.getByTestId('podium-3')).toContainText('Aarav Kumar')
+  await expect(page.getByTestId('podium')).not.toContainText('Myra Das')
+  await expect(page.getByTestId('infi-celebration')).toHaveCount(0) // the first visit only remembers the stickers
+
+  await stubProgress(page, 0, [badge('quiz_starter', 'Quiz Starter', '🧠'), badge('quiz_streak_5', '5-Day Streak', '🔥'), badge('sharp_shooter', 'Sharp Shooter', '🎯')])
+  await page.reload()
+  await expect(page.getByTestId('infi-celebration')).toContainText('New sticker: Sharp Shooter!')
+  await expect(page.getByTestId('streak-flame')).toHaveAttribute('data-level', 'out')
 })

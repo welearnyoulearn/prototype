@@ -12,6 +12,8 @@ import type { AttemptView, HistoryRow, Overview, ResultsView, ReviewQuestion } f
 import { StudentAlert, StudentPageIntro } from './StudentExperience'
 import Infi, { type InfiMood } from './Infi'
 import { celebrate } from './celebrate'
+import QuizBuddy from './QuizBuddy'
+import Podium from './Podium'
 
 const LETTERS = ['A', 'B', 'C', 'D']
 const API = '/api/student/weekly-test'
@@ -93,7 +95,11 @@ export default function StudentWeeklyTest() {
     try { setScreen(await work()) } catch (e) { setError((e as Error).message); await load() } finally { setBusy(false) }
   }
   const start = (testId: number) => run(async () => ({ kind: 'play', attempt: await call<AttemptView>(`${API}/${testId}/start`, 'POST') }))
-  const openResults = (testId: number) => run(async () => ({ kind: 'results', view: await call<ResultsView>(`${API}/${testId}/results`) }))
+  const openResults = (testId: number) => run(async () => {
+    const view = await call<ResultsView>(`${API}/${testId}/results`)
+    if (view.me && view.me.score > 0 && view.me.rank <= 3) celebrate()
+    return { kind: 'results', view }
+  })
   const goHome = useCallback((message?: string) => { setScreen({ kind: 'home' }); setNotice(message ?? null); void load() }, [load])
 
   if (screen.kind === 'play') return <Player attempt={screen.attempt} onExit={goHome} />
@@ -251,6 +257,7 @@ function Player({ attempt, onExit }: { attempt: AttemptView; onExit: (message: s
           </li>
         ))}
       </ol>
+      <QuizBuddy answered={questions.length - open} total={questions.length} />
       <div className="rounded-3xl border-2 border-gray-900 bg-white p-5 sm:p-6">
         <p className="text-xs font-extrabold uppercase tracking-wider text-gray-600">Question {index + 1} · {q.subject}</p>
         <h2 className="mt-2 text-xl font-extrabold leading-snug" lang={langOf(q.language)} data-testid="weekly-test-stem">{q.stem}</h2>
@@ -307,7 +314,9 @@ function Results({ view, onBack }: { view: ResultsView; onBack: () => void }) {
       <section aria-labelledby="weekly-test-ranking">
         <h2 id="weekly-test-ranking" className="mb-3 flex items-center gap-2 text-lg font-extrabold"><Trophy className="h-5 w-5 text-amber-500" aria-hidden="true" /> Class ranking</h2>
         {view.ranking.length === 0 ? <p className="text-sm text-gray-600">Nobody took this test.</p> : (
-          <table className="w-full overflow-hidden rounded-2xl border-2 border-gray-300 bg-white text-left" data-testid="weekly-test-ranking-table">
+          <>
+          <Podium rows={view.ranking.filter(r => r.score > 0).map(r => ({ rank: r.rank, name: r.name, score: `${r.score} / ${view.total}`, isMe: r.isMe }))} />
+          <table className="mt-4 w-full overflow-hidden rounded-2xl border-2 border-gray-300 bg-white text-left" data-testid="weekly-test-ranking-table">
             <thead className="bg-gray-100 text-xs uppercase text-gray-600"><tr><th scope="col" className="px-4 py-2">Rank</th><th scope="col" className="px-2 py-2">Student</th><th scope="col" className="px-4 py-2 text-right">Score</th></tr></thead>
             <tbody className="divide-y">
               {view.ranking.map((r, i) => (
@@ -317,6 +326,7 @@ function Results({ view, onBack }: { view: ResultsView; onBack: () => void }) {
               ))}
             </tbody>
           </table>
+          </>
         )}
         <p className="mt-2 text-xs text-gray-600">Students with the same score share a rank.</p>
       </section>

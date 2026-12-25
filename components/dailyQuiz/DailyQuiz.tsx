@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { TODAY_SPREAD_MS, nextTodayRefreshMs } from '@/lib/dailyQuizRules'
 import Infi, { type InfiMood } from '@/app/student/components/Infi'
+import QuizBuddy from '@/app/student/components/QuizBuddy'
 import { celebrate } from '@/app/student/components/celebrate'
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, Loader2, PartyPopper, RotateCcw, XCircle } from 'lucide-react'
 
@@ -322,6 +323,7 @@ function Player({ experience, attempt: initial, url, onFinished, onExit }: {
           </li>
         ))}
       </ol>
+      {experience === 'student' && <QuizBuddy answered={answered} total={attempt.questions.length} />}
 
       <div className="rounded-3xl border-2 border-gray-900 bg-white p-5 sm:p-6">
         <p className="text-xs font-extrabold uppercase tracking-wider text-gray-600">Question {index + 1} · {q.subject}</p>
@@ -406,6 +408,12 @@ function Review({ experience, attempt, onHome, renderActions }: { experience: Qu
         <span className="rounded-full border-2 border-gray-900 bg-yellow-200 px-4 py-1 font-extrabold" data-testid="daily-quiz-score">{attempt.correct} / {attempt.total} correct</span>
       </div>
       <p className="text-sm text-gray-600">{istDay(attempt.date)}{attempt.isLate && ' · taken late'}. Read the explanation for anything you got wrong.</p>
+      {experience === 'student' && attempt.correct !== null && (
+        <div className="flex items-center gap-4" data-testid="quiz-review-buddy">
+          <Infi mood={attempt.correct === attempt.total ? 'cheer' : atLeastHalf(attempt) ? 'happy' : 'think'} size={84} />
+          <p className="infi-bubble infi-bubble-sm" data-tail="left">{attempt.correct === attempt.total ? 'Every single one right. Wow!' : 'Every miss is one more thing you’ll know tomorrow.'}</p>
+        </div>
+      )}
       {attempt.questions.map((q, i) => (
         <article key={q.itemId} className={`rounded-3xl border-2 bg-white p-5 ${q.isCorrect ? 'border-emerald-500' : 'border-red-400'}`} data-testid={`daily-quiz-review-q-${i + 1}`}>
           <div className="flex items-center justify-between gap-2">

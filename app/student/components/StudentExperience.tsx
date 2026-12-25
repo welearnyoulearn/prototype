@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
 import { Sticker, type StickerName, type Tone } from './stickers'
+import PlaySticker from './PlaySticker'
 import Infi, { type InfiMood } from './Infi'
 
 const ease = [0.16, 1, 0.3, 1] as const
@@ -28,7 +29,7 @@ export function StudentPageIntro({ eyebrow, title, description, aside, sticker, 
         <span className="sb-kicker" data-tone={tone}>{eyebrow}</span>
         <div className="sb-page-head-title">
           <h1>{title}</h1>
-          {sticker && <Sticker name={sticker} size="xl" tilt={8} className="mt-2 hidden sm:inline-block" />}
+          {sticker && <PlaySticker name={sticker} size="xl" tilt={8} className="mt-2 hidden sm:inline-block" />}
         </div>
         <p className="sb-page-desc">{description}</p>
       </div>

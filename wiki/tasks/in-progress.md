@@ -12,8 +12,9 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 **Summary:** Step 1 of making the student side more fun; it only adds. Infi, the app's owl, joins the home, sign-in, loading and empty screens, and real wins are celebrated. See [student-portal.md](../features/student-portal.md).
 **Progress:**
 - [x] Infi, celebrations, tests, docs
+- [x] Step 2: home sky and daily hello, quiz reactions, streak flame, sticker album, podium
 - [ ] Review, PR, merge
-- [ ] Next steps: home, quiz and badges; plainer pages; the same ideas in the app; festival themes and outfits
+- [ ] Next steps: plainer pages; the same ideas in the app; festival themes and outfits
 
 ### Weekly Test & Class Ranking
 **Type:** Feature

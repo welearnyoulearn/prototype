@@ -333,7 +333,79 @@
 .infi-party-in { display: grid; justify-items: center; gap: 14px; animation: infi-pop .4s ease-out; }
 .infi-party-in .infi-bubble { padding: 12px 22px; font-family: var(--sb-display); font-size: 22px; font-weight: 800; animation: none; }
 
+/* ── Home sky, daily hello, stickers that play ────────── */
+.sb-sky { position: absolute; z-index: 0; inset: 0 0 auto; height: 96px; overflow: hidden; border-radius: 25px 25px 0 0; background: var(--sky); pointer-events: none; }
+.sb-sky[data-time="morning"] { --sky: linear-gradient(#ffd166, #ffe7ae); --sky-hill: #7ddfaa; }
+.sb-sky[data-time="afternoon"] { --sky: linear-gradient(#82b6ff, #cfe3ff); --sky-hill: #7ddfaa; }
+.sb-sky[data-time="evening"] { --sky: linear-gradient(#5b3fa0, #ff9a8a); --sky-hill: #47337e; }
+.sb-sky[data-time="night"] { --sky: linear-gradient(#17102f, #3a2c72); --sky-hill: #2b2056; }
+.sb-hero:has(> .sb-sky) { padding-top: 112px; }
+.sb-hero > .grid { position: relative; z-index: 1; }
+.sb-sky-body { position: absolute; top: 8px; left: 38%; width: 58px; height: 58px; }
+.sb-sun-rays { transform-origin: 60px 60px; animation: sb-spin 24s linear infinite; }
+.sb-cloud { position: absolute; width: 74px; animation: sb-drift 38s linear infinite; }
+.sb-cloud-a { top: 12px; left: 4%; }
+.sb-cloud-b { top: 34px; left: 56%; width: 54px; animation-duration: 52s; }
+.sb-sky[data-time="night"] .sb-cloud { opacity: .25; }
+.sb-sky[data-time="evening"] .sb-cloud { opacity: .7; }
+.sb-hills { position: absolute; right: 0; bottom: -1px; left: 0; width: 100%; height: 30px; }
+.sb-star { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #fff3c4; animation: sb-twinkle 2.6s ease-in-out infinite; }
+.sb-shooting-star { position: absolute; top: 12px; left: 20%; width: 46px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #fff); opacity: 0; animation: sb-shoot 9s ease-in 2s infinite; }
+.sb-play { display: inline-block; cursor: pointer; }
+.sb-play.sb-peek { pointer-events: auto; }
+.sb-play-move { display: inline-block; }
+.sb-play:hover .sb-sticker { transform: rotate(calc(var(--tilt, 0deg) * -1)) scale(1.08); }
+.sb-play-move[data-move="hop"] { animation: sb-hop .7s ease-out; }
+.sb-play-move[data-move="wave"] { transform-origin: 70% 85%; animation: sb-wave .9s ease-in-out; }
+.sb-play-move[data-move="fly"] { animation: sb-fly 2s ease-in-out; }
+.sb-quest:hover .sb-sticker { animation: sb-wiggle .5s ease-in-out; }
+.sb-hero[data-hello] .sb-play-move:not([data-move]) .sb-sticker-inline { animation: sb-wave 1s ease-in-out 1s 2; transform-origin: 70% 85%; }
+.sb-hello-letter { display: inline-block; animation: sb-letter .6s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+/* A school notice covers the page: the hello waits until it is closed. */
+body:has([data-testid="announcement-popup"]) :is(.sb-hello-letter, .sb-hello-sticker) { animation-play-state: paused; }
+.sb-hello-sticker { position: absolute; z-index: 2; top: 46%; left: 44%; opacity: 0; pointer-events: none; animation: sb-burst 2.2s ease-out .9s; }
+.sb-hello-sticker[data-n="0"] { --bx: max(-180px, -36vw); --by: -120px; }
+.sb-hello-sticker[data-n="1"] { --bx: min(150px, 30vw); --by: -150px; }
+.sb-hello-sticker[data-n="2"] { --bx: max(-120px, -30vw); --by: 110px; }
+.sb-hello-sticker[data-n="3"] { --bx: min(130px, 28vw); --by: 90px; }
+.infi-bubble-sm { padding: 8px 14px; font-size: 14px; }
+@keyframes sb-spin { to { transform: rotate(360deg); } }
+@keyframes sb-drift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(90px); } }
+@keyframes sb-twinkle { 50% { opacity: .25; transform: scale(.6); } }
+@keyframes sb-shoot { 0% { opacity: 0; transform: rotate(20deg) translateX(0); } 2% { opacity: 1; } 8%, 100% { opacity: 0; transform: rotate(20deg) translateX(220px); } }
+@keyframes sb-hop { 30% { transform: translateY(-22px) rotate(-14deg) scale(1.1); } 55% { transform: translateY(0) rotate(10deg) scale(1.05, .92); } 75% { transform: translateY(-7px) rotate(-5deg); } }
+@keyframes sb-wave { 20%, 60% { transform: rotate(22deg); } 40%, 80% { transform: rotate(-14deg); } }
+@keyframes sb-fly { 12% { transform: translate(-8px, 10px) rotate(-6deg); } 45% { transform: translate(24px, -250px) scale(.6); opacity: 1; } 46% { opacity: 0; } 47% { transform: translate(-70px, 170px) scale(.6); opacity: 0; } 50% { opacity: 1; } 88% { transform: translate(6px, -8px); } }
+@keyframes sb-wiggle { 25% { transform: rotate(-14deg) scale(1.1); } 60% { transform: rotate(12deg) scale(1.12); } }
+@keyframes sb-letter { from { opacity: 0; color: var(--sb-yellow); transform: translateY(-46px) rotate(-24deg) scale(1.3); } 60% { opacity: 1; color: var(--sb-pink); } }
+@keyframes sb-burst { 0% { opacity: 0; transform: scale(.2); } 25% { opacity: 1; transform: translate(var(--bx), var(--by)) scale(1.15) rotate(16deg); } 75% { opacity: 1; transform: translate(var(--bx), calc(var(--by) - 10px)) rotate(-8deg); } 100% { opacity: 0; transform: translate(var(--bx), calc(var(--by) - 34px)) scale(.7); } }
+
+/* ── Quiz treasures: flame, album, podium ─────────────── */
+.sb-flame { display: grid; place-items: end center; width: 92px; height: 92px; flex-shrink: 0; }
+.sb-flame .sb-sticker { transform-origin: 50% 95%; scale: var(--flame, .55); animation: sb-flicker 1.5s ease-in-out infinite; }
+[data-level="2"] > .sb-flame { --flame: .72; } [data-level="3"] > .sb-flame { --flame: .88; } [data-level="4"] > .sb-flame { --flame: 1.05; }
+[data-level="out"] > .sb-flame .sb-sticker { filter: grayscale(1) opacity(.45); animation: none; }
+.sb-album { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; margin-top: 16px; }
+.sb-album-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px 14px; border: 2.5px dashed #b3a58a; border-radius: 18px; background: var(--sb-cream); color: var(--sb-muted); text-align: center; font-size: 12px; line-height: 1.4; }
+.sb-album-slot strong { font-size: 14px; }
+.sb-album-slot > .sb-sticker { filter: grayscale(1) opacity(.3); }
+.sb-album-slot[data-got] { border: var(--sb-line); background: var(--tone); color: var(--sb-ink); box-shadow: var(--sb-shadow-sm); }
+.sb-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; max-width: 440px; margin: 18px auto 0; }
+.sb-podium-step { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.sb-podium-medal { font-size: 34px; line-height: 1; animation: infi-pop .5s ease-out backwards; }
+.sb-podium-name { max-width: 100%; padding: 0 2px; font-size: 13px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.sb-podium-name[data-me] { padding: 1px 8px; border: 2px solid var(--sb-ink); border-radius: 999px; background: var(--sb-yellow); }
+.sb-podium-block { display: grid; place-items: center; width: 100%; height: var(--step); margin-top: 6px; border: var(--sb-line); border-radius: 12px 12px 0 0; background: var(--step-tone); font-family: var(--sb-display); font-size: 26px; font-weight: 800; transform-origin: bottom; animation: sb-rise .5s ease-out backwards; }
+.sb-podium-step[data-rank="1"] { --step: 104px; --step-tone: var(--sb-yellow); }
+.sb-podium-step[data-rank="2"] { --step: 74px; --step-tone: var(--sb-blue); }
+.sb-podium-step[data-rank="3"] { --step: 52px; --step-tone: var(--sb-orange); }
+@keyframes sb-flicker { 0%, 100% { transform: rotate(-2deg) scaleY(1); } 30% { transform: rotate(2deg) scaleY(1.07); } 65% { transform: rotate(-1deg) scale(1.03, .96); } }
+@keyframes sb-rise { from { transform: scaleY(0); } }
+
 @media (max-width: 639px) {
+  .sb-sky { height: 76px; }
+  .sb-sky-body { width: 48px; height: 48px; }
+  .sb-hero:has(> .sb-sky) { padding-top: 88px; }
   .sb-page-head { flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
   .sb-score-badge { width: 108px; height: 108px; }
   .sb-score-badge strong { font-size: 32px; }
@@ -347,6 +419,7 @@
   .sb-press:hover, .sb-press:active, .sb-btn:hover:not(:disabled), .sb-btn:active:not(:disabled),
   .sb-icon-btn:hover:not(:disabled), .sb-pin-note:hover, .sb-stamp-note:hover, .sb-day:hover, .sb-folder-tab:hover { transform: none; }
   .sb-sticker, .sb-quest:hover .sb-sticker, .sb-quest:hover .sb-quest-arrow { transition: none; }
+  .sb-sky *, .sb-play-move, .sb-play-move *, .sb-hello-letter, .sb-hello-sticker, .sb-quest:hover .sb-sticker, .sb-flame .sb-sticker, .sb-podium-medal, .sb-podium-block,
   .infi *, .infi-bubble, .infi-party-in { animation: none !important; transition: none !important; }
   .infi-tap:hover, .infi-tap:active { transform: none; }
 }
