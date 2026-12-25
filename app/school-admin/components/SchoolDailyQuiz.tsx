@@ -39,7 +39,7 @@ export default function SchoolDailyQuiz({ extra }: { extra?: ReactNode }) {
       {!report && !error && <p className="text-sm text-gray-500" role="status">Loading…</p>}
       {report && (
         <>
-          <section className="overflow-x-auto rounded-xl border bg-white" aria-labelledby="sdq-classes">
+          <section className="overflow-x-auto rounded-2xl border bg-white shadow-xs" aria-labelledby="sdq-classes">
             <h2 id="sdq-classes" className="px-4 pt-4 font-semibold text-gray-900">Classes this week</h2>
             {report.classes.length === 0 ? (
               <p className="p-4 text-sm text-gray-500">No quizzes yet. Quizzes start once WLYL publishes questions for your classes’ subjects and teachers mark topics covered.</p>
@@ -64,7 +64,7 @@ export default function SchoolDailyQuiz({ extra }: { extra?: ReactNode }) {
             <p className="px-4 pb-4 pt-2 text-xs text-gray-500">Class goal: 80% of students finish each quiz on time.</p>
           </section>
           {report.subjects.length > 0 && (
-            <section className="rounded-xl border bg-white p-4" aria-labelledby="sdq-subjects">
+            <section className="rounded-2xl border bg-white p-4 shadow-xs" aria-labelledby="sdq-subjects">
               <h2 id="sdq-subjects" className="font-semibold text-gray-900">Correct answers by subject</h2>
               <ul className="mt-3 space-y-2">
                 {report.subjects.map(s => (

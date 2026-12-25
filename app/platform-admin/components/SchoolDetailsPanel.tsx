@@ -48,7 +48,7 @@ export default function SchoolDetailsPanel({ schoolId }: { schoolId: number }) {
   if (!data || !form) return null
   const missingState = !data.details.stateCode
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-5 space-y-4" data-testid="school-details-panel">
+    <section className="rounded-2xl border border-border bg-white p-5 space-y-4 shadow-xs" data-testid="school-details-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-gray-900">School details</h2>
         {!editing && can('schools.onboard') && <button data-testid="school-details-edit" onClick={() => setEditing(true)} className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 text-gray-700 hover:bg-gray-50">Edit</button>}
@@ -62,7 +62,7 @@ export default function SchoolDetailsPanel({ schoolId }: { schoolId: number }) {
       {editing && <>
         <SchoolDetailsFields value={form} onChange={f => { setForm(f); setMsg(null) }} sections={ALL} owners={owners} />
         <div className="flex gap-2">
-          <button data-testid="school-details-save" disabled={busy} onClick={save} className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">{busy ? 'Saving…' : 'Save details'}</button>
+          <button data-testid="school-details-save" disabled={busy} onClick={save} className="px-4 py-2 rounded-lg text-sm bg-primary text-white hover:bg-primary-strong disabled:opacity-60">{busy ? 'Saving…' : 'Save details'}</button>
           <button onClick={() => { setEditing(false); setForm(fromSaved(data.details)); setMsg(null) }} className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50">Cancel</button>
         </div>
       </>}

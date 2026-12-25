@@ -69,7 +69,7 @@ export default function TeamPage() {
       <p className="mt-1 text-sm text-gray-500">Everyone who works at WLYL. A person’s role decides what they see and can do here.</p>
       {note && <p role={note.error ? 'alert' : 'status'} data-testid="team-note" className={`mt-4 rounded-lg border px-3 py-2 text-sm ${note.error ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-800'}`}>{note.text}</p>}
 
-      <form onSubmit={add} className="mt-5 rounded-xl border border-gray-200 bg-white p-4" data-testid="team-add">
+      <form onSubmit={add} className="mt-5 rounded-2xl border border-border bg-white p-4 shadow-xs" data-testid="team-add">
         <h2 className="font-semibold">Add a person</h2>
         <div className="mt-3 flex flex-wrap gap-3">
           <Input required minLength={2} maxLength={120} placeholder="Full name" aria-label="Full name" className="w-full bg-white sm:w-52" value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} data-testid="team-add-name" />
@@ -83,7 +83,7 @@ export default function TeamPage() {
       </form>
 
       {!people ? <p className="mt-6 text-sm text-gray-500">{note?.error ? '' : 'Loading…'}</p> : (
-        <ul className="mt-5 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
+        <ul className="mt-5 divide-y divide-gray-100 rounded-2xl border border-border bg-white shadow-xs">
           {people.map(p => {
             const mine = p.id === me.id
             const allowed = !mine && (p.platform_role ? canManage(me.role, p.platform_role) : me.role === 'founder')
@@ -110,7 +110,7 @@ export default function TeamPage() {
         </ul>
       )}
 
-      <details className="mt-6 rounded-xl border border-gray-200 bg-white p-4" data-testid="team-roles">
+      <details className="mt-6 rounded-2xl border border-border bg-white p-4 shadow-xs" data-testid="team-roles">
         <summary className="cursor-pointer font-semibold">What each role can do</summary>
         <dl className="mt-3 space-y-4 text-sm">{STAFF_ROLES.map(r => (
           <div key={r}><dt className="font-medium">{ROLES[r].label}</dt><dd className="text-gray-600">{ROLES[r].about}</dd>

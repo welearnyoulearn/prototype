@@ -235,14 +235,14 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
     }
   }
 
-  if (loading) return <div className="text-center py-12 text-gray-400 text-sm">Loading…</div>
+  if (loading) return <div className="text-center py-12 text-muted-foreground text-sm">Loading…</div>
 
   return (
     <div className="space-y-5 max-w-4xl">
       {/* Header */}
       <div>
         <h2 className="text-lg font-bold text-gray-800">Academic Year Rollover</h2>
-        <p className="text-sm text-gray-400 mt-0.5">
+        <p className="text-sm text-muted-foreground mt-0.5">
           Close the year for the whole school: students move up, and the new academic year becomes active everywhere. Fee year-end must be completed first.
         </p>
       </div>
@@ -258,9 +258,9 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
             { step: '4', label: 'Switch Year', desc: 'New academic year becomes active — full history preserved' },
           ].map(s => (
             <div key={s.step} className="bg-white rounded-xl p-3 shadow-sm">
-              <div className="w-7 h-7 bg-indigo-600 text-white rounded-full flex items-center justify-center text-sm font-bold mx-auto mb-2">{s.step}</div>
+              <div className="w-7 h-7 bg-primary text-white rounded-full flex items-center justify-center text-sm font-bold mx-auto mb-2">{s.step}</div>
               <p className="text-xs font-semibold text-gray-700 mb-1">{s.label}</p>
-              <p className="text-[10px] text-gray-400 leading-relaxed">{s.desc}</p>
+              <p className="text-xs text-muted-foreground leading-relaxed">{s.desc}</p>
             </div>
           ))}
         </div>
@@ -288,7 +288,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
               <button data-testid="btn-fee-gate-close" onClick={() => setShowFeeGate(false)}
                 className="flex-1 border border-gray-200 text-gray-600 py-2 rounded-lg text-sm hover:bg-gray-50">Not now</button>
               <button data-testid="btn-fee-gate-go" onClick={() => { setShowFeeGate(false); onGoToFeeYearEnd?.() }}
-                className="flex-1 bg-indigo-600 text-white py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700">Go to Fee Year-End →</button>
+                className="flex-1 bg-primary text-white py-2 rounded-lg text-sm font-semibold hover:bg-primary-strong">Go to Fee Year-End →</button>
             </div>
           </div>
         </div>
@@ -348,7 +348,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
           {/* LEFT: Academic Years panel */}
           <div className="space-y-4">
             {/* Step indicator */}
-            <div className="bg-white border border-gray-100 rounded-xl shadow-sm p-4 space-y-2">
+            <div className="bg-white border border-border rounded-2xl shadow-sm p-4 space-y-2">
               <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Steps to Rollover</p>
               {[
                 { n: 1, testid: 'step-current-year', label: 'Current year', done: !!currentYearObj, hint: currentYearObj ? `✓ ${currentYearObj.label} is current` : 'Create the school’s first year and click "Set as Current"' },
@@ -356,12 +356,12 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
                 { n: 3, testid: 'step-fee-year-end', label: 'Fee year-end completed', done: !readiness?.fee_gate_required || !!readiness?.fee_closed, hint: !readiness?.fee_gate_required ? 'Not needed — Fee Management is off for this school' : readiness?.fee_closed ? '✓ Fee year closed' : 'Fee Management → Year-End: decide dues and close the year' },
               ].map(s => (
                 <div key={s.n} data-testid={s.testid} className={`flex items-start gap-3 px-3 py-2 rounded-lg ${s.done ? 'bg-green-50' : 'bg-gray-50'}`}>
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5 ${s.done ? 'bg-green-500 text-white' : 'bg-gray-300 text-gray-600'}`}>
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold flex-shrink-0 mt-0.5 ${s.done ? 'bg-green-500 text-white' : 'bg-gray-300 text-gray-600'}`}>
                     {s.done ? '✓' : s.n}
                   </div>
                   <div>
                     <p className={`text-xs font-semibold ${s.done ? 'text-green-700' : 'text-gray-700'}`}>{s.label}</p>
-                    <p className="text-[10px] text-gray-400">{s.hint}</p>
+                    <p className="text-xs text-muted-foreground">{s.hint}</p>
                   </div>
                 </div>
               ))}
@@ -369,13 +369,13 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
 
             {/* Create next year — the ONLY place a new academic year is created */}
             {!readiness?.next_year && (
-            <div data-testid="create-next-year" className="bg-white border border-gray-100 rounded-xl shadow-sm p-5 space-y-3">
+            <div data-testid="create-next-year" className="bg-white border border-border rounded-2xl shadow-sm p-5 space-y-3">
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Create Next Academic Year</p>
               <div>
                 <label className="block text-xs text-gray-500 mb-1">Label (e.g. 2025-26)</label>
                 <input
                   data-testid="new-year-label" readOnly={!!currentYearObj}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 read-only:bg-gray-50"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 read-only:bg-gray-50"
                   value={newLabel}
                   onChange={e => setNewLabel(e.target.value)}
                   placeholder="2025-26"
@@ -385,18 +385,18 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
                 <div>
                   <label className="block text-xs text-gray-500 mb-1">Start Date</label>
                   <input type="date"
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
                     value={newStart} onChange={e => setNewStart(e.target.value)} />
                 </div>
                 <div>
                   <label className="block text-xs text-gray-500 mb-1">End Date</label>
                   <input type="date"
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
                     value={newEnd} onChange={e => setNewEnd(e.target.value)} />
                 </div>
               </div>
               <button data-testid="btn-create-year" onClick={createYear} disabled={creatingYear || !newLabel.trim()}
-                className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50">
+                className="w-full py-2 bg-primary hover:bg-primary-strong text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50">
                 {creatingYear ? 'Creating…' : '+ Create Year'}
               </button>
             </div>
@@ -404,7 +404,7 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
 
             {/* All years list */}
             {years.length > 0 && (
-              <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
+              <div className="bg-white border border-border rounded-2xl shadow-sm overflow-hidden">
                 <p className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide border-b border-gray-50">All Academic Years</p>
                 <div className="divide-y divide-gray-50">
                   {years.map(y => (
@@ -417,26 +417,26 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
                         <div className={`w-2 h-2 rounded-full flex-shrink-0 ${y.is_current ? 'bg-green-500' : selectedToYear === y.id ? 'bg-indigo-500' : 'bg-gray-300'}`} />
                         <div className="flex-1">
                           <p className="text-sm font-semibold text-gray-800">{y.label}</p>
-                          <p className="text-[10px] text-gray-400">{y.start_date} → {y.end_date}</p>
+                          <p className="text-xs text-muted-foreground">{y.start_date} → {y.end_date}</p>
                           {y.student_snapshot_count > 0 && (
-                            <p className="text-[10px] text-indigo-500">{y.student_snapshot_count} students archived</p>
+                            <p className="text-[11px] text-indigo-500">{y.student_snapshot_count} students archived</p>
                           )}
                         </div>
                         {/* Action buttons */}
                         <div className="flex gap-2 flex-shrink-0">
                           {y.is_current ? (
-                            <span className="text-[10px] bg-green-100 text-green-700 px-2.5 py-1 rounded-full font-bold">✓ CURRENT</span>
+                            <span className="text-xs bg-green-100 text-green-700 px-2.5 py-1 rounded-full font-bold">✓ CURRENT</span>
                           ) : !currentYearObj && (
                             <button
                               onClick={() => setAsCurrent(y.id)}
                               disabled={settingCurrent === y.id}
-                              className="text-[10px] bg-green-100 hover:bg-green-200 text-green-700 px-2.5 py-1 rounded-full font-semibold transition-colors disabled:opacity-50"
+                              className="text-xs bg-green-100 hover:bg-green-200 text-green-700 px-2.5 py-1 rounded-full font-semibold transition-colors disabled:opacity-50"
                             >
                               {settingCurrent === y.id ? '…' : 'Set as Current'}
                             </button>
                           )}
                           {!y.is_current && readiness?.next_year?.id === y.id && (
-                            <span className="text-[10px] bg-indigo-600 text-white px-2.5 py-1 rounded-full font-bold">✓ Next Year</span>
+                            <span className="text-xs bg-primary text-white px-2.5 py-1 rounded-full font-bold">✓ Next Year</span>
                           )}
                         </div>
                       </div>
@@ -450,24 +450,24 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
           {/* RIGHT: Promotion config + preview */}
           <div className="space-y-4">
             {/* Grade sequence */}
-            <div className="bg-white border border-gray-100 rounded-xl shadow-sm p-5 space-y-3">
+            <div className="bg-white border border-border rounded-2xl shadow-sm p-5 space-y-3">
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Grade Sequence</p>
-              <p className="text-xs text-gray-400">Comma-separated, in order from lowest to highest. Students move to the next grade in this list.</p>
+              <p className="text-xs text-muted-foreground">Comma-separated, in order from lowest to highest. Students move to the next grade in this list.</p>
               <textarea
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none font-mono"
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 resize-none font-mono"
                 rows={3}
                 value={sequenceStr}
                 onChange={e => setSequenceStr(e.target.value)}
               />
               <div className="flex gap-1 flex-wrap">
                 {sequence.map((g, i) => (
-                  <span key={i} className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">{g}</span>
+                  <span key={i} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">{g}</span>
                 ))}
               </div>
               <div>
                 <label className="block text-xs text-gray-500 mb-1">Final Grade (graduates)</label>
                 <input
-                  className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-28"
+                  className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 w-28"
                   value={finalGrade}
                   onChange={e => setFinalGrade(e.target.value)}
                   placeholder="12"
@@ -476,25 +476,25 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
             </div>
 
             {/* Promotion preview */}
-            <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
+            <div className="bg-white border border-border rounded-2xl shadow-sm overflow-hidden">
               <div className="px-5 py-3 border-b border-gray-50 flex items-center justify-between">
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Promotion Preview</p>
-                <span className="text-xs text-gray-400">{totalStudents} students total</span>
+                <span className="text-xs text-muted-foreground">{totalStudents} students total</span>
               </div>
               {groups.length === 0 ? (
-                <div className="text-center py-8 text-gray-400 text-sm">No active students found</div>
+                <div className="text-center py-8 text-muted-foreground text-sm">No active students found</div>
               ) : (
                 <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
                   {preview.map((g, i) => (
                     <div key={i} className={`flex items-center gap-3 px-5 py-2.5 text-sm ${g.isGrad ? 'bg-purple-50/50' : ''}`}>
                       <span className="text-gray-600 font-medium w-20">{g.grade}-{g.section}</span>
-                      <span className="text-xs text-gray-400">{g.student_count} students</span>
+                      <span className="text-xs text-muted-foreground">{g.student_count} students</span>
                       <span className="ml-auto flex items-center gap-1.5">
                         {g.isGrad ? (
                           <span className="text-xs font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full">🎓 Graduate</span>
                         ) : g.to ? (
                           <>
-                            <span className="text-gray-400 text-xs">{g.grade}</span>
+                            <span className="text-muted-foreground text-xs">{g.grade}</span>
                             <span className="text-indigo-400">→</span>
                             <span className="text-indigo-700 font-bold text-xs">{g.to}</span>
                           </>
@@ -514,25 +514,25 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
             </div>
 
             {/* Exceptions: repeat a year / change section */}
-            <div data-testid="rollover-exceptions" className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
+            <div data-testid="rollover-exceptions" className="bg-white border border-border rounded-2xl shadow-sm overflow-hidden">
               <div className="px-5 py-3 border-b border-gray-50 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Exceptions (optional)</p>
-                  <p className="text-[11px] text-gray-400 mt-0.5">By default everyone moves up one grade and keeps their section. Change it for individual students.</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">By default everyone moves up one grade and keeps their section. Change it for individual students.</p>
                 </div>
                 <span data-testid="exceptions-count" className="text-xs text-gray-500 whitespace-nowrap">{repeatCount} repeat · {moveCount} section change</span>
               </div>
               <div className="px-5 py-3 flex items-center gap-3 border-b border-gray-50">
                 <input data-testid="exceptions-search" value={studentSearch} onChange={e => setStudentSearch(e.target.value)}
                   placeholder="Search name or class, e.g. 6-A"
-                  className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                 <label className="text-xs text-gray-500 flex items-center gap-1.5 whitespace-nowrap">
                   <input data-testid="exceptions-changes-only" type="checkbox" checked={changesOnly} onChange={e => setChangesOnly(e.target.checked)} /> Changes only
                 </label>
               </div>
               <div className="divide-y divide-gray-50 max-h-72 overflow-y-auto">
                 {visibleStudents.length === 0 ? (
-                  <div className="text-center py-6 text-gray-400 text-sm">{changesOnly ? 'No exceptions set' : 'No students found'}</div>
+                  <div className="text-center py-6 text-muted-foreground text-sm">{changesOnly ? 'No exceptions set' : 'No students found'}</div>
                 ) : visibleStudents.map(st => {
                   const grad = isFinal(st.grade)
                   const target = grad ? null : nextGrade(st.grade as string, sequence)
@@ -543,10 +543,10 @@ export default function YearRollover({ schoolId, onGoToFeeYearEnd }: { schoolId:
                     <div key={st.id} data-testid={`exception-row-${st.id}`} className={`flex items-center gap-3 px-5 py-2 text-sm ${ex ? 'bg-amber-50/60' : ''}`}>
                       <div className="flex-1 min-w-0">
                         <p className="text-gray-800 font-medium truncate">{st.name}</p>
-                        <p className="text-[11px] text-gray-400">{st.grade}-{st.section ?? '—'}{st.school_roll_number != null ? ` · roll ${st.school_roll_number}` : ''}</p>
+                        <p className="text-xs text-muted-foreground">{st.grade}-{st.section ?? '—'}{st.school_roll_number != null ? ` · roll ${st.school_roll_number}` : ''}</p>
                       </div>
                       <select data-testid={`exception-select-${st.id}`} value={value} onChange={e => setException(st.id, e.target.value)}
-                        className="border border-gray-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        className="border border-gray-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-primary/25">
                         <option value="default">{grad ? '🎓 Graduates' : target ? `Promote → ${target}-${st.section ?? ''}` : '⚠ Not in sequence'}</option>
                         <option value="repeat">↺ Repeat {st.grade}-{st.section ?? ''}</option>
                         {sections.map(sec => <option key={sec} value={`move:${sec}`}>Promote → {target}-{sec}</option>)}

@@ -1,0 +1,241 @@
+/* ═══════════════════════════════════════════════════════════════════
+   WLYL design tokens: the single source for colour, type, radius, depth
+   and motion on the web. The three mobile apps carry the same values in
+   their own src/global.css. See docs/design/DESIGN_SYSTEM.md.
+
+   Two rules keep the family coherent:
+   1. ACTION is always `primary` (WLYL teal; purple inside the student portal).
+   2. ROLE colour (`role`) says whose workspace this is: sidebar, header, identity.
+   Status colours belong to data only.
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  /* Surfaces */
+  --background: #ffffff;
+  --workspace-canvas: #f2f4f9;
+  --surface: #fafbfd;
+  --card: #ffffff;
+  --card-foreground: #111528;
+  --popover: #ffffff;
+  --popover-foreground: #111528;
+
+  /* Text */
+  --foreground: #111528;
+  --muted-foreground: #586076;
+
+  /* Action */
+  --primary: #0d7d76;
+  --primary-strong: #0a625c;
+  --primary-soft: #e2f3f1;
+  --primary-foreground: #ffffff;
+  --secondary: #eef1f6;
+  --secondary-foreground: #232a3f;
+  --muted: #f1f3f8;
+  --accent: #e9f5f3;
+  --accent-foreground: #0a625c;
+
+  /* Highlight: the amber half of the WLYL mark */
+  --sun: #f5a623;
+  --sun-soft: #fff4dd;
+
+  /* Status */
+  --success: #0d7047;
+  --success-soft: #e3f6ec;
+  --warning: #8a5000;
+  --warning-soft: #fdf1dc;
+  --destructive: #be2537;
+  --destructive-soft: #fdecee;
+  --destructive-foreground: #ffffff;
+  --info: #1e5aa8;
+  --info-soft: #e8f0fb;
+
+  /* Lines */
+  --border: #e3e7ef;
+  --input: #ccd3e0;
+  --ring: #0d7d76;
+
+  --radius: 0.625rem;
+  --radius-2xl-size: 1.125rem;
+  --radius-3xl-size: 1.5rem;
+
+  /* Role identity: each portal re-points these three (see portal.css) */
+  --role: #0b5d52;
+  --role-deep: #073f38;
+  --role-soft: #e0f0ed;
+
+  --portal-student: #5b3fa0;      --portal-student-soft: #eee9f9;
+  --portal-teacher: #1e5aa8;      --portal-teacher-soft: #e4eefa;
+  --portal-school-admin: #0b5d52; --portal-school-admin-soft: #e0f0ed;
+  --portal-parent: #b5365a;       --portal-parent-soft: #fbe8ee;
+  --portal-platform-admin: #232a4d; --portal-platform-admin-soft: #e7e9f3;
+
+  /* Depth: cool, layered, quiet */
+  --shadow-xs: 0 1px 2px rgb(17 21 40 / .05);
+  --shadow-sm: 0 1px 2px rgb(17 21 40 / .04), 0 2px 6px -2px rgb(17 21 40 / .06);
+  --shadow-md: 0 1px 2px rgb(17 21 40 / .04), 0 8px 20px -8px rgb(17 21 40 / .14);
+  --shadow-lg: 0 2px 4px rgb(17 21 40 / .04), 0 18px 40px -14px rgb(17 21 40 / .2);
+  --shadow-xl: 0 4px 8px rgb(17 21 40 / .04), 0 32px 70px -20px rgb(17 21 40 / .3);
+  --shadow-2xl-size: 0 4px 8px rgb(17 21 40 / .04), 0 32px 70px -20px rgb(17 21 40 / .3);
+}
+
+/* Components shared with the student portal (help, notices, calendars, chat, sign-in) write their colours as
+   var(--look-x, <student colour>). These are set everywhere except the student portal, which uses the fallback. */
+html:not(:has([data-look="classic"])) {
+  --look-action: var(--primary);        --look-action-strong: var(--primary-strong);
+  --look-wash: var(--muted);            --look-line: var(--border);
+  --look-line-active: color-mix(in srgb, var(--primary) 40%, var(--border));
+  --look-text: var(--muted-foreground); --look-ink: var(--foreground);
+  --look-good: var(--success);          --look-good-soft: var(--success-soft);
+  --look-bad: var(--destructive);       --look-bad-soft: var(--destructive-soft);
+  --look-warn: var(--warning);          --look-warn-soft: var(--warning-soft);
+  --look-note: var(--info);             --look-note-soft: var(--info-soft);
+  --look-on-action: #b0e2dc;
+}
+
+.dark {
+  --background: #131829;
+  --workspace-canvas: #0b0f1c;
+  --surface: #0f1422;
+  --card: #151a2c;
+  --card-foreground: #eef1f8;
+  --popover: #1a2035;
+  --popover-foreground: #eef1f8;
+  --foreground: #eef1f8;
+  --muted-foreground: #9fa8bd;
+  --primary: #3fc4b6;
+  --primary-strong: #6cd6cb;
+  --primary-soft: #102f2c;
+  --primary-foreground: #03201c;
+  --secondary: #1f263b;
+  --secondary-foreground: #eef1f8;
+  --muted: #1b2135;
+  --accent: #14322f;
+  --accent-foreground: #7fdcd2;
+  --destructive: #f28a96;
+  --destructive-soft: #3a1720;
+  --destructive-foreground: #2a060c;
+  --success: #5fd09a;  --success-soft: #0f2c1f;
+  --warning: #f3c26a;  --warning-soft: #33240a;
+  --info: #8bb8ef;     --info-soft: #13253f;
+  --border: #252c42;
+  --input: #38415a;
+  --ring: #3fc4b6;
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / .3);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / .35);
+  --shadow-md: 0 8px 20px -8px rgb(0 0 0 / .6);
+  --shadow-lg: 0 18px 40px -14px rgb(0 0 0 / .7);
+  --shadow-xl: 0 32px 70px -20px rgb(0 0 0 / .8);
+}
+
+@theme inline {
+  --font-display: var(--font-display-face), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-surface: var(--surface);
+  --color-canvas: var(--workspace-canvas);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-soft: var(--primary-soft);
+  --color-sun: var(--sun);
+  --color-sun-soft: var(--sun-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-role: var(--role);
+  --color-role-deep: var(--role-deep);
+  --color-role-soft: var(--role-soft);
+  --radius-2xl: var(--radius-2xl-size);
+  --radius-3xl: var(--radius-3xl-size);
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+  --shadow-2xl: var(--shadow-2xl-size);
+}
+
+/* The stock Tailwind palette, re-tuned to WLYL hues, so every existing utility class
+   (bg-amber-50, text-red-700 …) resolves to a brand colour with checked contrast. */
+@theme {
+  /* cool ink neutrals */
+  --color-gray-50: #f7f8fb;  --color-gray-100: #f0f2f7; --color-gray-200: #e3e7ef; --color-gray-300: #ccd3e0;
+  --color-gray-400: #727c92; --color-gray-500: #5f6880; --color-gray-600: #4a5369; --color-gray-700: #363e54;
+  --color-gray-800: #212840; --color-gray-900: #111528; --color-gray-950: #0a0d1a;
+  --color-slate-50: #f7f8fb;  --color-slate-100: #f0f2f7; --color-slate-200: #e3e7ef; --color-slate-300: #ccd3e0;
+  --color-slate-400: #727c92; --color-slate-500: #5f6880; --color-slate-600: #4a5369; --color-slate-700: #363e54;
+  --color-slate-800: #212840; --color-slate-900: #111528; --color-slate-950: #0a0d1a;
+  --color-zinc-50: #f7f8fb;  --color-zinc-100: #f0f2f7; --color-zinc-200: #e3e7ef; --color-zinc-300: #ccd3e0;
+  --color-zinc-400: #727c92; --color-zinc-500: #5f6880; --color-zinc-600: #4a5369; --color-zinc-700: #363e54;
+  --color-zinc-800: #212840; --color-zinc-900: #111528;
+  --color-stone-50: #f7f8fb;  --color-stone-100: #f0f2f7; --color-stone-200: #e3e7ef; --color-stone-300: #ccd3e0;
+  --color-stone-400: #727c92; --color-stone-500: #5f6880; --color-stone-600: #4a5369; --color-stone-700: #363e54;
+  --color-stone-800: #212840; --color-stone-900: #111528;
+
+  /* teal: action */
+  --color-teal-50: #effaf8;  --color-teal-100: #d8f1ee; --color-teal-200: #b0e2dc; --color-teal-300: #7bccc4;
+  --color-teal-400: #3faea5; --color-teal-500: #17938a; --color-teal-600: #0d7d76; --color-teal-700: #0a625c;
+  --color-teal-800: #0b4f4b; --color-teal-900: #0a413d; --color-teal-950: #042624;
+  --color-cyan-50: #effaf8;  --color-cyan-100: #d8f1ee; --color-cyan-200: #b0e2dc; --color-cyan-300: #7bccc4;
+  --color-cyan-400: #3faea5; --color-cyan-500: #17938a; --color-cyan-600: #0d7d76; --color-cyan-700: #0a625c;
+  --color-cyan-800: #0b4f4b; --color-cyan-900: #0a413d;
+  --color-indigo-50: #effaf8;  --color-indigo-100: #d8f1ee; --color-indigo-200: #b0e2dc; --color-indigo-300: #7bccc4;
+  --color-indigo-400: #3faea5; --color-indigo-500: #17938a; --color-indigo-600: #0d7d76; --color-indigo-700: #0a625c;
+  --color-indigo-800: #0b4f4b; --color-indigo-900: #0a413d; --color-indigo-950: #042624;
+
+  /* blue: information, teacher */
+  --color-blue-50: #f0f5fd;  --color-blue-100: #e0ebfa; --color-blue-200: #c3d9f5; --color-blue-300: #97beec;
+  --color-blue-400: #619be0; --color-blue-500: #3579cc; --color-blue-600: #1e5aa8; --color-blue-700: #1a4b8c;
+  --color-blue-800: #1a4073; --color-blue-900: #1a3760; --color-blue-950: #11233f;
+  --color-sky-50: #f0f5fd;  --color-sky-100: #e0ebfa; --color-sky-200: #c3d9f5; --color-sky-300: #97beec;
+  --color-sky-400: #619be0; --color-sky-500: #3579cc; --color-sky-600: #1e5aa8; --color-sky-700: #1a4b8c;
+  --color-sky-800: #1a4073; --color-sky-900: #1a3760;
+
+  /* purple: student, creative */
+  --color-violet-50: #f7f4fd;  --color-violet-100: #eee9f9; --color-violet-200: #dcd1f3; --color-violet-300: #c0abe8;
+  --color-violet-400: #9c7edb; --color-violet-500: #7a57c5; --color-violet-600: #5b3fa0; --color-violet-700: #4b3385;
+  --color-violet-800: #3d2a6c; --color-violet-900: #322358; --color-violet-950: #1e1438;
+  --color-purple-50: #f7f4fd;  --color-purple-100: #eee9f9; --color-purple-200: #dcd1f3; --color-purple-300: #c0abe8;
+  --color-purple-400: #9c7edb; --color-purple-500: #7a57c5; --color-purple-600: #5b3fa0; --color-purple-700: #4b3385;
+  --color-purple-800: #3d2a6c; --color-purple-900: #322358; --color-purple-950: #1e1438;
+
+  /* rose: parent */
+  --color-rose-50: #fdf3f6;  --color-rose-100: #fbe8ee; --color-rose-200: #f6cdd9; --color-rose-300: #eda3ba;
+  --color-rose-400: #de6f92; --color-rose-500: #c94c74; --color-rose-600: #b5365a; --color-rose-700: #952a49;
+  --color-rose-800: #7c263f; --color-rose-900: #692338;
+  --color-pink-50: #fdf3f6;  --color-pink-100: #fbe8ee; --color-pink-200: #f6cdd9; --color-pink-300: #eda3ba;
+  --color-pink-400: #de6f92; --color-pink-500: #c94c74; --color-pink-600: #b5365a; --color-pink-700: #952a49;
+  --color-pink-800: #7c263f; --color-pink-900: #692338;
+  --color-fuchsia-50: #f7f4fd; --color-fuchsia-100: #eee9f9; --color-fuchsia-200: #dcd1f3; --color-fuchsia-500: #7a57c5;
+  --color-fuchsia-600: #5b3fa0; --color-fuchsia-700: #4b3385;
+
+  /* sun: attention, highlight */
+  --color-amber-50: #fff8ea;  --color-amber-100: #fdeecd; --color-amber-200: #fadb9a; --color-amber-300: #f8c564;
+  --color-amber-400: #f6b33e; --color-amber-500: #f5a623; --color-amber-600: #a86507; --color-amber-700: #8a5000;
+  --color-amber-800: #6f420a; --color-amber-900: #5b380c;
+  --color-yellow-50: #fff8ea;  --color-yellow-100: #fdeecd; --color-yellow-200: #fadb9a; --color-yellow-300: #f8c564;
+  --color-yellow-400: #f6b33e; --color-yellow-500: #f5a623; --color-yellow-600: #a86507; --color-yellow-700: #8a5000;
+  --color-yellow-800: #6f420a; --color-yellow-900: #5b380c;
+  --color-orange-50: #fff4ed;  --color-orange-100: #ffe6d6; --color-orange-200: #fdcbae; --color-orange-300: #fba67a;
+  --color-orange-400: #f47f45; --color-orange-500: #e66322; --color-orange-600: #c24a11; --color-orange-700: #9f3a0e;
+  --color-orange-800: #803112; --color-orange-900: #692b12;
+
+  /* red: danger */
+  --color-red-50: #fef4f5;  --color-red-100: #fde7ea; --color-red-200: #fad0d6; --color-red-300: #f4a7b1;
+  --color-red-400: #ec7484; --color-red-500: #dd4457; --color-red-600: #be2537; --color-red-700: #9d1c2d;
+  --color-red-800: #821b29; --color-red-900: #6d1a26; --color-red-950: #3d0a12;
+
+  /* green: success */
+  --color-green-50: #effaf4;  --color-green-100: #dbf4e6; --color-green-200: #b7e8cd; --color-green-300: #84d5ab;
+  --color-green-400: #4bbd88; --color-green-500: #18a66b; --color-green-600: #0e8154; --color-green-700: #0d7047;
+  --color-green-800: #0e583a; --color-green-900: #0c4830; --color-green-950: #04281a;
+  --color-emerald-50: #effaf4;  --color-emerald-100: #dbf4e6; --color-emerald-200: #b7e8cd; --color-emerald-300: #84d5ab;
+  --color-emerald-400: #4bbd88; --color-emerald-500: #18a66b; --color-emerald-600: #0e8154; --color-emerald-700: #0d7047;
+  --color-emerald-800: #0e583a; --color-emerald-900: #0c4830; --color-emerald-950: #04281a;
+  --color-lime-50: #effaf4; --color-lime-100: #dbf4e6; --color-lime-200: #b7e8cd; --color-lime-500: #18a66b;
+  --color-lime-600: #0e8154; --color-lime-700: #0d7047;
+}
+
+@layer base {
+  /* Tailwind 4 draws `border` in currentColor unless told otherwise. */
+  *, ::before, ::after, ::backdrop, ::file-selector-button { border-color: var(--border); }
+}

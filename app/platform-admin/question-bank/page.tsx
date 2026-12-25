@@ -238,7 +238,7 @@ export default function QuestionBankPage() {
           return (
             <div key={t.key} className={`inline-flex items-center rounded-full border transition-colors ${active ? 'border-purple-600 bg-purple-600' : 'border-gray-300 bg-white hover:bg-gray-50'}`}>
               <button role="tab" aria-selected={active} data-testid={`qbank-tab-${t.key}`} onClick={() => setTab(t.key)}
-                className={`rounded-l-full py-1.5 pl-4 pr-1 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${active ? 'text-white' : 'text-gray-700'}`}>
+                className={`rounded-l-full py-1.5 pl-4 pr-1 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/25 ${active ? 'text-white' : 'text-gray-700'}`}>
                 {t.label}
               </button>
               <span className="pr-1"><InfoTip label={t.label} text={t.tip} tone={active ? 'onDark' : 'default'} testId={`qbank-tip-${t.key}`} /></span>
@@ -270,7 +270,7 @@ export default function QuestionBankPage() {
             : (
               <div ref={listAnchor} className="mt-5 scroll-mt-20">
                 <p className="mb-2 text-xs text-gray-500">Click a subject to open its panel below: language, prepare or top up questions, publish, and every topic.</p>
-                <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+                <div className="overflow-x-auto rounded-2xl border border-border bg-white shadow-xs">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                       <tr>
@@ -288,13 +288,13 @@ export default function QuestionBankPage() {
                         const isOpen = selected === s.id
                         return (
                           <tr key={s.id} data-testid={`qbank-subject-${s.id}`} onClick={() => openSubject(s)}
-                            className={`cursor-pointer border-t border-gray-100 transition-colors hover:bg-purple-50/50 ${isOpen ? 'bg-purple-50/70 shadow-[inset_3px_0_0_#9333ea]' : ''}`}>
+                            className={`cursor-pointer border-t border-gray-100 transition-colors hover:bg-primary-soft/50 ${isOpen ? 'bg-primary-soft/70 shadow-[inset_3px_0_0_#9333ea]' : ''}`}>
                             <td className="px-4 py-3">
                               <button type="button" aria-expanded={isOpen} onClick={e => { e.stopPropagation(); openSubject(s) }}
-                                className="text-left font-semibold text-gray-900 outline-none hover:text-purple-700 focus-visible:underline">
+                                className="text-left font-semibold text-gray-900 outline-none hover:text-primary-strong focus-visible:underline">
                                 {s.subject_name}
                               </button>
-                              {s.has_textbook && <span className="ml-2 text-[11px] font-normal text-gray-500">📘 textbook</span>}
+                              {s.has_textbook && <span className="ml-2 text-xs font-normal text-gray-500">📘 textbook</span>}
                             </td>
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-2">
@@ -306,8 +306,8 @@ export default function QuestionBankPage() {
                             </td>
                             <td className="px-4 py-3 tabular-nums">{s.questions}</td>
                             <td className="px-4 py-3"><span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_BADGE[s.status]}`}>{STATUS_TEXT[s.status]}</span></td>
-                            <td className="px-4 py-3">{s.published_at ? <span className="text-xs font-medium text-green-700">● Published</span> : <span className="text-xs text-gray-400">Not live</span>}</td>
-                            <td className="px-2 py-3 text-gray-400"><ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180 text-purple-600' : ''}`} aria-hidden="true" /></td>
+                            <td className="px-4 py-3">{s.published_at ? <span className="text-xs font-medium text-green-700">● Published</span> : <span className="text-xs text-muted-foreground">Not live</span>}</td>
+                            <td className="px-2 py-3 text-muted-foreground"><ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180 text-purple-600' : ''}`} aria-hidden="true" /></td>
                           </tr>
                         )
                       })}
@@ -324,11 +324,11 @@ export default function QuestionBankPage() {
             </div>
           )}
           {detail && (
-            <section className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm" data-testid="qbank-detail">
+            <section className="mt-6 rounded-2xl border border-border bg-white p-5 shadow-sm" data-testid="qbank-detail">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <button type="button" onClick={() => scrollToEl(listAnchor.current)} data-testid="qbank-back-to-list"
-                    className="mb-2 inline-flex items-center gap-1 rounded-full text-xs font-medium text-purple-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-purple-400">
+                    className="mb-2 inline-flex items-center gap-1 rounded-full text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary/25">
                     <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /> Back to the subject list
                   </button>
                   <h2 className="text-lg font-semibold text-gray-900">{detail.subject.subject_name} · Grade {detail.subject.grade} · {detail.subject.board}</h2>
@@ -347,7 +347,7 @@ export default function QuestionBankPage() {
                 <div className="flex items-center gap-2">
                   <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS_BADGE[detail.bank.status]}`} data-testid="qbank-detail-status">{STATUS_TEXT[detail.bank.status]}</span>
                   <button data-testid="qbank-publish" onClick={togglePublish} disabled={busy || running(detail.bank.status)}
-                    className={`px-4 py-2 rounded-lg text-sm disabled:opacity-60 ${detail.bank.published_at ? 'border border-gray-300 text-gray-700 hover:bg-gray-50' : 'bg-green-600 text-white hover:bg-green-700'}`}>
+                    className={`px-4 py-2 rounded-lg text-sm disabled:opacity-60 ${detail.bank.published_at ? 'border border-gray-300 text-gray-700 hover:bg-gray-50' : 'bg-primary text-white hover:bg-primary-strong'}`}>
                     {detail.bank.published_at ? 'Unpublish' : 'Publish'}
                   </button>
                 </div>
@@ -373,7 +373,7 @@ export default function QuestionBankPage() {
                       </select>
                     </label>
                     <button data-testid="qbank-estimate" onClick={checkCost} disabled={busy}
-                      className="px-4 py-2 rounded-lg text-sm border border-purple-300 text-purple-700 bg-white hover:bg-purple-50 disabled:opacity-60">
+                      className="px-4 py-2 rounded-lg text-sm border border-primary/30 text-primary bg-white hover:bg-primary-soft disabled:opacity-60">
                       {busy && !est ? 'Checking…' : 'Check what it will do'}
                     </button>
                   </div>
@@ -389,7 +389,7 @@ export default function QuestionBankPage() {
                             ? <p className="text-xs text-gray-500">Written through OmniRoute (Claude Haiku 4.5), one topic at a time, with textbook excerpts found by search. Cost is what your OmniRoute plan charges; the tokens used show on the subject afterwards.</p>
                             : <p>Maximum cost: <strong>${est.estimated_max_usd.toFixed(2)}</strong> <span className="text-xs text-gray-500">(upper estimate; usually much less)</span></p>}
                           <button data-testid="qbank-start" onClick={startPrep} disabled={busy}
-                            className="mt-2 px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">Start preparation</button>
+                            className="mt-2 px-4 py-2 rounded-lg text-sm bg-primary text-white hover:bg-primary-strong disabled:opacity-60">Start preparation</button>
                         </>
                       )}
                     </div>
@@ -479,7 +479,7 @@ function QuestionCard({ q, onSaved, onError }: { q: Question; onSaved: () => voi
   const tone = q.status === 'pulled' ? 'border-red-200 bg-red-50/40' : q.status === 'retired' ? 'border-gray-200 bg-gray-50 opacity-70' : 'border-gray-200 bg-white'
   return (
     <div className={`rounded-lg border p-3 ${tone}`} data-testid={`qbank-question-${q.id}`}>
-      {q.subject_name && <p className="text-[11px] text-gray-500 mb-1">{q.board} · Grade {q.grade} · {q.subject_name} · {q.topic_name}</p>}
+      {q.subject_name && <p className="text-xs text-gray-500 mb-1">{q.board} · Grade {q.grade} · {q.subject_name} · {q.topic_name}</p>}
       {!editing ? (
         <>
           <p className="text-sm text-gray-900">{q.stem}</p>
@@ -488,8 +488,8 @@ function QuestionCard({ q, onSaved, onError }: { q: Question; onSaved: () => voi
               <li key={i} className={i === q.correct_index ? 'text-green-700 font-semibold' : 'text-gray-700'}>{LETTERS[i]}. {o}{i === q.correct_index ? ' ✓' : ''}</li>
             ))}
           </ol>
-          {q.explanation ? <p className="mt-1 text-xs text-gray-600">💡 {q.explanation}</p> : <p className="mt-1 text-xs text-gray-400">No explanation</p>}
-          <p className="mt-1 text-[11px] text-gray-500">{q.difficulty} · {q.source === 'ai' ? 'AI, checked' : q.source === 'import' ? 'from Master Syllabus' : 'edited by admin'} · {q.status}</p>
+          {q.explanation ? <p className="mt-1 text-xs text-gray-600">💡 {q.explanation}</p> : <p className="mt-1 text-xs text-muted-foreground">No explanation</p>}
+          <p className="mt-1 text-xs text-gray-500">{q.difficulty} · {q.source === 'ai' ? 'AI, checked' : q.source === 'import' ? 'from Master Syllabus' : 'edited by admin'} · {q.status}</p>
           {q.open_reports.length > 0 && (
             <ul className="mt-1 text-xs text-red-700">
               {q.open_reports.map((r, i) => <li key={i}>⚑ {REASON_TEXT[r.reason] ?? r.reason}{r.note ? ` — “${r.note}”` : ''}</li>)}
@@ -523,7 +523,7 @@ function QuestionCard({ q, onSaved, onError }: { q: Question; onSaved: () => voi
           <div className="flex gap-2">
             <button data-testid={`qbank-edit-save-${q.id}`} disabled={busy}
               onClick={() => save({ stem: form.stem, options: form.options, correct_index: form.correct_index, explanation: form.explanation.trim() || null, difficulty: form.difficulty })}
-              className="px-3 py-1.5 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">{busy ? 'Saving…' : 'Save'}</button>
+              className="px-3 py-1.5 rounded-lg text-sm bg-primary text-white hover:bg-primary-strong disabled:opacity-60">{busy ? 'Saving…' : 'Save'}</button>
             <button data-testid={`qbank-edit-cancel-${q.id}`} onClick={() => setEditing(false)} className="px-3 py-1.5 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50">Cancel</button>
           </div>
         </div>
@@ -546,7 +546,7 @@ function NeedsTab({ onError, onOpen }: { onError: (m: string) => void; onOpen: (
   if (!rows) return <p className="mt-6 text-sm text-gray-500">Loading…</p>
   if (rows.length === 0) return <p className="mt-6 text-sm text-gray-500" data-testid="qbank-needs-empty">Every subject in Master Syllabus has questions.</p>
   return (
-    <div className="mt-5 overflow-x-auto bg-white border border-gray-200 rounded-xl" data-testid="qbank-needs">
+    <div className="mt-5 overflow-x-auto bg-white border border-border rounded-2xl shadow-xs" data-testid="qbank-needs">
       <p className="px-4 pt-3 text-xs text-gray-500">Subjects whose topics don’t have enough questions yet (older syllabus, or a run that failed). Pick one to check the cost and start it.</p>
       <table className="w-full text-sm mt-2">
         <thead className="bg-gray-50 text-xs text-gray-500 text-left">
@@ -554,7 +554,7 @@ function NeedsTab({ onError, onOpen }: { onError: (m: string) => void; onOpen: (
         </thead>
         <tbody>
           {rows.map(r => (
-            <tr key={r.id} data-testid={`qbank-needs-${r.id}`} onClick={() => onOpen(r)} className="border-t border-gray-100 cursor-pointer hover:bg-purple-50/40">
+            <tr key={r.id} data-testid={`qbank-needs-${r.id}`} onClick={() => onOpen(r)} className="border-t border-gray-100 cursor-pointer hover:bg-primary-soft/40">
               <td className="px-4 py-2 font-medium text-gray-900">{r.subject_name}</td>
               <td className="px-4 py-2">{BOARDS.find(b => b.key === r.board)?.label ?? r.board}</td>
               <td className="px-4 py-2">{r.grade}</td>
@@ -579,7 +579,7 @@ function SchoolTopicsTab({ onError }: { onError: (m: string) => void }) {
   if (!rows) return <p className="mt-6 text-sm text-gray-500">Loading…</p>
   if (rows.length === 0) return <p className="mt-6 text-sm text-gray-500" data-testid="qbank-schools-empty">No school has added its own topics yet.</p>
   return (
-    <div className="mt-5 overflow-x-auto bg-white border border-gray-200 rounded-xl" data-testid="qbank-schools">
+    <div className="mt-5 overflow-x-auto bg-white border border-border rounded-2xl shadow-xs" data-testid="qbank-schools">
       <p className="px-4 pt-3 text-xs text-gray-500">Topics a school adds itself get their own questions (same Claude + Groq check), used only by that school. Failed chapters are retried automatically.</p>
       <table className="mt-2 w-full text-sm">
         <thead className="bg-gray-50 text-xs text-gray-500 text-left">

@@ -33,7 +33,7 @@ function FolderHome({ schoolId, points, onOpen, onDelete }: { schoolId: number; 
   const { data: archived } = useFeedbackFetch<SubmissionsResponse>(
     `/api/feedback/submissions?school_id=${schoolId}&source=archived&limit=1`, [schoolId], 'Failed to load'
   )
-  const folderCls = 'group flex w-full flex-col rounded-xl border border-gray-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-[#9bb7a4] hover:shadow-md'
+  const folderCls = 'group flex w-full flex-col rounded-2xl border border-border bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md'
 
   return (
     <div data-testid="feedback-submission-folders">
@@ -41,19 +41,19 @@ function FolderHome({ schoolId, points, onOpen, onDelete }: { schoolId: number; 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <button type="button" data-testid="feedback-folder-general" onClick={() => onOpen('general')} className={folderCls}>
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#edf2eb] text-[#245b46]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-muted text-primary">
               <Folder size={22} className="group-hover:hidden" aria-hidden="true" />
               <FolderOpen size={22} className="hidden group-hover:block" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-bold text-gray-900">🏫 School-wide QR</div>
-              <div className="text-[11px] text-gray-400">General feedback from the main poster</div>
+              <div className="text-xs text-muted-foreground">General feedback from the main poster</div>
             </div>
             <ChevronRight size={16} className="text-gray-300" aria-hidden="true" />
           </div>
           <div className="mt-3 flex items-center justify-between text-xs">
             <span className="font-bold text-gray-700">{general ? general.total : '…'} submission{general?.total === 1 ? '' : 's'}</span>
-            <span className="text-gray-400">{timeAgo(general?.data[0]?.created_at)}</span>
+            <span className="text-muted-foreground">{timeAgo(general?.data[0]?.created_at)}</span>
           </div>
         </button>
 
@@ -70,16 +70,16 @@ function FolderHome({ schoolId, points, onOpen, onDelete }: { schoolId: number; 
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-bold text-gray-900" title={p.title}>{kind?.icon} {p.title}</div>
-                  <div className="truncate text-[11px] text-gray-400">{sub || (kind?.label ?? '')}</div>
+                  <div className="truncate text-xs text-muted-foreground">{sub || (kind?.label ?? '')}</div>
                 </div>
                 <ChevronRight size={16} className="text-gray-300" aria-hidden="true" />
               </div>
               <div className="mt-3 flex items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-gray-700">
                   {p.response_count} submission{p.response_count === 1 ? '' : 's'}
-                  {p.open_issues > 0 && <span className="ml-2 whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">{p.open_issues} open issue{p.open_issues === 1 ? '' : 's'}</span>}
+                  {p.open_issues > 0 && <span className="ml-2 whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[11px] font-bold text-rose-600">{p.open_issues} open issue{p.open_issues === 1 ? '' : 's'}</span>}
                 </span>
-                <span className="shrink-0 pr-8 text-gray-400">{timeAgo(p.last_response_at)}</span>
+                <span className="shrink-0 pr-8 text-muted-foreground">{timeAgo(p.last_response_at)}</span>
               </div>
             </button>
             <button
@@ -106,14 +106,14 @@ function FolderHome({ schoolId, points, onOpen, onDelete }: { schoolId: number; 
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-200 text-gray-600"><Archive size={18} aria-hidden="true" /></span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-bold text-gray-800">🗄️ Archive</span>
-            <span className="block text-[11px] text-gray-500">Reviews moved out with &ldquo;Clear folder&rdquo; — read, download, restore or delete</span>
+            <span className="block text-xs text-gray-500">Reviews moved out with &ldquo;Clear folder&rdquo; — read, download, restore or delete</span>
           </span>
           <span className="shrink-0 text-xs font-bold text-gray-600">{archived.total} review{archived.total === 1 ? '' : 's'}</span>
           <ChevronRight size={16} className="text-gray-300" aria-hidden="true" />
         </button>
       )}
       {points.length === 0 && (
-        <p className="mt-4 text-xs text-gray-400">Create an event or place QR in the <b>Event &amp; Place QRs</b> tab — its feedback will get its own folder here.</p>
+        <p className="mt-4 text-xs text-muted-foreground">Create an event or place QR in the <b>Event &amp; Place QRs</b> tab — its feedback will get its own folder here.</p>
       )}
     </div>
   )
@@ -206,12 +206,12 @@ function FolderContents({
           type="button"
           data-testid="feedback-folders-back-btn"
           onClick={onBack}
-          className="anim-attention-pulse inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#9bb7a4] bg-[#edf2eb] py-1.5 pl-2 pr-3.5 text-sm font-bold text-[#245b46] transition-colors hover:bg-[#245b46] hover:text-white"
+          className="anim-attention-pulse inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary/40 bg-muted py-1.5 pl-2 pr-3.5 text-sm font-bold text-primary transition-colors hover:bg-primary hover:text-white"
         >
           <ChevronLeft size={16} aria-hidden="true" />
           <Folder size={15} aria-hidden="true" />All folders
           {points.length > 0 && (
-            <span className="rounded-full bg-white/80 px-1.5 text-[11px] font-bold text-[#245b46]">{points.length + 1}</span>
+            <span className="rounded-full bg-white/80 px-1.5 text-[11px] font-bold text-primary">{points.length + 1}</span>
           )}
         </button>
         <span className="text-gray-300">/</span>

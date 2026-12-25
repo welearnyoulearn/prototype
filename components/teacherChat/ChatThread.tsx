@@ -22,7 +22,7 @@ const THREAD_POLL_MS = 5000
 function TickIcon({ tick }: { tick: Tick | 'pending' }) {
   if (tick === 'pending') return <Clock className="h-3.5 w-3.5" aria-label="Sending" role="img" />
   const Icon = tick === 'sent' ? Check : CheckCheck
-  return <Icon className={`h-3.5 w-3.5 ${tick === 'read' ? 'text-sky-500' : ''}`} aria-label={TICK_LABEL[tick]} role="img" />
+  return <Icon className={`h-3.5 w-3.5 ${tick === 'read' ? 'text-[var(--look-action,var(--color-sky-500))]' : ''}`} aria-label={TICK_LABEL[tick]} role="img" />
 }
 
 export default function ChatThread({ role, threadId, studentId, active, onBack, onChanged }: {
@@ -235,7 +235,7 @@ export default function ChatThread({ role, threadId, studentId, active, onBack, 
               <textarea value={draft} onChange={e => setDraft(e.target.value)} maxLength={max} rows={2} aria-label="Message" placeholder="Type a message…"
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
                 className="min-w-0 flex-1 resize-none rounded-lg border bg-white px-3 py-2 text-sm text-gray-900" data-testid="chat-input" />
-              <button type="submit" disabled={!draft.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50" data-testid="chat-send">
+              <button type="submit" disabled={!draft.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--look-action,var(--color-sky-700))] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50" data-testid="chat-send">
                 <Send className="h-4 w-4" aria-hidden="true" /> Send
               </button>
             </form>

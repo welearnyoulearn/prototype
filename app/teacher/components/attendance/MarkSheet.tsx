@@ -207,7 +207,7 @@ export default function MarkSheet({ classId, date, session: initialSession, onBa
 
       {/* ── Done ── */}
       {phase === 'done' && done && (
-        <div data-testid="att-done" className="bg-white border border-green-200 rounded-lg px-5 py-8 text-center space-y-3">
+        <div data-testid="att-done" className="bg-white border border-green-200 rounded-2xl px-5 py-8 text-center space-y-3 shadow-xs">
           <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mx-auto text-2xl" aria-hidden>✓</div>
           <p className="text-lg font-bold text-gray-900">
             {done.offline ? 'Saved on this device' : done.edited ? 'Attendance updated' : 'Attendance saved'}
@@ -220,7 +220,7 @@ export default function MarkSheet({ classId, date, session: initialSession, onBa
           <div className="flex gap-2 justify-center flex-wrap pt-2">
             <button type="button" onClick={() => switchSession(session === 'morning' ? 'afternoon' : 'morning')} data-testid="att-done-other-session"
               className="text-sm font-semibold border border-gray-200 rounded-md px-4 py-2.5 hover:bg-gray-50">Mark {session === 'morning' ? 'Afternoon' : 'Morning'}</button>
-            <button type="button" onClick={onBack} data-testid="att-done-back" className="text-sm font-semibold bg-blue-600 text-white rounded-md px-4 py-2.5">Back to classes</button>
+            <button type="button" onClick={onBack} data-testid="att-done-back" className="text-sm font-semibold bg-primary text-white rounded-md px-4 py-2.5">Back to classes</button>
           </div>
         </div>
       )}
@@ -244,7 +244,7 @@ export default function MarkSheet({ classId, date, session: initialSession, onBa
           <div className="flex gap-2 mt-3 flex-wrap">
             {sheet.canEdit && (
               <button type="button" onClick={() => { setPhase('mark'); setNotice(null) }} data-testid="att-edit-btn"
-                className="text-sm font-semibold bg-blue-600 text-white rounded-lg px-3.5 py-2">Edit attendance</button>
+                className="text-sm font-semibold bg-primary text-white rounded-lg px-3.5 py-2">Edit attendance</button>
             )}
             {!sheet.lock.byMe || !sheet.canEdit ? (
               <button type="button" onClick={() => setReportOpen(o => !o)} data-testid="att-report-btn"
@@ -296,7 +296,7 @@ export default function MarkSheet({ classId, date, session: initialSession, onBa
               {copiedFrom && <span className="text-xs text-muted-foreground">Copied from {copiedFrom} — check before submitting</span>}
               {sheet.students.length > 12 && (
                 <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Find a student" data-testid="att-filter"
-                  className="ml-auto border border-gray-200 rounded-lg px-3 py-1.5 text-sm w-40 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                  className="ml-auto border border-gray-200 rounded-lg px-3 py-1.5 text-sm w-40 focus:outline-none focus:ring-2 focus:ring-primary/25" />
               )}
             </div>
           )}
@@ -335,7 +335,7 @@ export default function MarkSheet({ classId, date, session: initialSession, onBa
 
       {/* ── Review ── */}
       {phase === 'review' && sheet && (
-        <div data-testid="att-review" className="bg-white border border-gray-200 rounded-lg p-5 space-y-4">
+        <div data-testid="att-review" className="bg-white border border-border rounded-2xl p-5 space-y-4 shadow-xs">
           <p className="text-base font-bold text-gray-900">Check before you submit</p>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="bg-green-50 rounded-md py-3"><p className="text-2xl font-bold text-green-700">{counts.present}</p><p className="text-xs text-green-700">Present</p></div>

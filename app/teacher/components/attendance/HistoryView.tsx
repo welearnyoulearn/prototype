@@ -49,7 +49,7 @@ export default function HistoryView({ classes, today }: { classes: OverviewClass
         </label>
       </div>
 
-      {classes.length === 0 && <p className="text-sm text-gray-400 text-center py-10">No classes yet.</p>}
+      {classes.length === 0 && <p className="text-sm text-muted-foreground text-center py-10">No classes yet.</p>}
       {loaded.error && !loading && (
         <div role="alert" className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3 text-sm text-red-700 flex items-center justify-between">
           <span>{loaded.error}</span>
@@ -74,7 +74,7 @@ export default function HistoryView({ classes, today }: { classes: OverviewClass
               <p className="text-sm font-bold text-gray-900">{s === 'morning' ? '🌅' : '🌆'} {SESSION_LABEL[s]}</p>
               {sh.lock
                 ? <p className="text-xs text-gray-500">🔒 {sh.lock.byMe ? 'You' : sh.lock.markedBy} · {timeOf(sh.lock.markedAt)}{sh.lock.editedBy ? ` · corrected by ${sh.lock.editedBy}` : ''}</p>
-                : <p className="text-xs text-gray-400">Not marked</p>}
+                : <p className="text-xs text-muted-foreground">Not marked</p>}
             </div>
             {sh.lock && (
               <>

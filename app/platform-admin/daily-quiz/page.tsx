@@ -93,13 +93,13 @@ function SettingsFields({ value, onChange, inherit, testid }: {
             return (
               <button key={g} type="button" aria-pressed={on} data-testid={`${testid}-grade-${g}`}
                 onClick={() => onChange({ ...value, grades: on ? grades.filter(x => x !== g) : [...grades, g].sort((a, b) => a - b) })}
-                className={`h-9 min-w-9 rounded-lg border px-2 text-sm font-semibold ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>
+                className={`h-9 min-w-9 rounded-lg border px-2 text-sm font-semibold ${on ? 'border-primary bg-primary text-white' : 'border-gray-300 bg-white text-gray-700'}`}>
                 {g}
               </button>
             )
           })}
           {inherit && !gradesInherited && (
-            <button type="button" className="text-xs text-indigo-600 hover:underline" onClick={() => onChange({ ...value, grades: null })}>Use global grades</button>
+            <button type="button" className="text-xs text-primary hover:underline" onClick={() => onChange({ ...value, grades: null })}>Use global grades</button>
           )}
         </div>
       </fieldset>
@@ -166,19 +166,19 @@ export default function DailyQuizSettingsPage() {
           className={`rounded-lg px-4 py-2 text-sm ${message.kind === 'ok' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>{message.text}</p>
       )}
 
-      <section className="rounded-xl border bg-white p-5" aria-labelledby="dq-global">
+      <section className="rounded-2xl border bg-white p-5 shadow-xs" aria-labelledby="dq-global">
         <h2 id="dq-global" className="font-semibold text-gray-900">All schools</h2>
         <p className="mb-4 text-sm text-gray-500">The “not done yet” reminder goes 2 hours before the close; answers show after the close.</p>
         {global ? (
           <>
             <SettingsFields value={draft} onChange={setDraft} inherit={null} testid="dq-global" />
             <button type="button" onClick={saveGlobal} disabled={saving} data-testid="dq-global-save"
-              className="mt-5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">Save for all schools</button>
+              className="mt-5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-strong disabled:opacity-50">Save for all schools</button>
           </>
         ) : <p className="text-sm text-gray-500">Loading…</p>}
       </section>
 
-      <section className="rounded-xl border bg-white p-5" aria-labelledby="dq-schools">
+      <section className="rounded-2xl border bg-white p-5 shadow-xs" aria-labelledby="dq-schools">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="dq-schools" className="font-semibold text-gray-900">Per school</h2>
           <input type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Find a school" aria-label="Find a school"
@@ -213,7 +213,7 @@ export default function DailyQuizSettingsPage() {
                 <button type="button" onClick={() => saveSchool(true)} disabled={saving} data-testid="dq-school-reset" className="mr-auto rounded-lg border px-3 py-2 text-sm">Use global settings</button>
               )}
               <button type="button" onClick={() => setEditing(null)} className="rounded-lg border px-3 py-2 text-sm" data-testid="dq-school-cancel">Cancel</button>
-              <button type="button" onClick={() => saveSchool(false)} disabled={saving} data-testid="dq-school-save" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Save</button>
+              <button type="button" onClick={() => saveSchool(false)} disabled={saving} data-testid="dq-school-save" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Save</button>
             </div>
           </div>
         </div>

@@ -399,7 +399,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
     setTimeout(() => setCopiedAll(false), 2000)
   }
 
-  const inputCls = 'w-full border border-gray-200 rounded px-2 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-green-300'
+  const inputCls = 'w-full border border-gray-200 rounded px-2 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-primary/25'
 
   const rowDupWarnings = useMemo(() => {
     const warnings: string[] = rows.map(() => '')
@@ -461,7 +461,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
           {hasCredentials && (
             <button onClick={() => setShowCredentials(true)}
               data-testid="view-credentials-btn"
-              className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
+              className="flex items-center gap-2 px-3 py-1.5 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-strong transition-colors">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
               </svg>
@@ -506,7 +506,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
 
       {dupRollError && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
-          <div className="bg-white rounded-md shadow-xl border border-red-200 max-w-md w-full mx-4 p-6">
+          <div className="bg-white rounded-2xl shadow-xl border border-red-200 max-w-md w-full mx-4 p-6">
             <div className="flex items-start gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
                 <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -576,7 +576,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
                   setShowDupPreview(false)
                   await doSubmit(newStudents)
                 }}
-                className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium">
+                className="px-4 py-2 bg-primary hover:bg-primary-strong text-white rounded-lg text-sm font-medium">
                 Upload Only New ({dupPreview.new_count})
               </button>
             </div>
@@ -706,7 +706,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
                                 data-testid={`reset-student-${s.student_id}`}
                                 onClick={() => handleResetCredentials(s.student_id)}
                                 disabled={resetingId === s.student_id}
-                                className="text-xs text-blue-600 hover:text-blue-800 hover:underline disabled:opacity-50">
+                                className="text-xs text-primary hover:text-primary-strong hover:underline disabled:opacity-50">
                                 {resetingId === s.student_id ? 'Resetting…' : 'Reset'}
                               </button>
                             </td>
@@ -768,7 +768,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
                 {copiedAll ? '✓ Copied!' : 'Copy All'}
               </button>}
               <button onClick={() => { setShowCredentials(false); onRefresh?.() }}
-                className="bg-gray-900 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                className="bg-primary hover:bg-primary-strong text-white px-4 py-2 rounded-lg text-sm font-medium">
                 Done
               </button>
             </div>
@@ -805,7 +805,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
       )}
 
       {mode === 'csv' ? (
-        <div className="bg-white rounded-md border border-gray-200 p-6">
+        <div className="bg-white rounded-2xl border border-border p-6 shadow-xs">
           <div className="mb-3">
             <p className="text-sm font-medium text-gray-700 mb-1">CSV Format <span className="text-xs font-normal text-amber-600">(roll_no = class roll number, unique per grade+section)</span></p>
             <code className="block bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-600 font-mono">{CSV_HEADER}</code>
@@ -815,7 +815,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
             <code className="block bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-500 font-mono whitespace-pre">{CSV_EXAMPLE}</code>
           </div>
           <textarea
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-300 font-mono resize-none"
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 font-mono resize-none"
             rows={8} placeholder="Paste CSV data here..."
             onChange={e => { if (e.target.value.trim()) { parseText(e.target.value); e.target.value = '' } }}
           />
@@ -827,12 +827,12 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Grade filter</label>
               <input value={filterGrade} onChange={e => setFilterGrade(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-900 bg-white w-24 focus:outline-none focus:ring-1 focus:ring-green-300" placeholder="e.g. 10" />
+                className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-900 bg-white w-24 focus:outline-none focus:ring-1 focus:ring-primary/25" placeholder="e.g. 10" />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Section</label>
               <input value={filterSection} onChange={e => setFilterSection(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-900 bg-white w-20 focus:outline-none focus:ring-1 focus:ring-green-300" placeholder="e.g. A" />
+                className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-900 bg-white w-20 focus:outline-none focus:ring-1 focus:ring-primary/25" placeholder="e.g. A" />
             </div>
             <button onClick={applyClassToAll} disabled={!filterGrade && !filterSection}
               className="px-3 py-1.5 bg-white border border-green-300 text-green-700 rounded-lg text-sm font-medium hover:bg-green-50 disabled:opacity-40">
@@ -840,7 +840,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
             </button>
           </div>
 
-          <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-xs" data-testid="onboarding-table">
                 <thead className="bg-gray-50 border-b border-gray-200">
@@ -912,7 +912,7 @@ export default function StudentOnboarding({ schoolId, onRefresh }: Props) {
                 <span className="text-xs text-muted-foreground">{rows.filter(r => r.last_name.trim() || r.first_name.trim()).length} of {rows.length} rows ready</span>
                 <button onClick={handleSubmit} disabled={submitting || checking || hasRowDupes || rows.every(r => !r.last_name.trim() && !r.first_name.trim())}
                   data-testid="enroll-students-btn"
-                  className="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
+                  className="bg-primary hover:bg-primary-strong text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
                   {checking ? 'Checking...' : submitting ? 'Enrolling...' : 'Enroll Students'}
                 </button>
               </div>

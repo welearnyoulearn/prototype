@@ -119,7 +119,7 @@ export default function ParentDailyReport({ studentId, studentName }: { studentI
           </div>
 
           {report.quizWeek && report.quizWeek.length > 0 && (
-            <section className="rounded-xl border bg-white p-4" data-testid="daily-report-quiz-week">
+            <section className="rounded-2xl border bg-white p-4 shadow-xs" data-testid="daily-report-quiz-week">
               <h2 className="text-sm font-semibold">Daily quiz — last {report.quizWeek.length} quiz days</h2>
               <ol className="mt-3 flex flex-wrap gap-2">
                 {report.quizWeek.map(d => (
@@ -133,7 +133,7 @@ export default function ParentDailyReport({ studentId, studentName }: { studentI
           )}
 
           {report.taught && (
-            <section className="rounded-xl border bg-white p-4" data-testid="daily-report-taught">
+            <section className="rounded-2xl border bg-white p-4 shadow-xs" data-testid="daily-report-taught">
               <h2 className="flex items-center gap-2 text-sm font-semibold"><BookOpen className="h-4 w-4" aria-hidden="true" /> Taught in class</h2>
               {report.taught.length === 0
                 ? <p className="mt-2 text-sm text-muted-foreground">No topics were marked as taught this day.</p>
@@ -146,7 +146,7 @@ export default function ParentDailyReport({ studentId, studentName }: { studentI
           )}
 
           {report.doubts && report.doubts.items.length > 0 && (
-            <section className="rounded-xl border bg-white p-4" data-testid="daily-report-doubt-list">
+            <section className="rounded-2xl border bg-white p-4 shadow-xs" data-testid="daily-report-doubt-list">
               <h2 className="text-sm font-semibold">{first}’s open doubts</h2>
               <ul className="mt-2 divide-y">
                 {report.doubts.items.map(d => (

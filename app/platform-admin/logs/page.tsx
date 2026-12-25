@@ -302,7 +302,7 @@ export default function WatchlinePage() {
         <div className="flex items-start justify-between">
           <div>
             <h1 className="text-xl font-bold text-gray-900">Watchline</h1>
-            <p className="text-gray-400 text-sm mt-0.5">API performance and error monitoring across all monitored schools</p>
+            <p className="text-muted-foreground text-sm mt-0.5">API performance and error monitoring across all monitored schools</p>
           </div>
           <div className="flex gap-2">
             <button onClick={() => handleExport('csv')} disabled={exporting}
@@ -335,9 +335,9 @@ export default function WatchlinePage() {
               { label: 'Error events',  value: fmt(summary.total_errors),   sub: `${fmt(summary.critical_count)} critical`, color: summary.critical_count > 0 ? 'text-red-600' : 'text-gray-900' },
             ].map(c => (
               <div key={c.label} className="bg-white rounded-xl border border-gray-200 px-4 py-4">
-                <p className="text-xs text-gray-400 font-medium uppercase tracking-wide mb-1">{c.label}</p>
+                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">{c.label}</p>
                 <p className={`text-2xl font-bold font-mono ${c.color}`}>{c.value}</p>
-                <p className="text-xs text-gray-400 mt-0.5">{c.sub}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{c.sub}</p>
               </div>
             ))}
           </div>
@@ -345,7 +345,7 @@ export default function WatchlinePage() {
 
         {/* Top erroring routes */}
         {topRoutes.length > 0 && (
-          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
             <div className="px-5 py-3 border-b border-gray-100">
               <p className="text-sm font-semibold text-gray-700">Top erroring routes</p>
             </div>
@@ -353,7 +353,7 @@ export default function WatchlinePage() {
               {topRoutes.map(r => (
                 <div key={r.route} className="px-5 py-2.5 flex items-center justify-between text-sm">
                   <span className="font-mono text-xs text-gray-700">{r.route}</span>
-                  <div className="flex items-center gap-4 text-xs text-gray-400">
+                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
                     <span className="font-semibold text-red-600">{fmt(Number(r.count))} errors</span>
                     <span>{fmtDate(r.last_seen)}</span>
                   </div>
@@ -366,7 +366,7 @@ export default function WatchlinePage() {
         {/* Filters */}
         <div className="flex flex-wrap gap-3 items-end">
           <div className="relative">
-            <label className="block text-xs text-gray-400 mb-1 font-medium">School</label>
+            <label className="block text-xs text-muted-foreground mb-1 font-medium">School</label>
             <div className="relative w-56">
               <input
                 type="text"
@@ -380,7 +380,7 @@ export default function WatchlinePage() {
                 }}
                 onFocus={() => setSchoolDropdownOpen(true)}
                 onBlur={() => setTimeout(() => setSchoolDropdownOpen(false), 150)}
-                className="text-sm border border-gray-200 rounded-lg pl-3 pr-7 py-1.5 w-full focus:outline-none focus:ring-2 focus:ring-teal-400"
+                className="text-sm border border-gray-200 rounded-lg pl-3 pr-7 py-1.5 w-full focus:outline-none focus:ring-2 focus:ring-primary/25"
               />
               {schoolQuery && (
                 <button type="button" onClick={clearSchoolSelection}
@@ -402,20 +402,20 @@ export default function WatchlinePage() {
             </div>
           </div>
           <div>
-            <label className="block text-xs text-gray-400 mb-1 font-medium">From</label>
+            <label className="block text-xs text-muted-foreground mb-1 font-medium">From</label>
             <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-400" />
+              className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/25" />
           </div>
           <div>
-            <label className="block text-xs text-gray-400 mb-1 font-medium">To</label>
+            <label className="block text-xs text-muted-foreground mb-1 font-medium">To</label>
             <input type="date" value={toDate} onChange={e => setToDate(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-400" />
+              className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/25" />
           </div>
           {tab === 'errors' && (
             <div>
-              <label className="block text-xs text-gray-400 mb-1 font-medium">Severity</label>
+              <label className="block text-xs text-muted-foreground mb-1 font-medium">Severity</label>
               <select value={severityFilter} onChange={e => setSeverityFilter(e.target.value)}
-                className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-400">
+                className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/25">
                 <option value="">All</option>
                 <option value="critical">Critical</option>
                 <option value="error">Error</option>
@@ -431,18 +431,18 @@ export default function WatchlinePage() {
           {(['requests', 'errors'] as Tab[]).map(t => (
             <button key={t} onClick={() => setTab(t)}
               className={`px-4 py-2 text-sm font-medium transition-colors capitalize
-                ${tab === t ? 'border-b-2 border-gray-900 text-gray-900' : 'text-gray-400 hover:text-gray-600'}`}>
+                ${tab === t ? 'border-b-2 border-gray-900 text-gray-900' : 'text-muted-foreground hover:text-gray-600'}`}>
               {t}
             </button>
           ))}
         </div>
 
         {/* Table */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           {loading ? (
-            <div className="py-16 text-center text-gray-400 text-sm">Loading…</div>
+            <div className="py-16 text-center text-muted-foreground text-sm">Loading…</div>
           ) : rows.length === 0 ? (
-            <div className="py-16 text-center text-gray-400 text-sm">
+            <div className="py-16 text-center text-muted-foreground text-sm">
               No {tab} data for the selected period.
               {tab === 'requests' && <p className="text-xs mt-1">Enable Watchline on a school to start capturing requests.</p>}
             </div>
@@ -475,8 +475,8 @@ export default function WatchlinePage() {
                       <td className="px-5 py-3 text-right font-mono text-xs text-gray-500 tabular-nums">
                         <span className={r.duration_ms > 500 ? 'text-amber-600 font-semibold' : ''}>{r.duration_ms} ms</span>
                       </td>
-                      <td className="px-5 py-3 text-xs text-gray-400">{r.actor_email || '—'}</td>
-                      <td className="px-5 py-3 text-xs text-gray-400 whitespace-nowrap">{fmtDate(r.created_at)}</td>
+                      <td className="px-5 py-3 text-xs text-muted-foreground">{r.actor_email || '—'}</td>
+                      <td className="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap">{fmtDate(r.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -509,8 +509,8 @@ export default function WatchlinePage() {
                       </td>
                       <td className="px-5 py-3 font-mono text-xs text-gray-500">{r.route || '—'}</td>
                       <td className="px-5 py-3 text-xs text-gray-500">{r.school_name || '—'}{r.school_id ? <span className="text-gray-300 ml-1">#{r.school_id}</span> : ''}</td>
-                      <td className="px-5 py-3 text-xs text-gray-400">{r.actor_email || '—'}</td>
-                      <td className="px-5 py-3 text-xs text-gray-400 whitespace-nowrap">{fmtDate(r.created_at)}</td>
+                      <td className="px-5 py-3 text-xs text-muted-foreground">{r.actor_email || '—'}</td>
+                      <td className="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap">{fmtDate(r.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>

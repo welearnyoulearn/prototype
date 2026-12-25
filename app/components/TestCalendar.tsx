@@ -80,7 +80,7 @@ const EXAM_TYPE_META: Record<string, { label: string; color: string; dot: string
   unit_test:  { label: 'Unit Test',   color: 'bg-red-100 text-red-700 border-red-200',     dot: 'bg-red-500' },
   mid_term:   { label: 'Mid Term',    color: 'bg-orange-100 text-orange-700 border-orange-200', dot: 'bg-orange-500' },
   final_exam: { label: 'Final Exam',  color: 'bg-purple-100 text-purple-700 border-purple-200', dot: 'bg-purple-500' },
-  practical:  { label: 'Practical',   color: 'bg-blue-100 text-blue-700 border-blue-200',  dot: 'bg-blue-500' },
+  practical:  { label: 'Practical',   color: 'bg-blue-100 text-[var(--look-action,var(--color-blue-700))] border-blue-200',  dot: 'bg-[var(--look-action,var(--color-blue-500))]' },
 }
 
 function meta(type: string) {
@@ -313,7 +313,7 @@ export default function TestCalendar({ schoolId, classId, studentId, teacherId, 
                   }`}
                 >
                   <div className={`text-xs font-semibold mb-1 w-6 h-6 flex items-center justify-center rounded-full ${
-                    isToday ? 'bg-blue-600 text-white' :
+                    isToday ? 'bg-[var(--look-action,var(--color-blue-600))] text-white' :
                     isPast ? 'text-gray-300' : 'text-gray-700'
                   }`}>{day}</div>
 

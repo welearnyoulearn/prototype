@@ -42,7 +42,7 @@ export default function SetupPage() {
   if (exists === null) return <FullPageLoader portal="platform-admin" message="Checking setup status" />
 
   return (
-    <div className="min-h-screen bg-[#17221b] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-foreground flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-purple-600 rounded-2xl mb-4 shadow-lg">
@@ -63,7 +63,7 @@ export default function SetupPage() {
               <h2 className="text-lg font-bold text-gray-900 mb-2">Platform Admin Already Exists</h2>
               <p className="text-sm text-gray-500 mb-5">Setup has already been completed. Please log in with your admin credentials.</p>
               <Link href="/login?role=platform"
-                className="block w-full bg-purple-600 hover:bg-purple-700 text-white text-center font-semibold py-3 rounded-xl text-sm transition">
+                className="block w-full bg-primary hover:bg-primary-strong text-white text-center font-semibold py-3 rounded-xl text-sm transition">
                 Go to Login →
               </Link>
             </div>
@@ -92,24 +92,24 @@ export default function SetupPage() {
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">Admin Email</label>
                     <input type="email" value={email} onChange={e => setEmail(e.target.value)} required
                       placeholder="admin@wlyl.com"
-                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
                     <input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8}
                       placeholder="At least 8 characters"
-                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                      Setup Secret <span className="text-gray-400 font-normal text-xs">(from .env.local → SETUP_SECRET)</span>
+                      Setup Secret <span className="text-muted-foreground font-normal text-xs">(from .env.local → SETUP_SECRET)</span>
                     </label>
                     <input type="password" value={secret} onChange={e => setSecret(e.target.value)} required
                       placeholder="wlyl-setup-2024"
-                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                   </div>
                   <button type="submit" disabled={loading}
-                    className="w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3 rounded-xl text-sm transition disabled:opacity-60">
+                    className="w-full bg-primary hover:bg-primary-strong text-white font-semibold py-3 rounded-xl text-sm transition disabled:opacity-60">
                     {loading ? 'Creating...' : 'Create Platform Admin →'}
                   </button>
                 </form>

@@ -117,7 +117,7 @@ export default function AuditLogPage() {
           </div>
         </div>
 
-        <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           {loading ? (
             <div className="py-16 text-center text-muted-foreground">Loading…</div>
           ) : logs.length === 0 ? (

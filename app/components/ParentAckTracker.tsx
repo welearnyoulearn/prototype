@@ -54,7 +54,7 @@ export default function ParentAckTracker({ examId, schoolId }: { examId: number;
   if (loading) return <div className="bg-white rounded-md border border-gray-200 py-8 text-center text-sm text-muted-foreground" data-testid="ack-tracker-loading">Loading acknowledgements…</div>
   if (error || !data) {
     return (
-      <div className="bg-white rounded-md border border-gray-200 px-5 py-4 text-sm text-red-600 flex items-center justify-between gap-3" data-testid="ack-tracker-error">
+      <div className="bg-white rounded-2xl border border-border px-5 py-4 text-sm text-red-600 flex items-center justify-between gap-3 shadow-xs" data-testid="ack-tracker-error">
         <span>{error || 'Could not load acknowledgements'}</span>
         <button onClick={() => { setLoading(true); void load() }} className="text-xs font-semibold underline">Retry</button>
       </div>
@@ -66,7 +66,7 @@ export default function ParentAckTracker({ examId, schoolId }: { examId: number;
   const rows = [...data.students].sort((a, b) => Number(!!a.acknowledged_at) - Number(!!b.acknowledged_at))
 
   return (
-    <div className="bg-white rounded-md border border-gray-200 overflow-hidden" data-testid="ack-tracker">
+    <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs" data-testid="ack-tracker">
       <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
         <p className="font-bold text-gray-800 text-sm">Parent Acknowledgements</p>
         <span data-testid="ack-tracker-summary" className={`text-xs font-bold px-2 py-1 rounded-full ${pct === 100 ? 'bg-emerald-100 text-emerald-700' : pct >= 50 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-600'}`}>
@@ -86,7 +86,7 @@ export default function ParentAckTracker({ examId, schoolId }: { examId: number;
                 <div className="min-w-0">
                   <p className="text-xs text-gray-800 truncate">
                     <span className="font-semibold">{s.student_name}</span>
-                    {s.parent_name && <span className="ml-1.5 text-[11px] font-normal text-gray-400">· {s.parent_name}</span>}
+                    {s.parent_name && <span className="ml-1.5 text-xs font-normal text-muted-foreground">· {s.parent_name}</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {s.school_roll_number != null ? `Roll ${s.school_roll_number}` : s.roll_number}
@@ -97,10 +97,10 @@ export default function ParentAckTracker({ examId, schoolId }: { examId: number;
                 </div>
               </div>
               {done ? (
-                <span data-testid={`ack-status-${s.student_id}`} className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full flex-shrink-0">✓ Acknowledged</span>
+                <span data-testid={`ack-status-${s.student_id}`} className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full flex-shrink-0">✓ Acknowledged</span>
               ) : (
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  <span data-testid={`ack-status-${s.student_id}`} className="text-[11px] font-semibold text-red-600 bg-red-50 border border-red-100 px-2.5 py-1 rounded-full">Not yet</span>
+                  <span data-testid={`ack-status-${s.student_id}`} className="text-xs font-semibold text-red-600 bg-red-50 border border-red-100 px-2.5 py-1 rounded-full">Not yet</span>
                   <button onClick={() => nudge(s.student_id)} disabled={nudging === s.student_id} data-testid={`nudge-parent-${s.student_id}`}
                     className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg hover:bg-amber-100 disabled:opacity-50">
                     {nudging === s.student_id ? 'Nudging…' : 'Nudge'}

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, JetBrains_Mono, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
 import OfflineBanner from "./components/OfflineBanner";
 import { Toaster } from "@/components/ui/sonner";
@@ -8,6 +8,12 @@ import MotionPreferences from "./components/MotionPreferences";
 const sans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+const display = Bricolage_Grotesque({
+  subsets: ["latin"],
+  variable: "--font-display-face",
   display: "swap",
 });
 
@@ -28,8 +34,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
-      <body className="min-h-screen bg-gray-50 antialiased" suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
+      <body className="min-h-screen bg-canvas antialiased" suppressHydrationWarning>
         <OfflineBanner />
         <MotionPreferences>{children}</MotionPreferences>
         <Toaster />

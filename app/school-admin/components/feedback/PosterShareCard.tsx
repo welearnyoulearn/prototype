@@ -114,20 +114,20 @@ export default function PosterShareCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img data-testid={`${testIdPrefix}-poster-preview`} src={posterUrl} alt={`Feedback QR poster — ${shareTitle}`} className="h-full w-full" />
         ) : (
-          <div className="flex h-full items-center justify-center p-4 text-center text-xs text-gray-400">{posterError || 'Drawing poster…'}</div>
+          <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">{posterError || 'Drawing poster…'}</div>
         )}
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <button type="button" data-testid={`${testIdPrefix}-download-poster-btn`} onClick={downloadPdf} disabled={!posterUrl || exporting} className="rounded-lg bg-[#245b46] py-2.5 text-sm font-semibold text-white hover:bg-[#173e2f] disabled:opacity-50">
+        <button type="button" data-testid={`${testIdPrefix}-download-poster-btn`} onClick={downloadPdf} disabled={!posterUrl || exporting} className="rounded-lg bg-primary py-2.5 text-sm font-semibold text-white hover:bg-primary-strong disabled:opacity-50">
           {exporting ? 'Preparing…' : 'Download PDF'}
         </button>
-        <button type="button" data-testid={`${testIdPrefix}-download-png-btn`} onClick={downloadPng} disabled={!posterUrl} className="rounded-lg border border-[#9bb7a4] py-2.5 text-sm font-semibold text-[#245b46] disabled:opacity-50">
+        <button type="button" data-testid={`${testIdPrefix}-download-png-btn`} onClick={downloadPng} disabled={!posterUrl} className="rounded-lg border border-primary/40 py-2.5 text-sm font-semibold text-primary disabled:opacity-50">
           Download Image
         </button>
       </div>
 
-      <h4 className="mt-5 mb-2 text-xs font-bold text-gray-400">Share</h4>
+      <h4 className="mt-5 mb-2 text-xs font-bold text-muted-foreground">Share</h4>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {canNativeShare && (
           <button type="button" data-testid={`${testIdPrefix}-share-native-btn`} onClick={nativeShare} disabled={!posterUrl} className={shareBtn}>📤 Share</button>

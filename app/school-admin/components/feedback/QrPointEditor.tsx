@@ -77,10 +77,10 @@ function audienceLabel(roles: FeedbackRole[]): string {
   return `For ${names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names[0]}`
 }
 
-const inputCls = 'w-full rounded-md border border-gray-200 px-4 py-2.5 text-base sm:text-sm transition-colors focus:border-[#245b46] focus:outline-none focus:ring-2 focus:ring-[#245b46]/20'
+const inputCls = 'w-full rounded-md border border-gray-200 px-4 py-2.5 text-base sm:text-sm transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20'
 const label = 'mb-1.5 block text-xs font-bold text-gray-600'
 const pillCls = (on: boolean) =>
-  `inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold transition-colors ${on ? 'border-[#245b46] bg-[#245b46] text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-[#9bb7a4]'}`
+  `inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold transition-colors ${on ? 'border-primary bg-primary text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-primary/40'}`
 
 // Emoji tile used for both the kind and the form pickers; a check badge marks the choice.
 function ChoiceTile({ selected, onClick, emoji, title, subtitle, gradient, testId, tag }: {
@@ -93,7 +93,7 @@ function ChoiceTile({ selected, onClick, emoji, title, subtitle, gradient, testI
       aria-checked={selected}
       data-testid={testId}
       onClick={onClick}
-      className={`group relative flex h-full flex-col items-center rounded-md px-3 pb-3 pt-4 text-center text-gray-800 transition-all hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#245b46] ${selected ? 'shadow-md ring-2 ring-[#245b46] ring-offset-2' : 'opacity-90 hover:opacity-100'}`}
+      className={`group relative flex h-full flex-col items-center rounded-md px-3 pb-3 pt-4 text-center text-gray-800 transition-all hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${selected ? 'shadow-md ring-2 ring-primary ring-offset-2' : 'opacity-90 hover:opacity-100'}`}
       style={{ background: gradient }}
     >
       {selected && (
@@ -103,8 +103,8 @@ function ChoiceTile({ selected, onClick, emoji, title, subtitle, gradient, testI
       )}
       <div className="text-3xl leading-none transition-transform group-hover:scale-110">{emoji}</div>
       <p className="mt-2 text-sm font-extrabold leading-tight">{title}</p>
-      <p className="mt-0.5 text-[11px] leading-snug text-gray-700/80">{subtitle}</p>
-      {tag && <span className="mt-auto rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-bold text-gray-700" style={{ marginTop: 'auto' }}>{tag}</span>}
+      <p className="mt-0.5 text-xs leading-snug text-gray-700/80">{subtitle}</p>
+      {tag && <span className="mt-auto rounded-full bg-white/70 px-2 py-0.5 text-xs font-bold text-gray-700" style={{ marginTop: 'auto' }}>{tag}</span>}
     </button>
   )
 }
@@ -114,7 +114,7 @@ function Section({ step, icon, title, children }: { step: number; icon: ReactNod
     <section className="space-y-3">
       <div className="flex items-center gap-2">
         <span className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: BRAND }}>{step}</span>
-        <span className="text-[#245b46]">{icon}</span>
+        <span className="text-primary">{icon}</span>
         <h3 className="text-sm font-bold text-gray-900">{title}</h3>
       </div>
       {children}
@@ -212,7 +212,7 @@ export default function QrPointEditor({
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-auto p-0 sm:max-w-2xl" data-testid="feedback-qr-point-editor">
-        <DialogHeader className="border-b border-gray-200 bg-[#f5f7f3] px-6 py-5">
+        <DialogHeader className="border-b border-gray-200 bg-muted px-6 py-5">
           <DialogTitle>{point ? 'Edit QR code' : 'New event / place QR code'}</DialogTitle>
           <p className="text-sm text-gray-500">Gets its own poster, link and report — feedback stays separate from the school-wide QR.</p>
         </DialogHeader>
@@ -261,7 +261,7 @@ export default function QrPointEditor({
             </div>
 
             <div>
-              <label className={label} htmlFor="qr-point-details">📝 Details <span className="font-normal text-gray-400">— printed on the poster</span></label>
+              <label className={label} htmlFor="qr-point-details">📝 Details <span className="font-normal text-muted-foreground">— printed on the poster</span></label>
               <textarea id="qr-point-details" data-testid="feedback-qr-point-details-input" value={d.details} maxLength={300} rows={2} onChange={e => set('details', e.target.value)} placeholder={isEvent ? 'e.g. Tell us how the celebration was — performances, seating, food stalls' : 'e.g. Tell us about food quality, hygiene and service'} className={`${inputCls} resize-none`} />
             </div>
 
@@ -277,7 +277,7 @@ export default function QrPointEditor({
                 placeholder={schoolQuote}
                 className={`${inputCls} resize-none italic`}
               />
-              <div className="mt-1 flex justify-between gap-2 text-[11px] text-gray-400">
+              <div className="mt-1 flex justify-between gap-2 text-xs text-muted-foreground">
                 <span>{d.poster_quote.trim() ? 'Shown in a highlighted box on the poster.' : 'Leave empty to use the school quote.'}</span>
                 <span>{d.poster_quote.length}/{POSTER_QUOTE_MAX}</span>
               </div>
@@ -301,7 +301,7 @@ export default function QrPointEditor({
               ))}
             </div>
             {audienceNote && (
-              <p className="border-l-2 border-[#245b46] bg-[#edf2eb] px-3 py-2 text-xs font-medium text-[#173e2f]">{audienceNote}</p>
+              <p className="border-l-2 border-primary bg-muted px-3 py-2 text-xs font-medium text-primary-strong">{audienceNote}</p>
             )}
             {showPreview ? (
               <>
@@ -314,7 +314,7 @@ export default function QrPointEditor({
                 <button type="button" onClick={() => setShowPreview(false)} className="text-xs font-semibold text-gray-500 hover:underline">Hide preview</button>
               </>
             ) : (
-              <button type="button" data-testid="feedback-qr-point-show-preview-btn" onClick={() => setShowPreview(true)} className="text-xs font-semibold text-[#245b46] hover:underline">👁 Show preview of this form</button>
+              <button type="button" data-testid="feedback-qr-point-show-preview-btn" onClick={() => setShowPreview(true)} className="text-xs font-semibold text-primary hover:underline">👁 Show preview of this form</button>
             )}
           </Section>
 
@@ -331,7 +331,7 @@ export default function QrPointEditor({
               })}
             </div>
             {d.roles.length === 1 && (
-              <p className="border-l-2 border-[#245b46] bg-[#edf2eb] px-3 py-2 text-xs font-medium text-[#173e2f]">
+              <p className="border-l-2 border-primary bg-muted px-3 py-2 text-xs font-medium text-primary-strong">
                 Only one audience — people skip the &ldquo;I am a…&rdquo; step and go straight to the form.
               </p>
             )}
@@ -343,7 +343,7 @@ export default function QrPointEditor({
                   Tick what this QR should ask about, or leave all unticked to let people choose from every category for their role.
                 </p>
                 {roleCategories.length === 0 ? (
-                  <p className="text-xs text-gray-400">No active categories for the chosen audience.</p>
+                  <p className="text-xs text-muted-foreground">No active categories for the chosen audience.</p>
                 ) : (
                   <div className="space-y-3">
                     {d.roles.map(role => {
@@ -351,7 +351,7 @@ export default function QrPointEditor({
                       if (cats.length === 0) return null
                       return (
                         <div key={role}>
-                          <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-gray-400">{QR_POINT_ROLES.find(r => r.key === role)?.label}</div>
+                          <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">{QR_POINT_ROLES.find(r => r.key === role)?.label}</div>
                           <div className="flex flex-wrap gap-1.5">
                             {cats.map(c => {
                               const on = d.category_ids.includes(c.id)
@@ -362,7 +362,7 @@ export default function QrPointEditor({
                                   aria-pressed={on}
                                   data-testid={`feedback-qr-point-category-${c.id}`}
                                   onClick={() => toggleCategory(c.id)}
-                                  className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${on ? 'border-[#245b46] bg-[#245b46] text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-[#9bb7a4]'}`}
+                                  className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${on ? 'border-primary bg-primary text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-primary/40'}`}
                                 >
                                   <CategoryIcon icon={c.icon} size={18} />{c.label}
                                 </button>
@@ -388,14 +388,14 @@ export default function QrPointEditor({
                 <button type="button" onClick={() => set('closes_on', '')} className="pb-2.5 text-xs font-semibold text-gray-500 hover:underline">Clear — keep open</button>
               )}
             </div>
-            <p className="text-xs text-gray-400">{d.closes_on ? 'After this date the QR shows “feedback is closed”.' : 'No end date — it stays open until you pause it.'}</p>
+            <p className="text-xs text-muted-foreground">{d.closes_on ? 'After this date the QR shows “feedback is closed”.' : 'No end date — it stays open until you pause it.'}</p>
           </Section>
 
           {error && <div className="rounded-md border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-600" data-testid="feedback-qr-point-error">{error}</div>}
 
           <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
             <button type="button" onClick={onClose} disabled={saving} className="rounded-md border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50">Cancel</button>
-            <button type="button" data-testid="feedback-qr-point-save-btn" onClick={save} disabled={saving} className="rounded-md bg-[#245b46] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#173e2f] disabled:opacity-60">
+            <button type="button" data-testid="feedback-qr-point-save-btn" onClick={save} disabled={saving} className="rounded-md bg-primary px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-strong disabled:opacity-60">
               {saving ? 'Saving…' : point ? 'Save changes' : 'Create QR code'}
             </button>
           </div>

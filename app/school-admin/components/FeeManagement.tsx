@@ -739,7 +739,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
     if (!msg) return null
     return (
       <div className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="flex-shrink-0"><path d="M8 2L1.5 13.5h13L8 2z" stroke="#DC2626" strokeWidth="1.5" strokeLinejoin="round"/><path d="M8 7v3M8 11.5v.5" stroke="#DC2626" strokeWidth="1.5" strokeLinecap="round"/></svg>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="flex-shrink-0"><path d="M8 2L1.5 13.5h13L8 2z" stroke="var(--destructive)" strokeWidth="1.5" strokeLinejoin="round"/><path d="M8 7v3M8 11.5v.5" stroke="var(--destructive)" strokeWidth="1.5" strokeLinecap="round"/></svg>
         <span className="flex-1">{msg}</span>
         <button onClick={onRetry} className="text-xs font-semibold text-red-700 underline underline-offset-2 hover:text-red-900">Retry</button>
       </div>
@@ -769,23 +769,23 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Year Label (e.g. 2025-26)</label>
                 <input data-testid="wizard-year-label" value={wizLabel} onChange={e => setWizLabel(e.target.value)}
-                  placeholder="2025-26" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  placeholder="2025-26" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Start Date</label>
                   <input data-testid="wizard-start-date" type="date" value={wizStart} onChange={e => setWizStart(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">End Date</label>
                   <input data-testid="wizard-end-date" type="date" value={wizEnd} onChange={e => setWizEnd(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
                 </div>
               </div>
               {wizMsg && <p className="text-sm text-red-600">{wizMsg}</p>}
               <button data-testid="wizard-create-year" onClick={createFirstYear} disabled={wizSaving}
-                className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium text-sm hover:bg-blue-700 disabled:opacity-50">
+                className="w-full bg-primary text-white py-2.5 rounded-lg font-medium text-sm hover:bg-primary-strong disabled:opacity-50">
                 {wizSaving ? 'Creating…' : 'Create Academic Year & Continue'}
               </button>
             </div>
@@ -803,11 +803,11 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
           <button
             data-testid="btn-header-collect"
             onClick={() => setActiveTab('collect' as Tab)}
-            className="text-sm bg-blue-600 text-white px-4 py-1.5 rounded-lg font-medium hover:bg-blue-700 flex items-center gap-1.5"
+            className="text-sm bg-primary text-white px-4 py-1.5 rounded-lg font-medium hover:bg-primary-strong flex items-center gap-1.5"
           >
             💰 Collect
             {pendingPayments.length > 0 && (
-              <span className="text-[10px] bg-white/20 rounded-full px-1.5 py-0.5">{pendingPayments.length}</span>
+              <span className="text-xs bg-white/20 rounded-full px-1.5 py-0.5">{pendingPayments.length}</span>
             )}
           </button>
           <select
@@ -819,7 +819,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
               // Collect resets its own year-scoped state (open student, collect form)
               // via its own effect on the academicYear prop — see FeeCollectTab.
             }}
-            className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary/25"
           >
             {academicYears.map(y => (
               <option key={y} value={y}>{y}{closedYears.has(y) ? ' (Closed)' : ''}</option>
@@ -891,7 +891,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
             <div data-testid="setup-wizard" className="bg-blue-50 border border-blue-200 rounded-xl p-4">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-semibold text-blue-800">Fee Setup — {nextStep ? `Step ${nextStep.n} of 5: ${nextStep.label}` : 'Almost done!'}</p>
-                <button onClick={() => setSetupWizardDismissed(true)} className="text-xs text-blue-400 hover:text-blue-600">Dismiss</button>
+                <button onClick={() => setSetupWizardDismissed(true)} className="text-xs text-blue-400 hover:text-primary-strong">Dismiss</button>
               </div>
               <div className="flex items-center gap-1">
                 {steps.map((s, i) => (
@@ -899,16 +899,16 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                     <div className={`flex items-center gap-1.5 flex-1 ${s.tab && !s.done ? 'cursor-pointer' : ''}`}
                       onClick={() => { if (s.tab && !s.done) setActiveTab(s.tab) }}>
                       <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
-                        s.done ? 'bg-green-500 text-white' : s.n === (nextStep?.n ?? 0) ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-500'
+                        s.done ? 'bg-green-500 text-white' : s.n === (nextStep?.n ?? 0) ? 'bg-primary text-white' : 'bg-gray-200 text-gray-500'
                       }`}>{s.done ? '✓' : s.n}</div>
-                      <span className={`text-xs hidden sm:inline ${s.done ? 'text-green-700 line-through' : s.n === (nextStep?.n ?? 0) ? 'text-blue-700 font-medium' : 'text-gray-400'}`}>{s.label}</span>
+                      <span className={`text-xs hidden sm:inline ${s.done ? 'text-green-700 line-through' : s.n === (nextStep?.n ?? 0) ? 'text-blue-700 font-medium' : 'text-muted-foreground'}`}>{s.label}</span>
                     </div>
                     {i < steps.length - 1 && <div className={`h-0.5 flex-1 mx-1 ${s.done ? 'bg-green-400' : 'bg-gray-200'}`} />}
                   </div>
                 ))}
               </div>
               {nextStep?.tab && (
-                <button onClick={() => setActiveTab(nextStep.tab!)} className="mt-3 text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700">
+                <button onClick={() => setActiveTab(nextStep.tab!)} className="mt-3 text-xs bg-primary text-white px-3 py-1.5 rounded-lg hover:bg-primary-strong">
                   Go to {nextStep.label} →
                 </button>
               )}
@@ -940,7 +940,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                 onClick={() => { setActiveTab(t.key as Tab); setMoreTabsOpen(false) }}
                 className={`px-4 py-2.5 text-sm font-bold rounded-t-lg transition-colors ${
                   activeTab === t.key
-                    ? 'text-blue-700 bg-blue-50 border-b-2 border-blue-600'
+                    ? 'text-primary bg-primary-soft border-b-2 border-primary'
                     : t.key === 'collect' && pendingPayments.length > 0
                       ? 'text-red-600 hover:bg-red-50'
                       : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
@@ -958,7 +958,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                     className={`pl-4 pr-2 py-2.5 text-sm font-bold ${activeTab === k ? 'text-blue-700' : 'text-gray-700'}`}>{t.label}</button>
                   <button data-testid={`tab-close-${k}`} aria-label={`Close ${t.label}`} title="Close tab"
                     onClick={() => { setOpenedTabs(o => o.filter(x => x !== k)); if (activeTab === k) setActiveTab('overview') }}
-                    className="pr-3 pl-1 py-2.5 text-gray-400 hover:text-gray-700 text-base leading-none">×</button>
+                    className="pr-3 pl-1 py-2.5 text-muted-foreground hover:text-gray-700 text-base leading-none">×</button>
                 </div>
               )
             })}
@@ -1130,7 +1130,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                 {pbData ? (
                   <>
                     <p className="text-base font-bold text-gray-900">{pbData.student.name}</p>
-                    <p className="text-xs text-gray-400 [overflow-wrap:anywhere]">
+                    <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                       Gr.{classForYear(pbData.student, pbData.class_by_year, academicYear).grade}{classForYear(pbData.student, pbData.class_by_year, academicYear).section}
                       {classForYear(pbData.student, pbData.class_by_year, academicYear).school_roll_number ? ` · Roll ${classForYear(pbData.student, pbData.class_by_year, academicYear).school_roll_number}` : ''}{pbData.student.roll_number ? ` · System ID ${pbData.student.roll_number}` : ''}
                       {pbData.student.parent_name ? ` · Parent: ${pbData.student.parent_name}` : ''}
@@ -1148,7 +1148,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                   </button>
                 )}
                 <button onClick={() => { setShowPassbookModal(false); setPbData(null); setCancelPmtId(null) }}
-                  className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+                  className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 text-muted-foreground hover:text-gray-600 text-xl leading-none">×</button>
               </div>
             </div>
 
@@ -1164,7 +1164,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                   { l: 'Student email', v: pbData.student.email },
                 ].map(d => (
                   <div key={d.l} className="min-w-0">
-                    <p className="text-[10px] text-gray-400 uppercase tracking-wide">{d.l}</p>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">{d.l}</p>
                     <p className="text-gray-800 font-medium [overflow-wrap:anywhere]">{d.v || '—'}</p>
                   </div>
                 ))}
@@ -1182,11 +1182,11 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                   { l: 'Outstanding',  v: pbSummary.outstanding,   c: 'text-red-600' },
                 ].map(s => (
                   <div key={s.l} className="text-center">
-                    <p className="text-[10px] text-gray-400 uppercase tracking-wide">{s.l}</p>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">{s.l}</p>
                     <p className={`text-base font-bold mt-0.5 ${s.c}`}>{fmt(s.v)}</p>
                   </div>
                 ))}
-                {pbSummary.carried_forward ? <p className="col-span-full text-center text-[11px] text-gray-400">{fmt(pbSummary.carried_forward)} moved to the next year's bills — not counted in Billed.</p> : null}
+                {pbSummary.carried_forward ? <p className="col-span-full text-center text-xs text-muted-foreground">{fmt(pbSummary.carried_forward)} moved to the next year's bills — not counted in Billed.</p> : null}
                 {(() => { const c = carriedBilled((pbYearGroup?.entries ?? [])); return c > 0 ? <p data-testid="passbook-carried-in" className="col-span-full text-center text-[11px] text-amber-700">Billed includes {fmt(c)} carried in from earlier years.</p> : null })()}
               </div>
             )}
@@ -1203,7 +1203,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                 ] as const).map(v => (
                   <button key={v.key} onClick={() => setPbSection(v.key)}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                      pbSection === v.key ? 'bg-indigo-600 text-white' : 'text-gray-500 hover:bg-gray-100'
+                      pbSection === v.key ? 'bg-primary text-white' : 'text-gray-500 hover:bg-gray-100'
                     }`}>
                     {v.label}
                   </button>
@@ -1216,7 +1216,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
               {pbLoading ? (
                 <div className="flex flex-col items-center justify-center py-16 gap-3">
                   <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-                  <p className="text-sm text-gray-400">Loading payment history…</p>
+                  <p className="text-sm text-muted-foreground">Loading payment history…</p>
                 </div>
               ) : pbErr ? (
                 <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-600">{pbErr}</div>
@@ -1237,12 +1237,12 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                         </div>
                       )}
                       {!pbData || pbData.ledger_by_year.length === 0
-                        ? <div className="bg-white rounded-xl border border-gray-100 p-8 text-center text-sm text-gray-400">No bills recorded.</div>
+                        ? <div className="bg-white rounded-2xl border border-border p-8 text-center text-sm text-muted-foreground shadow-xs">No bills recorded.</div>
                         : pbData.ledger_by_year.map(yearGroup => (
-                          <div key={yearGroup.academic_year} className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+                          <div key={yearGroup.academic_year} className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                             <div className="px-4 py-2 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
                               <span className="text-xs font-bold text-gray-600">{yearGroup.academic_year}</span>
-                              <div className="flex gap-3 text-xs text-gray-400">
+                              <div className="flex gap-3 text-xs text-muted-foreground">
                                 <span>Billed <span className="font-semibold text-gray-700">{fmt(yearGroup.total_billed)}</span></span>
                                 <span>Paid <span className="font-semibold text-green-600">{fmt(yearGroup.total_paid)}</span></span>
                                 {yearGroup.outstanding > 0 && <span>Due <span className="font-semibold text-red-600">{fmt(yearGroup.outstanding)}</span></span>}
@@ -1261,7 +1261,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                                 {yearGroup.entries.map(e => (
                                   <tr key={e.id} className="hover:bg-gray-50">
                                     <td className="px-4 py-2.5 text-gray-700">
-                                      <span className={`inline-block w-2 h-2 rounded-full mr-1.5 ${feeColors(e.category_name).dot}`} aria-hidden="true" /><span className={`font-semibold ${feeColors(e.category_name).text}`}>{e.category_name}</span> · <span className="text-gray-400">{e.period_label}</span>
+                                      <span className={`inline-block w-2 h-2 rounded-full mr-1.5 ${feeColors(e.category_name).dot}`} aria-hidden="true" /><span className={`font-semibold ${feeColors(e.category_name).text}`}>{e.category_name}</span> · <span className="text-muted-foreground">{e.period_label}</span>
                                       {e.source_academic_year && (
                                         <span className="ml-2 text-xs bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded font-medium" title={`Carried from ${e.source_academic_year}`}>↩ {e.source_academic_year}</span>
                                       )}
@@ -1290,11 +1290,11 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                               <div key={p.id} className="px-4 py-2.5 flex items-center justify-between">
                                 <div>
                                   <p className="text-sm text-gray-700 font-mono">{p.receipt_number}</p>
-                                  <p className="text-xs text-gray-400">{p.paid_date} · {p.payment_mode.toUpperCase()}{p.rejection_reason ? ` · Rejected: ${p.rejection_reason}` : ''}</p>
+                                  <p className="text-xs text-muted-foreground">{p.paid_date} · {p.payment_mode.toUpperCase()}{p.rejection_reason ? ` · Rejected: ${p.rejection_reason}` : ''}</p>
                                 </div>
                                 <div className="text-right">
                                   <p className="text-sm font-bold text-gray-700">{fmt(p.amount)}</p>
-                                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${p.payment_status === 'rejected' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
+                                  <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${p.payment_status === 'rejected' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
                                     {p.payment_status === 'rejected' ? 'Rejected' : 'Pending'}
                                   </span>
                                 </div>
@@ -1304,7 +1304,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                         </div>
                       )}
                       {pbPayments.length === 0
-                        ? <p className="text-sm text-gray-400 text-center py-8">No payments recorded for {academicYear}.</p>
+                        ? <p className="text-sm text-muted-foreground text-center py-8">No payments recorded for {academicYear}.</p>
                         : pbPayments.map(p => {
                           const isCancelled = p.payment_status === 'cancelled'
                           return (
@@ -1314,20 +1314,20 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-2 flex-wrap">
                                       <span className="font-mono text-xs font-semibold text-indigo-600">{p.receipt_number}</span>
-                                      {isCancelled && <span className="text-[10px] bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-medium">Cancelled</span>}
+                                      {isCancelled && <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-medium">Cancelled</span>}
                                     </div>
-                                    <p className={`text-lg font-bold mt-0.5 ${isCancelled ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{fmt(p.amount)}</p>
-                                    <p className="text-xs text-gray-400 mt-0.5">
+                                    <p className={`text-lg font-bold mt-0.5 ${isCancelled ? 'text-muted-foreground line-through' : 'text-gray-900'}`}>{fmt(p.amount)}</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">
                                       {fmtDate(p.paid_date)} · <span className="capitalize">{p.payment_mode}</span>
                                       {p.collected_by_name ? ` · ${p.collected_by_name}` : ''}
                                       {p.transaction_ref ? ` · Ref: ${p.transaction_ref}` : ''}
                                     </p>
-                                    {p.notes && <p className="text-xs text-gray-400 mt-0.5 italic">{p.notes}</p>}
+                                    {p.notes && <p className="text-xs text-muted-foreground mt-0.5 italic">{p.notes}</p>}
                                   </div>
                                   {!isCancelled && p.payment_status === 'completed' && (
                                     <div className="flex gap-2 flex-shrink-0">
                                       {cancelPmtId === p.id
-                                        ? <button data-testid={`btn-modal-payment-close-${p.id}`} onClick={() => setCancelPmtId(null)} className="text-xs text-gray-400 hover:text-gray-600 px-2">Close</button>
+                                        ? <button data-testid={`btn-modal-payment-close-${p.id}`} onClick={() => setCancelPmtId(null)} className="text-xs text-muted-foreground hover:text-gray-600 px-2">Close</button>
                                         : <button data-testid={`btn-modal-payment-cancel-correct-${p.id}`} onClick={() => {
                                             const le = pbData?.ledger.find(e => e.id === p.ledger_id)
                                             openCancel(p.id, Number(p.amount), le ? Number(le.balance) : 0)
@@ -1344,7 +1344,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                                       <button data-testid={`btn-modal-payment-mode-cancel-${p.id}`} onClick={() => setCancelMode('cancel')}
                                         className={`flex-1 text-xs py-1.5 rounded-lg border transition-colors font-medium ${cancelMode === 'cancel' ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-600 border-gray-200'}`}>Cancel Payment</button>
                                       <button data-testid={`btn-modal-payment-mode-correct-${p.id}`} onClick={() => { setCancelMode('correct'); setCorrectAmount(String(p.amount)) }}
-                                        className={`flex-1 text-xs py-1.5 rounded-lg border transition-colors font-medium ${cancelMode === 'correct' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200'}`}>Correct Amount</button>
+                                        className={`flex-1 text-xs py-1.5 rounded-lg border transition-colors font-medium ${cancelMode === 'correct' ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200'}`}>Correct Amount</button>
                                     </div>
                                     <div className="bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
                                       {cancelMode === 'cancel'
@@ -1361,7 +1361,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                                     {cancelMsg && <p className={`text-xs font-medium ${cancelMsg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{cancelMsg}</p>}
                                     <div className="flex gap-2">
                                       <button data-testid={`btn-modal-payment-confirm-${p.id}`} onClick={() => submitCancelCorrect('passbook')} disabled={cancelBusy || !cancelReason.trim()}
-                                        className={`text-sm text-white px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 ${cancelMode === 'cancel' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                                        className={`text-sm text-white px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 ${cancelMode === 'cancel' ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary-strong'}`}>
                                         {cancelBusy ? 'Working…' : cancelMode === 'cancel' ? `Confirm Cancel` : 'Confirm Correction'}
                                       </button>
                                       <button data-testid={`btn-modal-payment-close-form-${p.id}`} onClick={() => setCancelPmtId(null)} className="text-sm text-gray-500 px-3 py-1.5">Close</button>
@@ -1381,16 +1381,16 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                   {pbSection === 'receipts' && (
                     <div className="space-y-2">
                       {pbReceipts.length === 0
-                        ? <p className="text-sm text-gray-400 text-center py-8">No receipts for {academicYear}.</p>
+                        ? <p className="text-sm text-muted-foreground text-center py-8">No receipts for {academicYear}.</p>
                         : pbReceipts.map(r => (
                           <div key={r.receipt_number} className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-3 ${r.cancelled ? 'bg-gray-50 border-gray-100 opacity-60' : 'bg-white border-gray-100'}`}>
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-mono text-xs font-semibold text-indigo-600">{r.receipt_number}</span>
-                                {r.cancelled && <span className="text-[10px] bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-medium">Cancelled</span>}
+                                {r.cancelled && <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-medium">Cancelled</span>}
                               </div>
-                              <p className={`text-lg font-bold mt-0.5 ${r.cancelled ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{fmt(r.total)}</p>
-                              <p className="text-xs text-gray-400 mt-0.5">{fmtDate(r.paid_date)} · {r.lineCount} {r.lineCount === 1 ? 'item' : 'items'}</p>
+                              <p className={`text-lg font-bold mt-0.5 ${r.cancelled ? 'text-muted-foreground line-through' : 'text-gray-900'}`}>{fmt(r.total)}</p>
+                              <p className="text-xs text-muted-foreground mt-0.5">{fmtDate(r.paid_date)} · {r.lineCount} {r.lineCount === 1 ? 'item' : 'items'}</p>
                             </div>
                             {!r.cancelled && (
                               <button onClick={() => printReceiptByNumber(r.receipt_number)}
@@ -1404,7 +1404,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
 
                   {/* Waivers */}
                   {pbSection === 'waivers' && (
-                    <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+                    <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                       <div className="px-4 py-2.5 border-b border-gray-100 flex items-center justify-between">
                         <p className="text-sm font-semibold text-gray-700">Waivers — {academicYear}</p>
                         <button
@@ -1416,7 +1416,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                           }
                           setPbShowRevoked(v => !v)
                         }}
-                          className={`text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors ${pbShowRevoked ? 'bg-red-50 text-red-600 border-red-200' : 'text-gray-400 border-gray-200 hover:bg-gray-50'}`}>
+                          className={`text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors ${pbShowRevoked ? 'bg-red-50 text-red-600 border-red-200' : 'text-muted-foreground border-gray-200 hover:bg-gray-50'}`}>
                           {pbShowRevoked ? 'Hide Revoked' : 'Show Revoked'}
                         </button>
                       </div>
@@ -1424,7 +1424,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                         ? [...pbWaivers, ...pbRevokedWaivers.filter(r => r.bill_year === academicYear)].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
                         : pbWaivers
                       ).length === 0
-                        ? <p className="text-sm text-gray-400 p-8 text-center">No waivers granted for {academicYear}.</p>
+                        ? <p className="text-sm text-muted-foreground p-8 text-center">No waivers granted for {academicYear}.</p>
                         : <div className="divide-y divide-gray-50">
                             {(pbShowRevoked
                               ? [...pbWaivers, ...pbRevokedWaivers.filter(r => r.bill_year === academicYear)].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -1434,10 +1434,10 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                                 <div className="flex items-center justify-between">
                                   <div>
                                     <div className="flex items-center gap-2">
-                                      <p className={`text-sm font-medium ${w.is_revoked ? 'line-through text-gray-400' : 'text-gray-800'}`}>{(w as { fee_head_name?: string }).fee_head_name || 'Fee'} · {(w as { period_label?: string }).period_label || ''}</p>
-                                      {w.is_revoked && <span className="text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-medium">Revoked</span>}
+                                      <p className={`text-sm font-medium ${w.is_revoked ? 'line-through text-muted-foreground' : 'text-gray-800'}`}>{(w as { fee_head_name?: string }).fee_head_name || 'Fee'} · {(w as { period_label?: string }).period_label || ''}</p>
+                                      {w.is_revoked && <span className="text-[11px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-medium">Revoked</span>}
                                     </div>
-                                    <p className="text-xs text-gray-400">{(w as { reason?: string }).reason || '—'} · {(w as { granted_by_name?: string }).granted_by_name || ''}</p>
+                                    <p className="text-xs text-muted-foreground">{(w as { reason?: string }).reason || '—'} · {(w as { granted_by_name?: string }).granted_by_name || ''}</p>
                                     {w.is_revoked && w.revoke_reason && (
                                       <p className="text-xs text-red-400 mt-0.5">Revoke reason: {w.revoke_reason}{w.revoked_by ? ` · by ${w.revoked_by}` : ''}</p>
                                     )}
@@ -1445,7 +1445,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                                   <div className="flex items-center gap-3">
                                     <p className={`text-sm font-bold ${w.is_revoked ? 'text-gray-300 line-through' : 'text-purple-700'}`}>{fmt((w as { waiver_amount?: number }).waiver_amount || 0)}</p>
                                     {!w.is_revoked && (cancelWaiverId === w.id
-                                      ? <button data-testid={`btn-modal-waiver-close-${w.id}`} onClick={() => { setCancelWaiverId(null); setCancelWaiverMsg('') }} className="text-xs text-gray-400 hover:text-gray-600">Close</button>
+                                      ? <button data-testid={`btn-modal-waiver-close-${w.id}`} onClick={() => { setCancelWaiverId(null); setCancelWaiverMsg('') }} className="text-xs text-muted-foreground hover:text-gray-600">Close</button>
                                       : <button data-testid={`btn-modal-waiver-revoke-correct-${w.id}`} onClick={() => {
                                           const ww = w as { id: number; ledger_id?: number; waiver_amount?: number }
                                           openWaiverCorrect({ id: ww.id, ledger_id: ww.ledger_id ?? -1, waiver_amount: ww.waiver_amount ?? 0 })
@@ -1459,7 +1459,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                                       <button data-testid={`btn-modal-waiver-mode-revoke-${w.id}`} onClick={() => setCancelWaiverMode('revoke')}
                                         className={`flex-1 text-xs py-1.5 rounded-lg border font-medium ${cancelWaiverMode === 'revoke' ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-600 border-gray-200'}`}>Revoke Waiver</button>
                                       <button data-testid={`btn-modal-waiver-mode-correct-${w.id}`} onClick={() => setCancelWaiverMode('correct')}
-                                        className={`flex-1 text-xs py-1.5 rounded-lg border font-medium ${cancelWaiverMode === 'correct' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200'}`}>Correct Amount</button>
+                                        className={`flex-1 text-xs py-1.5 rounded-lg border font-medium ${cancelWaiverMode === 'correct' ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200'}`}>Correct Amount</button>
                                     </div>
                                     <div className="bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
                                       {cancelWaiverMode === 'revoke'
@@ -1481,7 +1481,7 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
                                     {cancelWaiverMsg && <p className={`text-xs font-medium ${cancelWaiverMsg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{cancelWaiverMsg}</p>}
                                     <div className="flex gap-2">
                                       <button data-testid={`btn-modal-waiver-confirm-${w.id}`} onClick={submitRevokeCorrectWaiver} disabled={cancelWaiverBusy || !cancelWaiverReason.trim()}
-                                        className={`text-sm text-white px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 ${cancelWaiverMode === 'revoke' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                                        className={`text-sm text-white px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 ${cancelWaiverMode === 'revoke' ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary-strong'}`}>
                                         {cancelWaiverBusy ? 'Working…' : cancelWaiverMode === 'revoke' ? 'Confirm Revoke' : 'Confirm Correction'}
                                       </button>
                                       <button data-testid={`btn-modal-waiver-close-form-${w.id}`} onClick={() => { setCancelWaiverId(null); setCancelWaiverMsg('') }} className="text-sm text-gray-500 px-3 py-1.5">Close</button>
@@ -1497,16 +1497,16 @@ ${Number(pbSummary.carried_forward) > 0 ? `<p style="font-size:11px;color:#92400
 
                   {/* Timeline */}
                   {pbSection === 'timeline' && (
-                    <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+                    <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                       {pbTimeline.length === 0
-                        ? <p className="text-sm text-gray-400 p-8 text-center">No activity for {academicYear}.</p>
+                        ? <p className="text-sm text-muted-foreground p-8 text-center">No activity for {academicYear}.</p>
                         : <div className="divide-y divide-gray-50">
                             {pbTimeline.map((t, i) => (
                               <div key={i} className="px-4 py-3 flex items-start gap-3">
                                 <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${(t as { type?: string }).type === 'payment' ? 'bg-green-500' : (t as { type?: string }).type === 'waiver' ? 'bg-purple-500' : 'bg-gray-300'}`} />
                                 <div className="min-w-0 flex-1">
                                   <p className="text-sm text-gray-700">{(t as { description?: string }).description || '—'}</p>
-                                  <p className="text-xs text-gray-400 mt-0.5">{new Date((t as { date?: string }).date || '').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+                                  <p className="text-xs text-muted-foreground mt-0.5">{new Date((t as { date?: string }).date || '').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
                                 </div>
                                 <div className="text-right flex-shrink-0">
                                   {((t as { credit?: number }).credit ?? 0) > 0 && <p className="text-sm font-semibold text-green-600">{fmt((t as { credit?: number }).credit ?? 0)}</p>}

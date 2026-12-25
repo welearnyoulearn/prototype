@@ -149,9 +149,9 @@ function topicNumberDepth(name: string): number | null {
 // capped at the array length for anything deeper than that.
 const TOPIC_DEPTH_STYLES: { border: string; text: string; weight: string; size: string }[] = [
   { border: PURPLE, text: INK, weight: 'font-bold', size: 'text-xs' },
-  { border: `${PURPLE}99`, text: '#4B5563', weight: 'font-semibold', size: 'text-[11px]' },
-  { border: `${PURPLE}4D`, text: '#6B7280', weight: 'font-medium', size: 'text-[10px]' },
-  { border: BORDER, text: '#9CA3AF', weight: 'font-normal', size: 'text-[10px]' },
+  { border: `color-mix(in srgb, ${PURPLE} 60%, transparent)`, text: 'var(--muted-foreground)', weight: 'font-semibold', size: 'text-[11px]' },
+  { border: `color-mix(in srgb, ${PURPLE} 30%, transparent)`, text: 'var(--muted-foreground)', weight: 'font-medium', size: 'text-[11px]' },
+  { border: BORDER, text: 'var(--muted-foreground)', weight: 'font-normal', size: 'text-[11px]' },
 ]
 
 type Topic = {
@@ -1290,7 +1290,7 @@ export default function PlatformCurriculum() {
 
   // ---- shared little styles ----
   const inputCls =
-    'w-full bg-white border rounded-xl px-3 py-2 text-sm text-[#0F2A3F] placeholder-gray-400 focus:outline-none focus:ring-2'
+    'w-full bg-white border rounded-xl px-3 py-2 text-sm text-info placeholder-gray-400 focus:outline-none focus:ring-2'
   const labelCls = 'block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide'
 
   return (
@@ -1310,7 +1310,7 @@ export default function PlatformCurriculum() {
               </div>
               <div>
                 <div className="font-semibold text-sm" style={{ color: INK }}>Master Syllabus Catalog</div>
-                <div className="text-xs text-gray-400">board → grade → subject → chapters → quizzes</div>
+                <div className="text-xs text-muted-foreground">board → grade → subject → chapters → quizzes</div>
               </div>
             </div>
           </div>
@@ -1321,15 +1321,15 @@ export default function PlatformCurriculum() {
               className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors"
               style={{
                 background: showGapsView ? PURPLE : 'white',
-                color: showGapsView ? 'white' : '#6b7280',
+                color: showGapsView ? 'white' : 'var(--muted-foreground)',
                 borderColor: showGapsView ? PURPLE : BORDER,
               }}
             >
               <HelpCircle size={13} /> Missing Content
               {(emptySubjects.length + emptyChapters.length) > 0 && !gapsLoading && (
                 <span
-                  className="text-[10px] px-1.5 py-0.5 rounded-full font-bold"
-                  style={{ background: showGapsView ? 'rgba(255,255,255,0.25)' : '#FCEBEB', color: showGapsView ? 'white' : '#791F1F' }}
+                  className="text-xs px-1.5 py-0.5 rounded-full font-bold"
+                  style={{ background: showGapsView ? 'rgba(255,255,255,0.25)' : 'var(--destructive-soft)', color: showGapsView ? 'white' : 'var(--destructive)' }}
                 >
                   {emptySubjects.length + emptyChapters.length}
                 </span>
@@ -1337,7 +1337,7 @@ export default function PlatformCurriculum() {
             </button>
             <span
               className="text-xs font-semibold px-3 py-1 rounded-full"
-              style={{ background: '#EEEDFE', color: '#3C3489' }}
+              style={{ background: 'var(--primary-soft)', color: 'var(--primary-strong)' }}
             >
               Global Template Mode
             </span>
@@ -1364,7 +1364,7 @@ export default function PlatformCurriculum() {
           </div>
 
           {gapsError && (
-            <div className="px-4 py-3 rounded-xl flex justify-between items-center text-xs" style={{ background: '#FCEBEB', color: '#791F1F' }}>
+            <div className="px-4 py-3 rounded-xl flex justify-between items-center text-xs" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>
               <span className="font-semibold">{gapsError}</span>
               <button onClick={() => setGapsError('')} aria-label="Dismiss error"><X size={13} /></button>
             </div>
@@ -1373,7 +1373,7 @@ export default function PlatformCurriculum() {
           {gapsLoading ? (
             <div className="bg-white border rounded-3xl py-24 flex flex-col items-center justify-center gap-4" style={{ borderColor: BORDER }}>
               <Loader2 size={24} className="animate-spin" style={{ color: PURPLE }} />
-              <p className="text-xs text-gray-400 font-semibold">Scanning catalog for gaps…</p>
+              <p className="text-xs text-muted-foreground font-semibold">Scanning catalog for gaps…</p>
             </div>
           ) : emptySubjects.length === 0 && emptyChapters.length === 0 ? (
             <EmptyState
@@ -1395,7 +1395,7 @@ export default function PlatformCurriculum() {
                       <div key={s.id} className="py-2.5 flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-sm font-semibold truncate" style={{ color: INK }}>{s.subject_name}</p>
-                          <p className="text-[10px] uppercase tracking-widest text-gray-400 mt-0.5">{s.board} · Grade {s.grade}</p>
+                          <p className="text-xs uppercase tracking-widest text-muted-foreground mt-0.5">{s.board} · Grade {s.grade}</p>
                         </div>
                         <button
                           onClick={() => goToGapSubject(s.board, s.grade, s.category)}
@@ -1420,7 +1420,7 @@ export default function PlatformCurriculum() {
                       <div key={c.chapter_id} className="py-2.5 flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-sm font-semibold truncate" style={{ color: INK }}>{c.chapter_name}</p>
-                          <p className="text-[10px] uppercase tracking-widest text-gray-400 mt-0.5">{c.subject_name} · {c.board} · Grade {c.grade}</p>
+                          <p className="text-xs uppercase tracking-widest text-muted-foreground mt-0.5">{c.subject_name} · {c.board} · Grade {c.grade}</p>
                         </div>
                         <button
                           onClick={() => goToGapSubject(c.board, c.grade, c.category)}
@@ -1442,7 +1442,7 @@ export default function PlatformCurriculum() {
           {/* Breadcrumbs and Top Controls */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b" style={{ borderColor: BORDER }}>
             <div>
-              <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-1">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium mb-1">
                 <span>Master Syllabus</span><span>/</span>
                 <span style={{ color: PURPLE }}>{activeSubject?.subject_name}</span><span>/</span>
                 <span>Ch {chapterDisplayNumber(editingTopic.chapter_id) ?? activeChapterId}</span><span>/</span>
@@ -1458,7 +1458,7 @@ export default function PlatformCurriculum() {
                   type="button"
                   onClick={() => handleDeleteTopic(editingTopic.id!, editingTopic.topic_name)}
                   className="flex items-center gap-1 border text-sm font-medium px-3 py-2 rounded-xl hover:bg-red-50"
-                  style={{ borderColor: '#F0999B', color: '#791F1F' }}
+                  style={{ borderColor: 'color-mix(in srgb, var(--destructive) 26%, #fff)', color: 'var(--destructive)' }}
                 >
                   <Trash2 size={14} /> Delete
                 </button>
@@ -1500,7 +1500,7 @@ export default function PlatformCurriculum() {
                   className="flex-1 text-center py-2.5 rounded-xl text-xs font-semibold transition-all"
                   style={{
                     background: active ? PURPLE : 'transparent',
-                    color: active ? 'white' : '#6b7280',
+                    color: active ? 'white' : 'var(--muted-foreground)',
                   }}
                 >
                   {tab.label}
@@ -1543,20 +1543,20 @@ export default function PlatformCurriculum() {
                     Curriculum Context
                   </h4>
                   <div className="space-y-2 text-sm">
-                    <div className="flex justify-between py-1 border-b" style={{ borderColor: '#EFEDE6' }}>
-                      <span className="text-gray-400">Board</span>
+                    <div className="flex justify-between py-1 border-b" style={{ borderColor: 'var(--muted)' }}>
+                      <span className="text-muted-foreground">Board</span>
                       <span className="font-semibold uppercase" style={{ color: INK }}>{activeSubject?.board}</span>
                     </div>
-                    <div className="flex justify-between py-1 border-b" style={{ borderColor: '#EFEDE6' }}>
-                      <span className="text-gray-400">Grade</span>
+                    <div className="flex justify-between py-1 border-b" style={{ borderColor: 'var(--muted)' }}>
+                      <span className="text-muted-foreground">Grade</span>
                       <span className="font-semibold" style={{ color: INK }}>Grade {activeSubject?.grade}</span>
                     </div>
-                    <div className="flex justify-between py-1 border-b" style={{ borderColor: '#EFEDE6' }}>
-                      <span className="text-gray-400">Subject</span>
+                    <div className="flex justify-between py-1 border-b" style={{ borderColor: 'var(--muted)' }}>
+                      <span className="text-muted-foreground">Subject</span>
                       <span className="font-semibold" style={{ color: INK }}>{activeSubject?.subject_name}</span>
                     </div>
                     <div className="py-1">
-                      <span className="text-gray-400 block mb-1">Parent Chapter</span>
+                      <span className="text-muted-foreground block mb-1">Parent Chapter</span>
                       <span className="font-semibold text-xs leading-relaxed" style={{ color: PURPLE }}>
                         Ch {chapterDisplayNumber(editingTopic.chapter_id) ?? ''}: {chapters.find(c => c.id === editingTopic.chapter_id)?.chapter_name || ''}
                       </span>
@@ -1572,7 +1572,7 @@ export default function PlatformCurriculum() {
                 <div className="md:col-span-8 space-y-3">
                   <div className="flex items-center justify-between">
                     <label className={labelCls}>Lesson Material & Syllabus Guide</label>
-                    <span className="text-[10px] text-gray-400 font-mono">
+                    <span className="text-xs text-muted-foreground font-mono">
                       {editingTopic.content_text.length} chars | {editingTopic.content_text.split(/\s+/).filter(Boolean).length} words
                     </span>
                   </div>
@@ -1586,7 +1586,7 @@ export default function PlatformCurriculum() {
                         key={b.label}
                         type="button"
                         onClick={() => insertMarkdown(b.md)}
-                        className="px-2.5 py-1 text-[11px] font-bold text-gray-600 hover:text-white rounded transition-colors"
+                        className="px-2.5 py-1 text-xs font-bold text-gray-600 hover:text-white rounded transition-colors"
                         style={{ background: 'white', border: `1px solid ${BORDER}` }}
                       >
                         {b.label}
@@ -1605,7 +1605,7 @@ export default function PlatformCurriculum() {
                 </div>
                 <div className="md:col-span-4 rounded-2xl p-5 space-y-4" style={{ background: SURFACE, border: `1px solid ${BORDER}` }}>
                   <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-widest border-b pb-2" style={{ borderColor: BORDER }}>Content Tips</h4>
-                  <ul className="space-y-3 text-[11px] text-gray-500 list-disc list-inside leading-relaxed">
+                  <ul className="space-y-3 text-xs text-gray-500 list-disc list-inside leading-relaxed">
                     <li><strong style={{ color: INK }}>Structure with headers</strong> — use <code style={{ color: PURPLE }}>## Title</code> to make it readable.</li>
                     <li><strong style={{ color: INK }}>Formatting</strong> — bold + lists to highlight formulas.</li>
                     <li><strong style={{ color: INK }}>Application</strong> — add a solved example to reinforce learning.</li>
@@ -1627,7 +1627,7 @@ export default function PlatformCurriculum() {
                     className={`${inputCls} font-mono`}
                     style={{ borderColor: BORDER }}
                   />
-                  <p className="text-[11px] text-gray-400 mt-2 leading-relaxed">
+                  <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
                     A textbook PDF lets teachers and pupils open the formal chapter scans side-by-side during revision.
                   </p>
                 </div>
@@ -1656,22 +1656,22 @@ export default function PlatformCurriculum() {
                       ) : (
                         <div>
                           <p className="text-xs font-semibold" style={{ color: INK }}>Drag & drop your PDF, or <span style={{ color: PURPLE }}>browse</span></p>
-                          <p className="text-[10px] text-gray-400 mt-1">Supports PDF files up to 10MB</p>
+                          <p className="text-xs text-muted-foreground mt-1">Supports PDF files up to 10MB</p>
                         </div>
                       )}
-                      {uploadError && <p role="alert" className="text-[10px]" style={{ color: '#791F1F' }}>{uploadError}</p>}
+                      {uploadError && <p role="alert" className="text-[11px]" style={{ color: 'var(--destructive)' }}>{uploadError}</p>}
                     </div>
                   </div>
                 </div>
                 {editingTopic.content_pdf_url && (
-                  <div className="rounded-xl p-4 flex items-center justify-between" style={{ background: '#EEEDFE', border: `1px solid #D6D2F0` }}>
+                  <div className="rounded-xl p-4 flex items-center justify-between" style={{ background: 'var(--primary-soft)', border: `1px solid #D6D2F0` }}>
                     <div className="text-xs min-w-0">
                       <span className="font-bold block mb-0.5" style={{ color: PURPLE }}>Link attached</span>
-                      <span className="text-gray-500 truncate max-w-sm block font-mono text-[10px]">{editingTopic.content_pdf_url}</span>
+                      <span className="text-gray-500 truncate max-w-sm block font-mono text-[11px]">{editingTopic.content_pdf_url}</span>
                     </div>
                     <div className="flex gap-2 shrink-0">
                       <a href={editingTopic.content_pdf_url} target="_blank" rel="noopener noreferrer" className="text-xs px-3 py-1.5 rounded-lg font-medium text-white" style={{ background: PURPLE }}>Test →</a>
-                      <button type="button" onClick={() => setEditingTopic(prev => prev ? ({ ...prev, content_pdf_url: '' }) : null)} className="text-xs px-3 py-1.5 rounded-lg font-medium border" style={{ borderColor: '#F0999B', color: '#791F1F' }}>Clear</button>
+                      <button type="button" onClick={() => setEditingTopic(prev => prev ? ({ ...prev, content_pdf_url: '' }) : null)} className="text-xs px-3 py-1.5 rounded-lg font-medium border" style={{ borderColor: 'color-mix(in srgb, var(--destructive) 26%, #fff)', color: 'var(--destructive)' }}>Clear</button>
                     </div>
                   </div>
                 )}
@@ -1698,11 +1698,11 @@ export default function PlatformCurriculum() {
                         <div key={rIdx} className="rounded-xl p-3.5 flex items-center justify-between gap-4" style={{ background: SURFACE, border: `1px solid ${BORDER}` }}>
                           <div className="min-w-0">
                             <span className="text-xs font-bold block truncate" style={{ color: INK }}>{res.title}</span>
-                            <span className="text-[9px] text-gray-400 font-mono block truncate max-w-md">{res.url}</span>
+                            <span className="text-xs text-muted-foreground font-mono block truncate max-w-md">{res.url}</span>
                           </div>
                           <div className="flex gap-2 shrink-0">
-                            <a href={res.url} target="_blank" rel="noopener noreferrer" className="text-[10px] px-2 py-1 border rounded-lg" style={{ borderColor: BORDER, color: '#6b7280' }}>Open</a>
-                            <button type="button" onClick={() => handleRemoveResource(rIdx)} className="text-[10px] font-bold px-2 py-1 rounded-lg" style={{ background: '#FCEBEB', color: '#791F1F' }}>Remove</button>
+                            <a href={res.url} target="_blank" rel="noopener noreferrer" className="text-[11px] px-2 py-1 border rounded-lg" style={{ borderColor: BORDER, color: 'var(--muted-foreground)' }}>Open</a>
+                            <button type="button" onClick={() => handleRemoveResource(rIdx)} className="text-[11px] font-bold px-2 py-1 rounded-lg" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>Remove</button>
                           </div>
                         </div>
                       ))}
@@ -1722,10 +1722,10 @@ export default function PlatformCurriculum() {
                           key={item.type}
                           type="button"
                           onClick={() => setNewResourceForm(prev => ({ ...prev, resource_type: item.type }))}
-                          className="p-2 rounded-xl text-center border transition-all text-[10px] font-bold uppercase"
+                          className="p-2 rounded-xl text-center border transition-all text-[11px] font-bold uppercase"
                           style={{
                             background: active ? PURPLE : 'white',
-                            color: active ? 'white' : '#9ca3af',
+                            color: active ? 'white' : 'var(--muted-foreground)',
                             borderColor: active ? PURPLE : BORDER,
                           }}
                         >
@@ -1762,15 +1762,15 @@ export default function PlatformCurriculum() {
                     ) : (
                       <p className="text-[11px] font-bold" style={{ color: INK }}>Upload file, or <span style={{ color: PURPLE }}>browse</span></p>
                     )}
-                    {uploadError && <p role="alert" className="text-[9px]" style={{ color: '#791F1F' }}>{uploadError}</p>}
+                    {uploadError && <p role="alert" className="text-[11px]" style={{ color: 'var(--destructive)' }}>{uploadError}</p>}
                   </div>
                   <div className="space-y-3 pt-2">
                     <div>
-                      <label className="block text-[10px] font-bold text-gray-400 mb-1 uppercase tracking-wide">Attachment Title</label>
+                      <label className="block text-xs font-bold text-muted-foreground mb-1 uppercase tracking-wide">Attachment Title</label>
                       <input type="text" placeholder="e.g. Concept Video" value={newResourceForm.title} onChange={e => setNewResourceForm(prev => ({ ...prev, title: e.target.value }))} className={`${inputCls} font-semibold`} style={{ borderColor: BORDER }} />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-gray-400 mb-1 uppercase tracking-wide">Resource URL</label>
+                      <label className="block text-xs font-bold text-muted-foreground mb-1 uppercase tracking-wide">Resource URL</label>
                       <input type="url" placeholder="https://…" value={newResourceForm.url} onChange={e => setNewResourceForm(prev => ({ ...prev, url: e.target.value }))} className={`${inputCls} font-mono`} style={{ borderColor: BORDER }} />
                     </div>
                     <button type="button" onClick={handleAddResource} className="w-full text-white text-xs font-bold py-2 px-3 rounded-xl shadow-sm" style={{ background: PURPLE }}>Attach to Topic →</button>
@@ -1791,7 +1791,7 @@ export default function PlatformCurriculum() {
                   </button>
                 </div>
                 {(!editingTopic.questions || editingTopic.questions.length === 0) ? (
-                  <div className="border border-dashed rounded-2xl py-10 text-center text-xs text-gray-400" style={{ borderColor: BORDER }}>
+                  <div className="border border-dashed rounded-2xl py-10 text-center text-xs text-muted-foreground" style={{ borderColor: BORDER }}>
                     No questions yet. Add them here, or bulk-import from the catalog view.
                   </div>
                 ) : (
@@ -1806,7 +1806,7 @@ export default function PlatformCurriculum() {
                           className={`${inputCls} font-medium`}
                           style={{ borderColor: BORDER }}
                         />
-                        <button type="button" onClick={() => handleRemoveQuestion(qIdx)} className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 shrink-0"><X size={14} /></button>
+                        <button type="button" onClick={() => handleRemoveQuestion(qIdx)} className="p-2 rounded-lg hover:bg-gray-100 text-muted-foreground shrink-0"><X size={14} /></button>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {q.options.map((o, oIdx) => {
@@ -1823,7 +1823,7 @@ export default function PlatformCurriculum() {
                           )
                         })}
                       </div>
-                      <p className="text-[10px] text-gray-400">Click the circle to mark the correct option.</p>
+                      <p className="text-xs text-muted-foreground">Click the circle to mark the correct option.</p>
                     </div>
                   ))
                 )}
@@ -1840,29 +1840,29 @@ export default function PlatformCurriculum() {
                 </div>
                 <div className="rounded-2xl border overflow-hidden shadow-sm" style={{ borderColor: BORDER }}>
                   <div className="p-6 space-y-4" style={{ background: 'white' }}>
-                    <div className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-1" style={{ color: PURPLE }}>
+                    <div className="text-[11px] font-bold uppercase tracking-widest flex items-center gap-1" style={{ color: PURPLE }}>
                       <span>{activeSubject?.board || 'CBSE'}</span><span>/</span>
                       <span>Ch {chapterDisplayNumber(editingTopic.chapter_id) ?? activeChapterId}</span>
                     </div>
                     <h3 className="text-lg font-semibold leading-tight" style={{ color: INK }}>
                       {editingTopic.topic_name.trim() ? editingTopic.topic_name : 'Untitled Lesson Topic'}
                     </h3>
-                    <div className="text-xs leading-relaxed whitespace-pre-wrap rounded-2xl p-4" style={{ background: SURFACE, color: '#334155', border: `1px solid ${BORDER}` }}>
-                      {editingTopic.content_text.trim() || <span className="text-gray-400 italic">No guide text yet — add it in the Study Guide tab.</span>}
+                    <div className="text-xs leading-relaxed whitespace-pre-wrap rounded-2xl p-4" style={{ background: SURFACE, color: 'var(--foreground)', border: `1px solid ${BORDER}` }}>
+                      {editingTopic.content_text.trim() || <span className="text-muted-foreground italic">No guide text yet — add it in the Study Guide tab.</span>}
                     </div>
                     {editingTopic.content_pdf_url && (
-                      <a href={editingTopic.content_pdf_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 p-3 rounded-2xl border" style={{ borderColor: '#D6D2F0', background: '#F6F5FE' }}>
+                      <a href={editingTopic.content_pdf_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 p-3 rounded-2xl border" style={{ borderColor: 'color-mix(in srgb, var(--primary) 28%, #fff)', background: 'var(--primary-soft)' }}>
                         <FileText size={20} style={{ color: PURPLE }} />
                         <span className="text-xs font-semibold" style={{ color: INK }}>Coursebook PDF reference</span>
                       </a>
                     )}
                     {editingTopic.resources.length > 0 && (
                       <div className="space-y-2 pt-2">
-                        <span className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest">Attached materials</span>
+                        <span className="block text-xs font-bold text-muted-foreground uppercase tracking-widest">Attached materials</span>
                         {editingTopic.resources.map((res, rIdx) => (
                           <a key={rIdx} href={res.url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between p-3 rounded-2xl border" style={{ borderColor: BORDER, background: SURFACE }}>
                             <span className="text-[11px] font-bold" style={{ color: INK }}>{res.title}</span>
-                            <span className="text-[9px] font-bold" style={{ color: PURPLE }}>→</span>
+                            <span className="text-[11px] font-bold" style={{ color: PURPLE }}>→</span>
                           </a>
                         ))}
                       </div>
@@ -1881,7 +1881,7 @@ export default function PlatformCurriculum() {
               <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-4">Template Scope</h3>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-400 mb-1.5 uppercase">Category</label>
+                  <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase">Category</label>
                   <div className="grid grid-cols-2 gap-1 p-1 rounded-xl" style={{ background: SURFACE }}>
                     {(['academic', 'extra'] as const).map(c => {
                       const active = category === c
@@ -1890,7 +1890,7 @@ export default function PlatformCurriculum() {
                           key={c}
                           onClick={() => setCategory(c)}
                           className="py-1.5 rounded-lg text-xs font-bold transition-all"
-                          style={{ background: active ? PURPLE : 'transparent', color: active ? 'white' : '#6b7280' }}
+                          style={{ background: active ? PURPLE : 'transparent', color: active ? 'white' : 'var(--muted-foreground)' }}
                         >
                           {c === 'academic' ? 'Board Subjects' : 'Extra Subjects'}
                         </button>
@@ -1900,7 +1900,7 @@ export default function PlatformCurriculum() {
                 </div>
                 {category === 'academic' && (
                 <div>
-                  <label className="block text-xs font-semibold text-gray-400 mb-1.5 uppercase">Academic Board</label>
+                  <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase">Academic Board</label>
                   <div className="space-y-1">
                     {BOARDS.map(b => {
                       const active = selectedBoard === b.key
@@ -1911,7 +1911,7 @@ export default function PlatformCurriculum() {
                           className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-all border"
                           style={{
                             background: active ? PURPLE : 'white',
-                            color: active ? 'white' : '#6b7280',
+                            color: active ? 'white' : 'var(--muted-foreground)',
                             borderColor: active ? PURPLE : BORDER,
                           }}
                         >
@@ -1923,7 +1923,7 @@ export default function PlatformCurriculum() {
                 </div>
                 )}
                 <div>
-                  <label className="block text-xs font-semibold text-gray-400 mb-1.5 uppercase">Grade level</label>
+                  <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase">Grade level</label>
                   <div className="grid grid-cols-5 gap-1 p-1 rounded-xl" style={{ background: SURFACE }}>
                     {GRADES.map(g => {
                       const active = !showCustomGrade && selectedGrade === g
@@ -1932,7 +1932,7 @@ export default function PlatformCurriculum() {
                           key={g}
                           onClick={() => { setSelectedGrade(g); setShowCustomGrade(false) }}
                           className="py-1.5 rounded-lg text-xs font-bold transition-all"
-                          style={{ background: active ? PURPLE : 'transparent', color: active ? 'white' : '#6b7280' }}
+                          style={{ background: active ? PURPLE : 'transparent', color: active ? 'white' : 'var(--muted-foreground)' }}
                         >
                           {g}
                         </button>
@@ -1954,7 +1954,7 @@ export default function PlatformCurriculum() {
                       type="button"
                       onClick={() => { setShowCustomGrade(true); setSelectedGrade('') }}
                       className="w-full mt-1.5 text-xs font-medium py-1.5 rounded-lg border hover:bg-gray-50"
-                      style={{ borderColor: BORDER, color: '#6b7280' }}
+                      style={{ borderColor: BORDER, color: 'var(--muted-foreground)' }}
                     >
                       + Custom grade
                     </button>
@@ -2004,19 +2004,19 @@ export default function PlatformCurriculum() {
                     onChange={e => setSelectedSubjectIds(e.target.checked ? new Set(subjects.map(s => s.id)) : new Set())}
                     className="w-3.5 h-3.5 rounded"
                   />
-                  <span className="text-[11px] font-medium text-gray-500">Select all</span>
+                  <span className="text-xs font-medium text-gray-500">Select all</span>
                 </label>
               )}
               {selectedSubjectIds.size > 0 && (
-                <div className="flex items-center justify-between gap-2 mb-2 px-2 py-1.5 rounded-lg" style={{ background: '#FCEBEB' }}>
-                  <span className="text-[11px] font-semibold" style={{ color: '#791F1F' }}>{selectedSubjectIds.size} selected</span>
+                <div className="flex items-center justify-between gap-2 mb-2 px-2 py-1.5 rounded-lg" style={{ background: 'var(--destructive-soft)' }}>
+                  <span className="text-[11px] font-semibold" style={{ color: 'var(--destructive)' }}>{selectedSubjectIds.size} selected</span>
                   <div className="flex items-center gap-2">
-                    <button onClick={() => setSelectedSubjectIds(new Set())} className="text-[11px] font-medium text-gray-500 hover:text-gray-700">Clear</button>
+                    <button onClick={() => setSelectedSubjectIds(new Set())} className="text-xs font-medium text-gray-500 hover:text-gray-700">Clear</button>
                     <button
                       onClick={handleBulkDeleteSubjects}
                       disabled={bulkDeleting}
                       className="flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg text-white disabled:opacity-50"
-                      style={{ background: '#791F1F' }}
+                      style={{ background: 'var(--destructive)' }}
                     >
                       <Trash2 size={11} /> {bulkDeleting ? 'Deleting…' : 'Delete selected'}
                     </button>
@@ -2026,7 +2026,7 @@ export default function PlatformCurriculum() {
               {loading ? (
                 <InlineLoader portal="platform-admin" label="Loading subjects…" />
               ) : subjects.length === 0 ? (
-                <p className="text-xs text-gray-400 text-center py-6">No subjects for this board & grade.</p>
+                <p className="text-xs text-muted-foreground text-center py-6">No subjects for this board & grade.</p>
               ) : (
                 <div className="space-y-1">
                   {subjects.map(s => {
@@ -2037,9 +2037,9 @@ export default function PlatformCurriculum() {
                         key={s.id}
                         className="group w-full flex items-center justify-between p-2.5 rounded-xl text-xs transition-all border"
                         style={{
-                          background: active ? '#F6F5FE' : 'transparent',
-                          borderColor: active ? '#D6D2F0' : 'transparent',
-                          color: active ? PURPLE : '#6b7280',
+                          background: active ? 'var(--primary-soft)' : 'transparent',
+                          borderColor: active ? 'color-mix(in srgb, var(--primary) 28%, #fff)' : 'transparent',
+                          color: active ? PURPLE : 'var(--muted-foreground)',
                         }}
                       >
                         <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -2067,13 +2067,13 @@ export default function PlatformCurriculum() {
           {/* Master Catalog Panel */}
           <div className="lg:col-span-3 space-y-6">
             {error && (
-              <div className="px-4 py-3 rounded-xl flex justify-between items-center text-xs" style={{ background: '#FCEBEB', color: '#791F1F' }}>
+              <div className="px-4 py-3 rounded-xl flex justify-between items-center text-xs" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>
                 <span>{error}</span>
                 <button onClick={() => setError('')}><X size={13} /></button>
               </div>
             )}
             {success && (
-              <div className="px-4 py-3 rounded-xl flex justify-between items-center text-xs" style={{ background: '#E1F5EE', color: '#085041' }}>
+              <div className="px-4 py-3 rounded-xl flex justify-between items-center text-xs" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
                 <span>✓ {success}</span>
                 <button onClick={() => setSuccess('')}><X size={13} /></button>
               </div>
@@ -2083,7 +2083,7 @@ export default function PlatformCurriculum() {
               <div className="bg-white border border-dashed rounded-3xl py-24 text-center" style={{ borderColor: BORDER }}>
                 <BookOpen size={28} className="mx-auto mb-3" style={{ color: PURPLE }} />
                 <h3 className="text-base font-semibold mb-1" style={{ color: INK }}>Select or create a subject</h3>
-                <p className="text-xs text-gray-400 max-w-sm mx-auto">
+                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
                   Define the curriculum template from board subjects, chapters, down to tasks and quizzes.
                 </p>
               </div>
@@ -2093,11 +2093,11 @@ export default function PlatformCurriculum() {
                 <div className="bg-white border rounded-3xl p-6" style={{ borderColor: PURPLE }}>
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider" style={{ background: '#EEEDFE', color: '#3C3489' }}>
+                      <span className="text-xs px-2 py-0.5 rounded-full font-bold uppercase tracking-wider" style={{ background: 'var(--primary-soft)', color: 'var(--primary-strong)' }}>
                         {activeSubject.board} · Grade {activeSubject.grade}
                       </span>
                       <h2 className="text-xl font-semibold mt-2" style={{ color: INK }}>{activeSubject.subject_name}</h2>
-                      <p className="text-xs text-gray-400 mt-1">Master syllabus catalog template</p>
+                      <p className="text-xs text-muted-foreground mt-1">Master syllabus catalog template</p>
                     </div>
                     <div className="flex items-center gap-2 self-start flex-wrap">
                       <button
@@ -2177,7 +2177,7 @@ export default function PlatformCurriculum() {
                       className={`${inputCls} max-w-[220px]`}
                       style={{ borderColor: BORDER }}
                     />
-                    <span className="text-[11px] text-gray-400">
+                    <span className="text-xs text-muted-foreground">
                       Used unless the pasted JSON already declares its own <code>book_type</code>/<code>audience</code>/<code>book</code> (the book-extraction shape). Only needed when this subject has more than one book of the same type — keeps them from being treated as one.
                     </span>
                   </div>
@@ -2215,7 +2215,7 @@ export default function PlatformCurriculum() {
                               type="button"
                               onClick={() => setActiveBookKey(g.key)}
                               className="flex-1 text-center py-2 rounded-xl text-xs font-semibold transition-all"
-                              style={{ background: active ? PURPLE : 'transparent', color: active ? 'white' : '#6b7280' }}
+                              style={{ background: active ? PURPLE : 'transparent', color: active ? 'white' : 'var(--muted-foreground)' }}
                             >
                               {g.label}{badge ? ` · ${badge}` : ''}
                             </button>
@@ -2228,7 +2228,7 @@ export default function PlatformCurriculum() {
                       onClick={() => handleDeleteBook(effectiveBookGroup)}
                       title={`Delete ${effectiveBookGroup.label}`}
                       className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border hover:bg-red-50 shrink-0"
-                      style={{ borderColor: '#FBD5D5', color: '#B42318' }}
+                      style={{ borderColor: 'color-mix(in srgb, var(--destructive) 26%, #fff)', color: 'var(--destructive)' }}
                     >
                       <Trash2 size={13} /> Delete {bookGroups.length > 1 ? 'book' : effectiveBookGroup.label}
                     </button>
@@ -2266,15 +2266,15 @@ export default function PlatformCurriculum() {
                           const idx = chaptersForBook.findIndex(c => c.id === ch.id)
                           return (
                     <div key={ch.id} className="bg-white border rounded-2xl p-5" style={{ borderColor: BORDER }}>
-                        <div className="flex items-start justify-between gap-4 mb-4 flex-wrap pb-4 border-b" style={{ borderColor: '#EFEDE6' }}>
+                        <div className="flex items-start justify-between gap-4 mb-4 flex-wrap pb-4 border-b" style={{ borderColor: 'var(--muted)' }}>
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs" style={{ background: '#EEEDFE', color: PURPLE }}>{idx + 1}</div>
+                            <div className="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs" style={{ background: 'var(--primary-soft)', color: PURPLE }}>{idx + 1}</div>
                             <div>
                               <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: PURPLE }}>Ch {idx + 1}</span>
+                                <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: PURPLE }}>Ch {idx + 1}</span>
                                 <h4 className="text-sm font-semibold" style={{ color: INK }}>{ch.chapter_name}</h4>
                               </div>
-                              {ch.description && <p className="text-xs text-gray-400 mt-1 leading-relaxed">{ch.description}</p>}
+                              {ch.description && <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{ch.description}</p>}
                             </div>
                           </div>
                         </div>
@@ -2282,9 +2282,9 @@ export default function PlatformCurriculum() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {/* Topics */}
                           <div className="space-y-3">
-                            <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Topics</h5>
+                            <h5 className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5">Topics</h5>
                             {!ch.topics || ch.topics.length === 0 ? (
-                              <p className="text-[11px] text-gray-400 italic py-2">No topics added.</p>
+                              <p className="text-xs text-muted-foreground italic py-2">No topics added.</p>
                             ) : (() => {
                               // Normalize so the shallowest numbering found in
                               // this chapter counts as "main" (depth 0) — a
@@ -2339,26 +2339,26 @@ export default function PlatformCurriculum() {
                                           </p>
                                           <div className="flex items-center gap-2 shrink-0">
                                             {t.questions && t.questions.length > 0 && (
-                                              <span className="text-[9px] px-1.5 py-0.5 rounded-full inline-flex items-center gap-0.5" style={{ background: '#E6F1FB', color: '#0C447C' }}>
+                                              <span className="text-xs px-1.5 py-0.5 rounded-full inline-flex items-center gap-0.5" style={{ background: 'var(--info-soft)', color: 'var(--info)' }}>
                                                 <HelpCircle size={9} /> {t.questions.length}
                                               </span>
                                             )}
-                                            <span className="text-[10px] font-semibold opacity-0 group-hover/topic:opacity-100 transition-all" style={{ color: PURPLE }}>Edit →</span>
+                                            <span className="text-[11px] font-semibold opacity-0 group-hover/topic:opacity-100 transition-all" style={{ color: PURPLE }}>Edit →</span>
                                           </div>
                                         </div>
-                                        {t.content_text && <p className="text-[10px] text-gray-400 mt-1 line-clamp-2">{t.content_text}</p>}
-                                        {t.content_pdf_url && <p className="text-[10px] truncate mt-1" style={{ color: PURPLE }}>PDF attached</p>}
+                                        {t.content_text && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{t.content_text}</p>}
+                                        {t.content_pdf_url && <p className="text-[11px] truncate mt-1" style={{ color: PURPLE }}>PDF attached</p>}
                                         {t.subtopics && t.subtopics.length > 0 && (
                                           <ul className="mt-1.5 space-y-0.5">
                                             {t.subtopics.map((st, si) => (
-                                              <li key={si} className="text-[10px] text-gray-500">— {st}</li>
+                                              <li key={si} className="text-xs text-gray-500">— {st}</li>
                                             ))}
                                           </ul>
                                         )}
                                         {t.resources && t.resources.length > 0 && (
                                           <div className="flex flex-wrap gap-1.5 mt-2">
                                             {t.resources.map(r => (
-                                              <span key={r.id} className="text-[9px] border px-2 py-0.5 rounded font-mono truncate max-w-[150px]" style={{ borderColor: BORDER, color: '#6b7280' }} title={`${r.title} (${r.resource_type})`}>
+                                              <span key={r.id} className="text-[11px] border px-2 py-0.5 rounded font-mono truncate max-w-[150px]" style={{ borderColor: BORDER, color: 'var(--muted-foreground)' }} title={`${r.title} (${r.resource_type})`}>
                                                 {r.resource_type === 'video' ? '📺' : '🔗'} {r.title}
                                               </span>
                                             ))}
@@ -2374,9 +2374,9 @@ export default function PlatformCurriculum() {
 
                           {/* Tasks */}
                           <div className="space-y-3">
-                            <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Exercises & Tasks</h5>
+                            <h5 className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1.5">Exercises & Tasks</h5>
                             {!ch.tasks || ch.tasks.length === 0 ? (
-                              <p className="text-[11px] text-gray-400 italic py-2">No master tasks added.</p>
+                              <p className="text-xs text-muted-foreground italic py-2">No master tasks added.</p>
                             ) : (
                               <div className="space-y-2">
                                 {ch.tasks.map(tsk => (
@@ -2384,12 +2384,12 @@ export default function PlatformCurriculum() {
                                     <div className="min-w-0 flex-1">
                                       <div className="flex items-center gap-2 flex-wrap">
                                         <p className="text-xs font-bold truncate" style={{ color: INK }}>{tsk.title}</p>
-                                        <span className="text-[8px] font-bold px-1.5 py-0.5 rounded-full uppercase" style={tsk.is_mandatory ? { background: '#FCEBEB', color: '#791F1F' } : { background: '#FAEEDA', color: '#633806' }}>
+                                        <span className="text-[8px] font-bold px-1.5 py-0.5 rounded-full uppercase" style={tsk.is_mandatory ? { background: 'var(--destructive-soft)', color: 'var(--destructive)' } : { background: 'var(--warning-soft)', color: 'var(--warning)' }}>
                                           {tsk.is_mandatory ? 'Mandatory' : 'Optional'}
                                         </span>
                                       </div>
-                                      <p className="text-[10px] text-gray-400 mt-1 line-clamp-2 leading-relaxed">{tsk.instructions}</p>
-                                      <div className="flex gap-2 mt-1.5 text-[9px] text-gray-400">
+                                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed">{tsk.instructions}</p>
+                                      <div className="flex gap-2 mt-1.5 text-xs text-muted-foreground">
                                         <span className="px-1.5 py-0.5 rounded border capitalize" style={{ borderColor: BORDER }}>{tsk.task_type}</span>
                                         <span>Max Marks: {tsk.max_marks}</span>
                                       </div>
@@ -2417,7 +2417,7 @@ export default function PlatformCurriculum() {
       {showSubjectModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,42,63,0.35)' }}>
           <div className="bg-white rounded-3xl w-full max-w-md p-6 relative shadow-xl">
-            <button onClick={() => setShowSubjectModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-700"><X size={16} /></button>
+            <button onClick={() => setShowSubjectModal(false)} className="absolute top-4 right-4 text-muted-foreground hover:text-gray-700"><X size={16} /></button>
             <h3 className="text-base font-semibold mb-4" style={{ color: INK }}>Create Master Subject</h3>
             <form onSubmit={handleCreateSubject} className="space-y-4">
               <div>
@@ -2436,7 +2436,7 @@ export default function PlatformCurriculum() {
       {showChapterModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,42,63,0.35)' }}>
           <div className="bg-white rounded-3xl w-full max-w-md p-6 relative shadow-xl">
-            <button onClick={() => setShowChapterModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-700"><X size={16} /></button>
+            <button onClick={() => setShowChapterModal(false)} className="absolute top-4 right-4 text-muted-foreground hover:text-gray-700"><X size={16} /></button>
             <h3 className="text-base font-semibold mb-4" style={{ color: INK }}>Add Master Chapter</h3>
             <form onSubmit={handleCreateChapter} className="space-y-4">
               <div>
@@ -2483,7 +2483,7 @@ export default function PlatformCurriculum() {
       {showTaskModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,42,63,0.35)' }}>
           <div className="bg-white rounded-3xl w-full max-w-md p-6 relative shadow-xl">
-            <button onClick={() => setShowTaskModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-700"><X size={16} /></button>
+            <button onClick={() => setShowTaskModal(false)} className="absolute top-4 right-4 text-muted-foreground hover:text-gray-700"><X size={16} /></button>
             <h3 className="text-base font-semibold mb-4" style={{ color: INK }}>Add Master Task</h3>
             <form onSubmit={handleCreateTask} className="space-y-4">
               <div>
@@ -2534,33 +2534,33 @@ export default function PlatformCurriculum() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,42,63,0.35)' }}>
           <div className="bg-white rounded-3xl w-full max-w-md p-6 relative shadow-xl max-h-[85vh] flex flex-col">
             {!savingMaterial && (
-              <button onClick={() => setShowMaterialModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-700"><X size={16} /></button>
+              <button onClick={() => setShowMaterialModal(false)} className="absolute top-4 right-4 text-muted-foreground hover:text-gray-700"><X size={16} /></button>
             )}
             <h3 className="text-base font-semibold mb-1" style={{ color: INK }}>Upload Textbooks or Handbooks</h3>
-            <p className="text-xs text-gray-400 mb-4">Applies to the whole subject — visible to every school subscribed to it. Titles are taken from each file name.</p>
+            <p className="text-xs text-muted-foreground mb-4">Applies to the whole subject — visible to every school subscribed to it. Titles are taken from each file name.</p>
 
             {!materialTypeToUpload ? (
               <div className="grid grid-cols-2 gap-3">
                 <button onClick={() => setMaterialTypeToUpload('textbook')} className="border rounded-2xl p-5 text-left hover:bg-gray-50" style={{ borderColor: BORDER }}>
                   <FileText size={18} style={{ color: PURPLE }} />
                   <p className="text-sm font-semibold mt-2" style={{ color: INK }}>Textbook</p>
-                  <p className="text-[10px] text-gray-400 mt-1">Visible to school admins, teachers, and students.</p>
+                  <p className="text-xs text-muted-foreground mt-1">Visible to school admins, teachers, and students.</p>
                 </button>
                 <button onClick={() => setMaterialTypeToUpload('handbook')} className="border rounded-2xl p-5 text-left hover:bg-gray-50" style={{ borderColor: BORDER }}>
                   <FileText size={18} style={{ color: PURPLE }} />
                   <p className="text-sm font-semibold mt-2" style={{ color: INK }}>Handbook</p>
-                  <p className="text-[10px] text-gray-400 mt-1">Staff-only — school admins and the subject&apos;s teachers.</p>
+                  <p className="text-xs text-muted-foreground mt-1">Staff-only — school admins and the subject&apos;s teachers.</p>
                 </button>
               </div>
             ) : (
               <form onSubmit={handleUploadMaterial} className="flex flex-col min-h-0 flex-1">
                 <div className="space-y-4 overflow-y-auto pr-1">
                   <div>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider" style={{ background: '#EEEDFE', color: '#3C3489' }}>
+                    <span className="text-xs px-2 py-0.5 rounded-full font-bold uppercase tracking-wider" style={{ background: 'var(--primary-soft)', color: 'var(--primary-strong)' }}>
                       {materialTypeToUpload}
                     </span>
                     {!savingMaterial && (
-                      <button type="button" onClick={() => setMaterialTypeToUpload(null)} className="text-[10px] font-semibold ml-2" style={{ color: PURPLE }}>Change</button>
+                      <button type="button" onClick={() => setMaterialTypeToUpload(null)} className="text-[11px] font-semibold ml-2" style={{ color: PURPLE }}>Change</button>
                     )}
                   </div>
                   <div>
@@ -2574,7 +2574,7 @@ export default function PlatformCurriculum() {
                       className="text-xs w-full"
                     />
                     {newMaterialFiles.length > 0 && (
-                      <p className="text-[10px] text-gray-400 mt-1">{newMaterialFiles.length} file{newMaterialFiles.length === 1 ? '' : 's'} selected</p>
+                      <p className="text-xs text-muted-foreground mt-1">{newMaterialFiles.length} file{newMaterialFiles.length === 1 ? '' : 's'} selected</p>
                     )}
                     {uploading && (
                       <div className="mt-1.5">
@@ -2588,13 +2588,13 @@ export default function PlatformCurriculum() {
                       <label className={labelCls}>Progress</label>
                       <div className="rounded-xl border p-3 space-y-0.5 max-h-40 overflow-y-auto" style={{ borderColor: BORDER, background: SURFACE }}>
                         {materialUploadLog.map((line, i) => (
-                          <p key={i} className="text-[11px] font-mono" style={{ color: line.includes('✗') ? '#791F1F' : INK }}>{line}</p>
+                          <p key={i} className="text-[11px] font-mono" style={{ color: line.includes('✗') ? 'var(--destructive)' : INK }}>{line}</p>
                         ))}
                       </div>
                     </div>
                   )}
                 </div>
-                <div className="flex justify-end gap-2 pt-4 mt-2 border-t shrink-0" style={{ borderColor: '#EFEDE6' }}>
+                <div className="flex justify-end gap-2 pt-4 mt-2 border-t shrink-0" style={{ borderColor: 'var(--muted)' }}>
                   <button type="button" disabled={savingMaterial} onClick={() => setShowMaterialModal(false)} className="px-4 py-2 text-xs text-gray-500 hover:text-gray-700 disabled:opacity-40">
                     {savingMaterial ? 'Uploading…' : 'Cancel'}
                   </button>
@@ -2611,25 +2611,25 @@ export default function PlatformCurriculum() {
       {showFilesViewModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,42,63,0.35)' }}>
           <div className="bg-white rounded-3xl w-full max-w-lg p-6 relative shadow-xl max-h-[80vh] flex flex-col">
-            <button onClick={() => setShowFilesViewModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-700"><X size={16} /></button>
+            <button onClick={() => setShowFilesViewModal(false)} className="absolute top-4 right-4 text-muted-foreground hover:text-gray-700"><X size={16} /></button>
             <h3 className="text-base font-semibold mb-1" style={{ color: INK }}>Files — {activeSubject?.subject_name}</h3>
-            <p className="text-xs text-gray-400 mb-4">Textbooks and handbooks uploaded for this subject.</p>
+            <p className="text-xs text-muted-foreground mb-4">Textbooks and handbooks uploaded for this subject.</p>
 
             <div className="flex-1 overflow-y-auto space-y-2 pr-1">
               {loadingMaterials ? (
                 <InlineLoader portal="platform-admin" label="Loading files…" />
               ) : materials.length === 0 ? (
-                <p className="text-xs text-gray-400 text-center py-10">No files uploaded yet — use &quot;Upload textbook / handbook&quot; to add one.</p>
+                <p className="text-xs text-muted-foreground text-center py-10">No files uploaded yet — use &quot;Upload textbook / handbook&quot; to add one.</p>
               ) : (
                 materials.map(m => (
                   <div key={m.id} className="flex items-center justify-between gap-2 rounded-xl p-3 border" style={{ background: SURFACE, borderColor: BORDER }}>
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase shrink-0" style={m.material_type === 'textbook' ? { background: '#E6F1FB', color: '#0C447C' } : { background: '#FAEEDA', color: '#633806' }}>
+                      <span className="text-xs font-bold px-1.5 py-0.5 rounded-full uppercase shrink-0" style={m.material_type === 'textbook' ? { background: 'var(--info-soft)', color: 'var(--info)' } : { background: 'var(--warning-soft)', color: 'var(--warning)' }}>
                         {m.material_type}
                       </span>
                       <a href={m.file_url} target="_blank" rel="noopener noreferrer" className="text-xs font-bold truncate hover:underline" style={{ color: INK }}>{m.title}</a>
                     </div>
-                    <button onClick={() => handleDeleteMaterial(m.id, m.title)} className="text-gray-400 hover:text-red-600 shrink-0" title="Delete file"><Trash2 size={14} /></button>
+                    <button onClick={() => handleDeleteMaterial(m.id, m.title)} className="text-muted-foreground hover:text-red-600 shrink-0" title="Delete file"><Trash2 size={14} /></button>
                   </div>
                 ))
               )}
@@ -2642,10 +2642,10 @@ export default function PlatformCurriculum() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,42,63,0.35)' }}>
           <div className="bg-white rounded-3xl w-full max-w-2xl p-6 relative shadow-xl max-h-[85vh] flex flex-col">
             {!importRunning && (
-              <button onClick={() => setShowImportModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-700"><X size={16} /></button>
+              <button onClick={() => setShowImportModal(false)} className="absolute top-4 right-4 text-muted-foreground hover:text-gray-700"><X size={16} /></button>
             )}
             <h3 className="text-base font-semibold" style={{ color: INK }}>Import folder — {importRootName || 'selected folder'}</h3>
-            <p className="text-xs text-gray-400 mb-4">
+            <p className="text-xs text-muted-foreground mb-4">
               Writes into {category === 'extra' ? 'Extra Subjects' : selectedBoard} · Grade {selectedGrade}. Missing subjects are created automatically.
             </p>
 
@@ -2664,8 +2664,8 @@ export default function PlatformCurriculum() {
                               type="button"
                               disabled={importRunning}
                               onClick={() => setBookTypeChoices(prev => ({ ...prev, [bt]: t }))}
-                              className="px-2.5 py-1 rounded-md text-[10px] font-bold capitalize"
-                              style={{ background: choice === t ? PURPLE : 'transparent', color: choice === t ? 'white' : '#6b7280' }}
+                              className="px-2.5 py-1 rounded-md text-[11px] font-bold capitalize"
+                              style={{ background: choice === t ? PURPLE : 'transparent', color: choice === t ? 'white' : 'var(--muted-foreground)' }}
                             >
                               {t}
                             </button>
@@ -2679,7 +2679,7 @@ export default function PlatformCurriculum() {
 
               <div>
                 <label className={labelCls}>Subjects detected ({importGroups.length})</label>
-                <p className="text-[10px] text-gray-400 mb-2">
+                <p className="text-xs text-muted-foreground mb-2">
                   Every chapters JSON found is listed below — uncheck one to skip it, nothing is imported silently. Give a file a semester label to tag its chapters (applies whether or not you merge it with others).
                 </p>
                 <div className="space-y-2">
@@ -2697,7 +2697,7 @@ export default function PlatformCurriculum() {
                           />
                           <div className="flex-1 min-w-0">
                             <span className="text-xs font-bold" style={{ color: INK }}>{group.subjectName}</span>
-                            <span className="text-[10px] text-gray-400 ml-2">
+                            <span className="text-xs text-muted-foreground ml-2">
                               {group.jsonFiles.length} chapters file{group.jsonFiles.length === 1 ? '' : 's'} · {group.books.length} PDF{group.books.length === 1 ? '' : 's'}
                             </span>
                           </div>
@@ -2714,7 +2714,7 @@ export default function PlatformCurriculum() {
 
                               return (
                                 <div key={bt} className="space-y-1.5">
-                                  <div className="text-[9px] font-bold uppercase tracking-wider text-gray-400">{bt}</div>
+                                  <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{bt}</div>
 
                                   {unmergedFiles.map(f => (
                                     <div key={f.id} className="flex items-center gap-2">
@@ -2738,7 +2738,7 @@ export default function PlatformCurriculum() {
                                           ...g,
                                           jsonFiles: g.jsonFiles.map(x => x.id === f.id ? { ...x, semesterLabel: e.target.value } : x),
                                         }))}
-                                        className="text-[10px] border rounded-md px-1.5 py-1 w-28 shrink-0"
+                                        className="text-[11px] border rounded-md px-1.5 py-1 w-28 shrink-0"
                                         style={{ borderColor: BORDER }}
                                       />
                                     </div>
@@ -2747,14 +2747,14 @@ export default function PlatformCurriculum() {
                                   {mergesOfType.map(m => (
                                     <div key={m.id} className="rounded-lg p-2" style={{ background: SURFACE }}>
                                       <div className="flex items-center justify-between gap-2">
-                                        <span className="text-[10px] font-semibold" style={{ color: INK }}>
+                                        <span className="text-[11px] font-semibold" style={{ color: INK }}>
                                           Merged{m.bookName ? ` (${m.bookName})` : ''}: {m.fileNames.join(' + ')} ({m.chapterCount} chapter{m.chapterCount === 1 ? '' : 's'})
                                         </span>
                                         <div className="flex items-center gap-2 shrink-0">
                                           <button
                                             type="button"
                                             onClick={() => setExpandedMergeId(prev => prev === m.id ? null : m.id)}
-                                            className="text-[10px] font-medium underline"
+                                            className="text-[11px] font-medium underline"
                                             style={{ color: PURPLE }}
                                           >
                                             {expandedMergeId === m.id ? 'Hide JSON' : 'View combined JSON'}
@@ -2763,15 +2763,15 @@ export default function PlatformCurriculum() {
                                             type="button"
                                             disabled={importRunning}
                                             onClick={() => handleUndoMerge(group.subjectName, m.id)}
-                                            className="text-[10px] font-medium underline disabled:opacity-40"
-                                            style={{ color: '#791F1F' }}
+                                            className="text-[11px] font-medium underline disabled:opacity-40"
+                                            style={{ color: 'var(--destructive)' }}
                                           >
                                             Undo
                                           </button>
                                         </div>
                                       </div>
                                       {expandedMergeId === m.id && (
-                                        <pre className="mt-2 text-[9px] font-mono leading-relaxed overflow-x-auto max-h-40 overflow-y-auto p-2 rounded-md bg-white border" style={{ borderColor: BORDER }}>
+                                        <pre className="mt-2 text-[11px] font-mono leading-relaxed overflow-x-auto max-h-40 overflow-y-auto p-2 rounded-2xl bg-white border shadow-xs" style={{ borderColor: BORDER }}>
                                           {m.combinedJson}
                                         </pre>
                                       )}
@@ -2783,14 +2783,14 @@ export default function PlatformCurriculum() {
                                       type="button"
                                       disabled={importRunning}
                                       onClick={() => handleMergeFiles(group.subjectName, bt)}
-                                      className="text-[10px] font-bold underline"
+                                      className="text-[11px] font-bold underline"
                                       style={{ color: PURPLE }}
                                     >
                                       Merge {eligibleForMerge} &quot;{bt}&quot; files into one — combines their chapters into a single import, tagged by the semester label you give each one
                                     </button>
                                   )}
                                   {mergeError && mergeError.subjectName === group.subjectName && mergeError.bookType === bt && (
-                                    <div className="flex items-start gap-1.5 text-[11px] rounded-lg px-2.5 py-2" style={{ background: '#FCEBEB', color: '#791F1F' }}>
+                                    <div className="flex items-start gap-1.5 text-[11px] rounded-lg px-2.5 py-2" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>
                                       {mergeError.message}
                                     </div>
                                   )}
@@ -2810,14 +2810,14 @@ export default function PlatformCurriculum() {
                   <label className={labelCls}>Progress</label>
                   <div className="rounded-xl border p-3 space-y-0.5 max-h-48 overflow-y-auto" style={{ borderColor: BORDER, background: SURFACE }}>
                     {importLog.map((line, i) => (
-                      <p key={i} className="text-[11px] font-mono" style={{ color: line.includes('✗') ? '#791F1F' : INK }}>{line}</p>
+                      <p key={i} className="text-[11px] font-mono" style={{ color: line.includes('✗') ? 'var(--destructive)' : INK }}>{line}</p>
                     ))}
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-4 mt-2 border-t" style={{ borderColor: '#EFEDE6' }}>
+            <div className="flex justify-end gap-2 pt-4 mt-2 border-t" style={{ borderColor: 'var(--muted)' }}>
               <button type="button" disabled={importRunning} onClick={() => setShowImportModal(false)} className="px-4 py-2 text-xs text-gray-500 hover:text-gray-700 disabled:opacity-40">
                 {importRunning ? 'Importing…' : 'Cancel'}
               </button>

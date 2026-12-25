@@ -41,19 +41,19 @@ const PERIODS: { key: Period; label: string; prevLabel: string }[] = [
 // Colours — brand green for single-series marks; the 1–5 mood scale is
 // diverging (red ↔ neutral grey ↔ green) and every row also carries its emoji
 // + label, so colour is never the only cue.
-const BRAND = '#245b46'
+const BRAND = 'var(--primary)'
 const MOOD: Record<number, { emoji: string; label: string; color: string }> = {
-  5: { emoji: '🤩', label: 'Amazing', color: '#245b46' },
-  4: { emoji: '😊', label: 'Good', color: '#6fae8a' },
-  3: { emoji: '😐', label: 'Okay', color: '#c9c7c2' },
-  2: { emoji: '😞', label: 'Bad', color: '#ec835a' },
-  1: { emoji: '😭', label: 'Terrible', color: '#d03b3b' },
+  5: { emoji: '🤩', label: 'Amazing', color: 'var(--primary)' },
+  4: { emoji: '😊', label: 'Good', color: 'var(--success)' },
+  3: { emoji: '😐', label: 'Okay', color: 'var(--muted-foreground)' },
+  2: { emoji: '😞', label: 'Bad', color: 'var(--destructive)' },
+  1: { emoji: '😭', label: 'Terrible', color: 'var(--destructive)' },
 }
 
 function pulseStatus(score: number): { label: string; color: string; emoji: string; face: number } {
-  if (score >= 70) return { label: 'Great', color: '#0f7a3d', emoji: '😊', face: 4 }
-  if (score >= 50) return { label: 'Okay', color: '#a16207', emoji: '😐', face: 3 }
-  return { label: 'Needs care', color: '#b42318', emoji: '😟', face: 2 }
+  if (score >= 70) return { label: 'Great', color: 'var(--success)', emoji: '😊', face: 4 }
+  if (score >= 50) return { label: 'Okay', color: 'var(--warning)', emoji: '😐', face: 3 }
+  return { label: 'Needs care', color: 'var(--destructive)', emoji: '😟', face: 2 }
 }
 
 function ratingTone(avg: number): string {
@@ -70,7 +70,7 @@ function fmtDay(iso: string): string {
 function Delta({ now, before, suffix = '', prevLabel }: { now: number; before: number | null | undefined; suffix?: string; prevLabel: string }) {
   if (before == null || !prevLabel) return null
   const diff = now - before
-  if (diff === 0) return <span className="text-[11px] font-semibold text-gray-400">No change vs {prevLabel}</span>
+  if (diff === 0) return <span className="text-xs font-semibold text-muted-foreground">No change vs {prevLabel}</span>
   const up = diff > 0
   const Icon = up ? TrendingUp : TrendingDown
   return (
@@ -94,7 +94,7 @@ function Card({ title, action, children, className = '' }: { title: string; acti
 
 function LinkButton({ onClick, children, testId }: { onClick: () => void; children: React.ReactNode; testId?: string }) {
   return (
-    <button type="button" data-testid={testId} onClick={onClick} className="inline-flex items-center gap-1 text-xs font-semibold text-[#245b46] hover:underline">
+    <button type="button" data-testid={testId} onClick={onClick} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
       {children}<ArrowRight size={12} aria-hidden="true" />
     </button>
   )
@@ -107,10 +107,10 @@ function PulseRing({ score }: { score: number }) {
   const st = pulseStatus(score)
   return (
     <svg width="76" height="76" viewBox="0 0 76 76" role="img" aria-label={`Pulse score ${score} of 100, ${st.label}`}>
-      <circle cx="38" cy="38" r={r} fill="none" stroke="#eef0ec" strokeWidth="8" />
+      <circle cx="38" cy="38" r={r} fill="none" stroke="var(--muted)" strokeWidth="8" />
       <circle cx="38" cy="38" r={r} fill="none" stroke={st.color} strokeWidth="8" strokeLinecap="round"
         strokeDasharray={`${(score / 100) * c} ${c}`} transform="rotate(-90 38 38)" />
-      <text x="38" y="43" textAnchor="middle" fontSize="18" fontWeight="800" fill="#111827">{score}</text>
+      <text x="38" y="43" textAnchor="middle" fontSize="18" fontWeight="800" fill="var(--foreground)">{score}</text>
     </svg>
   )
 }
@@ -139,7 +139,7 @@ export default function FeedbackDashboardTab({
             aria-selected={period === p.key}
             data-testid={`feedback-dashboard-period-${p.key}`}
             onClick={() => setPeriod(p.key)}
-            className={`whitespace-nowrap rounded-md px-3 py-1.5 text-xs max-[380px]:px-2 font-semibold transition-colors ${period === p.key ? 'bg-[#245b46] text-white' : 'text-gray-600 hover:bg-gray-50'}`}
+            className={`whitespace-nowrap rounded-md px-3 py-1.5 text-xs max-[380px]:px-2 font-semibold transition-colors ${period === p.key ? 'bg-primary text-white' : 'text-gray-600 hover:bg-gray-50'}`}
           >
             {p.label}
           </button>
@@ -151,13 +151,13 @@ export default function FeedbackDashboardTab({
     </div>
   )
 
-  if (loading && !stats) return <div className="space-y-5">{header}<div className="py-16 text-center text-sm text-gray-400">Loading…</div></div>
+  if (loading && !stats) return <div className="space-y-5">{header}<div className="py-16 text-center text-sm text-muted-foreground">Loading…</div></div>
   if (error || !stats) return (
     <div className="space-y-5">
       {header}
       <div className="py-16 text-center text-sm text-red-500">
         {error || 'No data'}
-        <button type="button" onClick={reload} className="mt-2 block w-full font-semibold text-[#245b46] hover:underline">Retry</button>
+        <button type="button" onClick={reload} className="mt-2 block w-full font-semibold text-primary hover:underline">Retry</button>
       </div>
     </div>
   )
@@ -189,30 +189,30 @@ export default function FeedbackDashboardTab({
         <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-5" data-testid="feedback-kpi-pulse">
           {stats.pulse_score != null ? <PulseRing score={stats.pulse_score} /> : <div className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-gray-50 text-2xl">🌱</div>}
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-gray-400">School pulse</div>
+            <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">School pulse</div>
             {stats.pulse_score != null ? (
               <>
                 <div className="text-lg font-extrabold" style={{ color: pulseStatus(stats.pulse_score).color }}>
                   <span className="inline-flex items-center gap-1.5"><MoodFace rating={pulseStatus(stats.pulse_score).face} size={24} animated />{pulseStatus(stats.pulse_score).label}</span>
                 </div>
-                <div className="text-[11px] text-gray-500">avg ⭐ {stats.avg_rating?.toFixed(1)} of 5</div>
+                <div className="text-xs text-gray-500">avg ⭐ {stats.avg_rating?.toFixed(1)} of 5</div>
                 <Delta now={stats.pulse_score} before={stats.previous?.pulse_score} suffix=" pts" prevLabel={prevLabel} />
               </>
             ) : <div className="text-sm text-gray-500">No ratings yet</div>}
           </div>
         </div>
 
-        <button type="button" onClick={() => onNavigate('submissions')} data-testid="feedback-kpi-total" className="group rounded-2xl border border-gray-200 bg-white p-5 text-left transition hover:border-[#9bb7a4] hover:shadow-md">
-          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-gray-400">
-            💬 Feedback received <ArrowRight size={13} className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-[#245b46]" aria-hidden="true" />
+        <button type="button" onClick={() => onNavigate('submissions')} data-testid="feedback-kpi-total" className="group rounded-2xl border border-gray-200 bg-white p-5 text-left transition hover:border-primary/40 hover:shadow-md">
+          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            💬 Feedback received <ArrowRight size={13} className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
           </div>
           <div className="mt-1 text-3xl font-extrabold text-gray-900">{stats.total_feedback.toLocaleString()}</div>
-          <div className="text-[11px] text-gray-500">{stats.total_ratings} rating{stats.total_ratings === 1 ? '' : 's'} · {stats.form_submissions} form request{stats.form_submissions === 1 ? '' : 's'}</div>
+          <div className="text-xs text-gray-500">{stats.total_ratings} rating{stats.total_ratings === 1 ? '' : 's'} · {stats.form_submissions} form request{stats.form_submissions === 1 ? '' : 's'}</div>
           <Delta now={stats.total_feedback} before={stats.previous?.total_feedback} prevLabel={prevLabel} />
         </button>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5" data-testid="feedback-kpi-sentiment">
-          <div className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Sentiment of ratings</div>
+          <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Sentiment of ratings</div>
           {stats.total_ratings === 0 ? (
             <div className="mt-3 text-sm text-gray-500">No ratings yet</div>
           ) : (
@@ -223,20 +223,20 @@ export default function FeedbackDashboardTab({
                 <div style={{ width: `${stats.percent_negative}%`, background: MOOD[1].color }} />
               </div>
               <div className="mt-3 grid grid-cols-3 text-center">
-                <div><div className="text-lg font-extrabold text-gray-900">{stats.percent_positive}%</div><div className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500"><MoodFace rating={4} size={13} />Positive</div></div>
-                <div><div className="text-lg font-extrabold text-gray-900">{stats.percent_neutral}%</div><div className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500"><MoodFace rating={3} size={13} />Neutral</div></div>
-                <div><div className="text-lg font-extrabold text-gray-900">{stats.percent_negative}%</div><div className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500"><MoodFace rating={2} size={13} />Negative</div></div>
+                <div><div className="text-lg font-extrabold text-gray-900">{stats.percent_positive}%</div><div className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500"><MoodFace rating={4} size={13} />Positive</div></div>
+                <div><div className="text-lg font-extrabold text-gray-900">{stats.percent_neutral}%</div><div className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500"><MoodFace rating={3} size={13} />Neutral</div></div>
+                <div><div className="text-lg font-extrabold text-gray-900">{stats.percent_negative}%</div><div className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500"><MoodFace rating={2} size={13} />Negative</div></div>
               </div>
             </>
           )}
         </div>
 
-        <button type="button" onClick={() => onNavigate('issues')} data-testid="feedback-kpi-issues" className={`group rounded-2xl border bg-white p-5 text-left transition hover:shadow-md ${stats.open_issues_count > 0 ? 'border-rose-200 hover:border-rose-300' : 'border-gray-200 hover:border-[#9bb7a4]'}`}>
-          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-gray-400">
-            🚨 Open issues <ArrowRight size={13} className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-[#245b46]" aria-hidden="true" />
+        <button type="button" onClick={() => onNavigate('issues')} data-testid="feedback-kpi-issues" className={`group rounded-2xl border bg-white p-5 text-left transition hover:shadow-md ${stats.open_issues_count > 0 ? 'border-rose-200 hover:border-rose-300' : 'border-gray-200 hover:border-primary/40'}`}>
+          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            🚨 Open issues <ArrowRight size={13} className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
           </div>
           <div className={`mt-1 text-3xl font-extrabold ${stats.open_issues_count > 0 ? 'text-rose-700' : 'text-gray-900'}`}>{stats.open_issues_count}</div>
-          <div className="text-[11px] text-gray-500">
+          <div className="text-xs text-gray-500">
             {stats.open_issues_count === 0 ? '🎉 All clear' : `${stats.high_priority_open_count} high priority · from 😭/😞 ratings`}
           </div>
         </button>
@@ -256,7 +256,7 @@ export default function FeedbackDashboardTab({
         <>
           {/* Trend + audience */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <Card title={`Feedback over the last ${stats.trend.length} days`} className="lg:col-span-2" action={<span className="text-xs text-gray-400">{trendTotal} total</span>}>
+            <Card title={`Feedback over the last ${stats.trend.length} days`} className="lg:col-span-2" action={<span className="text-xs text-muted-foreground">{trendTotal} total</span>}>
               <div style={{ height: 220 }} data-testid="feedback-trend-chart">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={stats.trend} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
@@ -266,11 +266,11 @@ export default function FeedbackDashboardTab({
                         <stop offset="100%" stopColor={BRAND} stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid vertical={false} stroke="#eef0ec" />
-                    <XAxis dataKey="date" tickFormatter={fmtDay} tick={{ fontSize: 11, fill: '#9CA3AF' }} tickLine={false} axisLine={false} minTickGap={24} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#9CA3AF' }} tickLine={false} axisLine={false} width={40} />
+                    <CartesianGrid vertical={false} stroke="var(--muted)" />
+                    <XAxis dataKey="date" tickFormatter={fmtDay} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} minTickGap={24} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} width={40} />
                     <Tooltip
-                      cursor={{ stroke: '#9bb7a4', strokeDasharray: '3 3' }}
+                      cursor={{ stroke: 'color-mix(in srgb, var(--success) 30%, #fff)', strokeDasharray: '3 3' }}
                       content={({ active, payload }) => {
                         if (!active || !payload?.length) return null
                         const d = payload[0].payload as Stats['trend'][number]
@@ -290,7 +290,7 @@ export default function FeedbackDashboardTab({
             </Card>
 
             <Card title="Who's giving feedback">
-              {stats.by_role.length === 0 ? <p className="text-xs text-gray-400">No feedback yet.</p> : (
+              {stats.by_role.length === 0 ? <p className="text-xs text-muted-foreground">No feedback yet.</p> : (
                 <ul className="space-y-3">
                   {stats.by_role.map(r => {
                     const role = FEEDBACK_ROLES.find(x => x.key === r.role)
@@ -317,8 +317,8 @@ export default function FeedbackDashboardTab({
 
           {/* Mood + categories */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card title="How people feel" action={<span className="text-xs text-gray-400">{stats.total_ratings} ratings</span>}>
-              {stats.total_ratings === 0 ? <p className="text-xs text-gray-400">Only form requests in this period — no emoji ratings yet.</p> : (
+            <Card title="How people feel" action={<span className="text-xs text-muted-foreground">{stats.total_ratings} ratings</span>}>
+              {stats.total_ratings === 0 ? <p className="text-xs text-muted-foreground">Only form requests in this period — no emoji ratings yet.</p> : (
                 <ul className="space-y-3" data-testid="feedback-mood-breakdown">
                   {stats.mood_breakdown.map(m => (
                     <li key={m.rating} className="flex items-center gap-3 text-xs">
@@ -334,7 +334,7 @@ export default function FeedbackDashboardTab({
             </Card>
 
             <Card title="What people are talking about" action={<LinkButton onClick={() => onNavigate('categories')}>Categories</LinkButton>}>
-              {stats.category_stats.length === 0 ? <p className="text-xs text-gray-400">No category ratings yet.</p> : (
+              {stats.category_stats.length === 0 ? <p className="text-xs text-muted-foreground">No category ratings yet.</p> : (
                 <ul className="space-y-3" data-testid="feedback-category-chart">
                   {stats.category_stats.slice(0, 6).map(c => (
                     <li key={c.category_key} className="flex items-center gap-3 text-xs">
@@ -354,7 +354,7 @@ export default function FeedbackDashboardTab({
           {/* Best vs needs attention — split at 3.5★ so the two never overlap */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card title="🥇 Doing well">
-              {stats.best_categories.length === 0 ? <p className="text-xs text-gray-400">No category is averaging 3.5★ or more yet.</p> : (
+              {stats.best_categories.length === 0 ? <p className="text-xs text-muted-foreground">No category is averaging 3.5★ or more yet.</p> : (
                 <ul className="divide-y divide-gray-100">
                   {stats.best_categories.map((c, i) => (
                     <li key={c.category_key} className="flex items-center justify-between gap-3 py-2.5 text-sm">

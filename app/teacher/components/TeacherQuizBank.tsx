@@ -71,7 +71,7 @@ export default function TeacherQuizBank() {
             {rows === null ? <p className="text-sm text-gray-500">Loading questions…</p>
               : groups.length === 0 ? <p className="text-sm text-gray-500">No questions match.</p>
               : groups.map(g => (
-                <section key={g.key} className="bg-white border border-gray-200 rounded-xl p-4">
+                <section key={g.key} className="bg-white border border-border rounded-2xl p-4 shadow-xs">
                   <p className="text-xs text-gray-500">{g.chapter}</p>
                   <h3 className="text-sm font-semibold text-gray-900">{g.topic} <span className="text-xs font-normal text-gray-500">· {g.items.length} question(s)</span></h3>
                   <ol className="mt-2 space-y-3">
@@ -82,7 +82,7 @@ export default function TeacherQuizBank() {
                           {r.options.map((o, i) => <li key={i} className={i === r.correct_index ? 'text-green-700 font-semibold' : 'text-gray-700'}>{LETTERS[i]}. {o}{i === r.correct_index ? ' ✓' : ''}</li>)}
                         </ul>
                         {r.explanation && <p className="mt-1 text-xs text-gray-600">💡 {r.explanation}</p>}
-                        <p className="text-[11px] text-gray-400 capitalize">{r.difficulty}</p>
+                        <p className="text-xs text-muted-foreground capitalize">{r.difficulty}</p>
                       </li>
                     ))}
                   </ol>

@@ -374,7 +374,7 @@ export default function SchoolDetailPage() {
       .map(f => f.label)
   }
 
-  const inputCls   = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300'
+  const inputCls   = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
   const dateChanged = selectedTier !== 'none' && (noExpiry
     ? !!school?.plan_end_date || school?.tier === 'none'
     : !!endInput && endInput !== (school?.plan_end_date ?? ''))
@@ -420,7 +420,7 @@ export default function SchoolDetailPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-500 font-medium">School not found</p>
-          <Link href="/platform-admin" className="text-purple-600 text-sm mt-2 block hover:underline">← Back</Link>
+          <Link href="/platform-admin" className="text-primary text-sm mt-2 block hover:underline">← Back</Link>
         </div>
       </div>
     )
@@ -432,7 +432,7 @@ export default function SchoolDetailPage() {
       {/* Top bar */}
       <div className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/platform-admin" className="text-gray-400 hover:text-gray-600 text-sm">← Platform Admin</Link>
+          <Link href="/platform-admin" className="text-muted-foreground hover:text-gray-600 text-sm">← Platform Admin</Link>
           <span className="text-gray-300">/</span>
           <span className="text-gray-800 font-medium text-sm">{school.name}</span>
         </div>
@@ -448,13 +448,13 @@ export default function SchoolDetailPage() {
         )}
 
         {/* ── School Info Card ─────────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
             <h2 className="font-semibold text-gray-900">School Info</h2>
             <div className="flex gap-2">
               {!can('schools.onboard') ? null : !editing ? (
                 <button onClick={() => setEditing(true)}
-                  className="text-xs px-3 py-1.5 rounded-lg border border-purple-200 text-purple-600 hover:bg-purple-50 transition-colors">
+                  className="text-xs px-3 py-1.5 rounded-lg border border-primary/30 text-primary hover:bg-primary-soft transition-colors">
                   Edit
                 </button>
               ) : (
@@ -464,7 +464,7 @@ export default function SchoolDetailPage() {
                     Cancel
                   </button>
                   <button onClick={handleSaveEdit} disabled={savingEdit}
-                    className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 text-white hover:bg-purple-700 transition-colors disabled:opacity-50">
+                    className="text-xs px-3 py-1.5 rounded-lg bg-primary text-white hover:bg-primary-strong transition-colors disabled:opacity-50">
                     {savingEdit ? 'Saving…' : 'Save Changes'}
                   </button>
                 </>
@@ -536,28 +536,28 @@ export default function SchoolDetailPage() {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-5 pt-4 border-t border-gray-100">
                 <div>
-                  <p className="text-xs text-gray-400">School ID</p>
+                  <p className="text-xs text-muted-foreground">School ID</p>
                   <code className="text-xs font-mono text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded mt-0.5 block truncate">{school.school_code || '—'}</code>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-400">Teachers</p>
+                  <p className="text-xs text-muted-foreground">Teachers</p>
                   <p className="font-bold text-gray-900 text-lg">{school.teacher_count ?? '—'}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-400">Students</p>
+                  <p className="text-xs text-muted-foreground">Students</p>
                   <p className="font-bold text-gray-900 text-lg">{school.student_count ?? '—'}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-400">Created</p>
+                  <p className="text-xs text-muted-foreground">Created</p>
                   <p className="text-sm text-gray-700 mt-0.5">{new Date(school.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
                 </div>
               </div>
 
               {(school.email || school.phone || school.address) && (
                 <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-gray-100">
-                  {school.email && <div><p className="text-xs text-gray-400">Email</p><p className="text-sm text-gray-700 mt-0.5 truncate">{school.email}</p></div>}
-                  {school.phone && <div><p className="text-xs text-gray-400">Phone</p><p className="text-sm text-gray-700 mt-0.5">{school.phone}</p></div>}
-                  {school.address && <div><p className="text-xs text-gray-400">Address</p><p className="text-sm text-gray-700 mt-0.5 leading-snug">{school.address}</p></div>}
+                  {school.email && <div><p className="text-xs text-muted-foreground">Email</p><p className="text-sm text-gray-700 mt-0.5 truncate">{school.email}</p></div>}
+                  {school.phone && <div><p className="text-xs text-muted-foreground">Phone</p><p className="text-sm text-gray-700 mt-0.5">{school.phone}</p></div>}
+                  {school.address && <div><p className="text-xs text-muted-foreground">Address</p><p className="text-sm text-gray-700 mt-0.5 leading-snug">{school.address}</p></div>}
                 </div>
               )}
             </div>
@@ -565,11 +565,11 @@ export default function SchoolDetailPage() {
         </div>
 
         {/* ── School Admin Account ─────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
             <div>
               <h2 className="font-semibold text-gray-900">School Admin Account</h2>
-              <p className="text-xs text-gray-400 mt-0.5">Login credentials and access control</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Login credentials and access control</p>
             </div>
             {can('schools.reset') && <button onClick={handleResetPassword} disabled={resetting}
               className="text-xs px-3 py-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 transition-colors disabled:opacity-50 font-medium">
@@ -579,17 +579,17 @@ export default function SchoolDetailPage() {
           <div className="px-6 py-5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
               <div>
-                <p className="text-xs text-gray-400 mb-1">School ID (reference only — not a login)</p>
+                <p className="text-xs text-muted-foreground mb-1">School ID (reference only — not a login)</p>
                 <code className="text-sm font-mono text-purple-700 bg-purple-50 border border-purple-100 px-2 py-1 rounded block truncate">
                   {school.school_code || '—'}
                 </code>
               </div>
               <div>
-                <p className="text-xs text-gray-400 mb-1">Admin Email</p>
-                <p className="text-sm text-gray-800">{school.admin_email || <span className="text-gray-400">Not set</span>}</p>
+                <p className="text-xs text-muted-foreground mb-1">Admin Email</p>
+                <p className="text-sm text-gray-800">{school.admin_email || <span className="text-muted-foreground">Not set</span>}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-400 mb-1">Account Status</p>
+                <p className="text-xs text-muted-foreground mb-1">Account Status</p>
                 {school.admin_first_login ? (
                   <span className="text-xs bg-amber-100 text-amber-700 px-2 py-1 rounded-full font-medium">Awaiting First Login</span>
                 ) : (
@@ -602,13 +602,13 @@ export default function SchoolDetailPage() {
 
         {/* ── Subscription Plan ────────────────────────────────────────────── */}
         {!canPlan && <p className="text-sm text-gray-600" data-testid="plan-read-only">Your role can see the plan and access settings but not change them.</p>}
-        <fieldset disabled={!canPlan} className="min-w-0 bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <fieldset disabled={!canPlan} className="min-w-0 bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
             <div>
               <h2 className="font-semibold text-gray-900">Subscription Plan</h2>
-              <p className="text-xs text-gray-400 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Features shown below are based on your{' '}
-                <Link href="/platform-admin/features" className="text-purple-600 hover:underline">Feature Plan config</Link>.
+                <Link href="/platform-admin/features" className="text-primary hover:underline">Feature Plan config</Link>.
                 Changes take effect immediately.
               </p>
             </div>
@@ -616,7 +616,7 @@ export default function SchoolDetailPage() {
 
           <div className="px-6 py-5">
             {featLoading ? (
-              <p className="text-gray-400 text-sm">Loading plan features…</p>
+              <p className="text-muted-foreground text-sm">Loading plan features…</p>
             ) : (
               <div className="grid grid-cols-2 gap-4">
                 {TIER_META.map(tier => {
@@ -648,11 +648,11 @@ export default function SchoolDetailPage() {
 
                       {/* Feature list */}
                       {tier.key === 'none' ? (
-                        <p className="text-xs text-gray-400 ml-7">No features — school admin cannot log in.</p>
+                        <p className="text-xs text-muted-foreground ml-7">No features — school admin cannot log in.</p>
                       ) : tierFeatures.length === 0 ? (
-                        <p className="text-xs text-gray-400 ml-7 italic">
+                        <p className="text-xs text-muted-foreground ml-7 italic">
                           No features configured.{' '}
-                          <Link href="/platform-admin/features" className="text-purple-600 hover:underline" onClick={e => e.stopPropagation()}>
+                          <Link href="/platform-admin/features" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>
                             Set up Feature Plans →
                           </Link>
                         </p>
@@ -745,12 +745,12 @@ export default function SchoolDetailPage() {
 
             <div className="flex items-center gap-4 mt-5">
               <button onClick={handleSaveSub} disabled={savingSub || !hasChanged || !!priceError} data-testid="plan-assign-save"
-                className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                className="bg-primary hover:bg-primary-strong text-white px-6 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                 {savingSub ? 'Saving…' : 'Assign Plan'}
               </button>
               {savedSub && <span className="text-green-600 text-sm font-medium">✓ Plan assigned — school admin sidebar updated</span>}
               {planMsg && <span className="text-sm text-gray-700" data-testid="plan-save-message">{planMsg}</span>}
-              {!hasChanged && !savedSub && <span className="text-gray-400 text-sm">No changes</span>}
+              {!hasChanged && !savedSub && <span className="text-muted-foreground text-sm">No changes</span>}
             </div>
 
             {school?.tier && school.tier !== 'none' && (() => {
@@ -772,7 +772,7 @@ export default function SchoolDetailPage() {
                   </p>
                   <div className="flex flex-wrap items-center gap-3 mt-3">
                     {school.plan_end_date ? <button data-testid="plan-renew" onClick={() => handleTerm({ renew: true })} disabled={savingTerm}
-                      className="border border-purple-300 text-purple-700 hover:bg-purple-50 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+                      className="border border-primary/30 text-primary hover:bg-primary-soft px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
                       {savingTerm ? 'Saving…' : 'Renew 1 year'}
                     </button> : <span className="text-xs text-gray-500">This plan has no expiry.</span>}
                     {termMsg && <span data-testid="plan-term-msg" className="text-green-600 text-sm font-medium">✓ {termMsg}</span>}
@@ -787,7 +787,7 @@ export default function SchoolDetailPage() {
         <SchoolDetailsPanel schoolId={Number(schoolId)} />
 
         {/* ── Portal Access ────────────────────────────────────────────────── */}
-        <fieldset disabled={!canPlan} className="min-w-0 bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <fieldset disabled={!canPlan} className="min-w-0 bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="px-6 py-4 border-b border-gray-100">
             <h2 className="font-semibold text-gray-900">Portal Access</h2>
             <p className="text-xs text-gray-500 mt-0.5">
@@ -826,7 +826,7 @@ export default function SchoolDetailPage() {
               <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-800">{portalPending.pendingCount} student{portalPending.pendingCount !== 1 ? 's' : ''} missing a login</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Onboarded while the portal was disabled, or before this feature existed.</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Onboarded while the portal was disabled, or before this feature existed.</p>
                 </div>
                 <button onClick={() => setShowBackfillConfirm(true)} disabled={backfilling}
                   data-testid="platform-activate-portal-access-btn"
@@ -846,7 +846,7 @@ export default function SchoolDetailPage() {
         {can('logs') && <fieldset disabled={!canPlan} className="min-w-0"><WatchlineCard schoolId={schoolId} schoolName={school?.name ?? ''} portalOverrides={portalOverrides} /></fieldset>}
 
         {/* ── Danger Zone ──────────────────────────────────────────────────── */}
-        {can('schools.delete') && <div className="bg-white rounded-xl border border-red-200 overflow-hidden">
+        {can('schools.delete') && <div className="bg-white rounded-2xl border border-red-200 overflow-hidden shadow-xs">
           <div className="px-6 py-4 border-b border-red-100 bg-red-50">
             <h2 className="font-semibold text-red-800">Danger Zone</h2>
             <p className="text-xs text-red-600 mt-0.5">Permanent — cannot be undone.</p>
@@ -879,11 +879,11 @@ export default function SchoolDetailPage() {
                   <code className="text-sm font-mono text-amber-900 bg-white border border-amber-200 rounded px-3 py-2 block">{resetCreds.email}</code>
                 </div>
               </div>
-              <p className="text-xs text-gray-400 mt-3 bg-gray-50 rounded-lg px-3 py-2">
+              <p className="text-xs text-muted-foreground mt-3 bg-gray-50 rounded-lg px-3 py-2">
                 The one-time link expires in one hour and invalidates any older reset link.
               </p>
               <button onClick={() => setResetCreds(null)}
-                className="w-full mt-4 bg-gray-900 hover:bg-gray-800 text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
+                className="w-full mt-4 bg-primary hover:bg-primary-strong text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
                 Done
               </button>
             </div>
@@ -918,21 +918,21 @@ export default function SchoolDetailPage() {
                     <div className="flex items-center justify-center gap-4 mb-4">
                       <div className="text-center">
                         <span className={`text-sm font-semibold px-2.5 py-1 rounded-full ${fromMeta.badge}`}>{fromMeta.label}</span>
-                        <p className="text-xs text-gray-400 mt-1">Before</p>
+                        <p className="text-xs text-muted-foreground mt-1">Before</p>
                       </div>
-                      <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-5 h-5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                       </svg>
                       <div className="text-center">
                         <span className={`text-sm font-bold px-2.5 py-1 rounded-full ${meta.badge}`}>{meta.label}</span>
-                        <p className="text-xs text-gray-400 mt-1">Now</p>
+                        <p className="text-xs text-muted-foreground mt-1">Now</p>
                       </div>
                     </div>
                     <p className="text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2 mb-4 text-center">
                       School admin will see updated features on next login.
                     </p>
                     <button onClick={() => setTierPopup(null)}
-                      className="w-full bg-gray-900 hover:bg-gray-800 text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
+                      className="w-full bg-primary hover:bg-primary-strong text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
                       Done
                     </button>
                   </div>
@@ -964,7 +964,7 @@ export default function SchoolDetailPage() {
                   Cancel
                 </button>
                 <button onClick={confirmPortalToggle} data-testid="portal-confirm-confirm"
-                  className={`flex-1 text-white py-2.5 rounded-xl text-sm font-medium transition-colors ${portalConfirm.enabled ? 'bg-purple-600 hover:bg-purple-700' : 'bg-amber-600 hover:bg-amber-700'}`}>
+                  className={`flex-1 text-white py-2.5 rounded-xl text-sm font-medium transition-colors ${portalConfirm.enabled ? 'bg-primary hover:bg-primary-strong' : 'bg-amber-600 hover:bg-amber-700'}`}>
                   {portalConfirm.enabled ? 'Enable' : 'Disable'}
                 </button>
               </div>
@@ -1014,11 +1014,11 @@ export default function SchoolDetailPage() {
                 {backfillResult.credentials.parents.length > 0 && <> and <strong>{backfillResult.credentials.parents.length}</strong> parent{backfillResult.credentials.parents.length !== 1 ? 's' : ''}</>}.
                 Welcome emails were sent where an email address was on file.
               </p>
-              <p className="text-xs text-gray-400 mt-3 bg-gray-50 rounded-lg px-3 py-2">
+              <p className="text-xs text-muted-foreground mt-3 bg-gray-50 rounded-lg px-3 py-2">
                 Individual credentials aren&apos;t shown here — the school admin can view/reset them from the student onboarding screen.
               </p>
               <button onClick={() => setBackfillResult(null)}
-                className="w-full mt-4 bg-gray-900 hover:bg-gray-800 text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
+                className="w-full mt-4 bg-primary hover:bg-primary-strong text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
                 Done
               </button>
             </div>
@@ -1077,7 +1077,7 @@ function AiAccessCard({ schoolId, studentPortalEnabled }: { schoolId: string; st
   const hasChanged = tier !== selectedTier
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
       <div className="px-6 py-4 border-b border-gray-100">
         <h2 className="font-semibold text-gray-900">AI Access</h2>
         <p className="text-xs text-gray-500 mt-0.5">
@@ -1088,10 +1088,10 @@ function AiAccessCard({ schoolId, studentPortalEnabled }: { schoolId: string; st
       {!studentPortalEnabled ? (
         <div className="px-6 py-8 text-center" data-testid="ai-access-locked">
           <p className="text-sm text-gray-500 font-medium">🔒 Enable Student Portal Access first</p>
-          <p className="text-xs text-gray-400 mt-1">AI Access can only be assigned once students have portal logins.</p>
+          <p className="text-xs text-muted-foreground mt-1">AI Access can only be assigned once students have portal logins.</p>
         </div>
       ) : loading ? (
-        <div className="px-6 py-5"><p className="text-gray-400 text-sm">Loading…</p></div>
+        <div className="px-6 py-5"><p className="text-muted-foreground text-sm">Loading…</p></div>
       ) : (
         <div className="px-6 py-5">
           {error && <div className="mb-4 text-sm text-red-600">{error}</div>}
@@ -1115,7 +1115,7 @@ function AiAccessCard({ schoolId, studentPortalEnabled }: { schoolId: string; st
                     </div>
                     <span className="font-bold text-gray-900 text-sm">{t.label}</span>
                     {t.key === 'ai_pro' && (
-                      <span className="ml-auto text-[10px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-full flex-shrink-0">
+                      <span className="ml-auto text-xs font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-full flex-shrink-0">
                         Coming soon
                       </span>
                     )}
@@ -1129,7 +1129,7 @@ function AiAccessCard({ schoolId, studentPortalEnabled }: { schoolId: string; st
           <div className="flex items-center gap-4 mt-5">
             <button onClick={handleSave} disabled={saving || !hasChanged}
               data-testid="ai-access-save-btn"
-              className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+              className="bg-primary hover:bg-primary-strong text-white px-6 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
               {saving ? 'Saving…' : 'Save AI Access'}
             </button>
             {saved && (
@@ -1137,7 +1137,7 @@ function AiAccessCard({ schoolId, studentPortalEnabled }: { schoolId: string; st
                 ✓ Saved{selectedTier === 'ai_pro' ? ' — AI Pro is coming soon, no chatbot enabled yet' : ''}
               </span>
             )}
-            {!hasChanged && !saved && <span className="text-gray-400 text-sm">No changes</span>}
+            {!hasChanged && !saved && <span className="text-muted-foreground text-sm">No changes</span>}
           </div>
         </div>
       )}
@@ -1191,7 +1191,7 @@ function WatchlineCard({ schoolId, schoolName, portalOverrides }: { schoolId: st
   }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
       <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -1208,7 +1208,7 @@ function WatchlineCard({ schoolId, schoolName, portalOverrides }: { schoolId: st
           </p>
         </div>
         <a href={`/platform-admin/logs?school_id=${schoolId}`}
-          className="text-xs text-gray-400 hover:text-gray-700 underline underline-offset-2 flex-shrink-0 ml-4">
+          className="text-xs text-muted-foreground hover:text-gray-700 underline underline-offset-2 flex-shrink-0 ml-4">
           View logs →
         </a>
       </div>
@@ -1217,7 +1217,7 @@ function WatchlineCard({ schoolId, schoolName, portalOverrides }: { schoolId: st
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm text-gray-800">Request monitoring</p>
-            <p className="text-xs text-gray-400 mt-0.5">Captures route, latency, and actor for every API call from this school</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Captures route, latency, and actor for every API call from this school</p>
           </div>
           <div className="flex items-center gap-3">
             {saved && <span className="text-green-600 text-xs font-medium">✓ Saved</span>}
@@ -1234,19 +1234,19 @@ function WatchlineCard({ schoolId, schoolName, portalOverrides }: { schoolId: st
           <div className="flex items-center justify-between mb-3">
             <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Recent errors</p>
             <a href={`/platform-admin/logs?school_id=${schoolId}&type=error`}
-              className="text-xs text-gray-400 hover:text-gray-700 underline underline-offset-2">
+              className="text-xs text-muted-foreground hover:text-gray-700 underline underline-offset-2">
               View all →
             </a>
           </div>
           {errLoading ? (
-            <p className="text-xs text-gray-400">Loading…</p>
+            <p className="text-xs text-muted-foreground">Loading…</p>
           ) : recentErrors.length === 0 ? (
-            <p className="text-xs text-gray-400">No errors recorded for this school.</p>
+            <p className="text-xs text-muted-foreground">No errors recorded for this school.</p>
           ) : (
             <div className="space-y-2">
               {recentErrors.map(e => (
                 <div key={e.id} className="flex items-start gap-2 text-xs">
-                  <span className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold ${SEV[e.severity] || 'bg-gray-100 text-gray-600'}`}>
+                  <span className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-semibold ${SEV[e.severity] || 'bg-gray-100 text-gray-600'}`}>
                     {e.severity}
                   </span>
                   <span className="text-gray-700 truncate flex-1" title={e.error_message}>{e.error_message}</span>

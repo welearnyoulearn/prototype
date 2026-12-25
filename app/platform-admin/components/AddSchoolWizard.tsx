@@ -19,7 +19,7 @@ const STEPS = ['School', 'Tax', 'Profile', 'Contacts', 'Size & needs', 'Plan', '
 const STEP_SECTIONS: Record<number, Section[]> = { 0: ['school'], 1: ['tax'], 2: ['profile'], 3: ['contacts'], 4: ['size', 'needs'] }
 const PLAN_STEP = 5, REVIEW_STEP = 6
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const field = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300'
+const field = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
 const label = 'block text-sm font-medium text-gray-700 mb-1'
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
 
@@ -89,7 +89,7 @@ export default function AddSchoolWizard({ onClose, onCreated }: { onClose: () =>
             <ol className="flex flex-wrap gap-1.5 mt-2 text-xs" aria-label="Steps">
               {STEPS.map((s, i) => (
                 <li key={s} data-testid={`wizard-step-${i}`} aria-current={i === step ? 'step' : undefined}
-                  className={`px-2 py-0.5 rounded-full border ${i === step ? 'bg-purple-600 text-white border-purple-600' : i < step ? 'bg-purple-50 text-purple-700 border-purple-200' : 'text-gray-500 border-gray-200'}`}>
+                  className={`px-2 py-0.5 rounded-full border ${i === step ? 'bg-primary text-white border-primary' : i < step ? 'bg-primary-soft text-primary border-purple-200' : 'text-gray-500 border-gray-200'}`}>
                   {i + 1}. {s}
                 </li>
               ))}

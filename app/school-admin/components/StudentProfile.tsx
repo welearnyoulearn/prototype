@@ -163,7 +163,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
 
               {/* Parents */}
               <Section id="parents" title="Parents & contact">
-                {data.parents.length === 0 ? <p className="text-sm text-gray-400">No parent contact saved.</p> : (
+                {data.parents.length === 0 ? <p className="text-sm text-muted-foreground">No parent contact saved.</p> : (
                   <div className="grid sm:grid-cols-2 gap-3">
                     {data.parents.map((p, i) => (
                       <div key={i} className="bg-white border border-gray-200 rounded-2xl p-4" data-testid={`profile-parent-${i}`}>
@@ -178,7 +178,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
 
               {/* Attendance */}
               <Section id="attendance" title="Attendance">
-                {!att ? <p className="text-sm text-gray-400">This academic year has not started yet.</p> : (
+                {!att ? <p className="text-sm text-muted-foreground">This academic year has not started yet.</p> : (
                   <>
                     <div className="grid lg:grid-cols-3 gap-4">
                       <div className="lg:col-span-2">
@@ -202,7 +202,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
                     {data.year.isCurrent && (
                       <>
                         <button type="button" onClick={() => setShowCalendar(v => !v)} data-testid="profile-toggle-calendar"
-                          className="text-sm font-semibold text-blue-600 hover:underline">{showCalendar ? 'Hide day-by-day calendar' : 'Show day-by-day calendar'}</button>
+                          className="text-sm font-semibold text-primary hover:underline">{showCalendar ? 'Hide day-by-day calendar' : 'Show day-by-day calendar'}</button>
                         {showCalendar && <AttendanceCalendar endpoint={`/api/attendance?view=student&student_id=${studentId}`} who="staff" />}
                       </>
                     )}
@@ -212,7 +212,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
 
               {/* Marks */}
               <Section id="marks" title="Marks & exams">
-                {data.marks.exams.length === 0 ? <p className="text-sm text-gray-400">No exam marks recorded for {data.year.label}.</p> : (
+                {data.marks.exams.length === 0 ? <p className="text-sm text-muted-foreground">No exam marks recorded for {data.year.label}.</p> : (
                   <>
                     <div className="grid lg:grid-cols-2 gap-4">
                       <Card title="Subject-wise" hint="This student's average vs the class average" testid="profile-subjects">
@@ -222,7 +222,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
                               <div className="flex items-center justify-between text-sm">
                                 <span className="font-medium text-gray-800">{sub.subject}</span>
                                 <span className={`font-bold ${BAND_TEXT[pctBand(sub.avgPct)]}`}>{pctText(sub.avgPct)}
-                                  {sub.classAvgPct !== null && <span className="text-xs font-normal text-gray-400"> · class {sub.classAvgPct}%</span>}</span>
+                                  {sub.classAvgPct !== null && <span className="text-xs font-normal text-muted-foreground"> · class {sub.classAvgPct}%</span>}</span>
                               </div>
                               <PctBar pct={sub.avgPct} band={pctBand(sub.avgPct)} />
                             </li>
@@ -296,7 +296,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
 
               {/* Fees */}
               <Section id="fees" title="Fees">
-                {data.fees.items.length === 0 ? <p className="text-sm text-gray-400">No fees assigned for {data.year.label}.</p> : (
+                {data.fees.items.length === 0 ? <p className="text-sm text-muted-foreground">No fees assigned for {data.year.label}.</p> : (
                   <>
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                       {([['Total fees', data.fees.totals.due, ''], ['Waived', data.fees.totals.waived, ''], ['Paid', data.fees.totals.paid, 'text-green-600'], ['Balance', data.fees.totals.balance, data.fees.totals.balance > 0 ? 'text-red-600' : 'text-green-600']] as const).map(([l, v, c]) => (
@@ -316,11 +316,11 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
                         <tbody className="divide-y divide-gray-50">
                           {data.fees.items.map(i => (
                             <tr key={i.id}>
-                              <td className="px-4 py-2 text-gray-800">{i.category}{i.period && <span className="text-xs text-gray-400"> · {i.period}</span>}</td>
+                              <td className="px-4 py-2 text-gray-800">{i.category}{i.period && <span className="text-xs text-muted-foreground"> · {i.period}</span>}</td>
                               <td className="px-2 py-2 text-gray-500">{i.dueDate ? shortDate(i.dueDate) : '—'}</td>
                               <td className="px-2 py-2 text-right">{rupee(i.due - i.waived)}</td>
                               <td className="px-2 py-2 text-right text-green-700">{rupee(i.paid)}</td>
-                              <td className={`px-2 py-2 text-right font-semibold ${i.balance > 0 ? 'text-red-600' : 'text-gray-400'}`}>{rupee(i.balance)}</td>
+                              <td className={`px-2 py-2 text-right font-semibold ${i.balance > 0 ? 'text-red-600' : 'text-muted-foreground'}`}>{rupee(i.balance)}</td>
                               <td className="px-4 py-2 text-right">
                                 <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${i.overdue ? 'bg-red-100 text-red-700' : i.balance === 0 ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>
                                   {i.overdue ? 'Overdue' : i.balance === 0 ? (i.status === 'waived' ? 'Waived' : 'Paid') : label(i.status)}
@@ -336,7 +336,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
                         <ul className="divide-y divide-gray-100">
                           {data.fees.payments.map(p => (
                             <li key={p.id} className="py-2 flex items-center justify-between text-sm">
-                              <span className="text-gray-700">{longDate(p.date)} · {p.category}<span className="text-xs text-gray-400"> · {label(p.mode)}{p.receipt ? ` · ${p.receipt}` : ''}</span>
+                              <span className="text-gray-700">{longDate(p.date)} · {p.category}<span className="text-xs text-muted-foreground"> · {label(p.mode)}{p.receipt ? ` · ${p.receipt}` : ''}</span>
                                 {p.status !== 'completed' && <span className="text-xs text-amber-600"> · awaiting verification</span>}</span>
                               <span className="font-semibold text-green-700">{rupee(p.amount)}</span>
                             </li>
@@ -352,7 +352,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
               <Section id="engagement" title="Learning activity">
                 <div className="grid sm:grid-cols-3 gap-3">
                   <div className="bg-white border border-gray-200 rounded-2xl p-4"><p className="text-xs text-gray-500">Points earned</p><p className="text-2xl font-black text-gray-900 mt-1">{data.engagement.points}</p></div>
-                  <div className="bg-white border border-gray-200 rounded-2xl p-4"><p className="text-xs text-gray-500">Daily streak</p><p className="text-2xl font-black text-gray-900 mt-1">{data.engagement.streak.current}<span className="text-xs font-normal text-gray-400"> best {data.engagement.streak.longest}</span></p></div>
+                  <div className="bg-white border border-gray-200 rounded-2xl p-4"><p className="text-xs text-gray-500">Daily streak</p><p className="text-2xl font-black text-gray-900 mt-1">{data.engagement.streak.current}<span className="text-xs font-normal text-muted-foreground"> best {data.engagement.streak.longest}</span></p></div>
                   <div className="bg-white border border-gray-200 rounded-2xl p-4"><p className="text-xs text-gray-500">App actions (30 days)</p><p className="text-2xl font-black text-gray-900 mt-1">{data.engagement.actions30d}</p></div>
                 </div>
                 {data.engagement.badges.length > 0 && (
@@ -362,7 +362,7 @@ export default function StudentProfile({ studentId, onClose }: { studentId: numb
                 )}
               </Section>
 
-              <p className="text-[11px] text-gray-400 text-center pb-2">Shown for {data.year.label} ({monthName(data.year.from.slice(0, 7))} {data.year.from.slice(0, 4)} – {monthName(data.year.to.slice(0, 7))} {data.year.to.slice(0, 4)}). Private to the school office.</p>
+              <p className="text-xs text-muted-foreground text-center pb-2">Shown for {data.year.label} ({monthName(data.year.from.slice(0, 7))} {data.year.from.slice(0, 4)} – {monthName(data.year.to.slice(0, 7))} {data.year.to.slice(0, 4)}). Private to the school office.</p>
             </div>
           )}
         </div>

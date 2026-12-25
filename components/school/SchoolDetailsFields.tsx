@@ -96,7 +96,7 @@ export function sectionProblem(f: DetailsForm, sections: Section[]): string {
   return issue.message
 }
 
-const field = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300'
+const field = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
 const label = 'block text-sm font-medium text-gray-700 mb-1'
 
 export default function SchoolDetailsFields({ value: f, onChange, sections, owners }: {

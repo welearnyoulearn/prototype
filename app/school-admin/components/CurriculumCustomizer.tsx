@@ -612,14 +612,14 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
 
       {/* Messages */}
       {error && (
-        <div className="px-4 py-3 rounded-xl flex justify-between items-center text-xs" style={{ background: '#FCEBEB', color: '#791F1F' }}>
+        <div className="px-4 py-3 rounded-xl flex justify-between items-center text-xs" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>
           <span className="font-semibold">{error}</span>
           <button data-testid="curriculum-error-dismiss" onClick={() => setError('')} aria-label="Dismiss error"><X size={13} /></button>
         </div>
       )}
 
       {success && (
-        <div className="px-4 py-3 rounded-xl flex justify-between items-center text-xs" style={{ background: '#E1F5EE', color: '#085041' }}>
+        <div className="px-4 py-3 rounded-xl flex justify-between items-center text-xs" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
           <span className="font-semibold">{success}</span>
           <button data-testid="curriculum-success-dismiss" onClick={() => setSuccess('')} aria-label="Dismiss success message"><X size={13} /></button>
         </div>
@@ -663,7 +663,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
       )}
 
       {loading ? (
-        <div className="rounded-lg border bg-white py-16" style={{ borderColor: BORDER }}>
+        <div className="rounded-2xl border bg-white py-16 shadow-xs" style={{ borderColor: BORDER }}>
           <InlineLoader portal="school-admin" label="Loading curriculum overrides…" size="lg" />
         </div>
       ) : subjects.length === 0 ? (
@@ -745,12 +745,12 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                           data-testid={`curriculum-grade-toggle-${grade}`}
                           onClick={() => toggleGrade(grade)}
                           className="w-full flex items-center justify-between px-3 py-2.5 text-xs font-semibold transition-colors"
-                          style={{ background: isExpanded ? SURFACE : 'transparent', color: isExpanded ? INK : '#6b7280' }}
+                          style={{ background: isExpanded ? SURFACE : 'transparent', color: isExpanded ? INK : 'var(--muted-foreground)' }}
                         >
                           <span className="flex items-center gap-1.5">
                             Grade {grade}
                           </span>
-                          {isExpanded ? <ChevronDown size={13} className="text-gray-400" /> : <ChevronRight size={13} className="text-gray-400" />}
+                          {isExpanded ? <ChevronDown size={13} className="text-muted-foreground" /> : <ChevronRight size={13} className="text-muted-foreground" />}
                         </button>
 
                         {/* Accordion Content */}
@@ -763,7 +763,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                                   key={s.id}
                                   className="w-full flex items-stretch gap-1 rounded-lg transition-all border"
                                   style={{
-                                    background: isActive ? '#E7F3F4' : 'transparent',
+                                    background: isActive ? 'var(--primary-soft)' : 'transparent',
                                     borderColor: isActive ? TEAL : 'transparent',
                                   }}
                                 >
@@ -771,20 +771,20 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                                     data-testid={`curriculum-subject-select-${s.id}`}
                                     onClick={() => setActiveSubject(s)}
                                     className="flex-1 min-w-0 text-left p-2.5 text-xs flex flex-col gap-1"
-                                    style={{ color: isActive ? TEAL : '#6b7280' }}
+                                    style={{ color: isActive ? TEAL : 'var(--muted-foreground)' }}
                                   >
                                     <span className="flex items-center gap-1.5 truncate">
                                       <span className="font-semibold truncate">{s.subject_name}</span>
                                       {s.board === EXTRA_BOARD && (
                                         <span
                                           className="text-[8px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wide flex-shrink-0"
-                                          style={{ background: '#E7F3F4', color: TEAL }}
+                                          style={{ background: 'var(--primary-soft)', color: TEAL }}
                                         >
                                           Extra
                                         </span>
                                       )}
                                     </span>
-                                    <div className="flex items-center gap-1.5 text-[9px] text-gray-400">
+                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                       <span>{s.board === EXTRA_BOARD ? 'Extra Subject' : (s.board || 'Custom')}</span>
                                       <span>·</span>
                                       <span>{s.chapters?.length || 0} chapters</span>
@@ -814,7 +814,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
             </div>
 
             {/* Quick Helper Tips */}
-            <div className="rounded-2xl border p-4 text-[11px] text-gray-500 leading-relaxed" style={{ background: SURFACE, borderColor: BORDER }}>
+            <div className="rounded-2xl border p-4 text-xs text-gray-500 leading-relaxed" style={{ background: SURFACE, borderColor: BORDER }}>
               <p className="font-semibold mb-1 flex items-center gap-1" style={{ color: INK }}>
                 <Sparkles size={12} style={{ color: TEAL }} /> Inheritance Rules
               </p>
@@ -835,10 +835,10 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                   <div className="flex items-start justify-between gap-4 flex-wrap">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'rgba(42,127,140,0.25)', color: '#9FD8DF' }}>
+                        <span className="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'rgba(42,127,140,0.25)', color: 'color-mix(in srgb, var(--primary) 28%, #fff)' }}>
                           {activeSubject.board || 'Local School'} Template
                         </span>
-                        <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full text-white" style={{ background: 'rgba(255,255,255,0.1)' }}>
+                        <span className="text-xs font-semibold uppercase px-2 py-0.5 rounded-full text-white" style={{ background: 'rgba(255,255,255,0.1)' }}>
                           Grade {activeSubject.grade}
                         </span>
                       </div>
@@ -870,12 +870,12 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                     active, but never edits it here — that stays exclusive
                     to each class's own assigned teacher. */}
                 <div className="bg-white border rounded-2xl p-5" style={{ borderColor: BORDER }}>
-                  <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Class Syllabus Setup</h5>
-                  <p className="text-xs text-gray-400 mb-3">Which classes have curated this subject for themselves — view only, set by each class&apos;s own teacher.</p>
+                  <h5 className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1">Class Syllabus Setup</h5>
+                  <p className="text-xs text-muted-foreground mb-3">Which classes have curated this subject for themselves — view only, set by each class&apos;s own teacher.</p>
                   {setupStatusLoading ? (
-                    <p className="text-xs text-gray-400 py-2">Loading…</p>
+                    <p className="text-xs text-muted-foreground py-2">Loading…</p>
                   ) : setupStatusRows.length === 0 ? (
-                    <p className="text-xs text-gray-400 py-2">No classes found for Grade {activeSubject.grade}.</p>
+                    <p className="text-xs text-muted-foreground py-2">No classes found for Grade {activeSubject.grade}.</p>
                   ) : (
                     <div className="space-y-1.5">
                       {setupStatusRows.map(row => {
@@ -887,25 +887,25 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                             onClick={() => toggleClassDetail(row.class_id, activeSubject.subject_name)}
                             data-testid={`curriculum-setup-status-${row.class_id}`}
                             className="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left rounded-xl border hover:bg-gray-50"
-                            style={{ borderColor: isSelected ? TEAL : BORDER, background: isSelected ? '#EDF9F6' : 'white' }}
+                            style={{ borderColor: isSelected ? TEAL : BORDER, background: isSelected ? 'var(--success-soft)' : 'white' }}
                           >
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-semibold" style={{ color: INK }}>Grade {row.grade} – {row.section}</span>
                               {isDone ? (
-                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: '#E1F5EE', color: '#085041' }}>
+                                <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
                                   Set up{row.setup_by_name ? ` by ${row.setup_by_name}` : ''}
                                 </span>
                               ) : (
-                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: SURFACE, color: '#9ca3af' }}>
+                                <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ background: SURFACE, color: 'var(--muted-foreground)' }}>
                                   Not set up yet — showing everything
                                 </span>
                               )}
                             </div>
                             <div className="flex items-center gap-2 flex-shrink-0">
-                              <span className="text-[11px] text-gray-400">
+                              <span className="text-xs text-muted-foreground">
                                 {row.active_chapters}/{setupStatusTotals?.total_chapters ?? row.active_chapters} chapters · {row.active_topics}/{setupStatusTotals?.total_topics ?? row.active_topics} topics
                               </span>
-                              <ChevronRight size={13} className="text-gray-400" style={{ transform: isSelected ? 'rotate(90deg)' : undefined }} />
+                              <ChevronRight size={13} className="text-muted-foreground" style={{ transform: isSelected ? 'rotate(90deg)' : undefined }} />
                             </div>
                           </button>
                         )
@@ -917,11 +917,11 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                 {/* Textbooks & Handbooks — uploaded once per subject, platform-side */}
                 {materials.length > 0 && (
                   <div className="bg-white border rounded-2xl p-5" style={{ borderColor: BORDER }}>
-                    <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Textbooks & Handbooks</h5>
+                    <h5 className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-3">Textbooks & Handbooks</h5>
                     <div className="space-y-2">
                       {materials.map(m => (
                         <div key={m.id} className="flex items-center gap-2 rounded-xl p-3 border" style={{ background: SURFACE, borderColor: BORDER }}>
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase shrink-0" style={m.material_type === 'textbook' ? { background: '#E6F1FB', color: '#0C447C' } : { background: '#FAEEDA', color: '#633806' }}>
+                          <span className="text-xs font-bold px-1.5 py-0.5 rounded-full uppercase shrink-0" style={m.material_type === 'textbook' ? { background: 'var(--info-soft)', color: 'var(--info)' } : { background: 'var(--warning-soft)', color: 'var(--warning)' }}>
                             {m.material_type}
                           </span>
                           <a href={m.file_url} target="_blank" rel="noopener noreferrer" className="text-xs font-bold truncate hover:underline" style={{ color: INK }}>{m.title}</a>
@@ -958,13 +958,13 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                     : activeChapters
                   return (
                     <div className="bg-white border rounded-2xl p-5 space-y-3" style={{ borderColor: BORDER }}>
-                      <h5 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                      <h5 className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
                         {selectedRow ? `Grade ${selectedRow.grade} – ${selectedRow.section}` : 'Class'}&apos;s Syllabus
                       </h5>
                       {classDetailLoading ? (
-                        <p className="text-xs text-gray-400">Loading selection…</p>
+                        <p className="text-xs text-muted-foreground">Loading selection…</p>
                       ) : tree.length === 0 ? (
-                        <p className="text-xs text-gray-400">No chapters in this subject yet.</p>
+                        <p className="text-xs text-muted-foreground">No chapters in this subject yet.</p>
                       ) : (
                         <>
                           {semesterChoices.length > 0 && (
@@ -985,14 +985,14 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                           )}
 
                           {visibleChapters.length === 0 ? (
-                            <p className="text-xs text-gray-400">No active chapters in this semester.</p>
+                            <p className="text-xs text-muted-foreground">No active chapters in this semester.</p>
                           ) : (
                             <div className="space-y-2 max-h-96 overflow-y-auto">
                               {visibleChapters.map(ch => (
                                 <div key={ch.school_chapter_id} className="rounded-xl border p-3" style={{ borderColor: BORDER, background: SURFACE }}>
                                   <div className="flex items-center justify-between gap-2 mb-1.5">
                                     <span className="text-xs font-semibold" style={{ color: INK }}>{ch.chapter_name}</span>
-                                    <span className="text-[10px] text-gray-400 flex-shrink-0">{ch.topics.filter(t => t.is_active).length}/{ch.topics.length} topics</span>
+                                    <span className="text-xs text-muted-foreground flex-shrink-0">{ch.topics.filter(t => t.is_active).length}/{ch.topics.length} topics</span>
                                   </div>
                                   <div className="space-y-1">
                                     {ch.topics.filter(t => t.is_active).sort((a, b) => a.topic_order - b.topic_order).map(t => (
@@ -1008,12 +1008,12 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
 
                           {inactiveChapters.length > 0 && (
                             <details className="text-xs">
-                              <summary className="cursor-pointer font-medium text-gray-400 select-none">
+                              <summary className="cursor-pointer font-medium text-muted-foreground select-none">
                                 {inactiveChapters.length} inactive chapter{inactiveChapters.length === 1 ? '' : 's'}
                               </summary>
                               <div className="mt-1.5 space-y-0.5">
                                 {inactiveChapters.map(ch => (
-                                  <div key={ch.school_chapter_id} className="line-through text-gray-400 text-[11px]">{ch.chapter_name}</div>
+                                  <div key={ch.school_chapter_id} className="line-through text-muted-foreground text-[11px]">{ch.chapter_name}</div>
                                 ))}
                               </div>
                             </details>
@@ -1042,7 +1042,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
       {showSubscribeChooser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,42,63,0.45)' }}>
           <div className="bg-white rounded-3xl w-full max-w-md p-6 relative shadow-2xl">
-            <button data-testid="subscribe-chooser-close" onClick={() => setShowSubscribeChooser(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-700" aria-label="Close">
+            <button data-testid="subscribe-chooser-close" onClick={() => setShowSubscribeChooser(false)} className="absolute top-4 right-4 text-muted-foreground hover:text-gray-700" aria-label="Close">
               <X size={18} />
             </button>
             <h3 className="text-lg font-semibold mb-1" style={{ color: INK }}>Subscribe to a Subject</h3>
@@ -1083,7 +1083,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
       {showCarryForwardModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,42,63,0.45)' }}>
           <div className="bg-white rounded-3xl w-full max-w-lg p-6 relative shadow-2xl max-h-[85vh] overflow-y-auto">
-            <button data-testid="carry-forward-modal-close" onClick={() => setShowCarryForwardModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-700" aria-label="Close">
+            <button data-testid="carry-forward-modal-close" onClick={() => setShowCarryForwardModal(false)} className="absolute top-4 right-4 text-muted-foreground hover:text-gray-700" aria-label="Close">
               <X size={18} />
             </button>
             <h3 className="text-lg font-semibold mb-1" style={{ color: INK }}>Copy from {priorYearLabel}</h3>
@@ -1103,7 +1103,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                         style={{ borderColor: BORDER }}
                       >
                         <span className="font-semibold text-sm" style={{ color: INK }}>Grade {grade}</span>
-                        <span className="text-xs text-gray-400">{count} subject{count === 1 ? '' : 's'} pending</span>
+                        <span className="text-xs text-muted-foreground">{count} subject{count === 1 ? '' : 's'} pending</span>
                       </button>
                     )
                   })}
@@ -1125,7 +1125,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                   {carryForwardCandidates.filter(c => c.grade === carryForwardGrade).map(candidate => {
                     const checked = carryForwardSelectedIds.includes(candidate.id)
                     return (
-                      <label key={candidate.id} className="flex items-center gap-3 px-3 py-2.5 rounded-xl border cursor-pointer" style={{ borderColor: BORDER, background: checked ? '#EDF9F6' : 'white' }}>
+                      <label key={candidate.id} className="flex items-center gap-3 px-3 py-2.5 rounded-xl border cursor-pointer" style={{ borderColor: BORDER, background: checked ? 'var(--success-soft)' : 'white' }}>
                         <input
                           type="checkbox"
                           data-testid={`carry-forward-subject-${candidate.id}`}
@@ -1135,14 +1135,14 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                         />
                         <span className="text-sm font-medium flex-1" style={{ color: INK }}>{candidate.subject_name}</span>
                         {!candidate.master_subject_id && (
-                          <span className="text-[10px] text-gray-400 italic">custom — no master template</span>
+                          <span className="text-xs text-muted-foreground italic">custom — no master template</span>
                         )}
                       </label>
                     )
                   })}
                 </div>
                 {bulkCopyError && (
-                  <div className="px-3 py-2 rounded-lg text-xs mb-3" style={{ background: '#FCEBEB', color: '#791F1F' }}>{bulkCopyError}</div>
+                  <div className="px-3 py-2 rounded-lg text-xs mb-3" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>{bulkCopyError}</div>
                 )}
                 <div className="flex items-center gap-2">
                   <button
@@ -1172,7 +1172,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
       {showSubscribeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,42,63,0.45)' }}>
           <div className="bg-white rounded-3xl w-full max-w-lg p-6 relative shadow-2xl max-h-[85vh] overflow-y-auto">
-            <button data-testid="subscribe-modal-close" onClick={() => setShowSubscribeModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 font-bold text-lg" aria-label="Close subscribe modal">
+            <button data-testid="subscribe-modal-close" onClick={() => setShowSubscribeModal(false)} className="absolute top-4 right-4 text-muted-foreground hover:text-gray-700 font-bold text-lg" aria-label="Close subscribe modal">
               <X size={18} />
             </button>
 
@@ -1191,7 +1191,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                   data-testid={`subscribe-category-${c}`}
                   onClick={() => setFilterCategory(c)}
                   className="px-4 py-1.5 rounded-lg text-xs font-semibold transition-all"
-                  style={{ background: filterCategory === c ? TEAL : 'transparent', color: filterCategory === c ? 'white' : '#6b7280' }}
+                  style={{ background: filterCategory === c ? TEAL : 'transparent', color: filterCategory === c ? 'white' : 'var(--muted-foreground)' }}
                 >
                   {c === 'academic' ? 'Board Subjects' : 'Extra Subjects'}
                 </button>
@@ -1263,7 +1263,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
               </label>
 
               {masterSubjects.length === 0 ? (
-                <p className="text-xs text-gray-400 italic text-center py-4 rounded-xl border" style={{ background: SURFACE, borderColor: BORDER }}>
+                <p className="text-xs text-muted-foreground italic text-center py-4 rounded-xl border" style={{ background: SURFACE, borderColor: BORDER }}>
                   No subjects found. Create subjects in Platform Master builder first.
                 </p>
               ) : (
@@ -1287,9 +1287,9 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                         key={sub.id}
                         className="flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all"
                         style={{
-                          background: alreadySubscribed ? SURFACE : isSelected ? '#E7F3F4' : 'white',
+                          background: alreadySubscribed ? SURFACE : isSelected ? 'var(--primary-soft)' : 'white',
                           borderColor: alreadySubscribed ? BORDER : isSelected ? TEAL : BORDER,
-                          color: alreadySubscribed ? '#9ca3af' : isSelected ? TEAL : '#374151',
+                          color: alreadySubscribed ? 'var(--muted-foreground)' : isSelected ? TEAL : 'var(--foreground)',
                           opacity: alreadySubscribed ? 0.6 : 1,
                           cursor: alreadySubscribed ? 'not-allowed' : 'pointer',
                         }}
@@ -1306,11 +1306,11 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
                           />
                           <div>
                             <p className="text-xs font-bold">{sub.subject_name}</p>
-                            <p className="text-[10px] uppercase tracking-widest text-gray-400 mt-0.5">{sub.board} · Grade {sub.grade}</p>
+                            <p className="text-xs uppercase tracking-widest text-muted-foreground mt-0.5">{sub.board} · Grade {sub.grade}</p>
                           </div>
                         </div>
                         {alreadySubscribed && (
-                          <span className="text-[9px] px-2 py-0.5 rounded-full font-bold" style={{ background: BORDER, color: '#6b7280' }}>
+                          <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: BORDER, color: 'var(--muted-foreground)' }}>
                             Subscribed
                           </span>
                         )}
@@ -1321,7 +1321,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t" style={{ borderColor: '#EFEDE6' }}>
+            <div className="flex justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--muted)' }}>
               <button
                 data-testid="subscribe-modal-cancel"
                 type="button"
@@ -1359,7 +1359,7 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
             <button
               data-testid="custom-subject-modal-close"
               onClick={() => setShowCustomSubjectModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 font-bold text-lg"
+              className="absolute top-4 right-4 text-muted-foreground hover:text-gray-700 font-bold text-lg"
               aria-label="Close add custom subject modal"
             >
               <X size={18} />
@@ -1399,13 +1399,13 @@ export default function CurriculumCustomizer({ schoolId }: Props) {
               </div>
 
               {customSubjectError && (
-                <div className="px-3 py-2 rounded-lg text-xs" style={{ background: '#FCEBEB', color: '#791F1F' }}>
+                <div className="px-3 py-2 rounded-lg text-xs" style={{ background: 'var(--destructive-soft)', color: 'var(--destructive)' }}>
                   {customSubjectError}
                 </div>
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-4 mt-2 border-t" style={{ borderColor: '#EFEDE6' }}>
+            <div className="flex justify-end gap-2 pt-4 mt-2 border-t" style={{ borderColor: 'var(--muted)' }}>
               <button
                 data-testid="custom-subject-modal-cancel"
                 type="button"

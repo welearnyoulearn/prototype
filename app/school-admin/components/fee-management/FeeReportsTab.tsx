@@ -262,24 +262,24 @@ export default function FeeReportsTab({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold text-gray-800">Annual Financial Report — {academicYear}</h2>
-          <p className="text-xs text-gray-400 mt-0.5">Complete collection analysis for the academic year</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Complete collection analysis for the academic year</p>
         </div>
         <button data-testid="btn-reports-refresh" onClick={loadReports} className="text-sm border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50">Refresh</button>
       </div>
 
       {/* ── Fee Audit Report Export ── */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 space-y-4">
+      <div className="bg-white rounded-2xl border border-border p-5 space-y-4 shadow-xs">
         <div>
           <h3 className="text-sm font-semibold text-gray-700">Fee Audit Report — Export</h3>
-          <p className="text-xs text-gray-400 mt-0.5">Summary · By Fee Type · Change Log · Class-wise · Student-wise. Reconciled (Billed → Waived → Net → Paid → Balance).</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Summary · By Fee Type · Change Log · Class-wise · Student-wise. Reconciled (Billed → Waived → Net → Paid → Balance).</p>
         </div>
 
         {/* Scope */}
         <div className="flex items-center gap-3 flex-wrap">
           <span className="text-xs font-medium text-gray-600">Scope:</span>
           <div className="flex rounded-lg border border-gray-200 overflow-hidden text-xs font-medium">
-            <button data-testid="btn-audit-scope-school" onClick={() => setArScope('school')} className={`px-3 py-1.5 ${arScope === 'school' ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>Whole School</button>
-            <button data-testid="btn-audit-scope-class" onClick={() => setArScope('class')} className={`px-3 py-1.5 border-l border-gray-200 ${arScope === 'class' ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>One Class</button>
+            <button data-testid="btn-audit-scope-school" onClick={() => setArScope('school')} className={`px-3 py-1.5 ${arScope === 'school' ? 'bg-primary text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>Whole School</button>
+            <button data-testid="btn-audit-scope-class" onClick={() => setArScope('class')} className={`px-3 py-1.5 border-l border-gray-200 ${arScope === 'class' ? 'bg-primary text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>One Class</button>
           </div>
           {arScope === 'class' && (
             <>
@@ -300,10 +300,10 @@ export default function FeeReportsTab({
         {/* Format buttons */}
         <div className="flex items-center gap-2">
           <button data-testid="btn-audit-download-excel" onClick={() => downloadAuditExcel()} disabled={arScope === 'class' && !arGrade}
-            className="text-sm bg-green-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-700 disabled:opacity-40">⬇ Excel (.xlsx)</button>
+            className="text-sm bg-primary text-white px-4 py-2 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-40">⬇ Excel (.xlsx)</button>
           <button data-testid="btn-audit-print-pdf" onClick={() => printAuditPdf()} disabled={arBusy || (arScope === 'class' && !arGrade)}
             className="text-sm bg-red-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-red-700 disabled:opacity-40">{arBusy ? 'Building…' : '🖨 PDF (Print)'}</button>
-          <span className="text-xs text-gray-400 ml-2">Old CSVs:</span>
+          <span className="text-xs text-muted-foreground ml-2">Old CSVs:</span>
           <a data-testid="link-export-ledger-csv" href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=ledger`} download className="text-xs text-gray-500 underline">Ledger</a>
           <a data-testid="link-export-payments-csv" href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=payments`} download className="text-xs text-gray-500 underline">Payments</a>
         </div>
@@ -314,15 +314,15 @@ export default function FeeReportsTab({
           <div className="relative max-w-md">
             <input type="text" placeholder="Search student by name or roll number…" value={arStudentSearch}
               onChange={e => searchAuditStudent(e.target.value)}
-              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/25" />
             {arStudentResults.length > 0 && (
               <div className="absolute z-20 mt-1 left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-lg max-h-64 overflow-y-auto">
                 {arStudentResults.map(s => (
                   <div key={s.id} className="px-3 py-2 hover:bg-gray-50 flex items-center justify-between gap-2 border-b border-gray-50 last:border-0">
-                    <span className="text-sm text-gray-800">{s.name} <span className="text-xs text-gray-400">Gr.{s.grade}{s.section}{rollLabel(s.school_roll_number) ? ` · ${rollLabel(s.school_roll_number)}` : ''}</span></span>
+                    <span className="text-sm text-gray-800">{s.name} <span className="text-xs text-muted-foreground">Gr.{s.grade}{s.section}{rollLabel(s.school_roll_number) ? ` · ${rollLabel(s.school_roll_number)}` : ''}</span></span>
                     <span className="flex gap-1.5 flex-shrink-0">
                       <button data-testid={`btn-audit-student-excel-${s.id}`} onClick={() => { downloadAuditExcel({ student_id: String(s.id) }); setArStudentResults([]); setArStudentSearch('') }}
-                        className="text-xs bg-green-600 text-white px-2 py-0.5 rounded hover:bg-green-700">Excel</button>
+                        className="text-xs bg-primary text-white px-2 py-0.5 rounded hover:bg-primary-strong">Excel</button>
                       <button data-testid={`btn-audit-student-pdf-${s.id}`} onClick={() => { printAuditPdf({ student_id: String(s.id) }); setArStudentResults([]); setArStudentSearch('') }}
                         className="text-xs bg-red-600 text-white px-2 py-0.5 rounded hover:bg-red-700">PDF</button>
                     </span>
@@ -350,9 +350,9 @@ export default function FeeReportsTab({
               { label: 'Total Waived',      val: reportData.balance.discretionary_waived ?? reportData.balance.total_waived, color: 'text-purple-700',bg: 'bg-purple-50' },
             ].map(s => (
               <div key={s.label} className={`${s.bg} rounded-xl border border-gray-100 p-4`}>
-                <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">{s.label}</p>
+                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">{s.label}</p>
                 <p className={`text-2xl font-bold mt-1 ${s.color}`}>{fmt(s.val)}</p>
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   {s.label === 'Total Billed' && Number(reportData.balance.carried_in_due) > 0
                     ? `${fmt(Number(reportData.balance.total_billed) - Number(reportData.balance.carried_in_due))} this year + ${fmt(reportData.balance.carried_in_due!)} carried`
                     : s.label === 'Total Outstanding' && Number(reportData.balance.carried_in_outstanding) > 0
@@ -381,7 +381,7 @@ export default function FeeReportsTab({
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Class-wise collection */}
-            <div className="bg-white rounded-xl border border-gray-100 p-5">
+            <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
               <h3 className="text-sm font-semibold text-gray-700 mb-4">Class-wise Collection</h3>
               <div className="space-y-3">
                 {reportData.byGrade.map(g => {
@@ -392,14 +392,14 @@ export default function FeeReportsTab({
                   return (
                     <div key={cls}>
                       <div className="flex justify-between text-xs mb-1">
-                        <span className="font-medium text-gray-700">{cls} <span className="text-gray-400">({plural(g.students, 'student')})</span></span>
+                        <span className="font-medium text-gray-700">{cls} <span className="text-muted-foreground">({plural(g.students, 'student')})</span></span>
                         <span className="text-gray-500">{fmt(g.total_collected)} / {fmt(g.total_due)} <span className="font-bold text-blue-600">{gradePct}%</span></span>
                       </div>
                       <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                         <div className="bg-blue-500 h-full rounded-full" style={{ width: `${gradePct}%` }} />
                       </div>
                       {discWaived > 0 && (
-                        <p className="text-[10px] text-purple-500 mt-0.5">Waived: {fmt(discWaived)}</p>
+                        <p className="text-[11px] text-purple-500 mt-0.5">Waived: {fmt(discWaived)}</p>
                       )}
                     </div>
                   )
@@ -408,16 +408,16 @@ export default function FeeReportsTab({
             </div>
 
             {/* Payment mode breakdown */}
-            <div className="bg-white rounded-xl border border-gray-100 p-5">
+            <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
               <h3 className="text-sm font-semibold text-gray-700 mb-4">Collection by Payment Mode</h3>
               <div className="space-y-3">
-                {reportData.byMode.length === 0 && <p className="text-sm text-gray-400">No payments recorded for {academicYear}.</p>}
+                {reportData.byMode.length === 0 && <p className="text-sm text-muted-foreground">No payments recorded for {academicYear}.</p>}
                 {reportData.byMode.map(m => (
                   <div key={m.payment_mode} className="flex items-center justify-between">
                     <span className="text-sm text-gray-600 capitalize">{m.payment_mode}</span>
                     <div className="text-right">
                       <span className="text-sm font-semibold text-gray-800">{fmt(m.total)}</span>
-                      <span className="text-xs text-gray-400 ml-2">({m.count} txns)</span>
+                      <span className="text-xs text-muted-foreground ml-2">({m.count} txns)</span>
                     </div>
                   </div>
                 ))}
@@ -427,7 +427,7 @@ export default function FeeReportsTab({
 
           {/* Month-wise billed vs collected */}
           {(reportData.monthly.length > 0 || reportData.monthlyDue.length > 0) && (
-            <div className="bg-white rounded-xl border border-gray-100 p-5">
+            <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
               <h3 className="text-sm font-semibold text-gray-700 mb-4">Month-wise Billed vs Collected</h3>
               <div className="space-y-2">
                 {(() => {
@@ -443,7 +443,7 @@ export default function FeeReportsTab({
                       <div key={month}>
                         <div className="flex justify-between text-xs mb-1">
                           <span className="font-medium text-gray-600">{label}</span>
-                          <span className="text-gray-400">
+                          <span className="text-muted-foreground">
                             Billed <span className="text-gray-700 font-semibold">{fmt(billed)}</span>
                             {' · '}Collected <span className="text-green-600 font-semibold">{fmt(collected)}</span>
                           </span>
@@ -457,7 +457,7 @@ export default function FeeReportsTab({
                   })
                 })()}
               </div>
-              <div className="flex gap-4 mt-3 text-xs text-gray-400">
+              <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1"><span className="w-3 h-2 rounded-full bg-blue-100 inline-block" />Billed</span>
                 <span className="flex items-center gap-1"><span className="w-3 h-2 rounded-full bg-green-500 inline-block" />Collected</span>
               </div>
@@ -465,7 +465,7 @@ export default function FeeReportsTab({
           )}
 
           {/* Category-wise summary */}
-          <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
             <div className="px-4 py-3 border-b border-gray-100">
               <p className="text-sm font-semibold text-gray-700">Category-wise Annual Summary</p>
             </div>
@@ -486,7 +486,7 @@ export default function FeeReportsTab({
                     <tr key={c.category_name} className="border-b border-gray-50 hover:bg-gray-50">
                       <td className="px-4 py-2.5">
                         <p className="font-medium text-gray-800">{c.category_name}</p>
-                        <p className="text-xs text-gray-400 capitalize">{c.frequency.replace('_', ' ')} · {plural(c.students, 'student')}</p>
+                        <p className="text-xs text-muted-foreground capitalize">{c.frequency.replace('_', ' ')} · {plural(c.students, 'student')}</p>
                       </td>
                       <td className="px-4 py-2.5 text-right text-gray-700">{fmt(c.total_due)}</td>
                       <td className="px-4 py-2.5 text-right text-green-600 font-medium">{fmt(c.total_collected)}</td>
@@ -508,7 +508,7 @@ export default function FeeReportsTab({
 
           {/* Pending payments list */}
           {reportData.defaulters.length > 0 && (
-            <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
               <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
                 <p className="text-sm font-semibold text-gray-700">Pending Payments — {plural(reportData.defaulters.length, 'student')}</p>
                 <a href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=ledger&outstanding=1`} download
@@ -532,13 +532,13 @@ export default function FeeReportsTab({
                       <tr key={i} className="border-b border-gray-50 hover:bg-gray-50">
                         <td className="px-4 py-2">
                           <p className="font-medium text-gray-800">{d.student_name}</p>
-                          {d.school_roll_number ? <p className="text-xs text-gray-400">{rollLabel(d.school_roll_number)}</p> : null}
+                          {d.school_roll_number ? <p className="text-xs text-muted-foreground">{rollLabel(d.school_roll_number)}</p> : null}
                         </td>
                         <td className="px-4 py-2 text-gray-600">Gr.{d.grade}{d.section}</td>
                         <td className="px-4 py-2 text-xs text-gray-500">{d.parent_name || '—'}{d.parent_phone ? ` · ${d.parent_phone}` : ''}</td>
                         <td className="px-4 py-2 text-right font-bold text-red-600">
                           {fmt(d.outstanding)}
-                          {Number(d.carried_outstanding) > 0 && <span className="block text-[10px] font-normal text-amber-700">{fmt(Number(d.carried_outstanding))} from earlier years</span>}
+                          {Number(d.carried_outstanding) > 0 && <span className="block text-[11px] font-normal text-amber-700">{fmt(Number(d.carried_outstanding))} from earlier years</span>}
                         </td>
                         <td className="px-4 py-2 text-center">
                           <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-medium">{d.overdue_entries}</span>
@@ -552,18 +552,18 @@ export default function FeeReportsTab({
           )}
 
           {/* ── Audit Log ── */}
-          <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
             <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
               <div>
                 <p className="text-sm font-semibold text-gray-700">Audit Log — Every Financial Action</p>
-                <p className="text-xs text-gray-400">Permanent record of all payments, waivers, edits and config changes. Cannot be deleted.</p>
+                <p className="text-xs text-muted-foreground">Permanent record of all payments, waivers, edits and config changes. Cannot be deleted.</p>
               </div>
               <div className="flex items-center gap-2">
                 <a data-testid="link-export-audit-csv" href={`/api/fees/audit-log?school_id=${schoolId}&academic_year=${academicYear}&format=csv&generated_by=${encodeURIComponent(adminName || 'Admin')}&limit=5000`} download
                   className="text-sm border border-gray-800 text-gray-800 px-3 py-1.5 rounded-lg hover:bg-gray-100">⬇ Export Audit (CSV)</a>
                 {!showAuditLog ? (
                   <button data-testid="btn-view-audit-log" onClick={() => loadAuditLog()}
-                    className="text-sm bg-gray-800 text-white px-4 py-1.5 rounded-lg hover:bg-gray-900">View Audit Log</button>
+                    className="text-sm bg-primary text-white px-4 py-1.5 rounded-lg hover:bg-primary-strong">View Audit Log</button>
                 ) : (
                   <>
                     <button data-testid="btn-audit-log-refresh" onClick={() => loadAuditLog(true)}
@@ -576,11 +576,11 @@ export default function FeeReportsTab({
             </div>
             {showAuditLog && (
               auditLoading ? (
-                <p className="text-sm text-gray-400 p-8 text-center">Loading audit log…</p>
+                <p className="text-sm text-muted-foreground p-8 text-center">Loading audit log…</p>
               ) : auditLogError ? (
                 <p className="text-sm text-red-500 p-8 text-center">{auditLogError}</p>
               ) : auditLog.length === 0 ? (
-                <p className="text-sm text-gray-400 p-8 text-center">No financial actions recorded yet.</p>
+                <p className="text-sm text-muted-foreground p-8 text-center">No financial actions recorded yet.</p>
               ) : (
                 <div className="overflow-x-auto max-h-[480px]">
                   <table className="w-full text-sm">
@@ -621,8 +621,8 @@ export default function FeeReportsTab({
           </div>
         </>
       ) : (
-        <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center">
-          <p className="text-gray-400 text-sm">Click Refresh to load the annual report.</p>
+        <div className="bg-white rounded-2xl border border-dashed border-border p-12 text-center">
+          <p className="text-muted-foreground text-sm">Click Refresh to load the annual report.</p>
         </div>
       )}
     </div>

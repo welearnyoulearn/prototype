@@ -91,7 +91,7 @@ export default function ParentSearch({ studentId, studentName }: { studentId: nu
       {!data && !problem && <p className="text-sm text-gray-600" role="status">Loading…</p>}
 
       {data && (
-        <section className="space-y-3 rounded-xl border bg-white p-4 text-sm">
+        <section className="space-y-3 rounded-2xl border bg-white p-4 text-sm shadow-xs">
           <p>Student Search lets {studentName} look up study topics in the school portal. It is optional.</p>
           <ul className="list-disc space-y-1 pl-5">
             <li>Each search’s words and time are saved for {data.keepDays} days and shown to you here.</li>
@@ -118,7 +118,7 @@ export default function ParentSearch({ studentId, studentName }: { studentId: nu
       )}
 
       {data && on && (data.aiEnabled || data.consent?.ai) && (
-        <section className="space-y-3 rounded-xl border bg-white p-4 text-sm" data-testid="parent-search-ai">
+        <section className="space-y-3 rounded-2xl border bg-white p-4 text-sm shadow-xs" data-testid="parent-search-ai">
           <h3 className="font-bold">Google AI answer button (separate choice)</h3>
           <ul className="list-disc space-y-1 pl-5">
             <li>After a search, {studentName} can tap a button that opens Google’s own website with the same words.</li>
@@ -141,7 +141,7 @@ export default function ParentSearch({ studentId, studentName }: { studentId: nu
       )}
 
       {data && (data.searches.length > 0 || on) && (
-        <section className="rounded-xl border bg-white p-4">
+        <section className="rounded-2xl border bg-white p-4 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={flaggedOnly} onChange={e => setFlaggedOnly(e.target.checked)} data-testid="parent-search-flagged" />

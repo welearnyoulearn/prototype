@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users, House, FlaskConical, ShieldCheck } from 'lucide-react'
+import { LoopLoader, WlylTile } from '@/components/brand/WlylMark'
 import PortalSidebar from '@/components/portal/PortalSidebar'
 import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
 import { ROLES, can, canOpenPage } from '@/lib/staff/roles'
@@ -104,18 +105,17 @@ export default function PlatformAdminShell({ children }: { children: React.React
           <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open platform navigation" aria-controls="portal-navigation" aria-expanded={sidebarOpen} className="portal-icon-button lg:hidden">
             <Menu size={20} aria-hidden="true" />
           </button>
-          <span className="text-sm font-semibold tracking-tight">WeLearnYouLearn</span>
-          <span className="hidden border-l border-[#dce2db] pl-3 text-xs text-[#67736b] sm:inline">Platform workspace</span>
-        </div>
-        <button onClick={handleLogout} className="flex min-h-10 items-center gap-2 rounded-md px-3 text-sm text-[#67736b] transition-colors hover:bg-[#f1f3ee] hover:text-[#a33131]">
+          <span className="font-display text-[17px] font-semibold tracking-tight">{sections.flatMap(x => x.items).find(i => isActive(i.href))?.label ?? 'WeLearnYouLearn'}</span>
+                  </div>
+        <button onClick={handleLogout} className="flex min-h-10 items-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-destructive">
           <LogOut size={16} aria-hidden="true" /><span>Sign out</span>
         </button>
       </header>
       <div className="portal-body">
         <PortalSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} label="Platform navigation" portal="platform-admin">
           <div className="portal-identity flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[#235b46] font-semibold text-white" aria-hidden="true">W</div>
-            <div className="min-w-0"><p className="truncate text-sm font-semibold" data-testid="staff-name">{staff?.name ?? 'WLYL team'}</p><p className="mt-0.5 text-xs text-[#67736b]" data-testid="staff-role">{role ? ROLES[role].label : '\u00a0'}</p></div>
+            <WlylTile />
+            <div className="min-w-0"><p className="truncate text-sm font-semibold" data-testid="staff-name">{staff?.name ?? 'WLYL team'}</p><p className="mt-0.5 text-xs text-muted-foreground" data-testid="staff-role">{role ? ROLES[role].label : '\u00a0'}</p></div>
           </div>
           <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-3" aria-label="Platform sections">
             {sections.map(section => (
@@ -126,10 +126,10 @@ export default function PlatformAdminShell({ children }: { children: React.React
                   return <Link key={item.key} href={item.href} onClick={() => setSidebarOpen(false)} aria-current={isActive(item.href) ? 'page' : undefined} className="portal-nav-item">
                     <Icon size={17} strokeWidth={1.7} aria-hidden="true" /><span>{item.label}</span>
                     {item.key === 'renewals' && newRenewals > 0 && (
-                      <span data-testid="renewals-badge" className="ml-auto rounded-full bg-[#a33131] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">{newRenewals}</span>
+                      <span data-testid="renewals-badge" className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">{newRenewals}</span>
                     )}
                     {item.key === 'support' && newTickets > 0 && (
-                      <span data-testid="support-badge" className="ml-auto rounded-full bg-[#a33131] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">{newTickets}</span>
+                      <span data-testid="support-badge" className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">{newTickets}</span>
                     )}
                   </Link>
                 })}
@@ -139,17 +139,21 @@ export default function PlatformAdminShell({ children }: { children: React.React
           <div className="portal-account">
             <Link href="/platform-admin/security" onClick={() => setSidebarOpen(false)} aria-current={isActive('/platform-admin/security') ? 'page' : undefined} className="portal-nav-item" data-testid="nav-security">
               <ShieldCheck size={17} strokeWidth={1.7} aria-hidden="true" /><span>Two-step sign-in</span>
-              {staff && !staff.twoStepOn && <span className="ml-auto text-[10px] font-semibold text-[#a33131]">Off</span>}
+              {staff && !staff.twoStepOn && <span className="ml-auto text-[11px] font-semibold text-destructive">Off</span>}
             </Link>
-            <p className="text-xs text-[#67736b]">WeLearnYouLearn</p>
+            <p className="text-xs text-muted-foreground">WeLearnYouLearn</p>
           </div>
         </PortalSidebar>
         <main id="portal-main" className="portal-main !p-0" tabIndex={-1}>
-          {!staff ? <p className="p-6 text-sm text-[#67736b]" role={staffError ? 'alert' : 'status'}>{staffError || 'Loading…'}</p>
+          {!staff ? (
+            <div className="grid min-h-[60vh] place-items-center content-center gap-3 p-6 text-sm text-muted-foreground" role={staffError ? 'alert' : 'status'}>
+              {!staffError && <LoopLoader />}<p>{staffError || 'Loading…'}</p>
+            </div>
+          )
             : pathname === '/platform-admin/security' ? <StaffContext.Provider value={staff}>{children}</StaffContext.Provider>
-            : staff.twoStepNeeded ? <div className="p-6" data-testid="two-step-needed"><h1 className="text-xl font-bold">Turn on two-step sign-in first</h1><p className="mt-1 text-sm text-[#67736b]">WLYL requires it for all staff. It takes about a minute with an authenticator app on your phone.</p><Link href="/platform-admin/security" className="mt-4 inline-block rounded-md bg-[#235b46] px-4 py-2 text-sm font-semibold text-white">Set it up</Link></div>
+            : staff.twoStepNeeded ? <div className="p-6" data-testid="two-step-needed"><h1 className="text-xl font-bold">Turn on two-step sign-in first</h1><p className="mt-1 text-sm text-muted-foreground">WLYL requires it for all staff. It takes about a minute with an authenticator app on your phone.</p><Link href="/platform-admin/security" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white">Set it up</Link></div>
             : canOpenPage(role, pathname ?? '') ? <StaffContext.Provider value={staff}>{children}</StaffContext.Provider>
-            : <div className="p-6" data-testid="no-access"><h1 className="text-xl font-bold">This page is not part of your role</h1><p className="mt-1 text-sm text-[#67736b]">{role ? 'Use the menu to open your work. If you need this page, ask your manager.' : 'Your account has no role yet. Ask a founder to choose one in Team.'}</p></div>}
+            : <div className="p-6" data-testid="no-access"><h1 className="text-xl font-bold">This page is not part of your role</h1><p className="mt-1 text-sm text-muted-foreground">{role ? 'Use the menu to open your work. If you need this page, ask your manager.' : 'Your account has no role yet. Ask a founder to choose one in Team.'}</p></div>}
         </main>
       </div>
     </div>

@@ -90,7 +90,7 @@ function ResetForm() {
 export default function TeacherResetPasswordPage() {
   return (
     <AuthShell theme={THEMES.teacher} title="Reset Your Password" subtitle="Enter a new password for your account">
-      <Suspense fallback={<p className="text-center text-gray-400 py-8">Loading...</p>}>
+      <Suspense fallback={<p className="text-center text-muted-foreground py-8">Loading...</p>}>
         <ResetForm />
       </Suspense>
     </AuthShell>

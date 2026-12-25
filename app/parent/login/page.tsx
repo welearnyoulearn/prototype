@@ -97,7 +97,7 @@ function ParentLoginForm() {
 
 export default function ParentLoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#faf6ef] flex items-center justify-center"><div className="text-muted-foreground">Loading...</div></div>}>
+    <Suspense fallback={<div className="min-h-screen bg-muted flex items-center justify-center"><div className="text-muted-foreground">Loading...</div></div>}>
       <ParentLoginForm />
     </Suspense>
   )

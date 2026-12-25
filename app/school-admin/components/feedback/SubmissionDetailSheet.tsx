@@ -19,7 +19,7 @@ const ISSUE_STATUS: Record<string, { label: string; cls: string }> = {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <h4 className="text-[11px] font-bold uppercase tracking-wide text-gray-400">{title}</h4>
+      <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{title}</h4>
       {children}
     </section>
   )
@@ -93,7 +93,7 @@ function Detail({ s }: { s: Submission }) {
                 <li key={r.category_key} className="rounded-xl border border-gray-200 p-3">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2 text-sm font-semibold text-gray-800"><CategoryIcon icon={r.icon} size={26} />{r.category_label}</span>
-                    {status && <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${status.cls}`}>🚨 {status.label}</span>}
+                    {status && <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${status.cls}`}>🚨 {status.label}</span>}
                   </div>
                   <div className="flex gap-1" role="img" aria-label={`${RATING_FACE[r.rating].label} (${r.rating} of 5)`}>
                     {[1, 2, 3, 4, 5].map(v => (
@@ -102,7 +102,7 @@ function Detail({ s }: { s: Submission }) {
                         className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 transition ${v === r.rating ? `${ratingTint(v).avatar} scale-105` : 'opacity-30 grayscale'}`}
                       >
                         <MoodFace rating={v} size={v === r.rating ? 30 : 24} animated={v === r.rating} />
-                        {v === r.rating && <span className="text-[9px] font-bold text-gray-700">{RATING_FACE[v].label}</span>}
+                        {v === r.rating && <span className="text-xs font-bold text-gray-700">{RATING_FACE[v].label}</span>}
                       </span>
                     ))}
                   </div>
@@ -122,7 +122,7 @@ function Detail({ s }: { s: Submission }) {
               const optEmoji = field.optionEmojis?.[value]
               return (
                 <div key={field.key} className="px-3 py-2.5">
-                  <dt className="text-[11px] font-semibold text-gray-400">{field.emoji} {field.label}</dt>
+                  <dt className="text-xs font-semibold text-muted-foreground">{field.emoji} {field.label}</dt>
                   <dd className="mt-0.5 whitespace-pre-wrap text-sm text-gray-800">{optEmoji ? `${optEmoji} ` : ''}{value}</dd>
                 </div>
               )
@@ -143,7 +143,7 @@ function Detail({ s }: { s: Submission }) {
 
       {s.free_text && (
         <Section title="Comment">
-          <blockquote className="whitespace-pre-wrap rounded-r-xl border-l-4 border-[#9bb7a4] bg-[#f5f7f3] px-4 py-3 text-sm text-gray-800">{s.free_text}</blockquote>
+          <blockquote className="whitespace-pre-wrap rounded-r-xl border-l-4 border-primary/40 bg-muted px-4 py-3 text-sm text-gray-800">{s.free_text}</blockquote>
         </Section>
       )}
 

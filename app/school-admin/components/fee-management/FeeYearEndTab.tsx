@@ -385,15 +385,15 @@ export default function FeeYearEndTab({
       <LoadErrorBanner message={yearEndError} onRetry={loadYearEnd} />
       <div>
         <h2 className="text-base font-semibold text-gray-800">Year-End Closure — {academicYear}</h2>
-        <p className="text-xs text-gray-400 mt-0.5">Decide each student’s dues, then close the year. Once it is closed, run the Year Rollover tab to promote students and move the whole school to the new year.</p>
+        <p className="text-xs text-muted-foreground mt-0.5">Decide each student’s dues, then close the year. Once it is closed, run the Year Rollover tab to promote students and move the whole school to the new year.</p>
         <p className="text-sm font-semibold text-indigo-600 mt-2" data-testid="year-end-follow-steps-hint">👇 Follow the steps below, in order</p>
       </div>
 
       {yearEndLoading && loadedYear !== academicYear ? (
-        <div className="bg-white rounded-xl border border-gray-100 p-12 text-center text-sm text-gray-400">Loading…</div>
+        <div className="bg-white rounded-2xl border border-border p-12 text-center text-sm text-muted-foreground shadow-xs">Loading…</div>
       ) : !yearEnd ? (
-        <div className="bg-white rounded-xl border border-gray-100 p-8 text-center">
-          <button onClick={loadYearEnd} className="text-sm bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Load Year-End Review</button>
+        <div className="bg-white rounded-2xl border border-border p-8 text-center shadow-xs">
+          <button onClick={loadYearEnd} className="text-sm bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-strong">Load Year-End Review</button>
         </div>
       ) : (
         <>
@@ -432,7 +432,7 @@ export default function FeeYearEndTab({
                     {' '}· Bills are locked. Dues left open can still be resolved below.
                   </p>
                   {yearEnd.close_record && (
-                    <div className="flex gap-4 mt-2 text-xs text-gray-400">
+                    <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
                       {(yearEnd.close_record.carried_count ?? 0) > 0 && (
                         <span>{yearEnd.close_record.carried_count} carried ({fmt(yearEnd.close_record.carried_total)})</span>
                       )}
@@ -450,7 +450,7 @@ export default function FeeYearEndTab({
                     title="Summary and reconciliation, carried dues, write-offs with approvals, passout moves and the Leave Open list"
                     className="text-xs bg-white/10 border border-white/30 text-white px-3 py-1.5 rounded-lg hover:bg-white/20">⬇ Year-end pack</a>
                   <button data-testid="btn-yearend-reopen" onClick={() => { setReopenReason(''); setShowReopenModal(true) }} disabled={yeClosing}
-                    className="text-xs bg-gray-600 text-white px-3 py-1.5 rounded-lg hover:bg-gray-500 disabled:opacity-50">
+                    className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg hover:bg-primary-strong disabled:opacity-50">
                     {yeClosing ? 'Working…' : 'Reopen'}
                   </button>
                   <button data-testid="btn-yearend-go-year-rollover" onClick={onGoToYearRollover}
@@ -463,7 +463,7 @@ export default function FeeYearEndTab({
           )}
 
           {/* STEP 1 — Review summary */}
-          <div className="bg-white rounded-xl border border-gray-100 p-5">
+          <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
             <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide mb-3">Step 1 · Review</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
@@ -473,25 +473,25 @@ export default function FeeYearEndTab({
                 { l: 'Still Unpaid', v: yearEnd.summary.total_unpaid,    c: 'text-red-600' },
               ].map(s => (
                 <div key={s.l} className="bg-gray-50 rounded-lg px-3 py-2.5 text-center">
-                  <p className="text-xs text-gray-400">{s.l}</p>
+                  <p className="text-xs text-muted-foreground">{s.l}</p>
                   <p className={`text-lg font-bold mt-0.5 ${s.c}`}>{fmt(s.v)}</p>
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-400 mt-3">
+            <p className="text-xs text-muted-foreground mt-3">
               {plural(yearEnd.students.length, 'student')} {yearEnd.students.length === 1 ? 'has' : 'have'} unpaid dues ({plural(yearEnd.unpaid_count, 'bill')}). Decide what to do with each below.
             </p>
           </div>
 
           {yearEnd.students.length === 0 ? (
-            <div className="bg-white rounded-xl border border-dashed border-green-200 p-10 text-center">
+            <div className="bg-white rounded-2xl border border-dashed border-green-200 p-10 text-center">
               <p className="text-green-700 font-medium">All dues settled — nothing to resolve!</p>
-              <p className="text-gray-400 text-sm mt-1">You can close the year directly in Step 3 below.</p>
+              <p className="text-muted-foreground text-sm mt-1">You can close the year directly in Step 3 below.</p>
             </div>
           ) : (
             <>
               {/* STEP 2 — Decide per student */}
-              <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
                   <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide">Step 2 · Decide each student</p>
                   <div className="flex gap-1 bg-gray-100 rounded-lg p-0.5">
@@ -511,9 +511,9 @@ export default function FeeYearEndTab({
                 {/* Bulk helpers */}
                 {!yearEnd.is_closed && (
                   <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-100 flex items-center gap-2 flex-wrap">
-                    <span className="text-xs text-gray-400">Bulk set visible:</span>
+                    <span className="text-xs text-muted-foreground">Bulk set visible:</span>
                     <button data-testid="btn-yearend-bulk-carry" onClick={() => { const next = { ...yeDecisions }; visibleYeStudents.forEach(s => { if (!s.is_leaver) next[s.student_id] = 'carry' }); setYeDecisions(next) }}
-                      className="text-xs font-semibold bg-white border border-blue-300 text-blue-700 shadow-sm px-3 py-1.5 rounded-lg hover:bg-blue-50 active:scale-95">All → Carry Forward</button>
+                      className="text-xs font-semibold bg-white border border-primary/30 text-primary shadow-sm px-3 py-1.5 rounded-lg hover:bg-primary-soft active:scale-95">All → Carry Forward</button>
                     <button data-testid="btn-yearend-bulk-writeoff" onClick={() => { const next = { ...yeDecisions }; visibleYeStudents.forEach(s => { next[s.student_id] = 'writeoff' }); setYeDecisions(next) }}
                       className="text-xs font-semibold bg-white border border-red-300 text-red-700 shadow-sm px-3 py-1.5 rounded-lg hover:bg-red-50 active:scale-95">All → Write Off</button>
                     <button data-testid="btn-yearend-bulk-open" onClick={() => { const next = { ...yeDecisions }; visibleYeStudents.forEach(s => { next[s.student_id] = 'open' }); setYeDecisions(next) }}
@@ -524,28 +524,28 @@ export default function FeeYearEndTab({
                 {/* Class + student search */}
                 <div className="px-4 py-2.5 border-b border-gray-100 flex items-center gap-2 flex-wrap">
                   <select data-testid="select-yearend-class" value={effectiveYeClass} onChange={e => setYeClass(e.target.value)}
-                    className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white text-gray-700 focus:ring-2 focus:ring-indigo-300">
+                    className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white text-gray-700 focus:ring-2 focus:ring-primary/25">
                     {yeClassOptions.map(c => { const [g, sec] = c.split('|'); return <option key={c} value={c}>Class {g}{sec}</option> })}
                     <option value="all">All classes</option>
                   </select>
                   <input data-testid="input-yearend-student-search" type="search" value={yeSearch} onChange={e => setYeSearch(e.target.value)}
                     placeholder="Search student name or roll…"
-                    className="text-xs border border-gray-200 rounded-lg px-3 py-1.5 w-full sm:w-64 focus:ring-2 focus:ring-indigo-300" />
+                    className="text-xs border border-gray-200 rounded-lg px-3 py-1.5 w-full sm:w-64 focus:ring-2 focus:ring-primary/25" />
                   {(yeSearch || effectiveYeClass !== (yeClassOptions[0] ?? 'all')) && (
                     <button data-testid="btn-yearend-clear-filters" onClick={() => { setYeClass(''); setYeSearch('') }}
-                      className="text-xs text-indigo-600 hover:underline">Clear</button>
+                      className="text-xs text-primary hover:underline">Clear</button>
                   )}
-                  <span className="text-xs text-gray-400 ml-auto">{visibleYeStudents.length} of {groupFilteredYeStudents.length} students</span>
+                  <span className="text-xs text-muted-foreground ml-auto">{visibleYeStudents.length} of {groupFilteredYeStudents.length} students</span>
                 </div>
 
-                {visibleYeStudents.length === 0 && <p data-testid="yearend-no-match" className="px-4 py-6 text-center text-sm text-gray-400">No students match.</p>}
+                {visibleYeStudents.length === 0 && <p data-testid="yearend-no-match" className="px-4 py-6 text-center text-sm text-muted-foreground">No students match.</p>}
 
                 {/* Overall decision counts */}
                 <div data-testid="yearend-decision-summary" className="px-4 py-2 border-b border-gray-100 flex items-center gap-x-4 gap-y-1 flex-wrap text-xs text-gray-500">
-                  <span className="font-semibold uppercase tracking-wide text-gray-400">Summary</span>
+                  <span className="font-semibold uppercase tracking-wide text-muted-foreground">Summary</span>
                   <span><span className="text-blue-600">●</span> Carry Forward: <b className="text-gray-800">{visibleCounts.carry}</b></span>
                   <span><span className="text-red-600">●</span> Write Off: <b className="text-gray-800">{visibleCounts.writeoff}</b></span>
-                  <span><span className="text-gray-400">●</span> Leave Open: <b className="text-gray-800">{visibleCounts.open}</b></span>
+                  <span><span className="text-muted-foreground">●</span> Leave Open: <b className="text-gray-800">{visibleCounts.open}</b></span>
                   {visibleCounts.passout > 0 && <span><span className="text-indigo-600">●</span> Passout: <b className="text-gray-800">{visibleCounts.passout}</b></span>}
                 </div>
 
@@ -556,10 +556,10 @@ export default function FeeYearEndTab({
                   <div key={g.key} data-testid={`yearend-class-${g.grade}${g.section}`}>
                   <div className="sticky top-0 z-10 px-4 py-2 bg-indigo-50 border-y border-indigo-100 flex items-center justify-between gap-2 flex-wrap">
                     <p className="text-xs font-bold text-indigo-700">Class {g.grade}{g.section} · {g.students.length} student{g.students.length > 1 ? 's' : ''}</p>
-                    <div className="flex items-center gap-3 text-[11px] text-gray-500">
+                    <div className="flex items-center gap-3 text-xs text-gray-500">
                       <span><span className="text-blue-600">●</span> Carry Forward: <b className="text-gray-800">{gc.carry}</b></span>
                       <span><span className="text-red-600">●</span> Write Off: <b className="text-gray-800">{gc.writeoff}</b></span>
-                      <span><span className="text-gray-400">●</span> Leave Open: <b className="text-gray-800">{gc.open}</b></span>
+                      <span><span className="text-muted-foreground">●</span> Leave Open: <b className="text-gray-800">{gc.open}</b></span>
                       {gc.passout > 0 && <span><span className="text-indigo-600">●</span> Passout: <b className="text-gray-800">{gc.passout}</b></span>}
                     </div>
                   </div>
@@ -572,12 +572,12 @@ export default function FeeYearEndTab({
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <p className="text-sm font-medium text-gray-800">{s.student_name}</p>
-                              <span className="text-xs text-gray-400">Gr.{s.grade}{s.section}{rollLabel(s.school_roll_number) ? ` · ${rollLabel(s.school_roll_number)}` : ''}</span>
+                              <span className="text-xs text-muted-foreground">Gr.{s.grade}{s.section}{rollLabel(s.school_roll_number) ? ` · ${rollLabel(s.school_roll_number)}` : ''}</span>
                               {s.is_leaver && (
-                                <span className="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-medium">⚠ {s.leaver_reason}</span>
+                                <span className="text-[11px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-medium">⚠ {s.leaver_reason}</span>
                               )}
                             </div>
-                            <p className="text-xs text-gray-400 mt-0.5">{s.bills.length} unpaid bill{s.bills.length > 1 ? 's' : ''}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">{s.bills.length} unpaid bill{s.bills.length > 1 ? 's' : ''}</p>
                           </div>
                           <div className="flex items-center gap-3 flex-shrink-0">
                             <span className="text-sm font-bold text-red-600">{fmt(s.total_unpaid)}</span>
@@ -588,7 +588,7 @@ export default function FeeYearEndTab({
                                   onClick={() => !s.is_leaver && setYeDecisions(p => ({ ...p, [s.student_id]: 'carry' }))}
                                   disabled={s.is_leaver}
                                   title={s.is_leaver ? 'Leavers cannot carry forward — use Passout instead' : ''}
-                                  className={`px-2.5 py-1 transition-colors ${decision === 'carry' ? 'bg-blue-600 text-white' : s.is_leaver ? 'bg-gray-50 text-gray-300 cursor-not-allowed' : 'bg-white text-gray-500 hover:bg-gray-50'}`}>
+                                  className={`px-2.5 py-1 transition-colors ${decision === 'carry' ? 'bg-primary text-white' : s.is_leaver ? 'bg-gray-50 text-gray-300 cursor-not-allowed' : 'bg-white text-gray-500 hover:bg-gray-50'}`}>
                                   Carry
                                 </button>
                                 {s.is_leaver && (
@@ -596,7 +596,7 @@ export default function FeeYearEndTab({
                                     data-testid={`btn-yearend-decision-passout-${s.student_id}`}
                                     onClick={() => setYeDecisions(p => ({ ...p, [s.student_id]: 'passout' }))}
                                     title="Move unpaid dues to the always-open Passout Ledger"
-                                    className={`px-2.5 py-1 border-l border-gray-200 transition-colors ${decision === 'passout' ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-500 hover:bg-indigo-50'}`}>
+                                    className={`px-2.5 py-1 border-l border-gray-200 transition-colors ${decision === 'passout' ? 'bg-primary text-white' : 'bg-white text-primary hover:bg-primary-soft'}`}>
                                     Passout
                                   </button>
                                 )}
@@ -647,7 +647,7 @@ export default function FeeYearEndTab({
 
               {/* Write-off sign-off: who has asked for what, and the approver's buttons */}
               {signoff?.approval_required && signoff.requests.length > 0 && (
-                <div data-testid="signoff-card" className="bg-white rounded-xl border border-amber-200 p-5 space-y-3">
+                <div data-testid="signoff-card" className="bg-white rounded-2xl border border-amber-200 p-5 space-y-3 shadow-xs">
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <p className="text-xs font-bold text-amber-700 uppercase tracking-wide">Write-off sign-off</p>
                     <p className="text-xs text-gray-500">
@@ -660,9 +660,9 @@ export default function FeeYearEndTab({
                     {signoff.requests.map(rq => (
                       <div key={rq.id} data-testid={`signoff-row-${rq.student_id}`} className="py-2.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-gray-800">{rq.student_name} <span className="text-xs text-gray-400">Gr.{rq.grade}{rq.section}</span> · <span className="text-red-600">{fmt(rq.amount)}</span></p>
+                          <p className="text-sm font-medium text-gray-800">{rq.student_name} <span className="text-xs text-muted-foreground">Gr.{rq.grade}{rq.section}</span> · <span className="text-red-600">{fmt(rq.amount)}</span></p>
                           <p className="text-xs text-gray-500">{rq.reason || '—'} · asked by {rq.requested_by || '—'}</p>
-                          {rq.decided_by && <p className="text-xs text-gray-400">{rq.status === 'rejected' ? 'Rejected' : 'Approved'} by {rq.decided_by}{rq.decision_note ? ` — ${rq.decision_note}` : ''}</p>}
+                          {rq.decided_by && <p className="text-xs text-muted-foreground">{rq.status === 'rejected' ? 'Rejected' : 'Approved'} by {rq.decided_by}{rq.decision_note ? ` — ${rq.decision_note}` : ''}</p>}
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${rq.status === 'approved' ? 'bg-green-100 text-green-700' : rq.status === 'rejected' ? 'bg-red-100 text-red-700' : rq.status === 'applied' ? 'bg-gray-100 text-gray-600' : 'bg-amber-100 text-amber-700'}`}>{rq.status === 'pending' ? 'waiting' : rq.status}</span>
@@ -671,7 +671,7 @@ export default function FeeYearEndTab({
                               <input type="text" placeholder="Note (needed to reject)" value={rejectNote[rq.id] || ''} onChange={e => setRejectNote(p => ({ ...p, [rq.id]: e.target.value }))}
                                 className="text-xs border border-gray-200 rounded-lg px-2 py-1 w-40" />
                               <button data-testid={`signoff-approve-${rq.student_id}`} disabled={signoffBusy === rq.id} onClick={() => decideSignoff(rq.id, 'approve')}
-                                className="text-xs bg-green-600 text-white px-3 py-1 rounded-lg font-medium hover:bg-green-700 disabled:opacity-50">Approve</button>
+                                className="text-xs bg-primary text-white px-3 py-1 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-50">Approve</button>
                               <button data-testid={`signoff-reject-${rq.student_id}`} disabled={signoffBusy === rq.id} onClick={() => decideSignoff(rq.id, 'reject')}
                                 className="text-xs border border-red-300 text-red-600 px-3 py-1 rounded-lg font-medium hover:bg-red-50 disabled:opacity-50">Reject</button>
                             </>
@@ -685,7 +685,7 @@ export default function FeeYearEndTab({
 
               {/* STEP 3 — Carry target + apply */}
               {!yearEnd.is_closed && (
-                <div className="bg-white rounded-xl border border-gray-100 p-5 space-y-3">
+                <div className="bg-white rounded-2xl border border-border p-5 space-y-3 shadow-xs">
                   <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide">Step 3 · Carry-forward target</p>
                   <div className="flex items-center gap-3 flex-wrap">
                     <span className="text-sm text-gray-600">Carry unpaid dues forward to:</span>
@@ -696,13 +696,13 @@ export default function FeeYearEndTab({
                       <>
                         <span data-testid="yearend-target-missing" className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">⚠ Not created yet — create it in the Year Rollover tab</span>
                         <button data-testid="btn-yearend-open-year-rollover" onClick={onGoToYearRollover}
-                          className="text-xs bg-blue-600 text-white px-3 py-1 rounded-lg font-medium hover:bg-blue-700">
+                          className="text-xs bg-primary text-white px-3 py-1 rounded-lg font-medium hover:bg-primary-strong">
                           Open Year Rollover →
                         </button>
                       </>
                     )}
                   </div>
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-muted-foreground">
                     Carried dues become a single <strong>“Previous Year Dues ({academicYear})”</strong> bill on each student, due {startYearLabel(yearEnd.target_year)}-04-30. Works regardless of the student&apos;s new class.
                   </p>
                   {yeMsg && <p className={`text-sm font-medium ${yeMsg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{yeMsg}</p>}
@@ -718,7 +718,7 @@ export default function FeeYearEndTab({
                     ].filter(Boolean).join(', ')
                     return (
                       <button data-testid="btn-apply-yearend" onClick={() => setShowApplyConfirm(true)} disabled={yeProcessing || total === 0}
-                        className="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40">
+                        className="bg-primary text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-primary-strong disabled:opacity-40">
                         {yeProcessing ? 'Applying…' : `Apply Decisions (${label || 'none'})`}
                       </button>
                     )
@@ -734,7 +734,7 @@ export default function FeeYearEndTab({
 
           {/* STEP 4 & 5 — Statement + Close */}
           {!yearEnd.is_closed && (
-            <div className="bg-white rounded-xl border border-gray-100 p-5 space-y-3">
+            <div className="bg-white rounded-2xl border border-border p-5 space-y-3 shadow-xs">
               <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide">Step 4 · Statement &amp; Close</p>
               <p className="text-xs text-gray-500">
                 Print the year-end financial statement for your records, then close the year. Closing locks {academicYear} —
@@ -747,7 +747,7 @@ export default function FeeYearEndTab({
                   className="text-sm border border-gray-200 text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-50">Export Ledger CSV</a>
                 <button data-testid="btn-close-year" onClick={() => setShowCloseConfirm(true)}
                   disabled={yeClosing}
-                  className="ml-auto text-sm bg-gray-800 text-white px-5 py-2 rounded-lg font-medium hover:bg-gray-900 disabled:opacity-50">
+                  className="ml-auto text-sm bg-primary text-white px-5 py-2 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-50">
                   {yeClosing ? 'Closing…' : `🔒 Close Financial Year ${academicYear}`}
                 </button>
               </div>
@@ -762,13 +762,13 @@ export default function FeeYearEndTab({
           <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl p-6 space-y-4" onClick={e => e.stopPropagation()}>
             <div>
               <p className="text-base font-bold text-gray-900">Reopen {academicYear}?</p>
-              <p className="text-xs text-gray-400 mt-1">This unlocks the year for edits. The reason is logged permanently.</p>
+              <p className="text-xs text-muted-foreground mt-1">This unlocks the year for edits. The reason is logged permanently.</p>
             </div>
             <div>
               <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Reason (required)</label>
               <input autoFocus type="text" value={reopenReason} onChange={e => setReopenReason(e.target.value)}
                 placeholder="e.g. Correction of waiver entry"
-                className="w-full mt-1 border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-400" />
+                className="w-full mt-1 border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary/25" />
             </div>
             <div className="flex gap-2">
               <button onClick={() => setShowReopenModal(false)} className="flex-1 border border-gray-200 text-gray-600 py-2 rounded-xl text-sm hover:bg-gray-50">Cancel</button>
@@ -824,7 +824,7 @@ export default function FeeYearEndTab({
               <button onClick={() => setShowCloseConfirm(false)} className="flex-1 border border-gray-200 text-gray-600 py-2 rounded-xl text-sm hover:bg-gray-50">Cancel</button>
               <button data-testid="close-gate-confirm" onClick={() => { setShowCloseConfirm(false); closeYear() }}
                 disabled={yeClosing || ((yearEnd?.students.length ?? 0) > 0 && closeReason.trim().length < 3)}
-                className="flex-1 bg-gray-800 text-white py-2 rounded-xl text-sm font-semibold hover:bg-gray-700 disabled:opacity-50">
+                className="flex-1 bg-primary text-white py-2 rounded-xl text-sm font-semibold hover:bg-primary-strong disabled:opacity-50">
                 {yeClosing ? 'Closing…' : `Close ${academicYear}`}
               </button>
             </div>
@@ -838,7 +838,7 @@ export default function FeeYearEndTab({
           <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl p-6 space-y-4" onClick={e => e.stopPropagation()}>
             <div>
               <p className="text-base font-bold text-gray-900">Apply Year-End Decisions?</p>
-              <p className="text-xs text-gray-400 mt-1">This action modifies student ledgers and cannot be undone without reopening the year.</p>
+              <p className="text-xs text-muted-foreground mt-1">This action modifies student ledgers and cannot be undone without reopening the year.</p>
             </div>
             <div className="bg-gray-50 rounded-xl px-4 py-3 space-y-1 text-sm">
               {(() => {
@@ -855,7 +855,7 @@ export default function FeeYearEndTab({
             <div className="flex gap-2">
               <button onClick={() => setShowApplyConfirm(false)} className="flex-1 border border-gray-200 text-gray-600 py-2 rounded-xl text-sm hover:bg-gray-50">Cancel</button>
               <button onClick={() => { setShowApplyConfirm(false); applyYearEndDecisions() }} disabled={yeProcessing}
-                className="flex-1 bg-blue-600 text-white py-2 rounded-xl text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">
+                className="flex-1 bg-primary text-white py-2 rounded-xl text-sm font-semibold hover:bg-primary-strong disabled:opacity-50">
                 {yeProcessing ? 'Applying…' : 'Confirm & Apply'}
               </button>
             </div>

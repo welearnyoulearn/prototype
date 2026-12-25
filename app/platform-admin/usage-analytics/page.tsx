@@ -283,7 +283,7 @@ export default function UsageAnalyticsPage() {
           ) : (
             <>
               {/* Monthly active schools */}
-              <div className="bg-white rounded-md border border-gray-200 p-5">
+              <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
                 <div className="flex items-center justify-between mb-4">
                   <p className="text-sm font-semibold text-gray-700">Monthly active schools</p>
                   <p className="text-xs text-muted-foreground">{fmt(growth.total_active_schools)} schools total</p>
@@ -310,7 +310,7 @@ export default function UsageAnalyticsPage() {
               </div>
 
               {/* Cohort retention */}
-              <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="px-5 py-3 border-b border-gray-100">
                   <p className="text-sm font-semibold text-gray-700">Cohort retention</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Schools grouped by onboarding month — % still active in each month after</p>
@@ -377,7 +377,7 @@ export default function UsageAnalyticsPage() {
                 ))}
               </div>
 
-              <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
                   <p className="text-sm font-semibold text-gray-700">
                     Schools {riskFilter ? `— ${RISK_LABEL[riskFilter]}` : ''}
@@ -445,7 +445,7 @@ export default function UsageAnalyticsPage() {
                 </div>
               </div>
 
-              <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm min-w-[640px]">
                     <thead className="bg-gray-50 border-b border-gray-200">
@@ -508,7 +508,7 @@ export default function UsageAnalyticsPage() {
             </div>
 
             {/* Trend chart */}
-            <div className="bg-white rounded-md border border-gray-200 p-5">
+            <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
               <div className="flex items-center justify-between mb-4">
                 <p className="text-sm font-semibold text-gray-700">Engagement trend</p>
                 <div className="flex gap-1 bg-gray-50 border border-gray-200 rounded-lg p-1">
@@ -529,7 +529,7 @@ export default function UsageAnalyticsPage() {
 
             <div className="grid gap-3 md:grid-cols-3">
               {/* Busiest hours */}
-              <div className="bg-white rounded-md border border-gray-200 p-5 md:col-span-2" data-testid="traffic-busiest-hours">
+              <div className="bg-white rounded-2xl border border-border p-5 md:col-span-2 shadow-xs" data-testid="traffic-busiest-hours">
                 <p className="text-sm font-semibold text-gray-700 mb-4">Busiest hours <span className="font-normal text-muted-foreground">(sessions started, IST)</span></p>
                 {overview.by_hour.every(h => h.sessions === 0) ? (
                   <div className="h-24 flex items-center justify-center text-gray-300 text-sm">No data yet</div>
@@ -560,14 +560,14 @@ export default function UsageAnalyticsPage() {
               </div>
 
               {/* Website visitors (public pages, Cloudflare — nothing stored by us) */}
-              <div className="bg-white rounded-md border border-gray-200 p-5" data-testid="traffic-website-visitors">
+              <div className="bg-white rounded-2xl border border-border p-5 shadow-xs" data-testid="traffic-website-visitors">
                 <p className="text-sm font-semibold text-gray-700 mb-2">Website visitors</p>
                 {CF_ANALYTICS_ON ? (
                   <>
                     <p className="text-sm text-gray-500">Counted by Cloudflare Web Analytics (no cookies).</p>
                     <a href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener noreferrer"
                       data-testid="traffic-cf-dashboard-link"
-                      className="inline-block mt-3 text-sm font-medium text-indigo-600 hover:underline">
+                      className="inline-block mt-3 text-sm font-medium text-primary hover:underline">
                       Open Cloudflare dashboard ↗
                     </a>
                   </>
@@ -578,7 +578,7 @@ export default function UsageAnalyticsPage() {
             </div>
 
             {/* Role breakdown */}
-            <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
               <div className="px-5 py-3 border-b border-gray-100">
                 <p className="text-sm font-semibold text-gray-700">By role</p>
               </div>
@@ -599,7 +599,7 @@ export default function UsageAnalyticsPage() {
             </div>
 
             {/* Per-school leaderboard */}
-            <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
               <div className="px-5 py-3 border-b border-gray-100">
                 <p className="text-sm font-semibold text-gray-700">By school</p>
               </div>
@@ -672,7 +672,7 @@ export default function UsageAnalyticsPage() {
                   </div>
 
                   {/* By role for this school */}
-                  <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+                  <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                     <div className="px-5 py-3 border-b border-gray-100">
                       <p className="text-sm font-semibold text-gray-700">By role</p>
                     </div>
@@ -692,7 +692,7 @@ export default function UsageAnalyticsPage() {
                   </div>
 
                   {/* Actor list */}
-                  <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+                  <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                     <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
                       <p className="text-sm font-semibold text-gray-700">
                         Users {segmentFilter ? `— ${SEGMENT_LABEL[segmentFilter]}` : ''}

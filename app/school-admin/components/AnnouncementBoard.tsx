@@ -30,8 +30,8 @@ const PRIORITY_META: Record<string, { label: string; color: string }> = {
 }
 const TYPE_META: Record<string, { label: string; color: string }> = {
   general: { label: 'General', color: 'text-gray-600' },
-  circular: { label: 'Circular', color: 'text-[#245b46]' },
-  event: { label: 'Event', color: 'text-[#21686a]' },
+  circular: { label: 'Circular', color: 'text-primary' },
+  event: { label: 'Event', color: 'text-role' },
   alert: { label: 'Alert', color: 'text-red-700' },
 }
 const AUDIENCE_META: Record<string, { label: string; cls: string }> = {
@@ -150,13 +150,13 @@ export default function AnnouncementBoard({ schoolId, schoolName = 'Your School'
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-gray-900">Announcement board</h2>
-          <p className="text-sm text-gray-400 mt-0.5">
+          <p className="text-sm text-muted-foreground mt-0.5">
             {loading ? 'Loading…' : `${items.length} in ${TABS.find(t => t.key === tab)?.label}`}
             {urgentCount > 0 && <span className="ml-2 text-red-500 font-semibold">· {urgentCount} urgent</span>}
           </p>
         </div>
         <button data-testid="ann-tab-create" onClick={() => { setEditing(null); setEditingScheduled(false); setMode('compose') }}
-          className="flex min-h-10 items-center gap-2 rounded-md bg-[#245b46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#173e2f]">
+          className="flex min-h-10 items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-strong">
           <Plus size={16} aria-hidden="true" /> New announcement
         </button>
       </div>
@@ -164,7 +164,7 @@ export default function AnnouncementBoard({ schoolId, schoolName = 'Your School'
       <div className="flex gap-5 overflow-x-auto border-b border-gray-200" role="tablist" aria-label="Announcement status">
         {TABS.map(t => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} data-testid={`ann-tab-${t.key}`} onClick={() => { setTab(t.key); setExpanded(null) }}
-            className={`flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-1 text-sm font-semibold transition-colors ${tab === t.key ? 'border-[#245b46] text-[#173e2f]' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
+            className={`flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-1 text-sm font-semibold transition-colors ${tab === t.key ? 'border-primary text-primary-strong' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
             <t.icon size={15} aria-hidden="true" /> {t.label}
           </button>
         ))}
@@ -184,9 +184,9 @@ export default function AnnouncementBoard({ schoolId, schoolName = 'Your School'
 
       {!loading && filtered.length === 0 && (
         <div className="border-y border-dashed border-gray-300 py-14 text-center">
-          <Megaphone className="mx-auto mb-3 h-6 w-6 text-gray-400" aria-hidden="true" />
+          <Megaphone className="mx-auto mb-3 h-6 w-6 text-muted-foreground" aria-hidden="true" />
           <p className="text-sm font-medium text-gray-700">{tab === 'live' ? 'No live announcements' : `Nothing in ${TABS.find(t => t.key === tab)?.label}`}</p>
-          <p className="mt-1 text-xs text-gray-400">{tab === 'live' ? 'Create an announcement when your school has something to share.' : 'Items will appear here when their status changes.'}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{tab === 'live' ? 'Create an announcement when your school has something to share.' : 'Items will appear here when their status changes.'}</p>
         </div>
       )}
 
@@ -207,17 +207,17 @@ export default function AnnouncementBoard({ schoolId, schoolName = 'Your School'
                     <span className={`text-xs font-semibold uppercase tracking-[.06em] ${tm.color}`}>{tm.label}</span>
                     {a.target_audience.split(',').map(x => x.trim()).map(x => {
                       const m = AUDIENCE_META[x] ?? AUDIENCE_META.all
-                      return <span key={x} className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${m.cls}`}>{m.label}</span>
+                      return <span key={x} className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${m.cls}`}>{m.label}</span>
                     })}
-                    {cl && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-100">{cl}</span>}
-                    {a.priority !== 'normal' && <span className={`text-[10px] font-bold uppercase ${pm.color}`}>● {pm.label}</span>}
-                    {a.pinned && <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#245b46]"><Pin size={12} aria-hidden="true" />Pinned</span>}
+                    {cl && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-100">{cl}</span>}
+                    {a.priority !== 'normal' && <span className={`text-[11px] font-bold uppercase ${pm.color}`}>● {pm.label}</span>}
+                    {a.pinned && <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary"><Pin size={12} aria-hidden="true" />Pinned</span>}
                     {a.requires_ack && <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800"><CheckCircle2 size={12} aria-hidden="true" />Needs acknowledgement</span>}
-                    {a.status === 'draft' && <span className="text-[10px] font-bold text-gray-600 bg-gray-100 px-1.5 py-0.5 rounded-full">Draft</span>}
+                    {a.status === 'draft' && <span className="text-xs font-bold text-gray-600 bg-gray-100 px-1.5 py-0.5 rounded-full">Draft</span>}
                     {scheduled && <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-800"><Clock3 size={12} aria-hidden="true" />{fmtDateTime(a.publish_at as string)}</span>}
                   </div>
                   <p className="text-sm font-semibold text-gray-900 leading-snug">{a.title}</p>
-                  <div className="flex items-center gap-2 mt-1.5 text-xs text-gray-400 flex-wrap">
+                  <div className="flex items-center gap-2 mt-1.5 text-xs text-muted-foreground flex-wrap">
                     <span className="font-medium text-gray-500">{a.created_by_name}</span>
                     <span>·</span>
                     <span>{fmtDate(a.published_at ?? a.created_at)}</span>
@@ -234,12 +234,12 @@ export default function AnnouncementBoard({ schoolId, schoolName = 'Your School'
 
                   {/* Who has seen it */}
                   {tab !== 'deleted' && a.status !== 'draft' && (
-                    <div data-testid={`ann-stats-${a.id}`} className="border-l-2 border-[#dce9dc] bg-[#f6f8f4] p-4 space-y-3">
-                      {!st || st === 'loading' ? <p className="text-xs text-gray-400">Loading reach…</p> : (
+                    <div data-testid={`ann-stats-${a.id}`} className="border-l-2 border-border bg-muted p-4 space-y-3">
+                      {!st || st === 'loading' ? <p className="text-xs text-muted-foreground">Loading reach…</p> : (
                         <>
                           <div className="flex items-center justify-between text-sm">
                             <span data-testid={`ann-reach-${a.id}`} className="font-semibold text-gray-700">Seen by {st.seen} of {st.recipients}</span>
-                            <span className="text-xs text-gray-400">{st.recipients ? Math.round((st.seen / st.recipients) * 100) : 0}%</span>
+                            <span className="text-xs text-muted-foreground">{st.recipients ? Math.round((st.seen / st.recipients) * 100) : 0}%</span>
                           </div>
                           <div className="h-2 rounded-full bg-gray-200 overflow-hidden"><div className="h-full bg-indigo-500" style={{ width: `${st.recipients ? (st.seen / st.recipients) * 100 : 0}%` }} /></div>
                           <div className="flex gap-3 flex-wrap text-xs text-gray-500">
@@ -280,10 +280,10 @@ export default function AnnouncementBoard({ schoolId, schoolName = 'Your School'
                   {tab !== 'deleted' && (
                     <div className="flex justify-end gap-2 flex-wrap pt-3 border-t border-gray-50">
                       <button data-testid={`ann-preview-${a.id}`} onClick={() => setPreview(a)} className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"><Eye size={13} />Preview</button>
-                      {a.status === 'draft' && <button data-testid={`ann-publish-${a.id}`} onClick={() => change(a, { status: 'published', publish_at: null }, 'Announcement published!')} className="inline-flex items-center gap-1.5 rounded-md bg-[#245b46] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#173e2f]"><Send size={13} />Publish</button>}
+                      {a.status === 'draft' && <button data-testid={`ann-publish-${a.id}`} onClick={() => change(a, { status: 'published', publish_at: null }, 'Announcement published!')} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-strong"><Send size={13} />Publish</button>}
                       {a.status === 'published' && <button data-testid={`ann-pin-${a.id}`} onClick={() => change(a, { pinned: !a.pinned }, a.pinned ? 'Unpinned.' : 'Pinned to the top.')} className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"><Pin size={13} />{a.pinned ? 'Unpin' : 'Pin'}</button>}
                       {a.status === 'published' && <button data-testid={`ann-unpublish-${a.id}`} onClick={() => change(a, { status: 'draft' }, 'Moved to drafts.')} className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"><Undo2 size={13} />Unpublish</button>}
-                      <button data-testid={`ann-edit-${a.id}`} onClick={() => { setEditing(a); setEditingScheduled(tab === 'scheduled'); setMode('compose') }} className="inline-flex items-center gap-1.5 rounded-md border border-[#c7d8cc] px-3 py-1.5 text-xs font-medium text-[#245b46] hover:bg-[#edf2eb]"><Pencil size={13} />Edit</button>
+                      <button data-testid={`ann-edit-${a.id}`} onClick={() => { setEditing(a); setEditingScheduled(tab === 'scheduled'); setMode('compose') }} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-primary hover:bg-muted"><Pencil size={13} />Edit</button>
                       <button data-testid={`ann-delete-${a.id}`} onClick={() => handleDelete(a)} className="inline-flex items-center gap-1.5 rounded-md border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"><Trash2 size={13} />Delete</button>
                     </div>
                   )}

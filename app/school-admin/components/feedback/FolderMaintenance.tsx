@@ -111,7 +111,7 @@ export function ClearFolderDialog({
     <Dialog open onOpenChange={open => !open && !busy && onClose()}>
       <DialogContent className="sm:max-w-lg" data-testid="feedback-clear-folder-dialog">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Archive size={20} className="text-[#245b46]" aria-hidden="true" />Clear folder</DialogTitle>
+          <DialogTitle className="flex items-center gap-2"><Archive size={20} className="text-primary" aria-hidden="true" />Clear folder</DialogTitle>
         </DialogHeader>
         <p className="-mt-1 truncate text-sm font-bold text-gray-900" title={folderName}>{folderName}</p>
 
@@ -125,7 +125,7 @@ export function ClearFolderDialog({
                 aria-pressed={range === r.key}
                 data-testid={`feedback-clear-range-${r.key}`}
                 onClick={() => setRange(r.key)}
-                className={`rounded-md border px-3 py-2 text-sm font-semibold transition-colors ${range === r.key ? 'border-[#245b46] bg-[#245b46] text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-[#9bb7a4]'}`}
+                className={`rounded-md border px-3 py-2 text-sm font-semibold transition-colors ${range === r.key ? 'border-primary bg-primary text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-primary/40'}`}
               >
                 {r.label}
               </button>
@@ -156,7 +156,7 @@ export function ClearFolderDialog({
               data-testid="feedback-clear-download-btn"
               onClick={download}
               disabled={count === 0 || !!busy}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[#245b46] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#173e2f] disabled:opacity-40"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-strong disabled:opacity-40"
             >
               <Download size={13} aria-hidden="true" />{busy === 'download' ? 'Preparing…' : downloaded ? 'Download again' : 'Download Excel'}
             </button>
@@ -240,7 +240,7 @@ export function ArchiveTools({ schoolId, onChanged }: { schoolId: number; onChan
                 <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
                   This <b>permanently deletes {count}</b> archived review{count === 1 ? '' : 's'} with their ratings, issues and voice notes. <b>This cannot be undone.</b>
                 </div>
-                <p className="text-xs text-gray-600">Tip: <button type="button" onClick={() => downloadFeedbackExcel(schoolId, 'archived')} className="font-bold text-[#245b46] hover:underline">download an Excel copy</button> first.</p>
+                <p className="text-xs text-gray-600">Tip: <button type="button" onClick={() => downloadFeedbackExcel(schoolId, 'archived')} className="font-bold text-primary hover:underline">download an Excel copy</button> first.</p>
                 <div>
                   <label htmlFor="feedback-purge-confirm" className="mb-1.5 block text-xs font-bold text-gray-600">Type <span className="rounded bg-gray-100 px-1 font-mono">DELETE</span> to confirm</label>
                   <input id="feedback-purge-confirm" data-testid="feedback-archive-purge-input" value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" className="w-full rounded-md border border-gray-200 px-3 py-2 text-base sm:text-sm focus:border-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-200" />
@@ -255,7 +255,7 @@ export function ArchiveTools({ schoolId, onChanged }: { schoolId: number; onChan
                 data-testid="feedback-archive-action-confirm-btn"
                 onClick={run}
                 disabled={busy || (mode === 'purge' && typed.trim().toUpperCase() !== 'DELETE')}
-                className={`rounded-md px-4 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-40 ${mode === 'purge' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#245b46] hover:bg-[#173e2f]'}`}
+                className={`rounded-md px-4 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-40 ${mode === 'purge' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-primary hover:bg-primary-strong'}`}
               >
                 {busy ? 'Working…' : mode === 'restore' ? 'Restore all' : 'Delete forever'}
               </button>

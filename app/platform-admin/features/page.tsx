@@ -163,7 +163,7 @@ export default function FeaturePlansPage() {
         {loading ? (
           <div className="py-20 text-center text-muted-foreground">Loading features…</div>
         ) : (
-          <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
             {/* Header */}
             <div className="grid grid-cols-[1fr_100px_100px_100px] bg-gray-50 border-b border-gray-200">
               <div className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Feature</div>
@@ -273,7 +273,7 @@ export default function FeaturePlansPage() {
                 School admin dashboards will reflect these changes on next page load.
               </p>
               <button onClick={() => setShowSavedPopup(false)}
-                className="w-full bg-gray-900 hover:bg-gray-800 text-white py-2.5 rounded-md text-sm font-medium transition-colors">
+                className="w-full bg-primary hover:bg-primary-strong text-white py-2.5 rounded-md text-sm font-medium transition-colors">
                 Done
               </button>
             </div>

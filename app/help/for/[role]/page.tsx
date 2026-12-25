@@ -23,22 +23,22 @@ export default async function RolePage({ params }: { params: Promise<{ role: str
     <div data-testid={`help-role-page-${role}`}>
       <Breadcrumbs items={[{ label: `For ${AUDIENCE_LABEL[role]}s` }]} />
       <header className="flex items-start gap-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#245b46] text-white"><Icon className="size-6" aria-hidden /></span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-white"><Icon className="size-6" aria-hidden /></span>
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Guides for {AUDIENCE_LABEL[role]}s</h1>
-          <p className="mt-1.5 text-[#5d6b63]">{ROLE_BLURB[role]}</p>
+          <p className="mt-1.5 text-muted-foreground">{ROLE_BLURB[role]}</p>
         </div>
       </header>
       {HELP_CATEGORIES.map(c => {
         const list = guides.filter(g => g.category === c)
         return list.length ? (
           <section key={c} className="mt-10">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#6b7a71]">{CATEGORY_LABEL[c]}</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{CATEGORY_LABEL[c]}</h2>
             <ul className="mt-3 grid gap-3 md:grid-cols-2">{list.map(g => <li key={g.slug}><GuideCard g={g} /></li>)}</ul>
           </section>
         ) : null
       })}
-      {!guides.length && <p className="mt-10 rounded-xl border border-dashed border-[#cfd8cf] bg-white p-6 text-[#4c5a52]">No guides here yet.</p>}
+      {!guides.length && <p className="mt-10 rounded-2xl border border-dashed border-border bg-white p-6 text-muted-foreground">No guides here yet.</p>}
     </div>
   )
 }

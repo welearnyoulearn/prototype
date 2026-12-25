@@ -123,7 +123,7 @@ export default function ExpenseManagement({ schoolId }: Props) {
           <button
             onClick={() => setShowForm(true)}
             data-testid="expenses-quick-add-btn"
-            className="bg-[#245b46] text-white px-4 py-2 rounded-md text-sm font-semibold hover:bg-[#173e2f] active:translate-y-px transition-colors duration-150 flex items-center gap-1.5"
+            className="bg-primary text-white px-4 py-2 rounded-md text-sm font-semibold hover:bg-primary-strong active:translate-y-px transition-colors duration-150 flex items-center gap-1.5"
           >
             <span className="text-base leading-none">+</span> Add Expense
           </button>
@@ -215,7 +215,7 @@ function DashboardView({ schoolId, refreshKey }: { schoolId: number; refreshKey:
         {(['week', 'month', 'custom'] as const).map(r => (
           <button key={r} onClick={() => setRange(r)}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
-              range === r ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+              range === r ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
             }`}>
             {r === 'week' ? 'Last 7 Days' : r === 'month' ? 'This Month' : 'Custom Range'}
           </button>
@@ -223,56 +223,56 @@ function DashboardView({ schoolId, refreshKey }: { schoolId: number; refreshKey:
         {range === 'custom' && (
           <>
             <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)} className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs" data-testid="expenses-metrics-from" />
-            <span className="text-xs text-gray-400">to</span>
+            <span className="text-xs text-muted-foreground">to</span>
             <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)} className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs" data-testid="expenses-metrics-to" />
           </>
         )}
       </div>
 
-      {loading && <div className="text-center py-12 text-gray-400 text-sm">Loading…</div>}
+      {loading && <div className="text-center py-12 text-muted-foreground text-sm">Loading…</div>}
 
       {!loading && metrics && (
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-white border border-gray-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
+            <div className="bg-white border border-border rounded-2xl p-4 shadow-sm hover:shadow-md transition-shadow">
               <div className="flex items-center gap-2 mb-1">
-                <p className="text-xs text-gray-400">Total Spent</p>
+                <p className="text-xs text-muted-foreground">Total Spent</p>
               </div>
               <p className="text-2xl font-bold text-gray-800">{fmt(metrics.total_spent)}</p>
             </div>
-            <div className="bg-white border border-gray-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
+            <div className="bg-white border border-border rounded-2xl p-4 shadow-sm hover:shadow-md transition-shadow">
               <div className="flex items-center gap-2 mb-1">
                 <span className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center text-sm">🧾</span>
-                <p className="text-xs text-gray-400">Entries</p>
+                <p className="text-xs text-muted-foreground">Entries</p>
               </div>
               <p className="text-2xl font-bold text-gray-800">{metrics.entry_count}</p>
             </div>
-            <div className="bg-white border border-gray-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
+            <div className="bg-white border border-border rounded-2xl p-4 shadow-sm hover:shadow-md transition-shadow">
               <div className="flex items-center gap-2 mb-1">
-                <p className="text-xs text-gray-400">Top Category</p>
+                <p className="text-xs text-muted-foreground">Top Category</p>
               </div>
               <p className="text-lg font-bold text-gray-800 truncate">{metrics.top_category?.name || '—'}</p>
-              {metrics.top_category && <p className="text-xs text-gray-400">{fmt(metrics.top_category.total)}</p>}
+              {metrics.top_category && <p className="text-xs text-muted-foreground">{fmt(metrics.top_category.total)}</p>}
             </div>
-            <div className="bg-white border border-gray-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
+            <div className="bg-white border border-border rounded-2xl p-4 shadow-sm hover:shadow-md transition-shadow">
               <div className="flex items-center gap-2 mb-1">
-                <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-sm ${metrics.trend_pct == null ? 'bg-gray-50 text-gray-400' : metrics.trend_pct > 0 ? 'bg-red-50 text-red-500' : 'bg-emerald-50 text-emerald-600'}`}>
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-sm ${metrics.trend_pct == null ? 'bg-gray-50 text-muted-foreground' : metrics.trend_pct > 0 ? 'bg-red-50 text-red-500' : 'bg-emerald-50 text-emerald-600'}`}>
                   {metrics.trend_pct == null ? '—' : metrics.trend_pct > 0 ? '↑' : '↓'}
                 </span>
-                <p className="text-xs text-gray-400">vs. Previous Period</p>
+                <p className="text-xs text-muted-foreground">vs. Previous Period</p>
               </div>
-              <p className={`text-2xl font-bold ${metrics.trend_pct == null ? 'text-gray-400' : metrics.trend_pct > 0 ? 'text-red-500' : 'text-emerald-600'}`}>
+              <p className={`text-2xl font-bold ${metrics.trend_pct == null ? 'text-muted-foreground' : metrics.trend_pct > 0 ? 'text-red-500' : 'text-emerald-600'}`}>
                 {metrics.trend_pct == null ? '—' : `${metrics.trend_pct > 0 ? '+' : ''}${metrics.trend_pct}%`}
               </p>
             </div>
           </div>
 
-          <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
+          <div className="bg-white border border-border rounded-2xl shadow-sm overflow-hidden">
             <div className="px-5 py-3 border-b border-gray-50">
               <h3 className="text-sm font-semibold text-gray-700">Spend by Category</h3>
             </div>
             {metrics.by_category.length === 0 ? (
-              <div className="text-center py-10 text-gray-400 text-sm">No expenses logged for this period</div>
+              <div className="text-center py-10 text-muted-foreground text-sm">No expenses logged for this period</div>
             ) : (
               <div className="divide-y divide-gray-50">
                 {metrics.by_category.map(c => {
@@ -288,7 +288,7 @@ function DashboardView({ schoolId, refreshKey }: { schoolId: number; refreshKey:
                         <div className={`${color.bar} h-full rounded-full transition-all duration-500`} style={{ width: `${pct}%` }} />
                       </div>
                       <span className="w-16 sm:w-24 text-right text-xs text-gray-500 flex-shrink-0">{fmt(c.total)}</span>
-                      <span className="hidden sm:block w-10 text-right text-xs text-gray-400 flex-shrink-0">{pct}%</span>
+                      <span className="hidden sm:block w-10 text-right text-xs text-muted-foreground flex-shrink-0">{pct}%</span>
                     </div>
                   )
                 })}
@@ -296,19 +296,19 @@ function DashboardView({ schoolId, refreshKey }: { schoolId: number; refreshKey:
             )}
           </div>
 
-          <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
+          <div className="bg-white border border-border rounded-2xl shadow-sm overflow-hidden">
             <div className="px-5 py-3 border-b border-gray-50">
               <h3 className="text-sm font-semibold text-gray-700">Recent Expenses</h3>
             </div>
             {metrics.recent.length === 0 ? (
-              <div className="text-center py-8 text-gray-400 text-sm">No expenses logged for this period</div>
+              <div className="text-center py-8 text-muted-foreground text-sm">No expenses logged for this period</div>
             ) : (
               <div className="divide-y divide-gray-50">
                 {metrics.recent.map(e => (
                   <div key={e.id} className="flex items-center justify-between px-5 py-2.5 text-sm">
                     <div className="min-w-0">
                       <p className="font-medium text-gray-800 truncate">{e.title}</p>
-                      <p className="text-xs text-gray-400">{e.category_name}{e.payee_name ? ` · ${e.payee_name}` : ''} · {fmtDate(e.expense_date)}</p>
+                      <p className="text-xs text-muted-foreground">{e.category_name}{e.payee_name ? ` · ${e.payee_name}` : ''} · {fmtDate(e.expense_date)}</p>
                     </div>
                     <span className="font-bold text-gray-800 flex-shrink-0">{fmt(e.amount)}</span>
                   </div>
@@ -380,7 +380,7 @@ function ExpensesListView({ schoolId, categories, adminName, adminId, onCategori
             <button key={m} onClick={() => setFilterMode(m)}
               data-testid={`expenses-filter-${m}`}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
-                filterMode === m ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+                filterMode === m ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
               }`}>
               {m === 'all' ? 'All Time' : m === 'day' ? 'Specific Day' : m === 'range' ? 'Custom Range' : 'By Month'}
             </button>
@@ -391,7 +391,7 @@ function ExpensesListView({ schoolId, categories, adminName, adminId, onCategori
           {filterMode === 'range' && (
             <>
               <input type="date" value={filterFrom} onChange={e => setFilterFrom(e.target.value)} className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs" data-testid="expenses-filter-from" />
-              <span className="text-xs text-gray-400">to</span>
+              <span className="text-xs text-muted-foreground">to</span>
               <input type="date" value={filterTo} onChange={e => setFilterTo(e.target.value)} className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs" data-testid="expenses-filter-to" />
             </>
           )}
@@ -412,11 +412,11 @@ function ExpensesListView({ schoolId, categories, adminName, adminId, onCategori
         </div>
       </div>
 
-      <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
+      <div className="bg-white border border-border rounded-2xl shadow-sm overflow-hidden">
         {loading ? (
-          <div className="text-center py-12 text-gray-400 text-sm">Loading…</div>
+          <div className="text-center py-12 text-muted-foreground text-sm">Loading…</div>
         ) : !data || data.expenses.length === 0 ? (
-          <div className="text-center py-12 text-gray-400 text-sm">No expenses match these filters.</div>
+          <div className="text-center py-12 text-muted-foreground text-sm">No expenses match these filters.</div>
         ) : (
           <>
             {/* Mobile: stacked cards with full-width Edit/Remove — a 9-column
@@ -428,7 +428,7 @@ function ExpensesListView({ schoolId, categories, adminName, adminId, onCategori
                   <div className="flex items-start justify-between gap-3 cursor-pointer" onClick={() => setDetailId(e.id)}>
                     <div className="min-w-0">
                       <p className="font-medium text-gray-800 truncate">{e.title}</p>
-                      <p className="text-xs text-gray-400 mt-0.5 font-mono text-indigo-600">{e.voucher_number}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 font-mono text-indigo-600">{e.voucher_number}</p>
                     </div>
                     <span className="font-bold text-gray-800 flex-shrink-0">{fmt(e.amount)}</span>
                   </div>
@@ -479,7 +479,7 @@ function ExpensesListView({ schoolId, categories, adminName, adminId, onCategori
                         </span>
                       </td>
                       <td className="px-4 py-2.5 text-right font-bold text-gray-800">{fmt(e.amount)}</td>
-                      <td className="px-4 py-2.5 text-center text-gray-400">{e.attachment_count > 0 ? `📎 ${e.attachment_count}` : '—'}</td>
+                      <td className="px-4 py-2.5 text-center text-muted-foreground">{e.attachment_count > 0 ? `📎 ${e.attachment_count}` : '—'}</td>
                       <td className="px-4 py-2.5 text-right" onClick={ev => ev.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
                           <button onClick={() => { setEditing(e); setShowForm(true) }} className="text-xs border border-gray-200 text-gray-500 px-2 py-1 rounded-lg hover:bg-gray-50">Edit</button>
@@ -493,7 +493,7 @@ function ExpensesListView({ schoolId, categories, adminName, adminId, onCategori
             </div>
 
             <div className="flex items-center justify-between px-4 py-3 border-t border-gray-50">
-              <p className="text-xs text-gray-400">{data.total} total · Page {page} of {Math.max(1, data.total_pages)}</p>
+              <p className="text-xs text-muted-foreground">{data.total} total · Page {page} of {Math.max(1, data.total_pages)}</p>
               <div className="flex gap-1.5">
                 <button disabled={page <= 1} onClick={() => setPage(p => p - 1)}
                   className="text-xs border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg disabled:opacity-40" data-testid="expenses-page-prev">Prev</button>
@@ -556,11 +556,11 @@ function FileDropzone({ files, onChange }: { files: File[]; onChange: (files: Fi
           dragOver ? 'border-indigo-400 bg-indigo-50' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
         }`}
       >
-        <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-6 h-6 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
         </svg>
         <p className="text-sm text-gray-600"><span className="text-indigo-600 font-medium">Click to upload</span> or drag bills here</p>
-        <p className="text-xs text-gray-400">Images or PDF, multiple files allowed</p>
+        <p className="text-xs text-muted-foreground">Images or PDF, multiple files allowed</p>
         <input
           ref={inputRef}
           type="file" multiple accept="image/*,.pdf"
@@ -576,9 +576,9 @@ function FileDropzone({ files, onChange }: { files: File[]; onChange: (files: Fi
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-sm flex-shrink-0">📎</span>
                 <span className="text-xs text-gray-700 truncate">{f.name}</span>
-                <span className="text-[10px] text-gray-400 flex-shrink-0">{fileSizeLabel(f.size)}</span>
+                <span className="text-xs text-muted-foreground flex-shrink-0">{fileSizeLabel(f.size)}</span>
               </div>
-              <button type="button" onClick={() => removeFile(i)} className="text-gray-400 hover:text-red-500 text-sm flex-shrink-0 ml-2" aria-label={`Remove ${f.name}`}>
+              <button type="button" onClick={() => removeFile(i)} className="text-muted-foreground hover:text-red-500 text-sm flex-shrink-0 ml-2" aria-label={`Remove ${f.name}`}>
                 ×
               </button>
             </div>
@@ -682,7 +682,7 @@ function ExpenseFormModal({ schoolId, categories, adminName, adminId, editing, o
           <h3 className="text-base font-semibold text-gray-900 flex items-center gap-2">
             {editing ? 'Edit Expense' : 'Add Expense'}
           </h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+          <button onClick={onClose} className="text-muted-foreground hover:text-gray-600 text-xl leading-none">×</button>
         </div>
         <div className="p-6 space-y-4">
           {error && <div className="bg-red-50 border border-red-200 text-red-600 text-sm px-3 py-2 rounded-lg">{error}</div>}
@@ -690,7 +690,7 @@ function ExpenseFormModal({ schoolId, categories, adminName, adminId, editing, o
           <div>
             <label className="text-xs font-medium text-gray-600">Title *</label>
             <input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Petrol, March Electricity Bill"
-              className={`${inputBase} border-gray-200 focus:border-indigo-400 focus:ring-indigo-100`} data-testid="expense-form-title" />
+              className={`${inputBase} border-gray-200 focus:border-primary focus:ring-primary/25`} data-testid="expense-form-title" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -706,7 +706,7 @@ function ExpenseFormModal({ schoolId, categories, adminName, adminId, editing, o
             <div>
               <label className="text-xs font-medium text-gray-600">Amount (₹) *</label>
               <input type="number" min="0" value={amount} onChange={e => setAmount(e.target.value)}
-                className={`${inputBase} border-gray-200 focus:border-emerald-400 focus:ring-emerald-100`} data-testid="expense-form-amount" />
+                className={`${inputBase} border-gray-200 focus:border-primary focus:ring-primary/25`} data-testid="expense-form-amount" />
             </div>
           </div>
 
@@ -714,12 +714,12 @@ function ExpenseFormModal({ schoolId, categories, adminName, adminId, editing, o
             <div>
               <label className="text-xs font-medium text-gray-600">🧑 Payee</label>
               <input value={payee} onChange={e => setPayee(e.target.value)} placeholder="Who was paid"
-                className={`${inputBase} border-gray-200 focus:border-sky-400 focus:ring-sky-100`} data-testid="expense-form-payee" />
+                className={`${inputBase} border-gray-200 focus:border-primary focus:ring-primary/25`} data-testid="expense-form-payee" />
             </div>
             <div>
               <label className="text-xs font-medium text-gray-600">Date</label>
               <input type="date" value={date} onChange={e => setDate(e.target.value)}
-                className={`${inputBase} border-gray-200 focus:border-violet-400 focus:ring-violet-100`} data-testid="expense-form-date" />
+                className={`${inputBase} border-gray-200 focus:border-primary focus:ring-primary/25`} data-testid="expense-form-date" />
             </div>
           </div>
 
@@ -734,25 +734,25 @@ function ExpenseFormModal({ schoolId, categories, adminName, adminId, editing, o
             <div>
               <label className="text-xs font-medium text-gray-600">Reference / Cheque No.</label>
               <input value={ref} onChange={e => setRef(e.target.value)}
-                className={`${inputBase} border-gray-200 focus:border-teal-400 focus:ring-teal-100`} data-testid="expense-form-ref" />
+                className={`${inputBase} border-gray-200 focus:border-primary focus:ring-primary/25`} data-testid="expense-form-ref" />
             </div>
           </div>
 
           <div>
             <label className="text-xs font-medium text-gray-600">Notes</label>
             <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2}
-              className={`${inputBase} border-gray-200 focus:border-indigo-400 focus:ring-indigo-100`} data-testid="expense-form-notes" />
+              className={`${inputBase} border-gray-200 focus:border-primary focus:ring-primary/25`} data-testid="expense-form-notes" />
           </div>
 
           <div>
-            <label className="text-xs font-medium text-gray-600">Attach bills <span className="font-normal text-gray-400">(optional)</span></label>
+            <label className="text-xs font-medium text-gray-600">Attach bills <span className="font-normal text-muted-foreground">(optional)</span></label>
             <FileDropzone files={files} onChange={setFiles} />
           </div>
 
           <div className="flex gap-2 pt-2">
             <button onClick={handleSubmit} disabled={saving || categories.length === 0}
               title={categories.length === 0 ? 'Loading categories…' : undefined}
-              className="flex-1 bg-[#245b46] text-white py-2.5 rounded-md text-sm font-semibold hover:bg-[#173e2f] active:translate-y-px transition-colors duration-150 disabled:opacity-50" data-testid="expense-form-submit">
+              className="flex-1 bg-primary text-white py-2.5 rounded-md text-sm font-semibold hover:bg-primary-strong active:translate-y-px transition-colors duration-150 disabled:opacity-50" data-testid="expense-form-submit">
               {saving ? 'Saving…' : categories.length === 0 ? 'Loading…' : editing ? 'Save Changes' : 'Add Expense'}
             </button>
             <button onClick={onClose} className="px-4 py-2.5 text-sm text-gray-500">Cancel</button>
@@ -812,21 +812,21 @@ ${expense.notes ? `<div class="val" style="margin-top:8px"><span class="lbl">Not
       <div role="dialog" aria-modal="true" className="bg-white rounded-lg shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <h3 className="text-base font-bold text-gray-800">Expense Detail</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+          <button onClick={onClose} className="text-muted-foreground hover:text-gray-600 text-xl leading-none">×</button>
         </div>
         {!expense ? (
-          <div className="p-8 text-center text-gray-400 text-sm">Loading…</div>
+          <div className="p-8 text-center text-muted-foreground text-sm">Loading…</div>
         ) : (
           <div className="p-6 space-y-3 text-sm">
-            <div className="flex justify-between"><span className="text-gray-400">Voucher</span><span className="font-mono text-indigo-600">{expense.voucher_number}</span></div>
-            <div className="flex justify-between"><span className="text-gray-400">Title</span><span className="font-medium text-gray-800">{expense.title}</span></div>
-            <div className="flex justify-between"><span className="text-gray-400">Category</span><span className="text-gray-800">{expense.category_name}</span></div>
-            <div className="flex justify-between"><span className="text-gray-400">Payee</span><span className="text-gray-800">{expense.payee_name || '—'}</span></div>
-            <div className="flex justify-between"><span className="text-gray-400">Amount</span><span className="font-bold text-gray-800">{fmt(expense.amount)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-400">Date</span><span className="text-gray-800">{fmtDate(expense.expense_date)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-400">Mode</span><span className="text-gray-800 capitalize">{expense.payment_mode.replace('_', ' ')}</span></div>
-            {expense.transaction_ref && <div className="flex justify-between"><span className="text-gray-400">Reference</span><span className="text-gray-800">{expense.transaction_ref}</span></div>}
-            {expense.notes && <div><span className="text-gray-400">Notes</span><p className="text-gray-800 mt-1">{expense.notes}</p></div>}
+            <div className="flex justify-between"><span className="text-muted-foreground">Voucher</span><span className="font-mono text-indigo-600">{expense.voucher_number}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Title</span><span className="font-medium text-gray-800">{expense.title}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Category</span><span className="text-gray-800">{expense.category_name}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Payee</span><span className="text-gray-800">{expense.payee_name || '—'}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-bold text-gray-800">{fmt(expense.amount)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Date</span><span className="text-gray-800">{fmtDate(expense.expense_date)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Mode</span><span className="text-gray-800 capitalize">{expense.payment_mode.replace('_', ' ')}</span></div>
+            {expense.transaction_ref && <div className="flex justify-between"><span className="text-muted-foreground">Reference</span><span className="text-gray-800">{expense.transaction_ref}</span></div>}
+            {expense.notes && <div><span className="text-muted-foreground">Notes</span><p className="text-gray-800 mt-1">{expense.notes}</p></div>}
 
             {expense.attachments.length > 0 && (
               <div className="pt-2 border-t border-gray-100">
@@ -842,7 +842,7 @@ ${expense.notes ? `<div class="val" style="margin-top:8px"><span class="lbl">Not
               </div>
             )}
 
-            <button onClick={printVoucher} className="w-full mt-3 border border-indigo-200 text-indigo-600 py-2 rounded-lg text-sm font-medium hover:bg-indigo-50" data-testid="expense-print-voucher">
+            <button onClick={printVoucher} className="w-full mt-3 border border-primary/30 text-primary py-2 rounded-lg text-sm font-medium hover:bg-primary-soft" data-testid="expense-print-voucher">
               🖨 Print Voucher
             </button>
           </div>
@@ -904,16 +904,16 @@ function CategoriesView({ schoolId, categories, onChanged, notify }: { schoolId:
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <button onClick={() => setShowAdd(v => !v)} className="bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-sm font-semibold hover:bg-indigo-700" data-testid="expense-category-add-btn">
+        <button onClick={() => setShowAdd(v => !v)} className="bg-primary text-white px-4 py-1.5 rounded-lg text-sm font-semibold hover:bg-primary-strong" data-testid="expense-category-add-btn">
           + Add Category
         </button>
       </div>
       {showAdd && (
-        <div className="bg-white border border-gray-100 rounded-xl p-4 flex gap-2 items-center shadow-sm">
+        <div className="bg-white border border-border rounded-2xl p-4 flex gap-2 items-center shadow-sm">
           <input value={newName} onChange={e => setNewName(e.target.value)} placeholder="Category name" autoFocus
             className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm" data-testid="expense-category-name-input" />
-          <button onClick={addCategory} className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium">Add</button>
-          <button onClick={() => { setShowAdd(false); setError('') }} className="text-gray-400 text-sm px-2">Cancel</button>
+          <button onClick={addCategory} className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium">Add</button>
+          <button onClick={() => { setShowAdd(false); setError('') }} className="text-muted-foreground text-sm px-2">Cancel</button>
         </div>
       )}
       {error && <div className="bg-red-50 border border-red-200 text-red-600 text-sm px-3 py-2 rounded-lg">{error}</div>}
@@ -926,7 +926,7 @@ function CategoriesView({ schoolId, categories, onChanged, notify }: { schoolId:
                 <div className="flex-1 flex gap-2">
                   <input value={editName} onChange={e => setEditName(e.target.value)} autoFocus className="flex-1 border border-gray-200 rounded-lg px-2 py-1 text-sm" />
                   <button onClick={() => saveRename(cat.id)} className="text-xs text-indigo-600 font-medium">Save</button>
-                  <button onClick={() => setEditingId(null)} className="text-xs text-gray-400">Cancel</button>
+                  <button onClick={() => setEditingId(null)} className="text-xs text-muted-foreground">Cancel</button>
                 </div>
               ) : (
                 <>
@@ -935,14 +935,14 @@ function CategoriesView({ schoolId, categories, onChanged, notify }: { schoolId:
                     <div className="min-w-0">
                       <p className="font-semibold text-gray-800 truncate flex items-center gap-1.5">
                         {cat.name}
-                        {!cat.is_active && <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500 border border-gray-200">Inactive</span>}
+                        {!cat.is_active && <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500 border border-gray-200">Inactive</span>}
                       </p>
-                      <p className="text-xs text-gray-400 mt-0.5">{cat.entry_count} {cat.entry_count === 1 ? 'entry' : 'entries'} · {fmt(cat.total_spent)}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{cat.entry_count} {cat.entry_count === 1 ? 'entry' : 'entries'} · {fmt(cat.total_spent)}</p>
                     </div>
                   </div>
                   {!cat.is_system && (
                     <div className="flex gap-1.5 flex-shrink-0">
-                      <button onClick={() => { setEditingId(cat.id); setEditName(cat.name) }} className="text-xs text-gray-400 hover:text-gray-600">Rename</button>
+                      <button onClick={() => { setEditingId(cat.id); setEditName(cat.name) }} className="text-xs text-muted-foreground hover:text-gray-600">Rename</button>
                     </div>
                   )}
                 </>
@@ -1008,20 +1008,20 @@ function AuditLogView({ schoolId }: { schoolId: number }) {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <p className="text-sm font-semibold text-gray-700">Audit Log — Every Expense Action</p>
-          <p className="text-xs text-gray-400">Permanent record of every expense logged, edited, or removed. Cannot be deleted.</p>
+          <p className="text-xs text-muted-foreground">Permanent record of every expense logged, edited, or removed. Cannot be deleted.</p>
         </div>
         <button onClick={load} className="text-xs border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50" data-testid="expenses-audit-refresh">
           ↻ Refresh
         </button>
       </div>
 
-      <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
+      <div className="bg-white border border-border rounded-2xl shadow-sm overflow-hidden">
         {loading ? (
-          <div className="text-center py-12 text-gray-400 text-sm">Loading…</div>
+          <div className="text-center py-12 text-muted-foreground text-sm">Loading…</div>
         ) : error ? (
           <div className="text-center py-12 text-red-500 text-sm">{error}</div>
         ) : !data || data.rows.length === 0 ? (
-          <div className="text-center py-12 text-gray-400 text-sm">No expense actions recorded yet.</div>
+          <div className="text-center py-12 text-muted-foreground text-sm">No expense actions recorded yet.</div>
         ) : (
           <>
             <div className="overflow-x-auto max-h-[560px]">
@@ -1071,7 +1071,7 @@ function AuditLogView({ schoolId }: { schoolId: number }) {
               </table>
             </div>
             <div className="flex items-center justify-between px-4 py-3 border-t border-gray-50">
-              <p className="text-xs text-gray-400">{data.total} total · Page {page} of {Math.max(1, data.total_pages)}</p>
+              <p className="text-xs text-muted-foreground">{data.total} total · Page {page} of {Math.max(1, data.total_pages)}</p>
               <div className="flex gap-1.5">
                 <button disabled={page <= 1} onClick={() => setPage(p => p - 1)}
                   className="text-xs border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg disabled:opacity-40" data-testid="expenses-audit-page-prev">Prev</button>

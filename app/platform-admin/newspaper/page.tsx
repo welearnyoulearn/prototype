@@ -123,7 +123,7 @@ export default function PlatformNewspaperPage() {
                     {ed.items.map(it => (
                       <li key={it.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3" data-testid={`newspaper-note-${it.id}`}>
                         <div className="min-w-0 flex-1">
-                          <p className={`text-sm font-medium ${it.status === 'pulled' ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{it.position}. {it.headline} <span className="font-normal text-gray-500">· {it.category}</span></p>
+                          <p className={`text-sm font-medium ${it.status === 'pulled' ? 'text-muted-foreground line-through' : 'text-gray-900'}`}>{it.position}. {it.headline} <span className="font-normal text-gray-500">· {it.category}</span></p>
                           <p className="mt-1 text-sm text-gray-600">{it.note}</p>
                           {it.source_name && (
                             <p className="mt-1 text-xs text-gray-500">

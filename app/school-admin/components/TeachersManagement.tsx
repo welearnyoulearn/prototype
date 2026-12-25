@@ -33,7 +33,7 @@ type EditForm = Partial<Teacher>
 function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
   const sz = size === 'sm' ? 'w-8 h-8 text-xs' : size === 'lg' ? 'w-14 h-14 text-lg' : 'w-10 h-10 text-sm'
   return (
-    <div className={`${sz} rounded-full bg-blue-600 flex items-center justify-center text-white font-bold flex-shrink-0`}>
+    <div className={`${sz} rounded-full bg-primary flex items-center justify-center text-white font-bold flex-shrink-0`}>
       {name.charAt(0).toUpperCase()}
     </div>
   )
@@ -254,7 +254,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
     return g
   }, [filtered, tab])
 
-  const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300'
+  const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
 
 
   if (loading) return <div className="py-12 text-center text-muted-foreground">Loading staff...</div>
@@ -300,7 +300,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
       <div className="flex gap-3 mb-4 flex-wrap">
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or ID..."
           data-testid="staff-search-input"
-          className="flex-1 min-w-[200px] border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300" />
+          className="flex-1 min-w-[200px] border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25" />
         {/* Status filter */}
         <div className="flex gap-1 bg-gray-100 p-1 rounded-lg">
           {(['active', 'inactive', 'removed', 'all'] as const).map(s => {
@@ -321,7 +321,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
         {tab === 'teaching' && departments.length > 1 && (
           <select value={deptFilter} onChange={e => setDeptFilter(e.target.value)}
             data-testid="staff-department-filter"
-            className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300">
+            className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25">
             {departments.map(d => <option key={d} value={d}>{d === 'all' ? 'All Departments' : d}</option>)}
           </select>
         )}
@@ -334,7 +334,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
           className="bg-white"
           action={
             (statusFilter === 'inactive' || statusFilter === 'removed') && (
-              <button onClick={() => setStatusFilter('active')} className="text-blue-500 text-sm hover:underline">
+              <button onClick={() => setStatusFilter('active')} className="text-primary text-sm hover:underline">
                 Switch to active staff
               </button>
             )
@@ -343,7 +343,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
       ) : tab === 'teaching' ? (
         <div className="space-y-5">
           {Object.entries(grouped).sort(([a], [b]) => a.localeCompare(b)).map(([dept, members]) => (
-            <div key={dept} className="bg-white rounded-md border border-gray-200 overflow-hidden">
+            <div key={dept} className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
               <div className="px-5 py-3 bg-blue-50 border-b border-blue-100 flex items-center justify-between">
                 <span className="font-semibold text-blue-800 text-sm">{dept}</span>
                 <span className="text-xs text-blue-500">{members.length} teacher{members.length !== 1 ? 's' : ''}</span>
@@ -359,7 +359,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
           ))}
         </div>
       ) : (
-        <div className="bg-white rounded-md border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="divide-y divide-gray-100">
             {filtered.map(t => (
               <TeacherCard key={t.id} teacher={t}
@@ -400,7 +400,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                 <button key={t} onClick={() => {
                   setDetailTab(t)
                 }}
-                  className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors -mb-px ${detailTab === t ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                  className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors -mb-px ${detailTab === t ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
                   {t === 'info' ? 'Profile' : 'Details'}
                 </button>
               ))}
@@ -572,7 +572,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                   </button>
                   {selected.status === 'active' && !editing && (
                     <button onClick={handleResetCredential} disabled={resettingCredential}
-                      className="border border-blue-200 text-blue-700 px-5 py-2 rounded-lg text-sm font-medium hover:bg-blue-50 disabled:opacity-50">
+                      className="border border-primary/30 text-primary px-5 py-2 rounded-lg text-sm font-medium hover:bg-primary-soft disabled:opacity-50">
                       {resettingCredential ? 'Resetting…' : 'Reset Login'}
                     </button>
                   )}
@@ -690,7 +690,7 @@ function TeacherCard({ teacher, onClick, onToggle }:
       data-testid={`staff-card-${teacher.id}`}
       className={`flex items-center gap-4 px-5 py-3.5 cursor-pointer transition-colors hover:bg-gray-50 ${isInactive || isRemoved ? 'opacity-60' : ''}`}>
       <div className={`w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${
-        isRemoved ? 'bg-red-300' : isInactive ? 'bg-gray-300' : 'bg-blue-600'
+        isRemoved ? 'bg-red-300' : isInactive ? 'bg-gray-300' : 'bg-primary'
       }`}>
         {teacher.name.charAt(0).toUpperCase()}
       </div>

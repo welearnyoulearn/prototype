@@ -64,11 +64,11 @@ const TYPE_COLORS: Record<string, string> = {
   marks_entry_required: 'text-orange-700 bg-orange-50',
   marks_entry_nudge: 'text-amber-700 bg-amber-50',
   marks_submitted: 'text-green-700 bg-green-50',
-  marks_published: 'text-blue-700 bg-blue-50',
+  marks_published: 'text-[var(--look-action,var(--color-blue-700))] bg-blue-50',
   exam_scheduled: 'text-indigo-700 bg-indigo-50',
   exam_entry_open: 'text-orange-700 bg-orange-50',
   exam_reviewed: 'text-purple-700 bg-purple-50',
-  marks_released: 'text-blue-700 bg-blue-50',
+  marks_released: 'text-[var(--look-action,var(--color-blue-700))] bg-blue-50',
   ack_nudge: 'text-amber-700 bg-amber-50',
   ack_completed: 'text-green-700 bg-green-50',
   exam_updated: 'text-amber-700 bg-amber-50',
@@ -406,7 +406,7 @@ export default function NotificationBell({ teacherId, schoolId, studentId, paren
                       <p className={`text-sm leading-tight ${!n.is_read ? 'font-semibold text-gray-900' : 'font-medium text-gray-700'}`}>
                         {n.title || n.type}
                       </p>
-                      {!n.is_read && <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-1.5" />}
+                      {!n.is_read && <span className="w-2 h-2 bg-[var(--look-action,var(--color-blue-500))] rounded-full flex-shrink-0 mt-1.5" />}
                     </div>
                     {n.message && (
                       <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{n.message}</p>
@@ -414,7 +414,7 @@ export default function NotificationBell({ teacherId, schoolId, studentId, paren
                     <div className="flex items-center gap-2 mt-1">
                       <p className="text-xs text-muted-foreground">{timeAgo(n.created_at)}</p>
                       {TYPE_NAV[n.type] && onNavigate && (
-                        <span className="text-xs text-blue-500 font-medium">tap to view →</span>
+                        <span className="text-xs text-[var(--look-action,var(--color-blue-500))] font-medium">tap to view →</span>
                       )}
                     </div>
                   </div>

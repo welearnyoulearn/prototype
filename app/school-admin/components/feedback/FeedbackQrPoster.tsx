@@ -92,7 +92,7 @@ export default function FeedbackQrPoster({ schoolId }: { schoolId: number }) {
     }
   }
 
-  if (loading) return <div className="py-16 text-center text-sm text-gray-400">Loading…</div>
+  if (loading) return <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
   if (!settings) return <div className="py-16 text-center text-sm text-red-500">{loadError || 'Failed to load settings'}</div>
 
   return (
@@ -102,7 +102,7 @@ export default function FeedbackQrPoster({ schoolId }: { schoolId: number }) {
       {notice && <div className="col-span-full rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700" data-testid="feedback-poster-notice">{notice}</div>}
 
       <div className="space-y-5">
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
+        <div className="rounded-2xl border border-border bg-white p-5 shadow-xs">
           <h3 className="mb-3 text-sm font-bold text-gray-900">Public Form</h3>
 
           <div className="mb-4 flex items-center justify-between">
@@ -118,7 +118,7 @@ export default function FeedbackQrPoster({ schoolId }: { schoolId: number }) {
             </button>
           </div>
 
-          <label className="mb-1 block text-xs font-bold text-gray-400">Public link</label>
+          <label className="mb-1 block text-xs font-bold text-muted-foreground">Public link</label>
           <div className="mb-4 flex items-center gap-2">
             <input readOnly data-testid="feedback-public-url" value={settings.feedback_url} className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600" />
             <button type="button" data-testid="feedback-copy-link-btn" onClick={() => copy(settings.feedback_url, 'Link copied')} className="rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-600">Copy</button>
@@ -135,7 +135,7 @@ export default function FeedbackQrPoster({ schoolId }: { schoolId: number }) {
           </button>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
+        <div className="rounded-2xl border border-border bg-white p-5 shadow-xs">
           <h3 className="mb-1 text-sm font-bold text-gray-900">Poster Quote</h3>
           <p className="mb-3 text-xs text-gray-500">Printed under your school name on the poster and included when you share.</p>
 
@@ -143,7 +143,7 @@ export default function FeedbackQrPoster({ schoolId }: { schoolId: number }) {
             <div className="flex items-start gap-3">
               <p className="flex-1 rounded-lg bg-gray-50 px-3 py-2 text-sm italic text-gray-700" data-testid="feedback-poster-quote">
                 &ldquo;{settings.poster_quote}&rdquo;
-                {settings.poster_quote_is_default && <span className="ml-2 not-italic text-[10px] font-semibold uppercase text-gray-400">default</span>}
+                {settings.poster_quote_is_default && <span className="ml-2 not-italic text-xs font-semibold uppercase text-muted-foreground">default</span>}
               </p>
               <button type="button" data-testid="feedback-edit-quote-btn" onClick={() => setQuoteDraft(settings.poster_quote)} className="rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-600">Edit</button>
             </div>
@@ -156,11 +156,11 @@ export default function FeedbackQrPoster({ schoolId }: { schoolId: number }) {
                 rows={3}
                 onChange={e => setQuoteDraft(e.target.value)}
                 placeholder="e.g. Every voice matters. Help us make our school better!"
-                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-base sm:text-sm focus:border-[#245b46] focus:outline-none"
+                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-base sm:text-sm focus:border-primary focus:outline-none"
               />
-              <div className="mt-1 mb-3 text-right text-[10px] text-gray-400">{quoteDraft.length}/{POSTER_QUOTE_MAX}</div>
+              <div className="mt-1 mb-3 text-right text-xs text-muted-foreground">{quoteDraft.length}/{POSTER_QUOTE_MAX}</div>
               <div className="flex flex-wrap gap-2">
-                <button type="button" data-testid="feedback-save-quote-btn" onClick={() => saveQuote(quoteDraft.trim() || null)} disabled={busy} className="rounded-lg bg-[#245b46] px-4 py-2 text-xs font-semibold text-white hover:bg-[#173e2f] disabled:opacity-50">Save</button>
+                <button type="button" data-testid="feedback-save-quote-btn" onClick={() => saveQuote(quoteDraft.trim() || null)} disabled={busy} className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-strong disabled:opacity-50">Save</button>
                 <button type="button" data-testid="feedback-cancel-quote-btn" onClick={() => setQuoteDraft(null)} disabled={busy} className="rounded-lg bg-gray-100 px-4 py-2 text-xs font-semibold text-gray-600">Cancel</button>
                 {!settings.poster_quote_is_default && (
                   <button type="button" data-testid="feedback-reset-quote-btn" onClick={() => saveQuote(null)} disabled={busy} className="ml-auto rounded-lg px-3 py-2 text-xs font-semibold text-gray-500 hover:text-gray-700">Reset to default</button>
@@ -171,7 +171,7 @@ export default function FeedbackQrPoster({ schoolId }: { schoolId: number }) {
         </div>
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-5">
+      <div className="rounded-2xl border border-border bg-white p-5 shadow-xs">
         <h3 className="mb-3 text-sm font-bold text-gray-900">QR Poster</h3>
         <PosterShareCard
           content={{

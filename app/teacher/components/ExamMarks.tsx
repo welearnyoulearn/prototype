@@ -512,7 +512,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
       {msg && (
         <div className="bg-blue-50 border border-blue-200 text-blue-800 text-sm px-4 py-3 rounded-xl flex items-center justify-between">
           {msg}
-          <button onClick={() => setMsg('')} className="text-blue-400 hover:text-blue-600 ml-4">✕</button>
+          <button onClick={() => setMsg('')} className="text-blue-400 hover:text-primary-strong ml-4">✕</button>
         </div>
       )}
       {errMsg && (
@@ -527,7 +527,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
         <div className="space-y-4">
           <div>
             <h2 className="text-base font-semibold text-gray-800 flex items-center gap-2">Marks & Results — Grade {grade} {section} <NotificationBell teacherId={teacher.id} group="marks" /></h2>
-            <p className="text-xs text-gray-400 mt-0.5">Exams are scheduled by school admin. Class teachers assign subject teachers once entry opens.</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Exams are scheduled by school admin. Class teachers assign subject teachers once entry opens.</p>
           </div>
 
           {loading ? (
@@ -537,9 +537,9 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
             </div>
           ) : exams.length === 0 ? (
             <div className="border-y border-gray-200 py-14 text-center">
-              <BarChart3 className="mx-auto mb-3 h-6 w-6 text-gray-400" aria-hidden="true" />
+              <BarChart3 className="mx-auto mb-3 h-6 w-6 text-muted-foreground" aria-hidden="true" />
               <p className="font-medium text-gray-700 text-sm">No exams scheduled</p>
-              <p className="mt-1 text-xs text-gray-400">New exams will appear here when the school publishes them.</p>
+              <p className="mt-1 text-xs text-muted-foreground">New exams will appear here when the school publishes them.</p>
             </div>
           ) : (
             <div className="divide-y border-y border-gray-200">
@@ -554,13 +554,13 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="font-semibold text-gray-800 text-sm">{exam.exam_name}</h3>
                           <span className="text-xs text-gray-500">{examTypeLabel(exam.exam_type)}</span>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${statusInfo.color}`}>{statusInfo.label}</span>
-                          {myPending && <span className="text-[10px] bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-bold">ENTER YOUR MARKS</span>}
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-bold uppercase ${statusInfo.color}`}>{statusInfo.label}</span>
+                          {myPending && <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-bold">ENTER YOUR MARKS</span>}
                           {isClassTeacher && exam.status === 'collecting' && exam.assigned_subjects < exam.total_subjects && (
-                            <span className="text-[10px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full font-bold" title="One or more subjects have no teacher in Class Management">NEEDS A TEACHER</span>
+                            <span className="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full font-bold" title="One or more subjects have no teacher in Class Management">NEEDS A TEACHER</span>
                           )}
                         </div>
-                        <p className="text-xs text-gray-400 mt-1">
+                        <p className="text-xs text-muted-foreground mt-1">
                           {exam.exam_date || 'No date set'} · Passing: {exam.passing_pct}%
                           {exam.status !== 'scheduled' && ` · ${exam.submitted_subjects}/${exam.total_subjects} subjects submitted`}
                         </p>
@@ -571,7 +571,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                             <div className={`h-full rounded-full ${exam.status === 'released' ? 'bg-emerald-500' : 'bg-amber-400'}`}
                               style={{ width: `${exam.total_subjects > 0 ? (exam.submitted_subjects / exam.total_subjects) * 100 : 0}%` }} />
                           </div>
-                          <p className="text-[10px] text-gray-400 mt-1 text-right">{exam.submitted_subjects}/{exam.total_subjects}</p>
+                          <p className="text-xs text-muted-foreground mt-1 text-right">{exam.submitted_subjects}/{exam.total_subjects}</p>
                         </div>
                       )}
                     </div>
@@ -587,7 +587,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
       {view === 'detail' && selectedExam && (
         <div className="space-y-4">
           <div className="flex items-center gap-3">
-            <button onClick={() => { setView('list'); loadExams() }} className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1">
+            <button onClick={() => { setView('list'); loadExams() }} className="text-xs text-muted-foreground hover:text-gray-600 flex items-center gap-1">
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
               All Exams
             </button>
@@ -619,7 +619,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                     which is what makes it theirs to enter. */}
                 {selectedExam.status === 'collecting' && selectedExam.subjects.some(s => s.teacher_id === teacher.id && s.status === 'pending') && (
                   <button onClick={() => openMarksEntry(selectedExam)} data-testid="open-enter-marks"
-                    className="bg-[#21686a] text-white text-sm px-4 py-2 rounded-md hover:bg-[#164749] transition-colors font-medium">
+                    className="bg-role text-white text-sm px-4 py-2 rounded-md hover:bg-role-deep transition-colors font-medium">
                     Enter My Marks
                   </button>
                 )}
@@ -639,7 +639,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                     <button onClick={openReview} disabled={!allSubmitted} data-testid="open-review"
                       title={allSubmitted ? undefined : 'Unlocks once every subject below is Entered'}
                       className={`text-sm px-5 py-2 rounded-xl font-bold transition-colors ${
-                        allSubmitted ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                        allSubmitted ? 'bg-primary text-white hover:bg-primary-strong' : 'bg-gray-100 text-muted-foreground cursor-not-allowed'
                       }`}>
                       Review & Send to Admin →
                     </button>
@@ -662,7 +662,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                     style={{ width: `${selectedExam.subjects.length > 0 ? (selectedExam.subjects.filter(s => s.status === 'submitted').length / selectedExam.subjects.length) * 100 : 0}%` }} />
                 </div>
                 {selectedExam.status === 'collecting' && !selectedExam.subjects.every(s => s.status === 'submitted') && (
-                  <p className="text-xs text-gray-400 mt-1.5">
+                  <p className="text-xs text-muted-foreground mt-1.5">
                     &ldquo;Review &amp; Send to Admin&rdquo; unlocks here once every subject below is <span className="font-semibold text-green-700">Entered</span> — nudge whoever&rsquo;s still Pending.
                   </p>
                 )}
@@ -688,12 +688,12 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                   <div key={sub.id} className={`p-4 border-b border-r ${submitted ? 'border-green-200 bg-green-50/30' : isMySubject ? 'border-amber-200 bg-amber-50/30' : 'border-gray-200'}`}>
                     <div className="flex items-start justify-between mb-2">
                       <p className="text-sm font-semibold text-gray-800 leading-tight">{sub.subject_name}</p>
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${submitted ? 'text-green-700 bg-green-100' : 'text-amber-700 bg-amber-100'}`}>
+                      <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${submitted ? 'text-green-700 bg-green-100' : 'text-amber-700 bg-amber-100'}`}>
                         {submitted ? 'Entered' : 'Pending'}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-400 truncate">{sub.teacher_name || 'No teacher in Class Management'}</p>
-                    {isMySubject && <p className="text-[10px] text-blue-500 font-medium mt-0.5">You</p>}
+                    <p className="text-xs text-muted-foreground truncate">{sub.teacher_name || 'No teacher in Class Management'}</p>
+                    {isMySubject && <p className="text-[11px] text-blue-500 font-medium mt-0.5">You</p>}
                     <p className="text-xs mt-1">
                       {sub.pass_marks != null
                         ? <span className="text-gray-500">/{sub.max_marks} marks · pass {sub.pass_marks}</span>
@@ -701,15 +701,15 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                     </p>
                     {submitted && selectedExam.status === 'collecting' && (
                       <button onClick={() => reopenSubject(sub.id)} data-testid={`reopen-subject-${sub.id}`}
-                        className="mt-2 text-[10px] text-amber-600 hover:text-amber-800 font-semibold underline">Reopen to fix</button>
+                        className="mt-2 text-[11px] text-amber-600 hover:text-amber-800 font-semibold underline">Reopen to fix</button>
                     )}
                     {!sub.teacher_id && selectedExam.status === 'collecting' && (
                       <button onClick={() => assignSelfToSubject(sub.id)} disabled={saving} data-testid={`assign-self-${sub.id}`}
-                        className="mt-2 text-[10px] text-blue-600 hover:text-blue-800 font-semibold underline disabled:opacity-50">I&rsquo;ll enter this one</button>
+                        className="mt-2 text-[11px] text-primary hover:text-primary-strong font-semibold underline disabled:opacity-50">I&rsquo;ll enter this one</button>
                     )}
                     {!submitted && sub.teacher_id && !isMySubject && selectedExam.status === 'collecting' && (
                       <button onClick={() => nudgeSubjectTeacher(sub.id)} disabled={nudgedSubjectId === sub.id} data-testid={`nudge-subject-${sub.id}`}
-                        className="mt-2 text-[10px] text-amber-600 hover:text-amber-800 font-semibold underline disabled:opacity-50 disabled:no-underline block">
+                        className="mt-2 text-[11px] text-amber-600 hover:text-amber-800 font-semibold underline disabled:opacity-50 disabled:no-underline block">
                         {nudgedSubjectId === sub.id ? 'Reminded ✓' : 'Nudge teacher'}
                       </button>
                     )}
@@ -737,7 +737,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                   <div key={sub.id} className={`p-4 border-b border-r ${submitted ? 'border-green-200 bg-green-50/30' : 'border-amber-200 bg-amber-50/30'}`}>
                     <div className="flex items-start justify-between mb-2">
                       <p className="text-sm font-semibold text-gray-800 leading-tight">{sub.subject_name}</p>
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${submitted ? 'text-green-700 bg-green-100' : 'text-amber-700 bg-amber-100'}`}>
+                      <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${submitted ? 'text-green-700 bg-green-100' : 'text-amber-700 bg-amber-100'}`}>
                         {submitted ? 'Submitted' : 'Not entered yet'}
                       </span>
                     </div>
@@ -757,19 +757,19 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
       {/* ── PICK VIEW — which of my pending subjects am I entering marks for ── */}
       {view === 'pick' && selectedExam && (
         <div className="space-y-4">
-          <button onClick={() => setView('detail')} className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1">
+          <button onClick={() => setView('detail')} className="text-xs text-muted-foreground hover:text-gray-600 flex items-center gap-1">
             <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
             Back
           </button>
-          <div className="bg-white rounded-xl border border-gray-200 p-5">
+          <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
             <h2 className="font-bold text-gray-800">Which subject?</h2>
-            <p className="text-xs text-gray-400 mt-0.5 mb-4">You have more than one subject pending for {selectedExam.exam_name} — pick one to enter marks for.</p>
+            <p className="text-xs text-muted-foreground mt-0.5 mb-4">You have more than one subject pending for {selectedExam.exam_name} — pick one to enter marks for.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {pickSubjects.map(sub => (
                 <button key={sub.id} onClick={() => selectSubjectToEnter(selectedExam, sub)} data-testid={`pick-subject-${sub.id}`}
-                  className="text-left border border-gray-200 rounded-lg px-4 py-3 hover:border-[#21686a] hover:bg-teal-50/40 transition-colors">
+                  className="text-left border border-gray-200 rounded-lg px-4 py-3 hover:border-role hover:bg-teal-50/40 transition-colors">
                   <p className="text-sm font-semibold text-gray-800">{sub.subject_name}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     {sub.pass_marks != null ? `/${sub.max_marks} marks · pass ${sub.pass_marks}` : 'Max/pass marks not set yet'}
                   </p>
                 </button>
@@ -782,13 +782,13 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
       {/* ── CONFIGURE VIEW — max/pass marks, required once per subject before its grid opens ── */}
       {view === 'configure' && selectedExam && (
         <div className="space-y-4">
-          <button onClick={() => setView(pickSubjects.length > 1 ? 'pick' : 'detail')} className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1">
+          <button onClick={() => setView(pickSubjects.length > 1 ? 'pick' : 'detail')} className="text-xs text-muted-foreground hover:text-gray-600 flex items-center gap-1">
             <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
             Back
           </button>
-          <div className="bg-white rounded-xl border border-gray-200 p-5">
+          <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
             <h2 className="font-bold text-gray-800">Set max marks &amp; pass marks</h2>
-            <p className="text-xs text-gray-400 mt-0.5 mb-4">One-time setup for {configSubjects[0]?.subject_name} — this decides what marks are entered out of, and how pass/fail is calculated for this subject in every report.</p>
+            <p className="text-xs text-muted-foreground mt-0.5 mb-4">One-time setup for {configSubjects[0]?.subject_name} — this decides what marks are entered out of, and how pass/fail is calculated for this subject in every report.</p>
             <div className="space-y-3">
               {configSubjects.map(sub => {
                 const v = configValues[sub.id] ?? { max: '100', pass: '' }
@@ -796,18 +796,18 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                   <div key={sub.id} className="flex items-center gap-3 flex-wrap border border-gray-100 rounded-lg p-3">
                     <p className="text-sm font-semibold text-gray-700 w-32 flex-shrink-0">{sub.subject_name}</p>
                     <div>
-                      <label htmlFor={`config-max-${sub.id}`} className="block text-[10px] font-semibold text-gray-500 mb-0.5">Max Marks</label>
+                      <label htmlFor={`config-max-${sub.id}`} className="block text-xs font-semibold text-gray-500 mb-0.5">Max Marks</label>
                       <input id={`config-max-${sub.id}`} type="number" min={1} step={1} value={v.max}
                         onChange={e => setConfigValues(prev => ({ ...prev, [sub.id]: { ...v, max: e.target.value } }))}
                         data-testid={`config-max-${sub.id}`}
-                        className="w-24 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-300" />
+                        className="w-24 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary/25" />
                     </div>
                     <div>
-                      <label htmlFor={`config-pass-${sub.id}`} className="block text-[10px] font-semibold text-gray-500 mb-0.5">Pass Marks</label>
+                      <label htmlFor={`config-pass-${sub.id}`} className="block text-xs font-semibold text-gray-500 mb-0.5">Pass Marks</label>
                       <input id={`config-pass-${sub.id}`} type="number" min={0} step={1} value={v.pass}
                         onChange={e => setConfigValues(prev => ({ ...prev, [sub.id]: { ...v, pass: e.target.value } }))}
                         data-testid={`config-pass-${sub.id}`}
-                        className="w-24 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-300" />
+                        className="w-24 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary/25" />
                     </div>
                   </div>
                 )
@@ -815,7 +815,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
             </div>
             {configError && <p className="text-xs text-red-500 mt-3">{configError}</p>}
             <button onClick={handleSaveConfig} disabled={configSaving} data-testid="config-save-continue"
-              className="mt-4 bg-[#21686a] text-white text-sm px-4 py-2 rounded-md hover:bg-[#164749] transition-colors font-medium disabled:opacity-50">
+              className="mt-4 bg-role text-white text-sm px-4 py-2 rounded-md hover:bg-role-deep transition-colors font-medium disabled:opacity-50">
               {configSaving ? 'Saving…' : 'Save & Enter Marks →'}
             </button>
           </div>
@@ -830,29 +830,29 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
               if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current)
               const result = await saveMarks()
               if (result && !('error' in result)) setView('detail')
-            }} className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1">
+            }} className="text-xs text-muted-foreground hover:text-gray-600 flex items-center gap-1">
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
               Back
             </button>
             <div className="flex items-center gap-2 text-xs">
-              {saveState === 'saving' && <span className="text-gray-400">Saving…</span>}
+              {saveState === 'saving' && <span className="text-muted-foreground">Saving…</span>}
               {saveState === 'saved' && lastSaved && <span className="text-emerald-500">Saved {lastSaved.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>}
               {saveState === 'error' && <span className="text-red-500 font-semibold">Save failed — retry</span>}
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-200 p-4">
+          <div className="bg-white rounded-2xl border border-border p-4 shadow-xs">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
                 <h2 className="font-bold text-gray-800">{selectedExam.exam_name} · Grade {grade}-{section}</h2>
-                <p className="text-xs text-gray-400 mt-0.5">Entering marks for: {enteringSubjects.map(s => s.subject_name).join(', ')}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Entering marks for: {enteringSubjects.map(s => s.subject_name).join(', ')}</p>
               </div>
               <div className="flex flex-wrap gap-2 items-center">
                 <button onClick={downloadTemplate} className="text-xs border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-1" title="Download CSV template pre-filled with student list">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                   Template
                 </button>
-                <button onClick={() => csvInputRef.current?.click()} className="text-xs border border-indigo-200 text-indigo-600 px-3 py-1.5 rounded-lg hover:bg-indigo-50 transition-colors flex items-center gap-1 font-medium" title="Upload filled CSV to import marks">
+                <button onClick={() => csvInputRef.current?.click()} className="text-xs border border-primary/30 text-primary px-3 py-1.5 rounded-lg hover:bg-primary-soft transition-colors flex items-center gap-1 font-medium" title="Upload filled CSV to import marks">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
                   Upload CSV
                 </button>
@@ -860,7 +860,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                 <button onClick={() => saveMarks()} disabled={saving} className="text-xs border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">Save Draft</button>
                 <button onClick={handleSubmitSubjects} disabled={saving || missingStudents.length > 0} data-testid="submit-marks"
                   title={missingStudents.length > 0 ? `${missingStudents.length} student(s) still need a mark or Absent` : undefined}
-                  className="text-xs bg-green-600 text-white px-4 py-1.5 rounded-lg hover:bg-green-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+                  className="text-xs bg-primary text-white px-4 py-1.5 rounded-lg hover:bg-primary-strong transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed">
                   {saving ? 'Saving...' : missingStudents.length > 0 ? `${missingStudents.length} student(s) left` : 'Submit Marks ✓'}
                 </button>
               </div>
@@ -873,7 +873,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
             </div>
           )}
 
-          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -882,7 +882,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                     <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Student</th>
                     {enteringSubjects.map(sub => (
                       <th key={sub.id} className="text-center px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide min-w-[100px]">
-                        {sub.subject_name}<br /><span className="text-gray-400 normal-case font-normal">/{sub.max_marks}</span>
+                        {sub.subject_name}<br /><span className="text-muted-foreground normal-case font-normal">/{sub.max_marks}</span>
                       </th>
                     ))}
                   </tr>
@@ -892,10 +892,10 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                     const rowMissing = enteringSubjects.some(sub => !isFilled(student.id, sub.id))
                     return (
                     <tr key={student.id} className={rowMissing ? 'bg-amber-50/50 hover:bg-amber-50' : 'hover:bg-gray-50/50'}>
-                      <td className="px-4 py-2 text-xs text-gray-400">{idx + 1}</td>
+                      <td className="px-4 py-2 text-xs text-muted-foreground">{idx + 1}</td>
                       <td className="px-4 py-2">
                         <p className="font-medium text-gray-800 text-sm">{student.name}</p>
-                        <p className="text-xs text-gray-400">Roll {student.roll_number}{rowMissing && <span className="ml-1.5 text-amber-600 font-semibold">· needs marks or Absent</span>}</p>
+                        <p className="text-xs text-muted-foreground">Roll {student.roll_number}{rowMissing && <span className="ml-1.5 text-amber-600 font-semibold">· needs marks or Absent</span>}</p>
                       </td>
                       {enteringSubjects.map(sub => {
                         const entry = marksMap[student.id]?.[sub.id] ?? { marks: '', absent: false }
@@ -915,9 +915,9 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                                     onChange={e => updateMark(student.id, sub.id, 'marks', e.target.value)}
                                     data-testid={`mark-input-${student.id}-${sub.id}`}
                                     placeholder="—"
-                                    className={`w-16 border rounded-lg px-2 py-1 text-center text-sm focus:outline-none focus:ring-1 focus:ring-blue-300 ${invalid ? 'border-red-400 bg-red-50' : 'border-gray-200'}`} />
+                                    className={`w-16 border rounded-lg px-2 py-1 text-center text-sm focus:outline-none focus:ring-1 focus:ring-primary/25 ${invalid ? 'border-red-400 bg-red-50' : 'border-gray-200'}`} />
                                   <button onClick={() => updateMark(student.id, sub.id, 'absent', true)} data-testid={`mark-absent-${student.id}-${sub.id}`} title="Mark this student absent"
-                                    className="text-[10px] font-semibold text-gray-500 bg-gray-100 hover:bg-red-100 hover:text-red-600 border border-gray-200 hover:border-red-200 px-2 py-1 rounded-full transition-colors">
+                                    className="text-xs font-semibold text-gray-500 bg-gray-100 hover:bg-red-100 hover:text-red-600 border border-gray-200 hover:border-red-200 px-2 py-1 rounded-full transition-colors">
                                     Absent
                                   </button>
                                 </div>
@@ -933,11 +933,11 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
               </table>
             </div>
             <div className="px-4 py-3 border-t border-gray-100 bg-gray-50/50 flex items-center justify-between gap-4 flex-wrap">
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-muted-foreground">
                 Click the &ldquo;Absent&rdquo; pill to mark a student absent. Marks auto-save every 3 seconds.
                 {missingStudents.length > 0 && <span className="text-amber-600 font-semibold"> · {missingStudents.length} student(s) still need an entry.</span>}
               </p>
-              <p className="text-xs text-gray-400">Tip: Download the CSV template, fill offline in Excel, then upload.</p>
+              <p className="text-xs text-muted-foreground">Tip: Download the CSV template, fill offline in Excel, then upload.</p>
             </div>
           </div>
         </div>
@@ -946,7 +946,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
       {/* ── REVIEW VIEW ── */}
       {view === 'review' && selectedExam && reviewData && (
         <div className="space-y-4">
-          <button onClick={() => setView('detail')} className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1">
+          <button onClick={() => setView('detail')} className="text-xs text-muted-foreground hover:text-gray-600 flex items-center gap-1">
             <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
             Back to Exam
           </button>
@@ -984,7 +984,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
             ].map(s => (
               <div key={s.label} className="border-r border-gray-200 p-4 text-left last:border-r-0">
                 <p className={`text-2xl font-semibold tracking-tight ${s.color}`}>{s.val}</p>
-                <p className="text-xs text-gray-400 mt-0.5">{s.label}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{s.label}</p>
               </div>
             ))}
           </div>
@@ -998,11 +998,11 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                   {sub.pass_marks == null ? (
                     <p className="text-xs text-gray-300 italic py-1">Max/pass marks not set yet</p>
                   ) : !hasEntries ? (
-                    <p className="text-xs text-gray-400 py-1">Max {sub.max_marks} · Pass {sub.pass_marks}<br/><span className="text-gray-300">No marks entered yet</span></p>
+                    <p className="text-xs text-muted-foreground py-1">Max {sub.max_marks} · Pass {sub.pass_marks}<br/><span className="text-gray-300">No marks entered yet</span></p>
                   ) : (
                     <>
-                      <p className="text-lg font-bold text-gray-800">{sub.avg_marks ?? '—'}<span className="text-xs font-normal text-gray-400">/{sub.max_marks}</span></p>
-                      <p className="text-xs text-gray-400">P:{sub.pass_count} F:{sub.fail_count} AB:{sub.absent_count}</p>
+                      <p className="text-lg font-bold text-gray-800">{sub.avg_marks ?? '—'}<span className="text-xs font-normal text-muted-foreground">/{sub.max_marks}</span></p>
+                      <p className="text-xs text-muted-foreground">P:{sub.pass_count} F:{sub.fail_count} AB:{sub.absent_count}</p>
                     </>
                   )}
                 </div>
@@ -1010,7 +1010,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
             })}
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
             <div className="flex items-center gap-2 px-5 py-3 border-b border-gray-100">
               {(['all', 'pass', 'fail', 'risk'] as const).map(f => (
                 <button key={f} onClick={() => setReviewFilter(f)}
@@ -1046,10 +1046,10 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                     })
                     .map((s, idx) => (
                       <tr key={s.student_id} className={s.pass === false ? 'bg-red-50/40' : s.pass === true && s.percentage && s.percentage >= 80 ? 'bg-green-50/30' : ''}>
-                        <td className="px-4 py-2.5 text-xs text-gray-400">{idx + 1}</td>
+                        <td className="px-4 py-2.5 text-xs text-muted-foreground">{idx + 1}</td>
                         <td className="px-4 py-2.5">
                           <p className="font-medium text-gray-800">{s.name}</p>
-                          <p className="text-xs text-gray-400">Roll {s.roll_number}</p>
+                          <p className="text-xs text-muted-foreground">Roll {s.roll_number}</p>
                         </td>
                         {reviewData.subject_stats.map(sub => {
                           const m = s.subjects[sub.subject_name]
@@ -1068,7 +1068,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                         <td className="px-3 py-2.5 text-center font-semibold text-gray-800">{s.total_obtained ?? '—'}</td>
                         <td className="px-3 py-2.5 text-center font-semibold text-gray-700">{s.percentage !== null ? `${s.percentage}%` : '—'}</td>
                         <td className="px-3 py-2.5 text-center">
-                          {s.pass === null ? <span className="text-xs text-gray-400">—</span> :
+                          {s.pass === null ? <span className="text-xs text-muted-foreground">—</span> :
                            s.pass ? <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-full">PASS</span> :
                            <span className="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">FAIL</span>}
                         </td>
@@ -1080,7 +1080,7 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
           </div>
 
           {selectedExam.subjects.length > 0 && selectedExam.subjects.every(s => s.status === 'submitted') && (
-            <div className="bg-white rounded-xl border border-gray-200 p-5">
+            <div className="bg-white rounded-2xl border border-border p-5 shadow-xs">
               <h3 className="font-semibold text-gray-800 mb-3">Ready to send to school admin?</h3>
               <p className="text-sm text-gray-500 mb-4">School admin does a final check and releases results to students and parents — nothing is visible to them until that happens.</p>
               <div className="space-y-2 mb-4">
@@ -1090,10 +1090,10 @@ export default function ExamMarks({ classId, schoolId, grade, section, teacher, 
                 </label>
               </div>
               <button onClick={handleSendToAdmin} disabled={!reviewConfirm || sendingToAdmin} data-testid="send-to-admin"
-                className="w-full bg-green-600 text-white font-bold py-3 rounded-xl hover:bg-green-700 disabled:opacity-40 transition-colors">
+                className="w-full bg-primary text-white font-bold py-3 rounded-xl hover:bg-primary-strong disabled:opacity-40 transition-colors">
                 {sendingToAdmin ? 'Sending…' : '✓ Send to School Admin for Release'}
               </button>
-              <p className="text-xs text-gray-400 text-center mt-2">MARKS ARE LOCKED ONCE SENT</p>
+              <p className="text-xs text-muted-foreground text-center mt-2">MARKS ARE LOCKED ONCE SENT</p>
             </div>
           )}
         </div>

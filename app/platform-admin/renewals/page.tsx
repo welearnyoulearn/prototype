@@ -111,7 +111,7 @@ export default function RenewalsPage() {
       <div className="flex gap-2 mt-5" role="tablist">
         {TABS.map(t => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} data-testid={`renewals-tab-${t.key}`} onClick={() => setTab(t.key)}
-            className={`px-3 py-1.5 rounded-full text-sm border ${tab === t.key ? 'bg-purple-600 text-white border-purple-600' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
+            className={`px-3 py-1.5 rounded-full text-sm border ${tab === t.key ? 'bg-primary text-white border-primary' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
             {t.label}{t.key === 'active' && tab === 'active' && waiting > 0 ? ` (${waiting})` : ''}
           </button>
         ))}
@@ -127,10 +127,10 @@ export default function RenewalsPage() {
             {reqs.map(r => {
               const waitingReq = r.status === 'open' || r.status === 'contacted'
               return (
-                <li key={r.id} data-testid={`renewal-${r.id}`} className="bg-white border border-gray-200 rounded-xl p-5">
+                <li key={r.id} data-testid={`renewal-${r.id}`} className="bg-white border border-border rounded-2xl p-5 shadow-xs">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <Link href={`/platform-admin/schools/${r.school_id}`} className="font-semibold text-gray-900 hover:text-purple-700">{r.school_name}</Link>
+                      <Link href={`/platform-admin/schools/${r.school_id}`} className="font-semibold text-gray-900 hover:text-primary-strong">{r.school_name}</Link>
                       <span className="text-xs text-gray-500 ml-2">{r.school_code}{r.city ? ` · ${r.city}` : ''}</span>
                       <p className="text-xs text-gray-500 mt-1">Requested {when(r.created_at)} by {r.requested_by_name || 'the administrator'}{r.requested_by_email ? ` <${r.requested_by_email}>` : ''}</p>
                     </div>
@@ -168,7 +168,7 @@ export default function RenewalsPage() {
                   {waitingReq && form?.id !== r.id && (
                     <div className="flex flex-wrap gap-2 mt-4">
                       {can('schools.plan') && <button data-testid={`renewal-renew-${r.id}`} onClick={() => openForm(r)} disabled={busy === r.id}
-                        className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">Set next plan…</button>}
+                        className="px-4 py-2 rounded-lg text-sm bg-primary text-white hover:bg-primary-strong disabled:opacity-60">Set next plan…</button>}
                       {r.status === 'open' && (
                         <button data-testid={`renewal-contacted-${r.id}`} onClick={() => patch(r, { status: 'contacted' }, 'Marked as contacted.')} disabled={busy === r.id}
                           className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-60">Mark contacted</button>
@@ -204,7 +204,7 @@ export default function RenewalsPage() {
                       <p className="text-xs text-gray-500 mt-2">Applying starts the plan today and runs it to the end date. The school gets full access again straight away.</p>
                       <div className="flex gap-2 mt-3">
                         <button data-testid="renewal-form-apply" onClick={() => apply(r)} disabled={busy === r.id || !form.end}
-                          className="px-4 py-2 rounded-lg text-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-60">{busy === r.id ? 'Applying…' : 'Apply plan'}</button>
+                          className="px-4 py-2 rounded-lg text-sm bg-primary text-white hover:bg-primary-strong disabled:opacity-60">{busy === r.id ? 'Applying…' : 'Apply plan'}</button>
                         <button onClick={() => setForm(null)} className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-50 bg-white">Cancel</button>
                       </div>
                     </div>

@@ -58,7 +58,7 @@ function ResetPasswordForm() {
       </div>
       <h3 className="font-semibold text-gray-900 mb-2">Link expired or invalid</h3>
       <p className="text-sm text-gray-500 mb-4">This reset link has expired or already been used.</p>
-      <Link href="/forgot-password" className="text-blue-600 font-medium text-sm hover:text-blue-800 transition">Request a new link →</Link>
+      <Link href="/forgot-password" className="text-primary font-medium text-sm hover:text-primary-strong transition">Request a new link →</Link>
     </div>
   )
 

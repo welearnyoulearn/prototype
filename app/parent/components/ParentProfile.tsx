@@ -13,7 +13,7 @@ export default function ParentProfile({ parentInfo }: Props) {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <div className="bg-white rounded-lg border border-border overflow-hidden">
+      <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
         <div className="border-b border-border px-6 py-6 text-foreground">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 shrink-0 rounded-md bg-secondary text-primary flex items-center justify-center text-xl font-semibold" aria-hidden="true">

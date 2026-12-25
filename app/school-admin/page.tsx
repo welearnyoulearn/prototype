@@ -20,9 +20,10 @@ import FeatureLauncher, { type LauncherSection } from '@/components/portal/Featu
 import FeatureLauncherButton from '@/components/portal/FeatureLauncherButton'
 import { hueForSection } from '@/components/portal/sectionHues'
 import { Skeleton } from '@/components/ui/skeleton'
+import { WlylTile } from '@/components/brand/WlylMark'
 
 // Always-loaded (small, needed immediately)
-import { Brain, BookOpen, Building2, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, LayoutDashboard, Library, GripVertical, LayoutGrid, LifeBuoy, History, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench } from 'lucide-react'
+import { Brain, BookOpen, Building2, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, Home, LayoutDashboard, Library, GripVertical, LayoutGrid, LifeBuoy, History, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench } from 'lucide-react'
 import Overview from './components/Overview'
 import StaffProfile from './components/StaffProfile'
 import { unregisterPushDevice } from '@/lib/pushClient'
@@ -132,7 +133,7 @@ function MoveButtons({ label, testId, canUp, canDown, onMove }: {
   canDown: boolean
   onMove: (dir: -1 | 1) => void
 }) {
-  const cls = 'w-7 h-7 flex items-center justify-center rounded text-[#3b4a40] hover:bg-[#cfdcd2] disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-[#235b46]'
+  const cls = 'w-7 h-7 flex items-center justify-center rounded text-foreground hover:bg-border disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-primary'
   return (
     <span className="flex flex-shrink-0">
       <button type="button" className={cls} disabled={!canUp} onClick={() => onMove(-1)} aria-label={`Move ${label} up`} data-testid={`${testId}-up`}>
@@ -361,7 +362,7 @@ function SchoolAdmin() {
   })
   const dropClass = (scope: string, key: string) =>
     dragging?.scope === scope && dragging.key === key ? 'opacity-40'
-      : dragging?.scope === scope && dragOver === key ? 'ring-2 ring-[#235b46] ring-offset-1 ring-offset-[#edf2eb]' : ''
+      : dragging?.scope === scope && dragOver === key ? 'ring-2 ring-primary ring-offset-1 ring-offset-canvas' : ''
   const moveSection = (visible: string[], label: string, dir: -1 | 1) =>
     saveNavOrder({ ...navOrder, sections: moveInList(visible, label, dir) })
   const moveItem = (sectionLabel: string, visible: string[], key: string, dir: -1 | 1) =>
@@ -566,12 +567,11 @@ function SchoolAdmin() {
           <motion.button whileTap={{ scale: 0.98 }} onClick={() => setSidebarOpen(o => !o)} aria-label="Open school navigation" aria-controls="portal-navigation" aria-expanded={sidebarOpen} className="portal-icon-button lg:hidden">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
           </motion.button>
-          <Link href="/" className="text-gray-400 hover:text-gray-600 text-sm hidden sm:inline">← Home</Link>
-          <span className="text-gray-200 hidden sm:inline">|</span>
+          <Link href="/" className="portal-icon-button hidden sm:inline-flex" aria-label="Home" title="Home"><Home className="h-[18px] w-[18px]" aria-hidden="true" /></Link>
 
           {/* School name */}
           {selectedSchool && (
-            <div className="min-w-0 text-sm font-semibold text-[#202a25]">
+            <div className="min-w-0 text-sm font-semibold text-foreground">
               <span className="block truncate">{selectedSchool.name}</span>
             </div>
           )}
@@ -581,7 +581,7 @@ function SchoolAdmin() {
             <span
               data-testid="academic-year-badge"
               title="Active academic year — all data on this screen is scoped to this year"
-              className="hidden xl:inline-flex whitespace-nowrap border-l border-[#dce2db] pl-3 text-xs text-[#67736b]"
+              className="wl-topchip max-xl:hidden"
             >
               {academicYear}
             </span>
@@ -590,7 +590,7 @@ function SchoolAdmin() {
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {tier !== 'none' && (
-            <span className="hidden xl:inline-flex px-2 text-xs text-[#67736b] capitalize">
+            <span className="wl-topchip capitalize max-xl:hidden">
               {tier} plan
             </span>
           )}
@@ -604,22 +604,22 @@ function SchoolAdmin() {
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.97 }}
             onClick={() => { const e = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }); window.dispatchEvent(e) }}
-            className="hidden md:flex items-center gap-2 text-xs text-gray-400 border border-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-50 hover:border-gray-300 transition-colors"
+            className="wl-topchip min-w-44 cursor-text !min-h-9 max-md:hidden"
           >
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            Search
-            <kbd className="text-[10px] bg-gray-100 px-1 rounded font-mono">Ctrl K</kbd>
+            <span className="flex-1 text-left">Search</span>
+            <kbd className="rounded border border-border bg-muted px-1.5 font-mono text-[11px]">Ctrl K</kbd>
           </motion.button>
-          <span className="hidden xl:inline-flex text-xs font-medium px-3 text-[#67736b]">
+          <span className="wl-topchip max-xl:hidden">
             {schoolRoleLabel(myRole)}
           </span>
           <motion.button
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.97 }}
             onClick={handleLogout}
-            className="min-h-10 text-sm text-gray-600 hover:text-red-700 px-3 rounded-md transition-colors">
+            className="min-h-10 rounded-[11px] px-3 text-sm font-medium text-gray-600 transition-colors hover:bg-destructive-soft hover:text-destructive">
             Logout
           </motion.button>
         </div>
@@ -635,9 +635,9 @@ function SchoolAdmin() {
       {!selectedSchool ? (
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
-            <p className="text-gray-400 text-lg">No active schools available.</p>
+            <p className="text-muted-foreground text-lg">No active schools available.</p>
             <p className="text-gray-300 text-sm mt-2">Go to Platform Admin to create and activate a school first.</p>
-            <Link href="/platform-admin" className="inline-block mt-4 bg-[#235b46] text-white px-4 py-2 rounded-lg text-sm font-medium">
+            <Link href="/platform-admin" className="inline-block mt-4 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium">
               Go to Platform Admin
             </Link>
           </div>
@@ -654,12 +654,10 @@ function SchoolAdmin() {
                   <img
                     src={selectedSchool.logo_url}
                     alt={selectedSchool.name}
-                    className="w-9 h-9 rounded-md object-cover flex-shrink-0 shadow-lg bg-white"
+                    className="h-9 w-9 flex-shrink-0 rounded-[11px] border border-border bg-white object-cover"
                   />
                 ) : (
-                  <div className="w-9 h-9 rounded-md bg-[#235b46] flex items-center justify-center text-white font-semibold text-base flex-shrink-0">
-                    {selectedSchool.name.charAt(0).toUpperCase()}
-                  </div>
+                  <WlylTile />
                 )}
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground leading-tight truncate" title={selectedSchool.name}>{selectedSchool.name}</p>
@@ -705,14 +703,14 @@ function SchoolAdmin() {
                       placeholder="Search menu…"
                       aria-label="Search menu"
                       data-testid="nav-search"
-                      className="w-full h-9 px-3 rounded-lg border border-[#dce2db] bg-white text-[13px] text-[#3b4a40] placeholder:text-[#7a867e] focus-visible:outline-2 focus-visible:outline-[#235b46]"
+                      className="w-full h-9 px-3 rounded-lg border border-border bg-white text-[13px] text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary"
                     />
                   </div>
                   {navQuery.trim() && !enabledNavItems.some(i => i.label.toLowerCase().includes(navQuery.trim().toLowerCase())) && (
-                    <p className="px-3 py-2 text-xs text-[#55635a]" data-testid="nav-search-empty">No menu items match “{navQuery.trim()}”.</p>
+                    <p className="px-3 py-2 text-xs text-muted-foreground" data-testid="nav-search-empty">No menu items match “{navQuery.trim()}”.</p>
                   )}
                   {arranging && (
-                    <p className="mx-1 mb-2 rounded-lg bg-[#dce9dc] px-3 py-2 text-xs text-[#173e2f]" data-testid="nav-arrange-hint">
+                    <p className="mx-1 mb-2 rounded-lg bg-primary-soft px-3 py-2 text-xs text-primary-strong" data-testid="nav-arrange-hint">
                       Drag sections or items to reorder them, or use the arrows. Tap <strong>Done</strong> when finished.
                     </p>
                   )}
@@ -733,7 +731,7 @@ function SchoolAdmin() {
                               type="button"
                               onClick={() => navigateTo(item.key)}
                               data-testid={`nav-recent-${item.key}`}
-                              className="px-2 py-0.5 rounded-full border border-[#dce2db] bg-white text-xs text-[#3b4a40] hover:bg-[#e3ece4] focus-visible:outline-2 focus-visible:outline-[#235b46]"
+                              className="px-2 py-0.5 rounded-full border border-border bg-white text-xs text-foreground hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-primary"
                             >
                               {item.label}
                             </button>
@@ -770,7 +768,7 @@ function SchoolAdmin() {
                         ? sectionEnabled.filter(i => activeNav === i.key || (navCounts[i.key] ?? 0) > 0)
                         : sectionEnabled
                       const hiddenCount = sectionEnabled.length - shownItems.length
-                      const hue = hueForSection(section.label, sIdx)
+                      const hue = hueForSection()
                       const sectionUnread = sectionEnabled.reduce((n, i) => n + (navCounts[i.key] ?? 0), 0)
                       return (
                         <div key={section.label} className={solo ? 'mb-2 mt-3' : 'mb-2'}>
@@ -780,26 +778,26 @@ function SchoolAdmin() {
                               data-testid={arranging ? `nav-drag-section-${section.label.toLowerCase()}` : undefined}
                               {...(arranging ? dragProps('', section.label, from => saveNavOrder({ ...navOrder, sections: dropBefore(visibleLabels, from, section.label) })) : {})}
                             >
-                              {arranging && <GripVertical className="h-4 w-4 flex-shrink-0 text-[#7a867e]" aria-hidden="true" />}
+                              {arranging && <GripVertical className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />}
                               <button
                                 type="button"
                                 onClick={() => toggleSection(section.label)}
                                 aria-expanded={!collapsed}
                                 data-testid={`nav-section-${section.label.toLowerCase()}`}
                                 title={collapsed && hiddenCount > 0 ? `Show ${hiddenCount} more` : undefined}
-                                className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-[#235b46]"
+                                className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 py-1.5 text-left transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-primary"
                               >
-                                <span className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md ring-1 transition-colors ${collapsed ? `${hue.icon} ring-transparent` : `${hue.badge} ring-transparent`}`}>
+                                <span className="flex w-5 flex-shrink-0 items-center justify-center text-muted-foreground">
                                   {section.icon}
                                 </span>
-                                <span className={`min-w-0 flex-1 truncate text-[11px] font-bold uppercase tracking-[.05em] ${hue.head}`}>{section.shortLabel ?? section.label}</span>
+                                <span className={`min-w-0 flex-1 truncate text-xs font-semibold ${hue.head}`}>{section.shortLabel ?? section.label}</span>
                                 {collapsed && sectionUnread > 0 && <NavBadge navKey={`section-${section.label.toLowerCase()}`} count={sectionUnread} className="!ml-0" />}
                                 {collapsed && hiddenCount > 0 && (
-                                  <span data-testid={`nav-section-hidden-${section.label.toLowerCase()}`} aria-label={`${hiddenCount} more items`} className="flex-shrink-0 text-[11px] font-semibold tabular-nums text-[#7a867e]">
+                                  <span data-testid={`nav-section-hidden-${section.label.toLowerCase()}`} aria-label={`${hiddenCount} more items`} className="flex-shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
                                     +{hiddenCount}
                                   </span>
                                 )}
-                                <ChevronDown className={`h-3.5 w-3.5 flex-shrink-0 text-[#67736b] transition-transform ${collapsed ? '-rotate-90' : ''}`} aria-hidden="true" />
+                                <ChevronDown className={`h-3.5 w-3.5 flex-shrink-0 text-muted-foreground transition-transform ${collapsed ? '-rotate-90' : ''}`} aria-hidden="true" />
                               </button>
                               {arranging && (
                                 <span className="flex pl-1">
@@ -824,7 +822,7 @@ function SchoolAdmin() {
                                   data-testid={`nav-arrange-${item.key}`}
                                   {...dragProps(section.label, item.key, from => saveNavOrder({ ...navOrder, items: { ...navOrder.items, [section.label]: dropBefore(orderedKeys, from, item.key) } }))}
                                 >
-                                  <GripVertical className="!h-4 !w-4 text-[#7a867e]" aria-hidden="true" />
+                                  <GripVertical className="!h-4 !w-4 text-muted-foreground" aria-hidden="true" />
                                   <span className="relative flex-shrink-0">{item.icon}</span>
                                   <span className="relative truncate flex-1">{item.label}</span>
                                   <MoveButtons
@@ -844,14 +842,14 @@ function SchoolAdmin() {
                                 data-testid={`nav-${item.key}`}
                                 title={item.label}
                                 whileTap={{ scale: 0.98 }}
-                                className="portal-nav-item group !min-h-9 !gap-2.5 !rounded-lg !px-2 !py-1 !text-[13.5px]"
+                                className="portal-nav-item group !min-h-9 !py-1"
                                 aria-current={isActive ? 'page' : undefined}
                               >
-                                <span className={`relative flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md transition-colors [&_svg]:!h-3.5 [&_svg]:!w-3.5 ${isActive ? `${hue.solid} [&_svg]:!text-white` : hue.icon}`}>
+                                <span className="flex w-5 flex-shrink-0 items-center justify-center">
                                   {item.icon}
                                 </span>
                                 <span className="relative truncate">{item.label}</span>
-                                <NavBadge count={navCounts[item.key]} navKey={item.key} className="shadow-sm ring-2 ring-[#edf2eb]" />
+                                <NavBadge count={navCounts[item.key]} navKey={item.key}  />
                               </motion.button>
                             )
                           })}
@@ -893,11 +891,11 @@ function SchoolAdmin() {
 
                   {/* Locked features */}
                   {NAV_ITEMS.filter(item => isSchoolAdminScoped(item.key) && !navEnabled(item.key)).length > 0 && (
-                    <div className="mt-4 pt-4 border-t border-[#dce2db]">
+                    <div className="mt-4 pt-4 border-t border-border">
                       <p className="portal-nav-label">Upgrade to Unlock</p>
                       {NAV_ITEMS.filter(item => isSchoolAdminScoped(item.key) && !navEnabled(item.key)).map(item => (
-                        <div key={item.key} className="flex items-center gap-3 px-3 py-2 text-sm text-[#737d75] select-none">
-                          <svg className="w-4 h-4 flex-shrink-0 text-[#737d75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div key={item.key} className="flex items-center gap-3 px-3 py-2 text-sm text-muted-foreground select-none">
+                          <svg className="w-4 h-4 flex-shrink-0 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                           </svg>
                           <span className="truncate text-[13px]">{item.label}</span>
@@ -907,13 +905,13 @@ function SchoolAdmin() {
                   )}
 
                   {/* Menu customisation lives at the very bottom — it's a rare, secondary action */}
-                  <div className="mt-3 px-2 pt-3 pb-1 flex items-center gap-3 border-t border-[#dce2db]">
+                  <div className="mt-3 px-2 pt-3 pb-1 flex items-center gap-3 border-t border-border">
                     <button
                       type="button"
                       onClick={() => setArranging(a => !a)}
                       data-testid="nav-arrange-toggle"
                       aria-pressed={arranging}
-                      className="text-xs font-medium text-[#235b46] hover:underline focus-visible:outline-2 focus-visible:outline-[#235b46] rounded"
+                      className="text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary rounded"
                     >
                       {arranging ? 'Done' : 'Arrange menu'}
                     </button>
@@ -922,7 +920,7 @@ function SchoolAdmin() {
                         type="button"
                         onClick={resetNavOrder}
                         data-testid="nav-arrange-reset"
-                        className="text-xs text-[#55635a] hover:underline focus-visible:outline-2 focus-visible:outline-[#235b46] rounded"
+                        className="text-xs text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-primary rounded"
                       >
                         Reset order
                       </button>
@@ -948,7 +946,7 @@ function SchoolAdmin() {
                   <span className="relative">My Profile</span>
                 </motion.button>
               )}
-              <p className="text-xs text-[#55635a] pt-1">WLYL School Management</p>
+              <p className="text-xs text-muted-foreground pt-1">WLYL School Management</p>
             </div>
           </PortalSidebar>
 
@@ -963,14 +961,14 @@ function SchoolAdmin() {
                     </svg>
                   </div>
                   <h3 className="text-lg font-semibold text-gray-800 mb-2">No Plan Assigned</h3>
-                  <p className="text-gray-400 text-sm mb-1">
+                  <p className="text-muted-foreground text-sm mb-1">
                     Your school doesn&apos;t have an active plan yet.
                   </p>
-                  <p className="text-gray-400 text-sm mb-5">
+                  <p className="text-muted-foreground text-sm mb-5">
                     Please contact <span className="font-semibold text-gray-600">WLYL Admin</span> to activate a plan and unlock all features.
                   </p>
                   <div className="bg-gray-50 border border-gray-200 rounded-md px-4 py-3 text-sm text-gray-500">
-                    <a href="mailto:support@welearnyoulearn.com" className="text-[#235b46] hover:underline font-medium">support@welearnyoulearn.com</a>
+                    <a href="mailto:support@welearnyoulearn.com" className="text-primary hover:underline font-medium">support@welearnyoulearn.com</a>
                   </div>
                 </div>
               </div>
@@ -984,10 +982,10 @@ function SchoolAdmin() {
                   <div hidden={activeNav !== 'staff'}>
                     <div className="mb-5">
                       <h2 className="text-xl font-bold text-gray-900 mb-1">Staff</h2>
-                      <div className="flex max-w-full gap-1 overflow-x-auto border-b border-[#dce2db]">
+                      <div className="flex max-w-full gap-1 overflow-x-auto border-b border-border">
                         {([['directory', 'Staff Directory'], ['onboard', 'Onboard Staff']] as const).map(([key, label]) => (
                           <button key={key} onClick={() => { setStaffSubTab(key); if (key === 'onboard') setOnboardOpened(o => ({ ...o, staff: true })) }}
-                            aria-pressed={staffSubTab === key} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-medium transition-colors ${staffSubTab === key ? 'border-[#235b46] text-[#235b46]' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>
+                            aria-pressed={staffSubTab === key} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-medium transition-colors ${staffSubTab === key ? 'border-primary text-primary' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>
                             {label}
                           </button>
                         ))}
@@ -1003,10 +1001,10 @@ function SchoolAdmin() {
                   <div hidden={activeNav !== 'students'}>
                     <div className="mb-5">
                       <h2 className="text-xl font-bold text-gray-900 mb-1">Student Management</h2>
-                      <div className="flex max-w-full gap-1 overflow-x-auto border-b border-[#dce2db]">
+                      <div className="flex max-w-full gap-1 overflow-x-auto border-b border-border">
                         {([['onboard', 'Onboard Students'], ['list', 'Student List']] as const).map(([key, label]) => (
                           <button key={key} onClick={() => { setStudentsSubTab(key); if (key === 'onboard') setOnboardOpened(o => ({ ...o, students: true })); else setStudentListOpened(true) }}
-                            aria-pressed={studentsSubTab === key} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-medium transition-colors ${studentsSubTab === key ? 'border-[#235b46] text-[#235b46]' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>
+                            aria-pressed={studentsSubTab === key} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-medium transition-colors ${studentsSubTab === key ? 'border-primary text-primary' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>
                             {label}
                           </button>
                         ))}

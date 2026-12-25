@@ -107,7 +107,7 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
     }
   }
 
-  const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300'
+  const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
 
   // A teacher keeps their own contact details up to date; everything else belongs to the school admin.
   const fields: { field: 'phone' | 'qualification'; label: string; type?: string }[] = [
@@ -124,7 +124,7 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
         </div>
         {!editing ? (
           <button onClick={() => setEditing(true)}
-            className="border border-blue-200 text-blue-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-50 transition-colors">
+            className="border border-primary/30 text-primary px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-soft transition-colors">
             Edit Profile
           </button>
         ) : (
@@ -149,7 +149,7 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
       )}
 
       {/* Avatar + badge */}
-      <div className="bg-white rounded-md border border-gray-200 p-6 mb-4">
+      <div className="bg-white rounded-2xl border border-border p-6 mb-4 shadow-xs">
         <div className="flex items-center gap-4 mb-6">
           <div className="w-12 h-12 rounded-md bg-secondary flex items-center justify-center text-primary font-semibold text-xl flex-shrink-0" aria-hidden="true">
             {teacher.name.charAt(0).toUpperCase()}
@@ -207,21 +207,21 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
       </div>
 
       {/* Birthday — saved on its own, like the contact details above (PUT /api/teacher/profile). */}
-      <div className="bg-white rounded-md border border-gray-200 p-6 mb-4">
+      <div className="bg-white rounded-2xl border border-border p-6 mb-4 shadow-xs">
         <h3 className="text-base font-semibold text-gray-900 mb-0.5">Birthday</h3>
         <p className="text-xs text-muted-foreground mb-4">Shared with your school so they can wish you on the day</p>
         <BirthdayField
           value={dob}
           endpoint="/api/teacher/auth/date-of-birth"
           kind="adult"
-          ring="focus:ring-blue-300"
+          ring="focus:ring-primary/25"
           accentGradient="from-blue-600 to-blue-700"
           onSaved={setDob}
         />
       </div>
 
       {/* Password change section */}
-      <div className="bg-white rounded-md border border-gray-200 p-6">
+      <div className="bg-white rounded-2xl border border-border p-6 shadow-xs">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-semibold text-gray-900">Password</h3>
@@ -283,7 +283,7 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
           capability. Selecting a non-current year makes the rest of the
           portal (currently: Syllabus tracking) read-only. */}
       {availableYears.length > 0 && (
-        <div className="bg-white rounded-md border border-gray-200 p-6 mt-4">
+        <div className="bg-white rounded-2xl border border-border p-6 mt-4 shadow-xs">
           <div className="mb-4">
             <h3 className="text-base font-semibold text-gray-900">Academic Year</h3>
             <p className="text-xs text-muted-foreground mt-0.5">Choose which year to view across your portal. Only the current year is editable.</p>
@@ -293,7 +293,7 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
               value={selectedAcademicYear}
               onChange={e => onSelectYear(e.target.value)}
               data-testid="teacher-academic-year-select"
-              className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300"
+              className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25"
             >
               {availableYears.map(y => (
                 <option key={y.id} value={y.label}>{y.label}{y.is_current ? ' (current)' : ''}</option>

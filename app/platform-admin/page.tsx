@@ -253,7 +253,7 @@ export default function PlatformAdmin() {
 
   const tabCls = (t: Tab) =>
     `min-h-11 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
-      tab === t ? 'border-[#235b46] text-[#235b46]' : 'border-transparent text-gray-600 hover:text-gray-900'
+      tab === t ? 'border-primary text-primary' : 'border-transparent text-gray-600 hover:text-gray-900'
     }`
 
   function thSort(col: SortCol, label: string) {
@@ -265,7 +265,7 @@ export default function PlatformAdmin() {
         aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
         className="text-left px-5 py-1 font-medium text-gray-600 whitespace-nowrap"
       >
-        <button type="button" onClick={() => toggleSort(col)} className="inline-flex min-h-10 items-center gap-1 text-left hover:text-[#235b46]">
+        <button type="button" onClick={() => toggleSort(col)} className="inline-flex min-h-10 items-center gap-1 text-left hover:text-primary">
           {label}
           <span className={`text-xs ${active ? 'text-purple-500' : 'text-gray-300'}`}>
             {active ? (sort.dir === 'asc' ? '▲' : '▼') : '⇅'}
@@ -276,16 +276,16 @@ export default function PlatformAdmin() {
   }
 
   return (
-    <div className="min-h-full bg-[#f8f9f6]">
+    <div className="min-h-full bg-muted">
       {ConfirmDialog}
 
       {/* ── Page header ── */}
       <div className="mx-auto flex max-w-7xl flex-wrap items-start justify-between gap-4 px-4 pt-6 sm:px-7 sm:pt-8">
-        <div><p className="mb-1 text-xs font-medium text-[#67736b]">Platform workspace</p><h1 className="portal-section-heading">Schools</h1><p className="mt-1.5 text-sm text-[#67736b]">Manage school access, plans and account activity.</p></div>
+        <div><p className="mb-1 text-xs font-medium text-muted-foreground">Platform workspace</p><h1 className="portal-section-heading">Schools</h1><p className="mt-1.5 text-sm text-muted-foreground">Manage school access, plans and account activity.</p></div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => { fetchSchools(tab); fetchStats() }}
-            className="flex min-h-10 items-center gap-2 rounded-md border border-[#dce2db] bg-white px-3 text-sm text-[#465449] transition-colors hover:bg-[#eef2eb]"
+            className="flex min-h-10 items-center gap-2 rounded-md border border-border bg-white px-3 text-sm text-muted-foreground transition-colors hover:bg-muted"
             title="Refresh data"
           ><RefreshCw size={15} aria-hidden="true" />Refresh</button>
         </div>
@@ -303,12 +303,12 @@ export default function PlatformAdmin() {
         {/* ── Stats cards ── */}
         {stats && (
           <>
-            <div className="grid grid-cols-1 border-y border-[#dce2db] mb-6 divide-y divide-[#dce2db] sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4">
+            <div className="grid grid-cols-1 border-y border-border mb-6 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4">
 
               {/* Active Schools */}
               <div className="bg-white p-5 sm:border-r border-border">
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-xs text-gray-500 font-medium uppercase tracking-wide">Active Schools</p>
+                  <p className="text-xs text-gray-500 font-medium">Active Schools</p>
                   <div className="w-8 h-8 bg-purple-50 rounded-lg flex items-center justify-center">
                     <svg className="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -346,7 +346,7 @@ export default function PlatformAdmin() {
               {/* On Paid Plan */}
               <div className="bg-white p-5 xl:border-r border-border">
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-xs text-gray-500 font-medium uppercase tracking-wide">On Paid Plan</p>
+                  <p className="text-xs text-gray-500 font-medium">On Paid Plan</p>
                   <div className="w-8 h-8 bg-blue-50 rounded-lg flex items-center justify-center">
                     <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -383,7 +383,7 @@ export default function PlatformAdmin() {
               {/* Platform Reach */}
               <div className="bg-white p-5 sm:border-r border-border">
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-xs text-gray-500 font-medium uppercase tracking-wide">Platform Reach</p>
+                  <p className="text-xs text-gray-500 font-medium">Platform Reach</p>
                   <div className="w-8 h-8 bg-green-50 rounded-lg flex items-center justify-center">
                     <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -404,7 +404,7 @@ export default function PlatformAdmin() {
               {/* No Plan Yet */}
               <div className={`p-5 ${noPlanCount > 0 ? 'bg-amber-50' : 'bg-white'}`}>
                 <div className="flex items-center justify-between mb-3">
-                  <p className={`text-xs font-medium uppercase tracking-wide ${noPlanCount > 0 ? 'text-amber-600' : 'text-gray-500'}`}>
+                  <p className={`text-xs font-medium ${noPlanCount > 0 ? 'text-amber-600' : 'text-gray-500'}`}>
                     No Plan Yet
                   </p>
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${noPlanCount > 0 ? 'bg-amber-100' : 'bg-gray-100'}`}>
@@ -452,7 +452,7 @@ export default function PlatformAdmin() {
         {/* ── Header + Add button ── */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h2 className="text-lg font-semibold text-[#202a25]">School directory</h2>
+            <h2 className="text-lg font-semibold text-foreground">School directory</h2>
             <p className="text-muted-foreground text-sm">
               {filtered.length !== schools.length
                 ? `${filtered.length} of ${schools.length} shown`
@@ -471,7 +471,7 @@ export default function PlatformAdmin() {
         </div>
 
         {/* ── Tabs ── */}
-        <div className="flex max-w-full items-center overflow-x-auto border-b border-[#dce2db] mb-4" aria-label="School status filters">
+        <div className="flex max-w-full items-center overflow-x-auto border-b border-border mb-4" aria-label="School status filters">
           <button onClick={() => switchTab('active')} aria-pressed={tab === 'active'} className={tabCls('active')}>
             Active
             {stats && <span className="ml-1.5 text-muted-foreground font-normal">({stats.schools.active})</span>}
@@ -502,14 +502,14 @@ export default function PlatformAdmin() {
               aria-label="Search schools by name, city or school code"
               placeholder={tab === 'deleted' ? 'Search deleted schools…' : 'Search by name, city, school code…'}
               value={search} onChange={e => setSearch(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 bg-white"
+              className="w-full border border-gray-200 rounded-lg pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 bg-white"
             />
           </div>
           {tab !== 'deleted' && (
             <select
               aria-label="Filter schools by plan"
               value={filterTier} onChange={e => setFilterTier(e.target.value)}
-              className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 text-gray-700"
+              className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 text-gray-700"
             >
               <option value="all">All Plans</option>
               <option value="none">No Plan</option>
@@ -535,7 +535,7 @@ export default function PlatformAdmin() {
         )}
 
         {/* ── Table ── */}
-        <div className="bg-white rounded-md border border-[#dce2db] overflow-x-auto" role="region" aria-label="School directory table" tabIndex={0}>
+        <div className="bg-white rounded-2xl border border-border overflow-x-auto shadow-xs" role="region" aria-label="School directory table" tabIndex={0}>
           {loading ? (
             <div className="px-5 py-4" role="status" aria-busy="true" aria-label="Loading schools">
               <div className="flex gap-4 pb-3 border-b border-gray-100">
@@ -569,7 +569,7 @@ export default function PlatformAdmin() {
               )}
               {(search || filterTier !== 'all') && (
                 <button onClick={() => { setSearch(''); setFilterTier('all') }}
-                  className="mt-3 text-sm text-purple-600 hover:text-purple-800 underline">
+                  className="mt-3 text-sm text-primary hover:text-primary-strong underline">
                   Clear filters
                 </button>
               )}
@@ -626,7 +626,7 @@ export default function PlatformAdmin() {
           ) : (
             /* ── Active / Inactive table ── */
             <div className="overflow-x-auto">
-              <table className="w-full text-sm min-w-[900px]">
+              <table className="w-full text-sm min-w-[1040px]">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
                     {thSort('name',        'School')}
@@ -637,7 +637,7 @@ export default function PlatformAdmin() {
                     <th className="text-left px-5 py-3 font-medium text-gray-500">Location</th>
                     {thSort('last_active', 'Last Active')}
                     {thSort('joined',      'Joined')}
-                    <th className="text-left px-5 py-3 font-medium text-gray-500">Actions</th>
+                    <th className="wl-sticky-end text-left px-5 py-3 font-medium text-gray-500">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -661,7 +661,7 @@ export default function PlatformAdmin() {
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <Link href={`/platform-admin/schools/${school.id}`}
-                              className="font-semibold text-purple-700 hover:text-purple-900 hover:underline">
+                              className="font-semibold text-primary hover:text-primary-strong hover:underline">
                               {school.name}
                             </Link>
                             {isNew && (
@@ -688,7 +688,7 @@ export default function PlatformAdmin() {
                                 onClick={() => copyCode(school.id, school.school_code!)}
                                 aria-label={`Copy school code for ${school.name}`}
                                 title="Copy school code"
-                                className="text-gray-300 hover:text-purple-500 transition-colors flex-shrink-0"
+                                className="text-gray-300 hover:text-primary-strong transition-colors flex-shrink-0"
                               >
                                 {copiedCode === school.id
                                   ? <span className="text-xs text-green-600 font-bold">✓</span>
@@ -711,7 +711,7 @@ export default function PlatformAdmin() {
                               onChange={e => handlePlanChange(school.id, e.target.value)}
                               disabled={isChanging || !can('schools.plan')}
                               className={`text-xs font-medium pl-2.5 pr-6 py-1 rounded-full border cursor-pointer appearance-none
-                                focus:outline-none focus:ring-2 focus:ring-purple-300 transition-all
+                                focus:outline-none focus:ring-2 focus:ring-primary/25 transition-all
                                 disabled:opacity-60 disabled:cursor-not-allowed
                                 ${TIER_BADGE[school.tier || 'none']}`}
                             >
@@ -734,7 +734,7 @@ export default function PlatformAdmin() {
                             if (st.status === 'none') return null
                             return (
                               <div data-testid={`plan-status-${school.id}`}
-                                className={`mt-1 inline-block text-[11px] px-2 py-0.5 rounded-full border ${PLAN_STATUS_STYLE[st.status]}`}>
+                                className={`mt-1 inline-block text-xs px-2 py-0.5 rounded-full border ${PLAN_STATUS_STYLE[st.status]}`}>
                                 {planStatusLabel(st.status, st.days_left, st.grace_ends, school.plan_end_date ?? null)}
                               </div>
                             )
@@ -784,10 +784,10 @@ export default function PlatformAdmin() {
                         </td>
 
                         {/* Actions */}
-                        <td className="px-5 py-3.5">
+                        <td className="wl-sticky-end px-5 py-3.5">
                           <div className="flex items-center gap-1.5">
                             <Link href={`/platform-admin/schools/${school.id}`}
-                              className="text-xs px-2.5 py-1 rounded border border-purple-200 hover:bg-purple-50 text-purple-600 transition-colors whitespace-nowrap">
+                              className="text-xs px-2.5 py-1.5 rounded-lg border border-primary/30 hover:bg-primary-soft text-primary transition-colors whitespace-nowrap">
                               Manage
                             </Link>
                             {can('schools.delete') && <button onClick={() => toggleStatus(school)}
@@ -875,7 +875,7 @@ export default function PlatformAdmin() {
               </div>
               <button
                 onClick={handleCredentialsDismiss}
-                className="w-full mt-4 bg-gray-900 hover:bg-gray-800 text-white py-2.5 rounded-md text-sm font-medium transition-colors"
+                className="w-full mt-4 bg-primary hover:bg-primary-strong text-white py-2.5 rounded-md text-sm font-medium transition-colors"
               >
                 Done — Go to school in list
               </button>

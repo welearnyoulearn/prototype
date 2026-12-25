@@ -80,7 +80,7 @@ export default function TeacherSyllabus({
     return (
       <UlearnCard className="p-6 text-center" borderColor={BORDER}>
         <div className="text-sm font-medium" style={{ color: INK }}>No classes assigned</div>
-        <p className="text-sm text-gray-400 mt-1">
+        <p className="text-sm text-muted-foreground mt-1">
           You&apos;ll see a syllabus here once you&apos;re set as a class teacher or assigned a subject in Class Management.
         </p>
       </UlearnCard>

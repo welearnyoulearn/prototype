@@ -32,7 +32,7 @@ type SubjectGroup = {
 
 const TYPE_LABEL: Record<string, string> = { textbook: 'Text Book', handbook: 'Hand Book' }
 const TYPE_STYLE: Record<string, string> = {
-  textbook: 'bg-blue-50 text-blue-700 border-blue-200',
+  textbook: 'bg-blue-50 text-[var(--look-action,var(--color-blue-700))] border-blue-200',
   handbook: 'bg-amber-50 text-amber-700 border-amber-200',
 }
 
@@ -210,7 +210,7 @@ export default function DigitalLibrary({ apiUrl, experience = 'shared' }: { apiU
 
       <div className="flex flex-wrap items-center gap-3 my-6">
         <label className="relative flex min-w-[200px] flex-1 items-center">
-          <Search size={16} className="pointer-events-none absolute left-3 text-[#7a837c]" aria-hidden="true" />
+          <Search size={16} className="pointer-events-none absolute left-3 text-[var(--look-text,#7a837c)]" aria-hidden="true" />
           <span className="sr-only">Search the library</span>
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search subject or book title" data-testid="library-search" className="w-full border border-gray-200 rounded-md py-2 pl-10 pr-3 text-sm focus:outline-none" />
         </label>

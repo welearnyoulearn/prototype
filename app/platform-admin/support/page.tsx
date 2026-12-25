@@ -87,7 +87,7 @@ function Desk() {
       <div className="mt-5 flex flex-wrap gap-2" role="tablist">
         {TABS.filter(t => t.key !== 'ai' || can(['tickets.all', 'content'])).map(t => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} data-testid={`desk-tab-${t.key}`} onClick={() => { setTab(t.key); setOpenId(null); setRows(null) }}
-            className={`rounded-full border px-3 py-1.5 text-sm ${tab === t.key ? 'border-purple-600 bg-purple-600 text-white' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{t.label}{t.key === 'active' && todo ? ` (${todo})` : ''}</button>
+            className={`rounded-full border px-3 py-1.5 text-sm ${tab === t.key ? 'border-primary bg-primary text-white' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{t.label}{t.key === 'active' && todo ? ` (${todo})` : ''}</button>
         ))}
       </div>
       {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
@@ -95,7 +95,7 @@ function Desk() {
       {tab === 'ai' ? (
         !reports ? <p className="mt-6 text-sm text-gray-500">Loading…</p> : !reports.length ? <p className="mt-6 text-sm text-gray-500" data-testid="ai-reports-empty">No reported answers to check.</p> : (
           <ul className="mt-5 space-y-3">{reports.map(r => (
-            <li key={`${r.kind}-${r.id}`} className="rounded-xl border border-gray-200 bg-white p-4 text-sm" data-testid={`ai-report-${r.kind}-${r.id}`}>
+            <li key={`${r.kind}-${r.id}`} className="rounded-2xl border border-border bg-white p-4 text-sm shadow-xs" data-testid={`ai-report-${r.kind}-${r.id}`}>
               <p className="text-gray-500"><b className="capitalize text-gray-900">{r.reason}</b> · {r.source === 'help' ? 'Help chat' : r.source === 'tutor' ? 'AI tutor' : 'Quiz hint'} · {r.role} · {r.school_name ?? 'No school'} · {when(r.created_at)}</p>
               {r.question && <p className="mt-2 font-medium">{r.question}</p>}
               <p className="mt-1 whitespace-pre-wrap">{r.content}</p>
@@ -144,8 +144,8 @@ function Escalated({ to }: { to: EscalationLevel | null }) {
 function Contact({ label, name, phone, email }: { label: string; name: string; phone: string | null; email: string | null }) {
   return (
     <div><p className="text-xs text-gray-500">{label}</p><p className="font-medium">{name}</p>
-      {phone && <a href={`tel:${phone.replace(/\s+/g, '')}`} className="block text-purple-700 hover:underline">{phone}</a>}
-      {email && <a href={`mailto:${email}`} className="block break-all text-purple-700 hover:underline">{email}</a>}
+      {phone && <a href={`tel:${phone.replace(/\s+/g, '')}`} className="block text-primary hover:underline">{phone}</a>}
+      {email && <a href={`mailto:${email}`} className="block break-all text-primary hover:underline">{email}</a>}
       {!phone && !email && <p className="text-gray-500">No contact saved</p>}
     </div>
   )
@@ -178,11 +178,11 @@ function TicketPanel({ id, people, onClose, onChanged }: { id: number; people: P
     } catch (e) { setError(text(e)) } finally { setBusy(false) }
   }
 
-  if (!t) return <div className="rounded-xl border border-gray-200 bg-white p-5 text-sm">{error || 'Loading…'}</div>
+  if (!t) return <div className="rounded-2xl border border-border bg-white p-5 text-sm shadow-xs">{error || 'Loading…'}</div>
   const child = t.role === 'student'
   const up = nextLevel(t.escalated_to)
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-5" data-testid="desk-detail">
+    <section className="rounded-2xl border border-border bg-white p-5 shadow-xs" data-testid="desk-detail">
       <div className="flex flex-wrap items-center gap-2"><b>{t.no}</b><Status s={t.status} /><Escalated to={t.escalated_to} />
         <Button size="sm" variant="ghost" className="ml-auto" onClick={onClose} data-testid="desk-close-panel">Close panel</Button></div>
       <h2 className="mt-1 text-lg font-semibold">{t.subject}</h2>
@@ -201,7 +201,7 @@ function TicketPanel({ id, people, onClose, onChanged }: { id: number; people: P
           {t.assigned_to && !people.some(p => p.id === t.assigned_to) && <option value={t.assigned_to}>{t.assigned_name}</option>}
           {people.map(p => <option key={p.id} value={p.id}>{p.full_name ?? 'WLYL team'}{p.platform_role ? ` – ${ROLES[p.platform_role].label}` : ''}</option>)}</select></label>
         {t.assigned_to !== me.id && t.status !== 'closed' && <Button size="sm" variant="outline" disabled={busy} onClick={() => void save({ assigned_to: me.id }, false)} data-testid="desk-take">Take it</Button>}
-        {me.can('demo') && <Link href={`/platform-admin/demo?role=${t.role}`} className="py-2 text-purple-700 hover:underline" data-testid="desk-demo">Try it in the demo school</Link>}
+        {me.can('demo') && <Link href={`/platform-admin/demo?role=${t.role}`} className="py-2 text-primary hover:underline" data-testid="desk-demo">Try it in the demo school</Link>}
       </div>
       <ol className="mt-4 space-y-3 text-sm">
         <Message name={t.raised_by} at={t.created_at} body={t.description} />

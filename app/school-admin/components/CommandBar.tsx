@@ -180,7 +180,7 @@ export default function CommandBar({ schoolId, onNavigate }: Props) {
       <div className="relative w-full max-w-xl mx-4 bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden" onClick={e => e.stopPropagation()}>
         {/* Input */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-gray-100">
-          <SearchIcon className="w-5 h-5 text-gray-400 shrink-0" />
+          <SearchIcon className="w-5 h-5 text-muted-foreground shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -191,14 +191,14 @@ export default function CommandBar({ schoolId, onNavigate }: Props) {
             className="flex-1 text-sm text-gray-800 placeholder-gray-400 focus:outline-none bg-transparent"
           />
           {loading && <div className="w-4 h-4 border-2 border-gray-300 border-t-blue-500 rounded-full animate-spin shrink-0" />}
-          <kbd className="text-[10px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded font-mono shrink-0">ESC</kbd>
+          <kbd className="text-xs text-muted-foreground bg-gray-100 px-1.5 py-0.5 rounded font-mono shrink-0">ESC</kbd>
         </div>
 
         {/* Results */}
         <div className="max-h-80 overflow-y-auto">
           {displayList.length > 0 ? (
             <>
-              <div className="px-4 py-2 text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
+              <div className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-widest">
                 {groupLabel}
               </div>
               {displayList.map((r, i) => (
@@ -215,20 +215,20 @@ export default function CommandBar({ schoolId, onNavigate }: Props) {
                   </span>
                   <div className="flex-1 min-w-0">
                     <div className={`text-sm font-medium truncate ${cursor === i ? 'text-blue-700' : 'text-gray-800'}`}>{r.label}</div>
-                    {r.sub && <div className="text-xs text-gray-400 truncate mt-0.5">{r.sub}</div>}
+                    {r.sub && <div className="text-xs text-muted-foreground truncate mt-0.5">{r.sub}</div>}
                   </div>
-                  {cursor === i && <kbd className="text-[10px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded font-mono shrink-0">↵</kbd>}
+                  {cursor === i && <kbd className="text-xs text-muted-foreground bg-gray-100 px-1.5 py-0.5 rounded font-mono shrink-0">↵</kbd>}
                 </button>
               ))}
             </>
           ) : query && !loading ? (
-            <div className="px-4 py-8 text-center text-sm text-gray-400">No results for &quot;{query}&quot;</div>
+            <div className="px-4 py-8 text-center text-sm text-muted-foreground">No results for &quot;{query}&quot;</div>
           ) : null}
 
           {/* Quick actions when no query */}
           {!query && recent.length > 0 && (
             <>
-              <div className="px-4 py-2 border-t border-gray-100 text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
+              <div className="px-4 py-2 border-t border-gray-100 text-xs font-semibold text-muted-foreground uppercase tracking-widest">
                 Quick Actions
               </div>
               {QUICK_ACTIONS.slice(0, 4).map((r, i) => {
@@ -240,7 +240,7 @@ export default function CommandBar({ schoolId, onNavigate }: Props) {
                     <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0 ${TYPE_COLOR.action}`}>⚡</span>
                     <div className="flex-1 min-w-0">
                       <div className={`text-sm font-medium ${cursor === idx ? 'text-blue-700' : 'text-gray-700'}`}>{r.label}</div>
-                      {r.sub && <div className="text-xs text-gray-400">{r.sub}</div>}
+                      {r.sub && <div className="text-xs text-muted-foreground">{r.sub}</div>}
                     </div>
                   </button>
                 )
@@ -250,7 +250,7 @@ export default function CommandBar({ schoolId, onNavigate }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-2.5 border-t border-gray-100 flex items-center gap-4 text-[10px] text-gray-400">
+        <div className="px-4 py-2.5 border-t border-gray-100 flex items-center gap-4 text-xs text-muted-foreground">
           <span><kbd className="bg-gray-100 px-1 rounded font-mono">↑↓</kbd> navigate</span>
           <span><kbd className="bg-gray-100 px-1 rounded font-mono">↵</kbd> select</span>
           <span><kbd className="bg-gray-100 px-1 rounded font-mono">ESC</kbd> close</span>
