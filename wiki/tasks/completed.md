@@ -6,6 +6,11 @@ All finished features and bug fixes. Most recent first.
 
 <!-- Add new entries at the top -->
 
+### 2026-12-25 — UI/UX redesign: school admin, teacher, parent, platform admin, public site
+**Type:** Enhancement
+**Portal:** All except Student, which keeps its look
+**Summary:** One design system (`docs/design/DESIGN_SYSTEM.md`) with working phone layouts. No API, database or permission changes. Results and open items: `docs/design/REDESIGN_REPORT.md`.
+
 ### 2026-10-31 — Parent mobile app stays signed in for life (#424)
 **Type:** Bug fix
 **Portal:** Parent (mobile app)
