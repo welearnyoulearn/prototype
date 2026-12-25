@@ -6,7 +6,9 @@ import { getTemplate } from '@/lib/announcementTemplates'
 import NoticeModal from './NoticeModal'
 import { localised, type Lang, type NoticeItem } from './types'
 import { AlertTriangle, ArrowUpRight, CalendarDays, FileText, Megaphone, Pin, Search } from 'lucide-react'
-import { Sticker, type Tone } from '@/app/student/components/stickers'
+import { Sticker, type StickerName, type Tone } from '@/app/student/components/stickers'
+import { StudentEmptyState, StudentPageIntro } from '@/app/student/components/StudentExperience'
+import InfiSays from '@/app/student/components/InfiSays'
 import { toast } from 'sonner'
 
 const TX = {
@@ -17,6 +19,8 @@ const TX = {
 
 const TYPE_ICON: Record<string, typeof FileText> = { general: FileText, circular: FileText, event: CalendarDays, alert: AlertTriangle }
 type Filter = 'all' | 'unread' | 'pinned' | 'action' | 'past'
+const FILTERS: Filter[] = ['all', 'unread', 'pinned', 'action', 'past']
+const FILTER_STICKER: Record<Filter, StickerName> = { all: 'megaphone', unread: 'sparkles', pinned: 'pushpin', action: 'memo', past: 'hourglass' }
 
 function fmt(s: string) {
   return new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
@@ -189,7 +193,7 @@ export default function NoticeCenter({
               <label className="relative block"><span className="sr-only">{tx.search}</span><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input data-testid="notices-search" value={query} onChange={e => setQuery(e.target.value)} placeholder={tx.search}
                 className="w-full border border-gray-200 rounded-md py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--look-action,#245b46)]/20 focus:border-[var(--look-action,#245b46)]" /></label>
               <div className="flex gap-1.5 flex-wrap">
-                {(['all', 'unread', 'pinned', 'action', 'past'] as Filter[]).map(f => (
+                {FILTERS.map(f => (
                   <button key={f} data-testid={`notices-filter-${f}`}
                     onClick={() => { setFilter(f); if (f === 'past') loadPast() }}
                     className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${filter === f ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
@@ -206,6 +210,39 @@ export default function NoticeCenter({
             <p className="px-5 py-2 text-[11px] text-gray-400 border-t border-gray-100">{tx.of(filtered.length, filter === 'past' ? (past?.length ?? 0) : items.length)}</p>
     </>
   )
+
+  // Students get the same search, filters and notices on the pinboard they know from their home page.
+  const studentBoard = (
+    <div className="space-y-5">
+      <label className="sb-search"><Sticker name="magnifying-glass" size="xs" /><span className="sr-only">{tx.search}</span>
+        <input data-testid="notices-search" value={query} onChange={e => setQuery(e.target.value)} placeholder={tx.search} className="w-full py-2.5 pl-10 pr-3 text-sm font-semibold" />
+      </label>
+      <div className="sb-seg">
+        {FILTERS.map(f => (
+          <button key={f} type="button" aria-pressed={filter === f} data-testid={`notices-filter-${f}`} onClick={() => { setFilter(f); if (f === 'past') loadPast() }}>
+            <Sticker name={FILTER_STICKER[f]} size="xs" />{tx[f]}
+          </button>
+        ))}
+      </div>
+      {filtered.length === 0
+        ? <StudentEmptyState sticker="megaphone" mood={query ? 'think' : 'happy'} tone="blue" title={tx.none} description={query ? 'Try a different word, or another filter.' : 'Nothing here right now.'} />
+        : <div className="sb-board"><div className="sb-board-notes">{filtered.map(pinNote)}</div></div>}
+      <p className="text-xs font-semibold text-[var(--look-text,#6b604f)]">{tx.of(filtered.length, filter === 'past' ? (past?.length ?? 0) : items.length)}</p>
+    </div>
+  )
+
+  if (mode === 'page' && isStudent) {
+    return (
+      <>
+        <div data-testid="announcements-tab">
+          <StudentPageIntro eyebrow="From your school" title={tx.title} sticker="megaphone" tone="orange" description="Everything your school has shared with you. Tap a note to open it." />
+          <div className="mb-6"><InfiSays mood={unread > 0 ? 'wow' : 'happy'} testId="notices-infi">{unread > 0 ? `${unread} new note${unread === 1 ? '' : 's'} on the board!` : 'You have read them all. Well done!'}</InfiSays></div>
+          {studentBoard}
+        </div>
+        {active && <NoticeModal notice={active} schoolName={schoolName} lang={lang} onClose={closeModal} onAck={acknowledge} />}
+      </>
+    )
+  }
 
   if (mode === 'page') {
     return (
@@ -256,7 +293,15 @@ export default function NoticeCenter({
       {showAll && (
         <div className="fixed inset-0 z-[250] bg-black/45 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setShowAll(false)}>
           <div role="dialog" aria-modal="true" aria-labelledby="notice-panel-title" data-testid="notice-panel" data-student-ui={isStudent ? '' : undefined} className="bg-white w-full sm:max-w-xl max-h-[88vh] rounded-t-lg sm:rounded-lg shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
-            {panelInner}
+            {isStudent ? (
+              <div className="overflow-y-auto rounded-[21px] bg-[var(--sb-cream)] p-5">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <p id="notice-panel-title" data-testid="notice-panel-title" className="sb-display flex items-center gap-2 text-2xl"><Sticker name="megaphone" size="md" tilt={-10} />{tx.title}</p>
+                  <button type="button" data-testid="notice-panel-close" aria-label={tx.back} onClick={() => setShowAll(false)} className="sb-icon-btn text-xl leading-none">×</button>
+                </div>
+                {studentBoard}
+              </div>
+            ) : panelInner}
           </div>
         </div>
       )}

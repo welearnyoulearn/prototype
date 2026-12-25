@@ -8,11 +8,17 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { GOOD_ATTENDANCE_PCT, LOW_ATTENDANCE_PCT, todayIST } from '@/lib/attendanceRules'
 import { StudentProgressTrack, studentReveal } from './StudentExperience'
 import { Sticker, type StickerName, type Tone } from './stickers'
+import InfiBuddy from './InfiBuddy'
+import PlaySticker from './PlaySticker'
+import HomeSky, { skyTime } from './HomeSky'
+import FestivalCard, { useFestival } from './FestivalCard'
+import { celebrate } from './celebrate'
+import { isBirthday, useDailyHello } from './dailyHello'
 import { DailyQuizHomeCard } from '@/components/dailyQuiz/DailyQuiz'
 import { readJson } from '@/lib/network/readJson'
 
 type Student = {
-  id: number; name: string; grade: string; section: string; roll_number: string
+  id: number; name: string; grade: string; section: string; roll_number: string; date_of_birth?: string | null
 }
 type Props = {
   student: Student; classId: number; schoolId: number; onNavigate?: (key: string) => void
@@ -41,6 +47,20 @@ function getGreeting() {
   return 'Good evening'
 }
 
+const HELLO_STICKERS: StickerName[] = ['glowing-star', 'balloon', 'sparkles', 'light-bulb']
+
+/** The first hello of the day drops the name in letter by letter. Joined scripts (Telugu, Hindi) drop in whole. */
+function HelloName({ name, play }: { name: string; play: boolean }) {
+  if (!play) return <>{name}</>
+  const parts = /^\p{Script=Latin}+$/u.test(name) ? [...name] : [name]
+  return (
+    <span className="whitespace-nowrap" data-testid="student-daily-hello">
+      <span className="sr-only">{name}</span>
+      {parts.map((ch, i) => <span key={i} aria-hidden="true" className="sb-hello-letter" style={{ animationDelay: `${.35 + i * .08}s` }}>{ch}</span>)}
+    </span>
+  )
+}
+
 function attendanceTone(pct: number): Tone {
   if (pct >= GOOD_ATTENDANCE_PCT) return 'mint'
   if (pct >= LOW_ATTENDANCE_PCT) return 'yellow'
@@ -52,6 +72,11 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
   // undefined = attendance switched off for the school; null = on, but nothing recorded yet this month.
   const [attendance, setAttendance] = useState<number | null | undefined>(undefined)
   const reduceMotion = useReducedMotion()
+  const hello = useDailyHello(student.id)
+  const birthday = isBirthday(student.date_of_birth)
+  useEffect(() => { if (!loading && hello && birthday) celebrate() }, [loading, hello, birthday])
+
+  const festival = useFestival(isNavItemVisible?.('calendar') ?? false)
 
   const hasAttendance = isNavItemVisible?.('attendance') ?? true
 
@@ -86,9 +111,11 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
     <div className="space-y-12 pt-2">
       <motion.section
         initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease: [0.16, 1, 0.3, 1] }}
-        className="sb-hero" aria-labelledby="student-overview-title" data-testid="student-dashboard-hero"
+        className="sb-hero" data-hello={hello || undefined} aria-labelledby="student-overview-title" data-testid="student-dashboard-hero"
       >
-        <Sticker name="rocket" size="hero" tilt={14} className="sb-peek -top-6 right-4 sm:right-10" />
+        <HomeSky time={skyTime()} festival={festival?.look} />
+        <PlaySticker name="rocket" move="fly" size="hero" tilt={14} className="sb-peek -top-6 right-4 sm:right-10" />
+        {hello && HELLO_STICKERS.map((s, i) => <span key={s} className="sb-hello-sticker" data-n={i}><Sticker name={s} size="lg" /></span>)}
         <div className="grid items-center gap-8 md:grid-cols-[1fr_220px]">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
@@ -96,15 +123,15 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
               <span className="sb-hand">{today}</span>
             </div>
             <h1 id="student-overview-title" className="mt-5 max-w-2xl">
-              {getGreeting()}, {firstName}
-              <Sticker name="waving-hand" className="sb-sticker-inline" tilt={-10} />
+              {getGreeting()}, <HelloName name={firstName} play={hello} />
+              <PlaySticker name="waving-hand" move="wave" tilt={-10} inline />
             </h1>
             <div className="mt-5 flex flex-wrap gap-2">
               <span className="sb-hero-chip">Grade {student.grade}</span>
               <span className="sb-hero-chip">Section {student.section}</span>
               {student.roll_number && <span className="sb-hero-chip max-w-full truncate">Roll {student.roll_number}</span>}
             </div>
-            <p className="mt-6 max-w-lg text-base leading-7 text-white/85">Ready to make today count? Pick a quest below and keep your learning moving.</p>
+            <InfiBuddy birthdayName={birthday ? firstName : undefined} festivalTitle={festival?.title} />
           </div>
 
           {hasAttendance && attendance !== undefined && (
@@ -122,6 +149,8 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
           )}
         </div>
       </motion.section>
+
+      {festival && <FestivalCard festival={festival} />}
 
       {isNavItemVisible?.('daily-quiz') && (
         <DailyQuizHomeCard experience="student" query="" onOpen={() => onNavigate?.('daily-quiz')} />

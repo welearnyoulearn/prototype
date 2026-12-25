@@ -3,7 +3,7 @@
 **Platform Admin feature key:** `student-portal`
 **Portal:** Student
 **Status:** Built (working on dev)
-**Last verified against the code:** 2026-09-24
+**Last verified against the code:** 2026-12-25
 
 ---
 
@@ -18,6 +18,10 @@ Students (own data only).
 ## How it works
 
 - **Look and feel (#229):** a student-only "sticker-book" design — bold outlined cards, 3D Fluent Emoji stickers, a display + handwritten font pair, and a per-screen colour (the page wash and the active nav chip change colour per section). Each screen uses the pattern that fits its job: dashboard quest tiles and a notice pinboard, syllabus subject folders with notebook chapters, a library bookshelf, birthday greeting cards with chat-bubble wishes, a report-card marks page with a certificate score card, a habit-tracker attendance calendar, a wall-planner school calendar, an ID-card profile and retro-window AI Hub. The school's uploaded logo shows top-left, as in the school admin portal. Styles live in `app/student-ui.css`, scoped to `[data-student-ui]`, so no other portal changes.
+- **Infi and celebrations (#642):** Infi, the owl from the Student app, is on the website too (`app/student/components/Infi.tsx`, drawn in SVG and moved with CSS). Infi greets on the dashboard and says something new on each tap, waves on the sign-in pages and covers both eyes while a password is typed, and joins the loading and empty screens. `celebrate()` (`app/student/components/celebrate.tsx`) shows confetti at real wins: a daily quiz finished with half or more right, a weekly test finished, the newspaper answer right, a doubt understood, a birthday wish sent. "Reduce motion" stops the movement and the confetti. The parent's copy of the daily quiz does not show any of it.
+- **Livelier home and quiz (#642, step 2):** the home card has a strip of sky that follows the time of day (`HomeSky.tsx`), the first visit each day drops the name in with a sticker burst (`dailyHello.ts`, birthdays get confetti), and stickers move when touched (`PlaySticker.tsx`). In a daily quiz or weekly test Infi reacts to how many questions are answered, never to whether they are right (`QuizBuddy.tsx`). Under the daily quiz: a streak flame that grows at 5, 20 and 60 school days, a sticker album of all six quiz badges with how to win each (`QuizTreasures.tsx`), and a podium above the class leaderboard and weekly ranking; a shared rank shares its step (`Podium.tsx`). All from the replies these screens already load. A device remembers the last hello and the stickers already seen in `localStorage`.
+- **Playful pages (#642, step 3):** the syllabus opens with a treasure map (`SyllabusMap.tsx`): one stop per chapter, Infi at the chapter being taught, a tap jumps to it. Attendance puts a star on each full day and a medal for each perfect week of the month shown. My Marks counts down to the next exam (`NextExam.tsx`), keeps a medal shelf of passed exams, says how much a result rose since the one before, and celebrates a newly released pass once per device. Announcements are notes on a pinboard, Games shows today's Daily stamps and a "Surprise me!" button, the newspaper has a masthead, and the library keeps a bookmark at the last book opened on that device. Help and Ask your teacher wear the student look through `.sb-skin` in `student-ui.css`, which is only added for students, so the parent, teacher and school versions of those shared screens do not change. All from the replies these pages already load.
+- **Festivals and Infi's wardrobe (#642, step 5):** on a festival day the home sky gets matching decorations and a card where Infi wishes the student (`FestivalCard.tsx`). Which festival it is comes from the school's own calendar (`GET /api/school-calendar`, today only, when the school has the calendar), so a date that moves each year is never guessed; days that never move (Republic Day, Independence Day, Gandhi Jayanti, Teachers' Day, Children's Day, Christmas, New Year) work without it. Inside a longer break the card says "It's Diwali time!" instead of naming the day, exams and meetings never count, and solemn days (Good Friday, Muharram) have no card. The names it knows are the rules in `festivals.ts`. Under the sticker album, Infi's wardrobe (`InfiWardrobe.tsx`) has one outfit for each of the six quiz badges: won badges can be worn, the others show which badge to go for. Infi then wears it on every student page. The choice is kept in `localStorage` per student and device (`outfitStore.ts`); nothing is sent to the server and no badge, point or streak rule changed. `infiOutfits.ts` and `festivals.ts` are the same files as in the Student app (`src/lib/`); change both together.
 - Dashboard (attendance note, quests, announcements), Syllabus progress (each subject panel shows a "Taught by …" chip, from `/api/student/subjects` — the class_subjects assignment, not the syllabus data itself), Digital Library, **My Attendance** (own calendar, month/year %, trend, upcoming holidays), School Calendar, My Marks, Class Circle (classmates' birthdays), profile and password.
 - **AI Hub** is a page of links to external AI assistants (Gemini, Claude, ChatGPT), shown only for schools with AI access enabled. For AI Pro schools it also hosts the built-in **AI Tutor** (see below).
 - Removed from `dev` (each preserved on its own branch): the Learning Hub and Daily Knowledge (#164), the weekly test (#168) and the rewards marketplace (#165).
@@ -58,11 +62,12 @@ Students (own data only).
 <!-- AUTO:evidence:student-portal:start (generated by scripts/product-docs.mjs — do not edit by hand) -->
 **Code evidence** — checked against the repository on every run of `node scripts/product-docs.mjs`.
 
-Screens: `app/student/page.tsx`, `app/student/components/SearchAnswerCards.tsx`, `app/student/components/SearchKeyboard.tsx`, `app/student/components/StudentAiHub.tsx`, `app/student/components/StudentClassCircle.tsx`, `app/student/components/StudentDailyQuiz.tsx`, `app/student/components/StudentDashboard.tsx`, `app/student/components/StudentExperience.tsx`, `app/student/components/StudentGames.tsx`, `app/student/components/StudentMarks.tsx`, `app/student/components/StudentNewspaper.tsx`, `app/student/components/StudentProfile.tsx` (+8 more)
+Screens: `app/student/page.tsx`, `app/student/components/FestivalCard.tsx`, `app/student/components/HomeSky.tsx`, `app/student/components/Infi.tsx`, `app/student/components/InfiBuddy.tsx`, `app/student/components/InfiSays.tsx`, `app/student/components/InfiWardrobe.tsx`, `app/student/components/NextExam.tsx`, `app/student/components/PlaySticker.tsx`, `app/student/components/Podium.tsx`, `app/student/components/QuizBuddy.tsx`, `app/student/components/QuizTreasures.tsx` (+31 more)
 
 API routes these screens call (all exist):
 - `GET` /api/academic-year/current
 - `GET/POST` /api/classes
+- `GET/POST` /api/school-calendar
 - `GET` /api/school/enabled-features
 - `GET` /api/school/library
 - `GET` /api/school/subjects/materials
@@ -107,3 +112,7 @@ API routes these screens call (all exist):
 | 2026-09-21 | Doc created from the code; status checked with `scripts/product-docs.mjs` | #162 |
 | 2026-09-24 | Sticker-book redesign of every student screen; school logo in the sidebar | #229 |
 | 2026-10-24 | AI Tutor (RAG over board textbooks) in AI Hub for AI Pro | #407 |
+| 2026-12-25 | Infi the owl and celebrations on the website | #642 |
+| 2026-12-25 | Home sky, daily hello, quiz reactions, streak flame, sticker album and podium | #642 |
+| 2026-12-25 | Syllabus treasure map, attendance stars and medals, notice pinboard, marks shelf, game stamps, library bookmark; Help and teacher chat in the student look | #642 |
+| 2026-12-25 | Festival days on the home page, and outfits for Infi won with quiz badges | #642 |

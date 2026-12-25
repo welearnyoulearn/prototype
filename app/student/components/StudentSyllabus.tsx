@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, BookOpen } from 'lucide-react'
 import TopicContentViewer from '@/app/components/TopicContentViewer'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StudentEmptyState, StudentPageIntro, StudentProgressTrack } from './StudentExperience'
 import { Sticker, subjectSticker, subjectTone } from './stickers'
+import SyllabusMap from './SyllabusMap'
 import { readJson } from '@/lib/network/readJson'
 
 type Resource = { id: number; title: string; url: string; resource_type: string }
@@ -73,6 +74,7 @@ export default function StudentSyllabus({ schoolId, classId, grade }: Props) {
   // and just looked up by name when rendering each subject's header.
   const [teacherOf, setTeacherOf] = useState<Record<string, string>>({})
   const reduceMotion = useReducedMotion()
+  const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -141,7 +143,7 @@ export default function StudentSyllabus({ schoolId, classId, grade }: Props) {
 
   if (subjects.length === 0) {
     return (
-      <StudentEmptyState sticker="thinking-face" title="Your learning path is not ready yet" description="Your teacher has not mapped the syllabus for this class. It will appear here when it is available." />
+      <StudentEmptyState sticker="thinking-face" mood="think" title="Your learning path is not ready yet" description="Your teacher has not mapped the syllabus for this class. It will appear here when it is available." />
     )
   }
 
@@ -172,6 +174,9 @@ export default function StudentSyllabus({ schoolId, classId, grade }: Props) {
       )
     : [{ semester: null, chapters: chaptersForClassSemester }]
 
+  const road = semesterGroups.flatMap(g => g.chapters)
+  const jumpTo = (i: number) => panel.current?.querySelector(`[data-stop="${i}"]`)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' })
+
   const allLocked = subject.chapters.every(c => c.topics.every(t => t.status !== 'covered'))
   const tone = subjectTone(subject.subject)
   const meterTone = tone === 'yellow' ? 'pink' : 'yellow'
@@ -194,7 +199,7 @@ export default function StudentSyllabus({ schoolId, classId, grade }: Props) {
           ))}
         </div>
 
-        <motion.div key={subject.subject} initial={reduceMotion ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}
+        <motion.div ref={panel} key={subject.subject} initial={reduceMotion ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}
           className="sb-folder-body space-y-7" data-tone={tone} data-testid="student-syllabus-panel">
           <div className="grid items-center gap-6 sm:grid-cols-[auto_1fr_auto]">
             <Sticker name={subjectSticker(subject.subject)} size="hero" tilt={-8} className="hidden sm:inline-block" />
@@ -222,6 +227,8 @@ export default function StudentSyllabus({ schoolId, classId, grade }: Props) {
             </div>
           )}
 
+          <SyllabusMap subject={subject.subject} chapters={road} onOpen={jumpTo} />
+
           {materials.length > 0 && (
             <div className="sb-card flex flex-wrap items-center gap-3 p-4" data-tone="paper">
               <Sticker name="paperclip" size="md" tilt={-20} />
@@ -245,7 +252,7 @@ export default function StudentSyllabus({ schoolId, classId, grade }: Props) {
             <div key={group.semester ?? '__none__'} className="space-y-5">
               {group.semester && <span className="sb-kicker" data-tone="paper">{group.semester}</span>}
               {group.chapters.map((ch, i) => (
-                <motion.section key={ch.chapter_name} className="sb-notebook" data-tone={tone}
+                <motion.section key={ch.chapter_name} className="sb-notebook" data-tone={tone} data-stop={road.indexOf(ch)}
                   initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: Math.min(i * 0.05, 0.3), duration: 0.3, ease: [0.16, 1, 0.3, 1] }}>
                   <header className="sb-notebook-head">

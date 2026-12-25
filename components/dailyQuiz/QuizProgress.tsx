@@ -5,6 +5,9 @@
 
 import { useEffect, useState } from 'react'
 import { Flame, Medal, Star, Target, TrendingUp, Trophy, Users } from 'lucide-react'
+import { StickerAlbum, StreakFlame } from '@/app/student/components/QuizTreasures'
+import InfiWardrobe from '@/app/student/components/InfiWardrobe'
+import Podium from '@/app/student/components/Podium'
 import type { QuizExperience } from './DailyQuiz'
 
 type Leader = { rank: number; name: string; points: number; isMe: boolean }
@@ -19,7 +22,8 @@ type Progress = {
 
 const PROGRESS_API = { student: '/api/student/quiz/progress', parent: '/api/parent/quiz/progress' } as const
 
-export default function QuizProgress({ experience, query }: { experience: QuizExperience; query: string }) {
+/** studentId: the signed-in student, who also gets the flame, the sticker album and the podium. */
+export default function QuizProgress({ experience, query, studentId }: { experience: QuizExperience; query: string; studentId?: number }) {
   const [data, setData] = useState<Progress | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -48,13 +52,17 @@ export default function QuizProgress({ experience, query }: { experience: QuizEx
         <Tile icon={<Medal className="h-5 w-5 text-indigo-500" aria-hidden="true" />} label="Badges" value={data.badges.length} testid="quiz-badges-count" />
       </div>
 
-      {data.badges.length > 0 && (
+      {studentId !== undefined && <StreakFlame streak={data.streak} />}
+
+      {studentId !== undefined ? <StickerAlbum studentId={studentId} badges={data.badges} /> : data.badges.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="Badges">
           {data.badges.map(b => (
             <li key={b.type} title={b.desc} className="rounded-full border-2 border-gray-900 bg-white px-3 py-1 text-sm font-bold" data-testid={`quiz-badge-${b.type}`}>{b.emoji} {b.label}</li>
           ))}
         </ul>
       )}
+
+      {studentId !== undefined && <InfiWardrobe badges={data.badges} />}
 
       {data.week && (
         <div className="rounded-2xl border bg-white p-4" data-testid="quiz-week">
@@ -83,6 +91,8 @@ export default function QuizProgress({ experience, query }: { experience: QuizEx
           {lb.top.every(r => r.points === 0) ? (
             <p className="mt-2 text-sm text-gray-600">No points yet this week — the first quiz sets the board.</p>
           ) : (
+            <>
+            {studentId !== undefined && <Podium rows={lb.top.filter(r => r.points > 0).map(r => ({ rank: r.rank, name: r.name, score: `${r.points} pts`, isMe: r.isMe }))} />}
             <ol className="mt-3 space-y-1">
               {lb.top.map(r => (
                 <li key={`${r.rank}-${r.name}`} className={`flex items-center justify-between rounded-xl px-3 py-1.5 text-sm ${r.isMe ? 'bg-yellow-100 font-extrabold' : ''}`}>
@@ -91,6 +101,7 @@ export default function QuizProgress({ experience, query }: { experience: QuizEx
                 </li>
               ))}
             </ol>
+            </>
           )}
           <p className="mt-2 text-xs text-gray-500">Points for finishing on time, correct answers, perfect quizzes, streaks and improving. Late catch-ups don’t count here.</p>
         </div>

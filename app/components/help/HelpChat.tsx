@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Flag, SendHorizontal, Sparkles, Ticket } from 'lucide-react'
+import Infi from '@/app/student/components/Infi'
 import type { SupportRole } from '@/lib/support/rules'
 
 export type ChatTurn = {
@@ -36,6 +37,7 @@ export default function HelpChat({ role, turns, onAsk, onOpenGuide, onTicket, su
   return (
     <section className="rounded-2xl border border-[var(--look-line,#e3e8e3)] bg-white" data-testid="help-chat">
       <div className="space-y-4 p-4 sm:p-6" aria-live="polite">
+        {role === 'student' && <Infi mood={busy ? 'think' : last && solved === last.id ? 'cheer' : 'wave'} size={96} className="-mb-2" />}
         <p className={`${bubble} bg-[var(--look-wash,#eef4f0)]`}><b className="mb-0.5 flex items-center gap-1.5 text-sm text-[var(--look-action,#245b46)]"><Sparkles className="size-4" aria-hidden />WLYL Help</b>Hello! Ask me how to do anything in WLYL. If I can’t solve it, you can raise a ticket and our team will help you.</p>
         {!turns.length && (
           <div className="flex flex-wrap gap-2">

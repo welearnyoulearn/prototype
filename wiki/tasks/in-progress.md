@@ -4,6 +4,20 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Student portal: Infi and celebrations (#642)
+**Type:** Feature
+**Portals:** Student (website)
+**Branch:** `claude/funny-hopper-hyp1oe`
+**Started:** 2026-12-25
+**Summary:** Step 1 of making the student side more fun; it only adds. Infi, the app's owl, joins the home, sign-in, loading and empty screens, and real wins are celebrated. See [student-portal.md](../features/student-portal.md).
+**Progress:**
+- [x] Infi, celebrations, tests, docs
+- [x] Step 2: home sky and daily hello, quiz reactions, streak flame, sticker album, podium
+- [x] Step 3: plainer pages, syllabus map, attendance stars, games, newspaper, library
+- [x] Step 5: festival days on the home page, outfits for Infi
+- [ ] Review, PR, merge
+- [ ] Next steps: the same ideas in the app; festival themes and outfits
+
 ### Weekly Test & Class Ranking
 **Type:** Feature
 **Portals:** Student, Parent

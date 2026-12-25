@@ -10,6 +10,12 @@ import { createPortal } from 'react-dom'
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Loader2, Trophy, Users, XCircle } from 'lucide-react'
 import type { AttemptView, HistoryRow, Overview, ResultsView, ReviewQuestion } from '@/lib/weeklyTest/service'
 import { StudentAlert, StudentPageIntro } from './StudentExperience'
+import Infi, { type InfiMood } from './Infi'
+import PlaySticker from './PlaySticker'
+import { Sticker } from './stickers'
+import { celebrate } from './celebrate'
+import QuizBuddy from './QuizBuddy'
+import Podium from './Podium'
 
 const LETTERS = ['A', 'B', 'C', 'D']
 const API = '/api/student/weekly-test'
@@ -91,7 +97,11 @@ export default function StudentWeeklyTest() {
     try { setScreen(await work()) } catch (e) { setError((e as Error).message); await load() } finally { setBusy(false) }
   }
   const start = (testId: number) => run(async () => ({ kind: 'play', attempt: await call<AttemptView>(`${API}/${testId}/start`, 'POST') }))
-  const openResults = (testId: number) => run(async () => ({ kind: 'results', view: await call<ResultsView>(`${API}/${testId}/results`) }))
+  const openResults = (testId: number) => run(async () => {
+    const view = await call<ResultsView>(`${API}/${testId}/results`)
+    if (view.me && view.me.score > 0 && view.me.rank <= 3) celebrate()
+    return { kind: 'results', view }
+  })
   const goHome = useCallback((message?: string) => { setScreen({ kind: 'home' }); setNotice(message ?? null); void load() }, [load])
 
   if (screen.kind === 'play') return <Player attempt={screen.attempt} onExit={goHome} />
@@ -119,24 +129,31 @@ function ThisWeek({ data, busy, onStart, onResults, onDeadline }: {
 }) {
   const a = data.attempt
   const next = `The next test opens on ${when(data.nextOpensAt)}.`
-  let title: string, body: string, action: { label: string; run: () => void } | null = null
+  // Waiting for the next test: a present that opens with it.
+  const daysToNext = data.state === 'no_test' ? Math.max(0, Math.ceil((new Date(data.nextOpensAt).getTime() - new Date(data.now).getTime()) / 86_400_000)) : null
+  let title: string, body: string, action: { label: string; run: () => void } | null = null, mood: InfiMood = 'wave'
   switch (data.state) {
-    case 'no_class': title = 'No class found'; body = 'You are not in a class yet, so there is no weekly test. Your school can fix this.'; break
-    case 'grade_off': title = 'No weekly test for this grade'; body = 'The weekly test is not running for your grade.'; break
-    case 'no_test': title = 'Your first test is on its way'; body = `It starts once your class has completed topics or taken a daily quiz. ${next}`; break
+    case 'no_class': mood = 'think'; title = 'No class found'; body = 'You are not in a class yet, so there is no weekly test. Your school can fix this.'; break
+    case 'grade_off': mood = 'think'; title = 'No weekly test for this grade'; body = 'The weekly test is not running for your grade.'; break
+    case 'no_test': mood = 'sleepy'; title = 'Your first test is on its way'; body = `It starts once your class has completed topics or taken a daily quiz. ${next}`; break
     case 'open':
-      if (a?.status === 'submitted') { title = 'You’ve finished this week’s test'; body = `Scores and ranks are announced on ${when(data.resultsAt)}.` }
+      if (a?.status === 'submitted') { mood = 'happy'; title = 'You’ve finished this week’s test'; body = `Scores and ranks are announced on ${when(data.resultsAt)}.` }
       else if (a) { title = 'Finish your test'; body = `You have started this test. ${a.answered} of ${data.totalQuestions} answered. Finish before ${when(data.closesAt)}.`; action = { label: 'Continue test', run: () => onStart(data.testId!) } }
       else { title = 'This week’s test is open'; body = `${data.totalQuestions} questions. Once you start, you stay in the test until you finish it. It closes on ${when(data.closesAt)}.`; action = { label: 'Start test', run: () => onStart(data.testId!) } }
       break
-    case 'marking': title = a ? 'Results are coming' : 'This week’s test has closed'; body = `${a ? '' : 'You didn’t take it. '}Scores and ranks are announced on ${when(data.resultsAt)}.`; break
-    case 'results': title = 'Results are out!'; body = `See ${a ? 'your score, your rank and ' : ''}how everyone in your class did. ${next}`; action = { label: 'See results', run: () => onResults(data.testId!) }; break
+    case 'marking': mood = 'think'; title = a ? 'Results are coming' : 'This week’s test has closed'; body = `${a ? '' : 'You didn’t take it. '}Scores and ranks are announced on ${when(data.resultsAt)}.`; break
+    case 'results': mood = 'cheer'; title = 'Results are out!'; body = `See ${a ? 'your score, your rank and ' : ''}how everyone in your class did. ${next}`; action = { label: 'See results', run: () => onResults(data.testId!) }; break
   }
   return (
-    <section className={`rounded-3xl border-2 border-gray-900 p-6 ${action ? 'bg-yellow-50 shadow-[4px_4px_0_#111]' : 'bg-white'}`} data-testid="weekly-test-current" data-state={data.state}>
+    <section className={`rounded-3xl border-2 border-gray-900 p-6 shadow-[4px_4px_0_#111] ${action ? 'bg-yellow-50' : 'bg-violet-100'}`} data-testid="weekly-test-current" data-state={data.state}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-extrabold uppercase tracking-wider text-gray-600">Week of {day(data.weekStart)}</p>
         {data.state === 'open' && a?.status !== 'submitted' && <TimeLeft key={data.now} now={data.now} closesAt={data.closesAt} onZero={onDeadline} />}
+      </div>
+      <div className="mt-3 flex items-end gap-2">
+        <Infi mood={mood} size={112} />
+        {daysToNext !== null && <PlaySticker name="wrapped-gift" size="hero" tilt={8} />}
+        {daysToNext !== null && daysToNext > 0 && <span className="sb-chip mb-8" data-size="lg" data-tone="yellow" data-testid="weekly-test-countdown">Opens in {daysToNext} day{daysToNext === 1 ? '' : 's'}</span>}
       </div>
       <h2 className="mt-2 text-2xl font-extrabold" data-testid="weekly-test-title">{title}</h2>
       <p className="mt-2 text-gray-700">{body}</p>
@@ -154,7 +171,7 @@ function History({ rows, busy, onOpen }: { rows: HistoryRow[]; busy: boolean; on
   return (
     <section aria-labelledby="weekly-test-history" className="space-y-3" data-testid="weekly-test-history">
       <h2 id="weekly-test-history" className="text-lg font-extrabold">My past tests</h2>
-      {rows.length === 0 ? <p className="text-sm text-gray-600">Your tests will be listed here once the first one has closed.</p> : (
+      {rows.length === 0 ? <p className="sb-card-soft flex items-center gap-3 p-4 text-sm font-semibold" data-tone="yellow"><Sticker name="trophy" size="md" tilt={-8} />Your tests will be listed here once the first one has closed.</p> : (
         <ul className="divide-y rounded-2xl border-2 border-gray-300 bg-white">
           {rows.map(r => (
             <li key={r.testId} className="flex items-center justify-between gap-3 px-4 py-3" data-testid={`weekly-test-history-${r.testId}`}>
@@ -226,6 +243,7 @@ function Player({ attempt, onExit }: { attempt: AttemptView; onExit: (message: s
   })
   const finish = () => send(async () => {
     await call(`${API}/${attempt.testId}/submit`, 'POST')
+    celebrate('You did it!')
     onExit('Test finished! Your score and rank are announced on Thursday.')
   })
   const go = (i: number) => { setIndex(i); setConfirming(false) }
@@ -247,6 +265,7 @@ function Player({ attempt, onExit }: { attempt: AttemptView; onExit: (message: s
           </li>
         ))}
       </ol>
+      <QuizBuddy answered={questions.length - open} total={questions.length} />
       <div className="rounded-3xl border-2 border-gray-900 bg-white p-5 sm:p-6">
         <p className="text-xs font-extrabold uppercase tracking-wider text-gray-600">Question {index + 1} · {q.subject}</p>
         <h2 className="mt-2 text-xl font-extrabold leading-snug" lang={langOf(q.language)} data-testid="weekly-test-stem">{q.stem}</h2>
@@ -303,7 +322,9 @@ function Results({ view, onBack }: { view: ResultsView; onBack: () => void }) {
       <section aria-labelledby="weekly-test-ranking">
         <h2 id="weekly-test-ranking" className="mb-3 flex items-center gap-2 text-lg font-extrabold"><Trophy className="h-5 w-5 text-amber-500" aria-hidden="true" /> Class ranking</h2>
         {view.ranking.length === 0 ? <p className="text-sm text-gray-600">Nobody took this test.</p> : (
-          <table className="w-full overflow-hidden rounded-2xl border-2 border-gray-300 bg-white text-left" data-testid="weekly-test-ranking-table">
+          <>
+          <Podium rows={view.ranking.filter(r => r.score > 0).map(r => ({ rank: r.rank, name: r.name, score: `${r.score} / ${view.total}`, isMe: r.isMe }))} />
+          <table className="mt-4 w-full overflow-hidden rounded-2xl border-2 border-gray-300 bg-white text-left" data-testid="weekly-test-ranking-table">
             <thead className="bg-gray-100 text-xs uppercase text-gray-600"><tr><th scope="col" className="px-4 py-2">Rank</th><th scope="col" className="px-2 py-2">Student</th><th scope="col" className="px-4 py-2 text-right">Score</th></tr></thead>
             <tbody className="divide-y">
               {view.ranking.map((r, i) => (
@@ -313,6 +334,7 @@ function Results({ view, onBack }: { view: ResultsView; onBack: () => void }) {
               ))}
             </tbody>
           </table>
+          </>
         )}
         <p className="mt-2 text-xs text-gray-600">Students with the same score share a rank.</p>
       </section>

@@ -1,6 +1,7 @@
 'use client'
 
 import { LoopLoader, WlylTile } from '@/components/brand/WlylMark'
+import Infi from '@/app/student/components/Infi'
 import { PORTAL_THEME, type Portal } from './types'
 
 type FullPageLoaderProps = { portal: Portal; message?: string; sub?: string }
@@ -34,6 +35,7 @@ function StudentPageLoader({ message, sub }: { message?: string; sub: string }) 
   return (
     <div role="status" aria-live="polite" aria-busy="true" className="portal-loader flex min-h-dvh items-center justify-center bg-[var(--workspace-canvas)] px-6">
       <div className="w-full max-w-md">
+        <Infi mood="wave" size={120} className="mx-auto mb-4" />
         <div className="mb-7 flex items-center gap-3">
           <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">W</span>
           <div>

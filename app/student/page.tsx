@@ -25,7 +25,10 @@ import StudentDial from '@/components/dial/StudentDial'
 import StudentDashboard from './components/StudentDashboard'
 import AttendanceCalendar from '../components/AttendanceCalendar'
 import SchoolCalendarView from '../components/SchoolCalendarView'
+import { useOutfitOwner } from './components/outfitStore'
 import StudentProfile from './components/StudentProfile'
+import Infi from './components/Infi'
+import { CelebrationHost } from './components/celebrate'
 import { unregisterPushDevice } from '@/lib/pushClient'
 import SectionBoundary from '@/components/SectionBoundary'
 import { toast } from 'sonner'
@@ -36,7 +39,7 @@ import ErrorScreen from '@/components/ErrorScreen'
 function ModuleSkeleton() {
   return (
     <div className="space-y-5" role="status" aria-live="polite" aria-busy="true">
-      <div className="flex items-center gap-3"><Sticker name="pencil" size="lg" tilt={-12} className="motion-safe:animate-bounce" /><p className="sb-hand text-xl">Getting this page ready…</p></div>
+      <div className="flex items-center gap-3"><Infi mood="think" size={84} /><Sticker name="pencil" size="lg" tilt={-12} className="motion-safe:animate-bounce" /><p className="sb-hand text-xl">Getting this page ready…</p></div>
       <Skeleton className="h-12 w-64 rounded-full" />
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         {[1,2,3].map(i => <Skeleton key={i} className="h-32 rounded-[22px]" />)}
@@ -50,7 +53,7 @@ function StudentBootLoader() {
   return (
     <div data-student-ui="" role="status" aria-live="polite" aria-busy="true" className="grid min-h-dvh place-items-center px-6" style={{ background: 'var(--sb-canvas)' }}>
       <div className="sb-card flex flex-col items-center gap-3 px-10 py-9 text-center">
-        <Sticker name="rocket" size="hero" tilt={12} className="motion-safe:animate-bounce" />
+        <span className="infi-with-sticker"><Infi mood="wave" size={150} /><Sticker name="rocket" size="hero" tilt={12} className="motion-safe:animate-bounce" /></span>
         <p className="sb-display text-3xl">Opening your workspace</p>
         <p className="sb-hand">fetching your lessons, marks &amp; more…</p>
       </div>
@@ -155,6 +158,7 @@ const BOTTOM_NAV: { key: string; label: string; sticker: StickerName }[] = [
 function StudentPortal() {
   const router = useRouter()
   const [student,     setStudent]     = useState<Student | null>(null)
+  useOutfitOwner(student?.id)
   const [classId,     setClassId]     = useState(0)
   const [academicYear, setAcademicYear] = useState('')
   // Sidebar section nav lives in the URL's `tab` param — real navigation, so
@@ -410,7 +414,7 @@ function StudentPortal() {
             <AnnouncementPopup schoolId={student.school_id} />
             {switchScreen && <TutorSearchSwitch active={switchScreen} aiLabel={aiAccessTier === 'ai_pro' ? 'AI Tutor' : 'AI Hub'} onSelect={navigateTo} />}
             {visitedNav.has('dashboard')   && <div hidden={activeNav !== 'dashboard'}><SectionBoundary><StudentDashboard student={student} classId={classId} schoolId={student.school_id} onNavigate={navigateTo} isNavItemVisible={isNavItemVisible} /></SectionBoundary></div>}
-            {visitedNav.has('daily-quiz') && isNavItemVisible('daily-quiz') && <div hidden={activeNav !== 'daily-quiz'}><SectionBoundary><StudentDailyQuiz doubtsEnabled={enabledFeatures?.has('student-doubts') ?? false} tutorEnabled={aiAccessTier === 'ai_pro'} chatEnabled={isNavItemVisible('teacher-chat')} /></SectionBoundary></div>}
+            {visitedNav.has('daily-quiz') && isNavItemVisible('daily-quiz') && <div hidden={activeNav !== 'daily-quiz'}><SectionBoundary><StudentDailyQuiz studentId={student.id} doubtsEnabled={enabledFeatures?.has('student-doubts') ?? false} tutorEnabled={aiAccessTier === 'ai_pro'} chatEnabled={isNavItemVisible('teacher-chat')} /></SectionBoundary></div>}
             {visitedNav.has('weekly-test') && isNavItemVisible('weekly-test') && <div hidden={activeNav !== 'weekly-test'}><SectionBoundary><StudentWeeklyTest /></SectionBoundary></div>}
             {visitedNav.has('teacher-chat') && isNavItemVisible('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><SectionBoundary><TeacherChat role="student" active={activeNav === 'teacher-chat'} /></SectionBoundary></div>}
             {visitedNav.has('announcements') && <div hidden={activeNav !== 'announcements'}><SectionBoundary><NoticeCenter schoolId={student.school_id} experience="student" mode="page" /></SectionBoundary></div>}
@@ -430,7 +434,7 @@ function StudentPortal() {
             )}
             {visitedNav.has('my-marks')    && <div hidden={activeNav !== 'my-marks'}><SectionBoundary><StudentMarks studentId={student.id} schoolId={student.school_id} classId={classId} /></SectionBoundary></div>}
             {visitedNav.has('syllabus') && isNavItemVisible('syllabus') && <div hidden={activeNav !== 'syllabus'}><SectionBoundary><StudentSyllabus schoolId={student.school_id} classId={classId} grade={student.grade} /></SectionBoundary></div>}
-            {visitedNav.has('library') && isNavItemVisible('library') && <div hidden={activeNav !== 'library'}><SectionBoundary><DigitalLibrary apiUrl={`/api/school/library?school_id=${student.school_id}`} experience="student" /></SectionBoundary></div>}
+            {visitedNav.has('library') && isNavItemVisible('library') && <div hidden={activeNav !== 'library'}><SectionBoundary><DigitalLibrary apiUrl={`/api/school/library?school_id=${student.school_id}`} experience="student" studentId={student.id} /></SectionBoundary></div>}
             {visitedNav.has('profile')     && <div hidden={activeNav !== 'profile'}><SectionBoundary><StudentProfile student={student} /></SectionBoundary></div>}
             {visitedNav.has('help')        && <div hidden={activeNav !== 'help'}><SectionBoundary><PortalHelp role="student" /></SectionBoundary></div>}
             {visitedNav.has('ai-hub') && isNavItemVisible('ai-hub') && <div hidden={activeNav !== 'ai-hub'}><SectionBoundary><StudentAiHub tier={aiAccessTier} onCannotAnswer={isNavItemVisible('search') ? searchInstead : undefined} /></SectionBoundary></div>}
@@ -446,6 +450,8 @@ function StudentPortal() {
           </button>
         ))}
       </nav>
+
+      <CelebrationHost />
 
       {enabledFeatures !== null && (
         <StudentDial
