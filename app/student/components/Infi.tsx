@@ -1,3 +1,9 @@
+'use client'
+
+import { OUTFITS, type OutfitKey } from './infiOutfits'
+import { useWornOutfit } from './outfitStore'
+import Shapes from './Shapes'
+
 // Infi, the WLYL Student owl: the same drawing and moods as the Student app (src/components/mascot.tsx there),
 // so a child meets one friend in both places. The loops are plain CSS (student-ui.css), which costs no script,
 // stops while the page is hidden, and stops under reduced motion.
@@ -21,14 +27,17 @@ function Wing({ side }: { side: 'left' | 'right' }) {
   )
 }
 
-/** Decorative: whatever Infi reacts to is always said in words next to it. */
-export default function Infi({ mood = 'idle', size = 140, className = '' }: { mood?: InfiMood; size?: number; className?: string }) {
+/** Decorative: whatever Infi reacts to is always said in words next to it. `outfit` shows that one instead of the student's choice. */
+export default function Infi({ mood = 'idle', size = 140, className = '', outfit }: { mood?: InfiMood; size?: number; className?: string; outfit?: OutfitKey | null }) {
+  const worn = useWornOutfit()
+  const wears = OUTFITS.find(o => o.key === (outfit === undefined ? worn : outfit))
   const smiling = mood === 'happy' || mood === 'cheer'
   const [left, right] = BROWS[mood === 'think' || mood === 'sleepy' ? mood : 'open']
   const pupil = mood === 'wow' ? 12 : 9.5
   return (
-    <svg viewBox="0 0 200 200" width={size} height={size} aria-hidden="true" focusable="false" data-mood={mood} data-testid="infi" className={`infi ${className}`}>
+    <svg viewBox="0 0 200 200" width={size} height={size} aria-hidden="true" focusable="false" data-mood={mood} data-outfit={wears?.key} data-testid="infi" className={`infi ${className}`}>
       <g className="infi-body">
+        {wears?.back && <Shapes of={wears.back} />}
         {mood !== 'shy' && <><Wing side="left" /><Wing side="right" /></>}
         <ellipse cx="82" cy="184" rx="14" ry="7" fill={AMBER} stroke={INK} strokeWidth="4" />
         <ellipse cx="118" cy="184" rx="14" ry="7" fill={AMBER} stroke={INK} strokeWidth="4" />
@@ -38,6 +47,8 @@ export default function Infi({ mood = 'idle', size = 140, className = '' }: { mo
         <ellipse cx="60" cy="122" rx="9" ry="5.5" fill={CORAL} opacity=".75" />
         <ellipse cx="140" cy="122" rx="9" ry="5.5" fill={CORAL} opacity=".75" />
         <path d={mood === 'wow' ? 'M93 114 Q100 108 107 114 Q107 124 100 126 Q93 124 93 114 Z' : 'M91 112 Q100 107 109 112 L100 125 Z'} fill={AMBER} stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+
+        {wears?.head && <Shapes of={wears.head} />}
 
         {/* The infinity's two loops: left white, right ringed in amber */}
         <g className="infi-eyes">
@@ -62,6 +73,8 @@ export default function Infi({ mood = 'idle', size = 140, className = '' }: { mo
           <path d={left} stroke={INK} strokeWidth="12" /><path d={left} stroke="#fff" strokeWidth="6" />
           <path d={right} stroke={INK} strokeWidth="12" /><path d={right} stroke={AMBER} strokeWidth="6" />
         </g>
+
+        {wears?.front && <Shapes of={wears.front} />}
 
         {/* Not looking: both wings over the eyes */}
         {mood === 'shy' && (

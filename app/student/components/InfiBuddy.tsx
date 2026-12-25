@@ -20,9 +20,10 @@ const TIME_LINES: Record<SkyTime, { mood: InfiMood; text: string }> = {
   night: { mood: 'sleepy', text: 'Infi’s up late too. Don’t stay up too long!' },
 }
 
-export default function InfiBuddy({ birthdayName }: { birthdayName?: string }) {
+export default function InfiBuddy({ birthdayName, festivalTitle }: { birthdayName?: string; festivalTitle?: string }) {
   const [line, setLine] = useState(0)
   const lines = [...LINES, TIME_LINES[skyTime()]]
+  if (festivalTitle) lines.push({ mood: 'cheer', text: `${festivalTitle} 🎉` })
   if (birthdayName) lines.unshift({ mood: 'cheer', text: `Happy birthday, ${birthdayName}! 🎂 Have a wonderful day!` })
   const { mood, text } = lines[line]
   return (

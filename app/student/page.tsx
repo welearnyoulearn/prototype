@@ -25,6 +25,7 @@ import StudentDial from '@/components/dial/StudentDial'
 import StudentDashboard from './components/StudentDashboard'
 import AttendanceCalendar from '../components/AttendanceCalendar'
 import SchoolCalendarView from '../components/SchoolCalendarView'
+import { useOutfitOwner } from './components/outfitStore'
 import StudentProfile from './components/StudentProfile'
 import Infi from './components/Infi'
 import { CelebrationHost } from './components/celebrate'
@@ -157,6 +158,7 @@ const BOTTOM_NAV: { key: string; label: string; sticker: StickerName }[] = [
 function StudentPortal() {
   const router = useRouter()
   const [student,     setStudent]     = useState<Student | null>(null)
+  useOutfitOwner(student?.id)
   const [classId,     setClassId]     = useState(0)
   const [academicYear, setAcademicYear] = useState('')
   // Sidebar section nav lives in the URL's `tab` param — real navigation, so

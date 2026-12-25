@@ -21,7 +21,7 @@ test.beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 10)
   const school = (await pool.query<{ id: number }>(`INSERT INTO schools (name, city) VALUES ($1, 'Hyderabad') RETURNING id`, [`E2E Infi School ${RUN}`])).rows[0].id
   await pool.query(`INSERT INTO school_subscriptions (school_id, tier) VALUES ($1, 'premium')`, [school])
-  for (const key of ['student-portal', 'daily-quiz', 'syllabus', 'attendance', 'library', 'student-games', 'daily-newspaper']) {
+  for (const key of ['student-portal', 'daily-quiz', 'syllabus', 'attendance', 'library', 'student-games', 'daily-newspaper', 'calendar']) {
     await pool.query(`INSERT INTO school_feature_overrides (school_id, feature_key, enabled) VALUES ($1, $2, TRUE)`, [school, key])
   }
   await pool.query(`INSERT INTO classes (school_id, grade, section) VALUES ($1, '6', 'A')`, [school])
@@ -251,4 +251,46 @@ test('marks: countdown to the next exam, and a newly released pass is celebrated
   await expect(page.getByTestId('infi-celebration')).toContainText('You passed Exam 2!')
   await expect(page.getByTestId('marks-climbed')).toContainText('12.5% higher than Exam 1')
   await expect(page.getByTestId('marks-shelf').getByRole('listitem')).toHaveCount(2)
+})
+
+// ── Festivals and Infi's wardrobe (step 5) ──
+/** The portal on a chosen day, with the school calendar saying this. */
+async function onDay(page: Page, date: string, events: { title: string; event_date: string; end_date: string | null; event_type: string }[]) {
+  await page.clock.setFixedTime(new Date(`${date}T10:00:00+05:30`))
+  await page.route('**/api/school-calendar?*', r => r.fulfill({ json: { events, weeklyOff: [0], today: date, canEdit: false } }))
+  await openPortal(page, 'dashboard')
+  await expect(page.getByTestId('student-dashboard-hero')).toBeVisible()
+}
+
+test('a festival in the school calendar decorates the home page, and only for that day', async ({ page }) => {
+  await onDay(page, '2026-11-08', [{ title: 'Diwali', event_date: '2026-11-08', end_date: null, event_type: 'holiday' }])
+  await expect(page.getByTestId('festival-card')).toContainText('Happy Diwali!')
+  await expect(page.getByTestId('student-sky').getByTestId('garland-lamps')).toBeAttached()
+  await page.getByTestId('festival-celebrate').click()
+  await expect(page.getByTestId('infi-celebration')).toContainText('Happy Diwali!')
+})
+
+test('an ordinary holiday looks like every other day', async ({ page }) => {
+  await onDay(page, '2026-11-10', [{ title: 'Holiday', event_date: '2026-11-10', end_date: null, event_type: 'holiday' }])
+  await expect(page.getByTestId('student-quest-syllabus')).toBeVisible()
+  await expect(page.getByTestId('festival-card')).toHaveCount(0)
+})
+
+test('Infi wears an outfit from a badge that is won, everywhere, and still does after a reload', async ({ page }) => {
+  const badges = [{ type: 'quiz_streak_5', label: '5-Day Streak', emoji: '🔥', desc: 'Daily quiz 5 school days in a row' }]
+  await page.route('**/api/student/quiz/progress', r => r.fulfill({ json: { studentName: 'Infi Test', totalPoints: 0, weekPoints: 0, streak: 6, badges, week: null, leaderboard: null, improved: null, classGoal: null } }))
+  await openPortal(page, 'daily-quiz')
+  const wardrobe = page.getByTestId('infi-wardrobe')
+  await expect(wardrobe).toContainText('1 of 6 outfits')
+  await expect(wardrobe.getByTestId('outfit-locked-crown')).toContainText('Win 60-Day Streak')
+  await expect(wardrobe.getByTestId('outfit-crown')).toHaveCount(0)
+  await expect(wardrobe.getByTestId('outfit-none')).toHaveAttribute('aria-pressed', 'true')
+  await wardrobe.getByTestId('outfit-cape').click()
+  await expect(wardrobe.getByTestId('outfit-cape')).toHaveAttribute('aria-pressed', 'true')
+  await page.goto('/student?tab=dashboard')
+  await expect(page.getByTestId('student-infi').getByTestId('infi')).toHaveAttribute('data-outfit', 'cape')
+  await page.goto('/student?tab=daily-quiz')
+  await wardrobe.getByTestId('outfit-none').click()
+  await page.goto('/student?tab=dashboard')
+  await expect(page.getByTestId('student-infi').getByTestId('infi')).not.toHaveAttribute('data-outfit')
 })

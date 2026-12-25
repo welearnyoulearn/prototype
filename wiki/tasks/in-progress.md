@@ -14,6 +14,7 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 - [x] Infi, celebrations, tests, docs
 - [x] Step 2: home sky and daily hello, quiz reactions, streak flame, sticker album, podium
 - [x] Step 3: plainer pages, syllabus map, attendance stars, games, newspaper, library
+- [x] Step 5: festival days on the home page, outfits for Infi
 - [ ] Review, PR, merge
 - [ ] Next steps: the same ideas in the app; festival themes and outfits
 

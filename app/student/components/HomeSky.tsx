@@ -1,3 +1,6 @@
+import { Garland } from './FestivalCard'
+import type { FestivalLook } from './festivals'
+
 export type SkyTime = 'morning' | 'afternoon' | 'evening' | 'night'
 
 /** The same hours as the Student app's hello. */
@@ -20,7 +23,7 @@ function Cloud({ className }: { className: string }) {
 }
 
 /** The strip of sky along the top of the home card: sun and clouds by day, moon and stars after dark. Decorative. */
-export default function HomeSky({ time }: { time: SkyTime }) {
+export default function HomeSky({ time, festival }: { time: SkyTime; festival?: FestivalLook }) {
   const dark = time === 'evening' || time === 'night'
   return (
     <div className="sb-sky" data-time={time} aria-hidden="true" data-testid="student-sky">
@@ -35,6 +38,7 @@ export default function HomeSky({ time }: { time: SkyTime }) {
             </>}
       </svg>
       <Cloud className="sb-cloud-a" /><Cloud className="sb-cloud-b" />
+      {festival && <Garland look={festival} count={18} size={24} />}
       <svg viewBox="0 0 400 40" preserveAspectRatio="none" className="sb-hills">
         <path d="M0 40 V24 Q50 2 110 20 T230 18 T330 16 T400 22 V40 Z" fill="var(--sky-hill)" />
         <path d="M0 40 V33 Q70 14 150 30 T300 28 T400 32 V40 Z" fill="var(--sb-night)" />

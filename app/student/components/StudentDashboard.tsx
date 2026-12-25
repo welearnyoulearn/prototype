@@ -11,6 +11,7 @@ import { Sticker, type StickerName, type Tone } from './stickers'
 import InfiBuddy from './InfiBuddy'
 import PlaySticker from './PlaySticker'
 import HomeSky, { skyTime } from './HomeSky'
+import FestivalCard, { useFestival } from './FestivalCard'
 import { celebrate } from './celebrate'
 import { isBirthday, useDailyHello } from './dailyHello'
 import { DailyQuizHomeCard } from '@/components/dailyQuiz/DailyQuiz'
@@ -75,6 +76,8 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
   const birthday = isBirthday(student.date_of_birth)
   useEffect(() => { if (!loading && hello && birthday) celebrate() }, [loading, hello, birthday])
 
+  const festival = useFestival(isNavItemVisible?.('calendar') ?? false)
+
   const hasAttendance = isNavItemVisible?.('attendance') ?? true
 
   useEffect(() => {
@@ -110,7 +113,7 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
         initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease: [0.16, 1, 0.3, 1] }}
         className="sb-hero" data-hello={hello || undefined} aria-labelledby="student-overview-title" data-testid="student-dashboard-hero"
       >
-        <HomeSky time={skyTime()} />
+        <HomeSky time={skyTime()} festival={festival?.look} />
         <PlaySticker name="rocket" move="fly" size="hero" tilt={14} className="sb-peek -top-6 right-4 sm:right-10" />
         {hello && HELLO_STICKERS.map((s, i) => <span key={s} className="sb-hello-sticker" data-n={i}><Sticker name={s} size="lg" /></span>)}
         <div className="grid items-center gap-8 md:grid-cols-[1fr_220px]">
@@ -128,7 +131,7 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
               <span className="sb-hero-chip">Section {student.section}</span>
               {student.roll_number && <span className="sb-hero-chip max-w-full truncate">Roll {student.roll_number}</span>}
             </div>
-            <InfiBuddy birthdayName={birthday ? firstName : undefined} />
+            <InfiBuddy birthdayName={birthday ? firstName : undefined} festivalTitle={festival?.title} />
           </div>
 
           {hasAttendance && attendance !== undefined && (
@@ -146,6 +149,8 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
           )}
         </div>
       </motion.section>
+
+      {festival && <FestivalCard festival={festival} />}
 
       {isNavItemVisible?.('daily-quiz') && (
         <DailyQuizHomeCard experience="student" query="" onOpen={() => onNavigate?.('daily-quiz')} />

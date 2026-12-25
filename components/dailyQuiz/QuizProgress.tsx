@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { Flame, Medal, Star, Target, TrendingUp, Trophy, Users } from 'lucide-react'
 import { StickerAlbum, StreakFlame } from '@/app/student/components/QuizTreasures'
+import InfiWardrobe from '@/app/student/components/InfiWardrobe'
 import Podium from '@/app/student/components/Podium'
 import type { QuizExperience } from './DailyQuiz'
 
@@ -60,6 +61,8 @@ export default function QuizProgress({ experience, query, studentId }: { experie
           ))}
         </ul>
       )}
+
+      {studentId !== undefined && <InfiWardrobe badges={data.badges} />}
 
       {data.week && (
         <div className="rounded-2xl border bg-white p-4" data-testid="quiz-week">
