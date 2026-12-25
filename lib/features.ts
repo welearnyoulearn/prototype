@@ -51,7 +51,7 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   // ── Analytics & Intelligence ─────────────────────────────────────────────────
 
   // ── Communication ────────────────────────────────────────────────────────────
-  { key: 'announcements',      label: 'Announcement Board',              category: 'Communication', portals: ['school-admin'] },
+  { key: 'announcements',      label: 'Announcement Board',              category: 'Communication', portals: ['school-admin', 'teacher', 'student', 'parent'] },
   { key: 'feedback-management', label: 'Feedback Management',            category: 'Communication', portals: ['school-admin'] },
 
   // ── Finance ──────────────────────────────────────────────────────────────────

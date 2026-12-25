@@ -150,7 +150,7 @@ const NAV = [
 // Only nav keys that map to a plan-gated ALL_FEATURES entry get checked
 // against enabledFeatures — everything else (overview, profile) has always
 // been unconditionally available and stays that way. 'syllabus' resolves through PORTAL_NAV_KEY_ALIASES to 'curriculum'.
-const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'attendance', 'fees', 'exams', 'results', 'calendar'])
+const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'attendance', 'fees', 'exams', 'results', 'calendar', 'announcements'])
 
 function fmt(n: number | string) { return `₹${Number(n).toLocaleString('en-IN')}` }
 function timeStr(t: string) { return t ? t.slice(0, 5) : '' }
@@ -201,8 +201,8 @@ function ParentDashboard() {
     if (key === 'search') return enabledFeatures?.has('student-search') ?? false
     if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
-    if (enabledFeatures === null) return true
-    return enabledFeatures.has(PORTAL_NAV_KEY_ALIASES[key] ?? key)
+    // Fail closed: hidden until the school's plan confirms it, so a feature the plan leaves out never flashes.
+    return enabledFeatures?.has(PORTAL_NAV_KEY_ALIASES[key] ?? key) ?? false
   }
 
   // Gates the whole "Pay online via UPI" sub-flow inside the Fees tab —
@@ -211,7 +211,7 @@ function ParentDashboard() {
   // Fee Management on (so the tab, ledger, and history all show) without
   // Online Payments on — in that case the tab still shows everything except
   // the Pay button/QR/transaction-ID flow.
-  const hasOnlinePayments = enabledFeatures === null ? true : enabledFeatures.has('online-payments')
+  const hasOnlinePayments = enabledFeatures?.has('online-payments') ?? false
 
   // Per-section data
 

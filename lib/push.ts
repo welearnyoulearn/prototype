@@ -19,6 +19,7 @@ import { SignJWT, importPKCS8 } from 'jose'
 import pool from '@/lib/db'
 import { mobilePushLink, pushLinkFor, studentAppLink, teacherAppLink, type PushRole } from '@/lib/pushLinks'
 import { pushKindFor, sendExpo } from '@/lib/expoPush'
+import { featureForNotificationType } from '@/lib/featureRoutes'
 
 const serviceAccountSchema = z.object({
   project_id: z.string().min(1),
@@ -220,9 +221,20 @@ export async function dispatchPendingPushes(limit = 100): Promise<number> {
     // Checked once per school per run, and only when this batch has student devices.
     const studentSchools = [...new Set(targets.filter(t => t.role === 'student' && t.row.school_id && devicesByRecipient.has(`student:${t.id}`)).map(t => t.row.school_id as number))]
     const studentPortalOff = new Set<number>()
-    if (studentSchools.length > 0) {
-      const { schoolHasFeature } = await import('@/lib/auth')
-      for (const id of studentSchools) if (!(await schoolHasFeature(id, 'student-portal'))) studentPortalOff.add(id)
+    const { schoolHasFeature } = await import('@/lib/auth')
+    for (const id of studentSchools) if (!(await schoolHasFeature(id, 'student-portal'))) studentPortalOff.add(id)
+    // Same for parents' phones and Parent Portal Access.
+    const parentSchools = [...new Set(targets.filter(t => t.role === 'parent' && t.row.school_id && devicesByRecipient.has(`parent:${t.id}`)).map(t => t.row.school_id as number))]
+    const parentPortalOff = new Set<number>()
+    for (const id of parentSchools) if (!(await schoolHasFeature(id, 'parent-portal'))) parentPortalOff.add(id)
+    // A notification for a feature outside the school's plan is not pushed (exam reminders after Exams is
+    // switched off, and so on). One lookup per school and feature per run.
+    const featureOn = new Map<string, boolean>()
+    for (const t of targets) {
+      const feature = featureForNotificationType(t.row.type)
+      if (!feature || !t.row.school_id) continue
+      const key = `${t.row.school_id}:${feature}`
+      if (!featureOn.has(key)) featureOn.set(key, await schoolHasFeature(t.row.school_id, feature))
     }
 
     const firebaseOn = isPushConfigured()
@@ -232,6 +244,9 @@ export async function dispatchPendingPushes(limit = 100): Promise<number> {
       const mine = devicesByRecipient.get(`${t.role}:${t.id}`) ?? []
       if (mine.length === 0) continue
       if (t.role === 'student' && t.row.school_id && studentPortalOff.has(t.row.school_id)) continue
+      if (t.role === 'parent' && t.row.school_id && parentPortalOff.has(t.row.school_id)) continue
+      const feature = featureForNotificationType(t.row.type)
+      if (feature && t.row.school_id && featureOn.get(`${t.row.school_id}:${feature}`) === false) continue
       const title = t.row.title ?? 'New notification'
       const body = (t.row.message ?? '').slice(0, BODY_MAX)
       // Deep link for the parent apps; other portals have none.
