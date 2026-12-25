@@ -26,6 +26,8 @@ import StudentDashboard from './components/StudentDashboard'
 import AttendanceCalendar from '../components/AttendanceCalendar'
 import SchoolCalendarView from '../components/SchoolCalendarView'
 import StudentProfile from './components/StudentProfile'
+import Infi from './components/Infi'
+import { CelebrationHost } from './components/celebrate'
 import { unregisterPushDevice } from '@/lib/pushClient'
 import SectionBoundary from '@/components/SectionBoundary'
 import { toast } from 'sonner'
@@ -36,7 +38,7 @@ import ErrorScreen from '@/components/ErrorScreen'
 function ModuleSkeleton() {
   return (
     <div className="space-y-5" role="status" aria-live="polite" aria-busy="true">
-      <div className="flex items-center gap-3"><Sticker name="pencil" size="lg" tilt={-12} className="motion-safe:animate-bounce" /><p className="sb-hand text-xl">Getting this page ready…</p></div>
+      <div className="flex items-center gap-3"><Infi mood="think" size={84} /><Sticker name="pencil" size="lg" tilt={-12} className="motion-safe:animate-bounce" /><p className="sb-hand text-xl">Getting this page ready…</p></div>
       <Skeleton className="h-12 w-64 rounded-full" />
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         {[1,2,3].map(i => <Skeleton key={i} className="h-32 rounded-[22px]" />)}
@@ -50,7 +52,7 @@ function StudentBootLoader() {
   return (
     <div data-student-ui="" role="status" aria-live="polite" aria-busy="true" className="grid min-h-dvh place-items-center px-6" style={{ background: 'var(--sb-canvas)' }}>
       <div className="sb-card flex flex-col items-center gap-3 px-10 py-9 text-center">
-        <Sticker name="rocket" size="hero" tilt={12} className="motion-safe:animate-bounce" />
+        <span className="infi-with-sticker"><Infi mood="wave" size={150} /><Sticker name="rocket" size="hero" tilt={12} className="motion-safe:animate-bounce" /></span>
         <p className="sb-display text-3xl">Opening your workspace</p>
         <p className="sb-hand">fetching your lessons, marks &amp; more…</p>
       </div>
@@ -446,6 +448,8 @@ function StudentPortal() {
           </button>
         ))}
       </nav>
+
+      <CelebrationHost />
 
       {enabledFeatures !== null && (
         <StudentDial

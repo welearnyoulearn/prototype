@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { NewspaperView } from '@/lib/newspaper/service'
 import { StudentAlert, StudentEmptyState, StudentPageIntro, studentReveal } from './StudentExperience'
 import { Sticker, type Tone } from './stickers'
+import { celebrate } from './celebrate'
 
 type Loaded = Extract<NewspaperView, { items: unknown }>
 type Screen = { kind: 'loading' } | { kind: 'error' } | { kind: 'disabled' } | { kind: 'view'; view: NewspaperView }
@@ -77,7 +78,13 @@ export default function StudentNewspaper() {
   async function submit() {
     if (selected === null) return
     const r = await post('/api/student/newspaper/answer', { selected_index: selected })
-    if (r.ok || r.status === 409 || r.status === 410) { reload(); return }
+    if (r.ok) {
+      const next = await fetchScreen()
+      setScreen(next.screen); setWait(next.wait)
+      if (next.screen.kind === 'view' && next.screen.view.state === 'done' && next.screen.view.result?.correct) celebrate('Spot on!')
+      return
+    }
+    if (r.status === 409 || r.status === 410) { reload(); return }
     if (r.status !== 0) setMessage('Something went wrong. Please try again.')
   }
 
@@ -103,7 +110,7 @@ export default function StudentNewspaper() {
   if (view.state === 'not_ready') {
     return (
       <div className="mx-auto max-w-3xl" data-testid="newspaper-not-ready">
-        <StudentEmptyState sticker="hourglass" tone="yellow" title="Today’s newspaper is on its way" description="A fresh one appears every morning at 6. Come back soon!" />
+        <StudentEmptyState sticker="hourglass" mood="idle" tone="yellow" title="Today’s newspaper is on its way" description="A fresh one appears every morning at 6. Come back soon!" />
       </div>
     )
   }

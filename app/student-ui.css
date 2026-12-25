@@ -286,6 +286,53 @@
 [data-student-ui] .auth-submit:hover { background: var(--sb-yellow); box-shadow: 5px 5px 0 var(--sb-ink); transform: translate(-1px, -2px); }
 [data-student-ui] .auth-submit:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--sb-ink); }
 
+/* ── Infi the owl (same moves as the Student app) ─────── */
+.infi { display: block; flex-shrink: 0; overflow: visible; --infi-raise: 0deg; }
+.infi-body { transform-origin: 50% 92%; animation: infi-bob 2.8s ease-in-out infinite; }
+.infi-eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: infi-blink 4.6s linear infinite; }
+.infi-pupils { animation: infi-look 7s ease-in-out infinite; }
+.infi-brows { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.infi-wing { transform-box: fill-box; transition: transform .3s ease-out; }
+.infi-wing-left { transform-origin: 80% 12%; transform: rotate(var(--infi-raise)); }
+.infi-wing-right { transform-origin: 20% 12%; transform: rotate(calc(var(--infi-raise) * -1)); }
+.infi[data-mood="wave"] .infi-wing-right { transform: rotate(-120deg); animation: infi-wave 2.8s ease-in-out infinite; }
+.infi[data-mood="cheer"], .infi[data-mood="wow"] { --infi-raise: 112deg; }
+.infi[data-mood="cheer"] .infi-body { animation: infi-hop .44s ease-in-out 9; }
+.infi[data-mood="cheer"] .infi-wing-left { animation: infi-flap-left .3s ease-in-out 13; }
+.infi[data-mood="cheer"] .infi-wing-right { animation: infi-flap-right .3s ease-in-out 13; }
+.infi[data-mood="cheer"] .infi-brows, .infi[data-mood="wow"] .infi-brows { transform: translateY(-9px); }
+.infi[data-mood="think"] .infi-body { animation-name: infi-ponder; }
+.infi[data-mood="think"] .infi-pupils { animation: none; transform: translate(5px, -8px); }
+.infi[data-mood="sleepy"] .infi-body { animation-duration: 4.4s; }
+.infi[data-mood="sleepy"] .infi-eyes, .infi[data-mood="happy"] .infi-eyes, .infi[data-mood="cheer"] .infi-eyes { animation: none; }
+.infi[data-mood="sleepy"] .infi-brows { transform: translateY(4px); }
+.infi-zzz { animation: infi-zzz 2.8s ease-in infinite; }
+.infi-cover { animation: infi-cover .28s ease-out; }
+@keyframes infi-bob { 50% { transform: translateY(-5px); } }
+@keyframes infi-hop { 50% { transform: translateY(-14px) scale(.98, 1.03); } }
+@keyframes infi-ponder { 50% { transform: rotate(4deg); } }
+@keyframes infi-blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.08); } }
+@keyframes infi-look { 0%, 30%, 100% { transform: none; } 38%, 52% { transform: translateX(6px); } 62%, 76% { transform: translateX(-6px); } 86% { transform: none; } }
+@keyframes infi-wave { 0%, 45%, 100% { transform: rotate(-120deg); } 10%, 30% { transform: rotate(-150deg); } 20%, 38% { transform: rotate(-105deg); } }
+@keyframes infi-flap-left { 50% { transform: rotate(80deg); } }
+@keyframes infi-flap-right { 50% { transform: rotate(-80deg); } }
+@keyframes infi-zzz { 0% { opacity: 0; transform: translate(-6px, 10px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -14px); } }
+@keyframes infi-cover { from { transform: translateY(46px); } }
+@keyframes infi-pop { from { opacity: 0; transform: translateY(40px) scale(.7); } 60% { transform: translateY(-6px) scale(1.04); } }
+
+.infi-with-sticker { display: inline-flex; align-items: flex-end; }
+.infi-with-sticker > .sb-sticker { margin: 0 -18px 4px -14px; }
+.infi-tap { flex-shrink: 0; border-radius: 28px; transition: transform var(--motion-micro) var(--ease-standard); }
+.infi-tap:hover { transform: scale(1.06) rotate(-3deg); }
+.infi-tap:active { transform: scale(.92); }
+.infi-bubble { position: relative; display: inline-block; padding: 12px 16px; border: var(--sb-line); border-radius: 20px; background: var(--sb-paper); color: var(--sb-ink); font-size: 15px; font-weight: 700; line-height: 1.5; box-shadow: var(--sb-shadow-sm); animation: infi-pop .32s ease-out; }
+.infi-bubble::after { content: ''; position: absolute; width: 14px; height: 14px; border: solid var(--sb-ink); border-width: 0 0 2.5px 2.5px; background: var(--sb-paper); }
+.infi-bubble[data-tail="left"]::after { top: calc(50% - 7px); left: -9px; transform: rotate(45deg); }
+.infi-bubble[data-tail="down"]::after { bottom: -9px; left: calc(50% - 7px); transform: rotate(-45deg); }
+.infi-party { position: fixed; z-index: 150; inset: auto 0 14vh; pointer-events: none; }
+.infi-party-in { display: grid; justify-items: center; gap: 14px; animation: infi-pop .4s ease-out; }
+.infi-party-in .infi-bubble { padding: 12px 22px; font-family: var(--sb-display); font-size: 22px; font-weight: 800; animation: none; }
+
 @media (max-width: 639px) {
   .sb-page-head { flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
   .sb-score-badge { width: 108px; height: 108px; }
@@ -300,6 +347,8 @@
   .sb-press:hover, .sb-press:active, .sb-btn:hover:not(:disabled), .sb-btn:active:not(:disabled),
   .sb-icon-btn:hover:not(:disabled), .sb-pin-note:hover, .sb-stamp-note:hover, .sb-day:hover, .sb-folder-tab:hover { transform: none; }
   .sb-sticker, .sb-quest:hover .sb-sticker, .sb-quest:hover .sb-quest-arrow { transition: none; }
+  .infi *, .infi-bubble, .infi-party-in { animation: none !important; transition: none !important; }
+  .infi-tap:hover, .infi-tap:active { transform: none; }
 }
 }
 
@@ -325,6 +374,7 @@
 .auth-surface[data-student-ui] .auth-visual { background: linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px) 0 0 / 28px 28px, var(--sb-night); border-right: var(--sb-line); }
 .auth-surface[data-student-ui] .auth-form-column { background: transparent; }
 .auth-surface[data-student-ui] .auth-form-frame { position: relative; padding: 34px clamp(20px, 4vw, 34px); border: var(--sb-line); border-radius: 26px; background: var(--sb-paper); box-shadow: var(--sb-shadow-lg); }
+.auth-surface[data-student-ui] .infi-perch { position: absolute; top: -72px; right: 22px; }
 .auth-surface[data-student-ui] .auth-form-frame > h1 { font-family: var(--sb-display); font-size: clamp(34px, 4vw, 46px); font-weight: 800; letter-spacing: -.045em; line-height: 1; color: var(--sb-ink); }
 .auth-surface[data-student-ui] .auth-portal-label { display: inline-flex; padding: 3px 11px; border: 2px solid var(--sb-ink); border-radius: 999px; background: var(--sb-yellow); color: var(--sb-ink); }
 .auth-surface[data-student-ui] .auth-portal-label span { display: none; }

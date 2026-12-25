@@ -10,6 +10,8 @@ import { createPortal } from 'react-dom'
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Loader2, Trophy, Users, XCircle } from 'lucide-react'
 import type { AttemptView, HistoryRow, Overview, ResultsView, ReviewQuestion } from '@/lib/weeklyTest/service'
 import { StudentAlert, StudentPageIntro } from './StudentExperience'
+import Infi, { type InfiMood } from './Infi'
+import { celebrate } from './celebrate'
 
 const LETTERS = ['A', 'B', 'C', 'D']
 const API = '/api/student/weekly-test'
@@ -119,18 +121,18 @@ function ThisWeek({ data, busy, onStart, onResults, onDeadline }: {
 }) {
   const a = data.attempt
   const next = `The next test opens on ${when(data.nextOpensAt)}.`
-  let title: string, body: string, action: { label: string; run: () => void } | null = null
+  let title: string, body: string, action: { label: string; run: () => void } | null = null, mood: InfiMood = 'wave'
   switch (data.state) {
-    case 'no_class': title = 'No class found'; body = 'You are not in a class yet, so there is no weekly test. Your school can fix this.'; break
-    case 'grade_off': title = 'No weekly test for this grade'; body = 'The weekly test is not running for your grade.'; break
-    case 'no_test': title = 'Your first test is on its way'; body = `It starts once your class has completed topics or taken a daily quiz. ${next}`; break
+    case 'no_class': mood = 'think'; title = 'No class found'; body = 'You are not in a class yet, so there is no weekly test. Your school can fix this.'; break
+    case 'grade_off': mood = 'think'; title = 'No weekly test for this grade'; body = 'The weekly test is not running for your grade.'; break
+    case 'no_test': mood = 'sleepy'; title = 'Your first test is on its way'; body = `It starts once your class has completed topics or taken a daily quiz. ${next}`; break
     case 'open':
-      if (a?.status === 'submitted') { title = 'You’ve finished this week’s test'; body = `Scores and ranks are announced on ${when(data.resultsAt)}.` }
+      if (a?.status === 'submitted') { mood = 'happy'; title = 'You’ve finished this week’s test'; body = `Scores and ranks are announced on ${when(data.resultsAt)}.` }
       else if (a) { title = 'Finish your test'; body = `You have started this test. ${a.answered} of ${data.totalQuestions} answered. Finish before ${when(data.closesAt)}.`; action = { label: 'Continue test', run: () => onStart(data.testId!) } }
       else { title = 'This week’s test is open'; body = `${data.totalQuestions} questions. Once you start, you stay in the test until you finish it. It closes on ${when(data.closesAt)}.`; action = { label: 'Start test', run: () => onStart(data.testId!) } }
       break
-    case 'marking': title = a ? 'Results are coming' : 'This week’s test has closed'; body = `${a ? '' : 'You didn’t take it. '}Scores and ranks are announced on ${when(data.resultsAt)}.`; break
-    case 'results': title = 'Results are out!'; body = `See ${a ? 'your score, your rank and ' : ''}how everyone in your class did. ${next}`; action = { label: 'See results', run: () => onResults(data.testId!) }; break
+    case 'marking': mood = 'think'; title = a ? 'Results are coming' : 'This week’s test has closed'; body = `${a ? '' : 'You didn’t take it. '}Scores and ranks are announced on ${when(data.resultsAt)}.`; break
+    case 'results': mood = 'cheer'; title = 'Results are out!'; body = `See ${a ? 'your score, your rank and ' : ''}how everyone in your class did. ${next}`; action = { label: 'See results', run: () => onResults(data.testId!) }; break
   }
   return (
     <section className={`rounded-3xl border-2 border-gray-900 p-6 ${action ? 'bg-yellow-50 shadow-[4px_4px_0_#111]' : 'bg-white'}`} data-testid="weekly-test-current" data-state={data.state}>
@@ -138,6 +140,7 @@ function ThisWeek({ data, busy, onStart, onResults, onDeadline }: {
         <p className="text-xs font-extrabold uppercase tracking-wider text-gray-600">Week of {day(data.weekStart)}</p>
         {data.state === 'open' && a?.status !== 'submitted' && <TimeLeft key={data.now} now={data.now} closesAt={data.closesAt} onZero={onDeadline} />}
       </div>
+      <Infi mood={mood} size={112} className="mt-3" />
       <h2 className="mt-2 text-2xl font-extrabold" data-testid="weekly-test-title">{title}</h2>
       <p className="mt-2 text-gray-700">{body}</p>
       {data.testId !== null && (
@@ -226,6 +229,7 @@ function Player({ attempt, onExit }: { attempt: AttemptView; onExit: (message: s
   })
   const finish = () => send(async () => {
     await call(`${API}/${attempt.testId}/submit`, 'POST')
+    celebrate('You did it!')
     onExit('Test finished! Your score and rank are announced on Thursday.')
   })
   const go = (i: number) => { setIndex(i); setConfirming(false) }

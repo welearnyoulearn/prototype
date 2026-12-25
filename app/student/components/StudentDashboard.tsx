@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { GOOD_ATTENDANCE_PCT, LOW_ATTENDANCE_PCT, todayIST } from '@/lib/attendanceRules'
 import { StudentProgressTrack, studentReveal } from './StudentExperience'
 import { Sticker, type StickerName, type Tone } from './stickers'
+import InfiBuddy from './InfiBuddy'
 import { DailyQuizHomeCard } from '@/components/dailyQuiz/DailyQuiz'
 import { readJson } from '@/lib/network/readJson'
 
@@ -104,7 +105,7 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
               <span className="sb-hero-chip">Section {student.section}</span>
               {student.roll_number && <span className="sb-hero-chip max-w-full truncate">Roll {student.roll_number}</span>}
             </div>
-            <p className="mt-6 max-w-lg text-base leading-7 text-white/85">Ready to make today count? Pick a quest below and keep your learning moving.</p>
+            <InfiBuddy />
           </div>
 
           {hasAttendance && attendance !== undefined && (

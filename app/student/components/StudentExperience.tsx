@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
 import { Sticker, type StickerName, type Tone } from './stickers'
+import Infi, { type InfiMood } from './Infi'
 
 const ease = [0.16, 1, 0.3, 1] as const
 
@@ -59,8 +60,9 @@ export function StudentProgressTrack({ value, label, tone = 'yellow', size }: {
   )
 }
 
-export function StudentEmptyState({ sticker, title, description, action, tone = 'paper' }: {
+export function StudentEmptyState({ sticker, mood = 'sleepy', title, description, action, tone = 'paper' }: {
   sticker: StickerName
+  mood?: InfiMood
   title: string
   description: string
   action?: { label: string; onClick: () => void }
@@ -68,7 +70,7 @@ export function StudentEmptyState({ sticker, title, description, action, tone = 
 }) {
   return (
     <div className="sb-card sb-empty" data-tone={tone}>
-      <Sticker name={sticker} size="hero" tilt={-6} />
+      <span className="infi-with-sticker"><Infi mood={mood} size={132} /><Sticker name={sticker} size="hero" tilt={-6} /></span>
       <h2>{title}</h2>
       <p>{description}</p>
       {action && (

@@ -164,7 +164,7 @@ export default function DigitalLibrary({ apiUrl, experience = 'shared' }: { apiU
         ) : error ? (
           <StudentAlert onRetry={loadLibrary}>We couldn’t open the library. {error}</StudentAlert>
         ) : filtered.length === 0 ? (
-          <StudentEmptyState sticker={rows.length === 0 ? 'sleeping-face' : 'magnifying-glass'} tone="violet"
+          <StudentEmptyState sticker={rows.length === 0 ? 'sleeping-face' : 'magnifying-glass'} mood={rows.length === 0 ? 'sleepy' : 'think'} tone="violet"
             title={rows.length === 0 ? 'The shelf is empty for now' : 'No matching books'}
             description={rows.length === 0 ? 'Your school has not added any textbooks or handbooks yet.' : 'Try a different word, or clear one of the filters.'} />
         ) : (

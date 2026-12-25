@@ -141,7 +141,7 @@ export default function StudentSyllabus({ schoolId, classId, grade }: Props) {
 
   if (subjects.length === 0) {
     return (
-      <StudentEmptyState sticker="thinking-face" title="Your learning path is not ready yet" description="Your teacher has not mapped the syllabus for this class. It will appear here when it is available." />
+      <StudentEmptyState sticker="thinking-face" mood="think" title="Your learning path is not ready yet" description="Your teacher has not mapped the syllabus for this class. It will appear here when it is available." />
     )
   }
 

@@ -4,6 +4,7 @@ import { useId, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Eye, EyeOff, CircleAlert, Check, LoaderCircle, LockKeyhole } from 'lucide-react'
 import { WlylMark, WlylTile } from '@/components/brand/WlylMark'
+import Infi from '@/app/student/components/Infi'
 import PortalIdentityVisual, { type PortalIdentity } from './PortalIdentityVisual'
 
 // Legacy theme keys remain available to existing auth and onboarding screens.
@@ -60,11 +61,15 @@ export const THEMES: Record<string, AuthTheme> = {
   parent: { ...sharedTheme, label: 'Parent portal', identity: 'parent', color: '#b5365a', colorHover: '#952a49', soft: '#fbe8ee', deep: '#7c263f' },
 }
 
+const isPassword = (el: EventTarget) => el instanceof HTMLInputElement && el.type === 'password'
+
 export default function AuthShell({
   theme, title, subtitle, children,
 }: {
   theme: AuthTheme; title: string; subtitle: string; children: React.ReactNode
 }) {
+  // On the student sign-in pages Infi sits on the card and covers both eyes while a password is typed.
+  const [hiding, setHiding] = useState(false)
   return (
     <div className="auth-surface" data-auth-portal={theme.identity} data-student-ui={theme.identity === 'student' ? '' : undefined}>
       <header className="auth-header">
@@ -86,7 +91,8 @@ export default function AuthShell({
 
         <section aria-labelledby="auth-title" className="auth-form-column">
           <div className="auth-mobile-identity"><PortalIdentityVisual portal={theme.identity} compact /></div>
-          <div className="auth-form-frame">
+          <div className="auth-form-frame" onFocus={theme.identity === 'student' ? e => setHiding(isPassword(e.target)) : undefined} onBlur={theme.identity === 'student' ? () => setHiding(false) : undefined}>
+            {theme.identity === 'student' && <Infi mood={hiding ? 'shy' : 'wave'} size={96} className="infi-perch" />}
             <p className="auth-portal-label"><span /> {theme.label}</p>
             <h1 id="auth-title">{title}</h1>
             <p className="auth-subtitle">{subtitle}</p>

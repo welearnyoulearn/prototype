@@ -150,7 +150,7 @@ export default function StudentMarks({ studentId, schoolId, classId }: Props) {
       ) : exams.length === 0 ? (
         <div className="space-y-6">
           <StudentPageIntro {...PAGE_INTRO} />
-          <StudentEmptyState sticker="hourglass" tone="yellow" title="No released results yet" description="Your exam results will appear here after your school releases them." />
+          <StudentEmptyState sticker="hourglass" mood="idle" tone="yellow" title="No released results yet" description="Your exam results will appear here after your school releases them." />
         </div>
       ) : (() => {
         const latestExam = exams[0]
