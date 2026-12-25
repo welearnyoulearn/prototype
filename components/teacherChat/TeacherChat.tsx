@@ -13,6 +13,9 @@ import type { ChatList, Contact } from '@/lib/teacherChat/contacts'
 import ChatThread from './ChatThread'
 import { ParentChatAlerts, TeacherChatSettings } from './ChatSettings'
 import { ApiError, CHAT_API, call, messageId, usePoll, when } from './api'
+import { StudentEmptyState, StudentPageIntro } from '@/app/student/components/StudentExperience'
+import InfiSays from '@/app/student/components/InfiSays'
+import { Sticker, subjectSticker, subjectTone } from '@/app/student/components/stickers'
 import { EmptyState } from '@/components/ui/empty-state'
 
 const LIST_POLL_MS = 30_000
@@ -80,11 +83,12 @@ export default function TeacherChat({ role, studentId, studentName, active }: Pr
     const sessions = data!.threads.filter(t => t.studentId === contact.studentId && t.subject.toLowerCase() === contact.subject.toLowerCase())
     const title = role === 'teacher' ? `${contact.name} (${contact.className})` : contact.name ?? 'No teacher yet'
     return (
-      <div className="space-y-4 text-gray-900" data-testid="chat-sessions">
+      <div className={`space-y-4 text-gray-900 ${role === 'student' ? 'sb-skin' : ''}`} data-testid="chat-sessions">
         <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-3">
           <button type="button" onClick={() => { setContactKey(null); setAsking(null) }} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-sm font-semibold" data-testid="chat-contacts-back">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
           </button>
+          {role === 'student' && <Sticker name={subjectSticker(contact.subject)} size="lg" tilt={-6} />}
           <div className="min-w-[10rem] flex-1">
             <h1 className="flex items-center gap-2 text-base font-bold">{title} {contact.online && <Dot />}</h1>
             <p className="text-xs text-gray-600" data-testid="chat-contact-subject">{contact.subject}</p>
@@ -109,6 +113,7 @@ export default function TeacherChat({ role, studentId, studentName, active }: Pr
           <AskForm key={asking.prefill} contact={contact} prefill={asking.prefill} onCancel={() => setAsking(null)}
             onStarted={id => { setAsking(null); setOpenId(id); void load() }} />
         )}
+        {role === 'student' && sessions.length === 0 && !asking && contact.canStart && <InfiSays mood="wave">No question is too small. Ask your first doubt!</InfiSays>}
         {sessions.length === 0 && !asking && <p className="rounded-xl border bg-white p-4 text-sm text-gray-500" data-testid="chat-empty">No doubts here yet.</p>}
         <ul className="space-y-2">
           {sessions.map(t => (
@@ -129,17 +134,23 @@ export default function TeacherChat({ role, studentId, studentName, active }: Pr
   }
 
   return (
-    <div className="space-y-4 text-gray-900" data-testid="teacher-chat">
-      <div>
-        <h1 className="text-xl font-semibold">{role === 'student' ? 'Ask your teacher' : role === 'teacher' ? 'Teacher Chat' : `${studentName ?? 'Your child'}’s teachers`}</h1>
+    <div className={`space-y-4 text-gray-900 ${role === 'student' ? 'sb-skin' : ''}`} data-testid="teacher-chat">
+      {role === 'student' ? (
+        <StudentPageIntro eyebrow="Doubts welcome" title="Ask your teacher" sticker="speech-balloon" tone="blue" description="Choose a teacher to ask a doubt. Your parents and the school can see these chats." />
+      ) : <div>
+        <h1 className="text-xl font-semibold">{role === 'teacher' ? 'Teacher Chat' : `${studentName ?? 'Your child'}’s teachers`}</h1>
         <p className="mt-1 text-sm text-gray-600">
-          {role === 'student' ? 'Choose a teacher to ask a doubt. Your parents and the school can see these chats.'
-            : role === 'teacher' ? 'Students who asked you, longest waiting first. Parents and the school can see these chats.'
+          {role === 'teacher' ? 'Students who asked you, longest waiting first. Parents and the school can see these chats.'
             : 'You can read every message. Use “Report to school” if something worries you.'}
         </p>
-      </div>
+      </div>}
+      {role === 'student' && data && data.contacts.length > 0 && (() => {
+        const waiting = data.contacts.reduce((n, c) => n + c.unread, 0)
+        return <InfiSays mood={waiting > 0 ? 'wow' : 'happy'} testId="chat-infi">{waiting > 0 ? `${waiting} new message${waiting === 1 ? '' : 's'} for you!` : 'Stuck on something? Pick a teacher and ask away!'}</InfiSays>
+      })()}
 
       {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700" data-testid="chat-error">{error}</p>}
+      {role === 'student' && data?.setup && !data.setup.available && <InfiSays mood="sleepy">Not open just yet. I’ll wait here with you!</InfiSays>}
       {!data && !error && <p className="text-sm text-gray-500" role="status">Loading…</p>}
       {role === 'student' && data?.setup && !data.setup.available && (
         <p className="rounded-lg border bg-white px-4 py-3 text-sm" data-testid="chat-unavailable">{data.setup.reason}</p>
@@ -149,14 +160,14 @@ export default function TeacherChat({ role, studentId, studentName, active }: Pr
 
       {data && data.contacts.length === 0 && (role !== 'student' || data.setup?.available) && (
         role === 'student'
-          ? <p className="rounded-xl border bg-white p-4 text-sm text-gray-500" data-testid="chat-empty">No chats yet.</p>
+          ? <div data-testid="chat-empty"><StudentEmptyState sticker="speech-balloon" mood="wave" tone="blue" title="No chats yet." description="Your teachers will show here when you can ask them a doubt." /></div>
           : <EmptyState icon={MessagesSquare} className="rounded-2xl border border-border bg-card py-14 shadow-xs" title="No chats yet." data-testid="chat-empty" />
       )}
       <ul className="space-y-2">
         {data?.contacts.map(c => (
           <li key={c.key}>
             <button type="button" onClick={() => { setError(null); setContactKey(c.key) }} className="flex w-full items-center gap-3 rounded-xl border bg-white p-3 text-left hover:border-[var(--look-action,var(--color-sky-500))]" data-testid={`chat-contact-${c.key}`}>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-bold text-[var(--look-action-strong,var(--color-sky-800))]" aria-hidden="true">{(c.name ?? c.subject).charAt(0).toUpperCase()}</span>
+              {role === 'student' ? <span className="sb-avatar h-14 w-14" data-tone={subjectTone(c.subject)}><Sticker name={subjectSticker(c.subject)} size="md" tilt={-6} /></span> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-bold text-[var(--look-action-strong,var(--color-sky-800))]" aria-hidden="true">{(c.name ?? c.subject).charAt(0).toUpperCase()}</span>}
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-sm font-bold">
                   <span className="truncate">{role === 'teacher' ? `${c.name} (${c.className})` : c.name ?? 'No teacher yet'}</span>

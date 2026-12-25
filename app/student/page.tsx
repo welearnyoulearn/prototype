@@ -432,7 +432,7 @@ function StudentPortal() {
             )}
             {visitedNav.has('my-marks')    && <div hidden={activeNav !== 'my-marks'}><SectionBoundary><StudentMarks studentId={student.id} schoolId={student.school_id} classId={classId} /></SectionBoundary></div>}
             {visitedNav.has('syllabus') && isNavItemVisible('syllabus') && <div hidden={activeNav !== 'syllabus'}><SectionBoundary><StudentSyllabus schoolId={student.school_id} classId={classId} grade={student.grade} /></SectionBoundary></div>}
-            {visitedNav.has('library') && isNavItemVisible('library') && <div hidden={activeNav !== 'library'}><SectionBoundary><DigitalLibrary apiUrl={`/api/school/library?school_id=${student.school_id}`} experience="student" /></SectionBoundary></div>}
+            {visitedNav.has('library') && isNavItemVisible('library') && <div hidden={activeNav !== 'library'}><SectionBoundary><DigitalLibrary apiUrl={`/api/school/library?school_id=${student.school_id}`} experience="student" studentId={student.id} /></SectionBoundary></div>}
             {visitedNav.has('profile')     && <div hidden={activeNav !== 'profile'}><SectionBoundary><StudentProfile student={student} /></SectionBoundary></div>}
             {visitedNav.has('help')        && <div hidden={activeNav !== 'help'}><SectionBoundary><PortalHelp role="student" /></SectionBoundary></div>}
             {visitedNav.has('ai-hub') && isNavItemVisible('ai-hub') && <div hidden={activeNav !== 'ai-hub'}><SectionBoundary><StudentAiHub tier={aiAccessTier} onCannotAnswer={isNavItemVisible('search') ? searchInstead : undefined} /></SectionBoundary></div>}

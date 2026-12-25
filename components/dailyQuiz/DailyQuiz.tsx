@@ -9,6 +9,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { TODAY_SPREAD_MS, nextTodayRefreshMs } from '@/lib/dailyQuizRules'
 import Infi, { type InfiMood } from '@/app/student/components/Infi'
+import PlaySticker from '@/app/student/components/PlaySticker'
+import type { StickerName } from '@/app/student/components/stickers'
 import QuizBuddy from '@/app/student/components/QuizBuddy'
 import { celebrate } from '@/app/student/components/celebrate'
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, Loader2, PartyPopper, RotateCcw, XCircle } from 'lucide-react'
@@ -216,20 +218,20 @@ export default function DailyQuiz({ experience, query, renderReviewActions, foot
 
 // ── Today ─────────────────────────────────────────────────────────────────────
 function TodayPanel({ experience, today, busy, onOpen }: { experience: QuizExperience; today: TodayView; busy: boolean; onOpen: (c: QuizCard) => void }) {
-  const message = (mood: InfiMood, title: string, body: string) => (
-    <div className="rounded-3xl border-2 border-gray-900 bg-white p-6" data-testid="daily-quiz-today" data-status={today.status}>
-      {experience === 'student' && <Infi mood={mood} size={120} className="mb-3" />}
+  const message = (mood: InfiMood, title: string, body: string, sticker: StickerName = 'brain') => (
+    <div className={`rounded-3xl border-2 border-gray-900 p-6 ${experience === 'student' ? 'bg-sky-100 shadow-[4px_4px_0_#111]' : 'bg-white'}`} data-testid="daily-quiz-today" data-status={today.status}>
+      {experience === 'student' && <div className="mb-3 flex items-end gap-2"><Infi mood={mood} size={120} /><PlaySticker name={sticker} size="hero" tilt={8} /></div>}
       <h2 className="text-2xl font-extrabold">{title}</h2>
       <p className="mt-2 text-gray-700">{body}</p>
     </div>
   )
   switch (today.status) {
-    case 'no_class': return message('think', 'No class found', 'This student is not in a class yet, so there is no daily quiz. The school can fix this in Class Management.')
-    case 'grade_off': return message('think', 'No daily quiz for this grade', 'The daily quiz is not running for this grade.')
-    case 'out_of_season': return message('sleepy', 'The quiz season is over', `The daily quiz runs from ${seasonLabel(today.seasonStart)} to ${seasonLabel(today.seasonEnd)}. See you then!`)
-    case 'holiday': return message('happy', 'No quiz today', `${today.holiday ?? 'Holiday'} — enjoy the day off.`)
-    case 'no_questions': return message('sleepy', 'No quiz today', 'There are no questions ready for this class today. Quizzes follow what the teachers cover in class.')
-    case 'upcoming': return message('wave', 'Today’s quiz is coming', `It opens at ${istTime(today.opensAt!)} and stays open until ${istTime(today.closesAt!)}.`)
+    case 'no_class': return message('think', 'No class found', 'This student is not in a class yet, so there is no daily quiz. The school can fix this in Class Management.', 'magnifying-glass')
+    case 'grade_off': return message('think', 'No daily quiz for this grade', 'The daily quiz is not running for this grade.', 'books')
+    case 'out_of_season': return message('sleepy', 'The quiz season is over', `The daily quiz runs from ${seasonLabel(today.seasonStart)} to ${seasonLabel(today.seasonEnd)}. See you then!`, 'beach')
+    case 'holiday': return message('happy', 'No quiz today', `${today.holiday ?? 'Holiday'} — enjoy the day off.`, 'balloon')
+    case 'no_questions': return message('sleepy', 'No quiz today', 'There are no questions ready for this class today. Quizzes follow what the teachers cover in class.', 'sleeping-face')
+    case 'upcoming': return message('wave', 'Today’s quiz is coming', `It opens at ${istTime(today.opensAt!)} and stays open until ${istTime(today.closesAt!)}.`, 'hourglass')
   }
   const quiz = today.quiz!
   const a = quiz.attempt

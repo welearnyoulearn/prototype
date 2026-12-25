@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Glyph } from '@/components/ui/glyph'
+import NextExam from '@/app/student/components/NextExam'
+import Infi from '@/app/student/components/Infi'
 
 type ExamItem = {
   id: number
@@ -201,6 +203,7 @@ export default function TestCalendar({ schoolId, classId, studentId, teacherId, 
           </button>
         </div>
       )}
+      {mode === 'student' && !error && <NextExam exam={upcoming[0] ?? null} days={upcoming[0] ? daysUntil(upcoming[0].exam_date) : 0} countdown={upcoming[0] ? countdownLabel(upcoming[0]) : null} />}
       {/* Today's Exams — spec's "📝 Maths Exam – Starts in 45 Minutes" banner */}
       {todaysExams.length > 0 && (mode === 'student' || mode === 'parent') && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-4 space-y-2">
@@ -430,12 +433,12 @@ export default function TestCalendar({ schoolId, classId, studentId, teacherId, 
             </div>
           ) : selected ? (
             <div className="bg-white rounded-xl border border-gray-200 p-6 text-center">
-              <Inbox className="mx-auto mb-2 h-7 w-7 text-gray-400" aria-hidden="true" />
+              {mode === 'student' ? <Infi mood="happy" size={92} className="mx-auto mb-2" /> : <Inbox className="mx-auto mb-2 h-7 w-7 text-gray-400" aria-hidden="true" />}
               <p className="text-sm text-gray-500">No exams on this day</p>
             </div>
           ) : (
             <div className="bg-white rounded-xl border border-gray-200 p-6 text-center">
-              <CalendarDays className="mx-auto mb-2 h-7 w-7 text-gray-400" aria-hidden="true" />
+              {mode === 'student' ? <Infi mood="think" size={92} className="mx-auto mb-2" /> : <CalendarDays className="mx-auto mb-2 h-7 w-7 text-gray-400" aria-hidden="true" />}
               <p className="text-sm text-gray-500">Click a date to see exam details</p>
               <p className="text-xs text-gray-400 mt-1">{exams.length} exams scheduled</p>
             </div>

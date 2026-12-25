@@ -7,6 +7,7 @@
 //   ✓✓ blue  the other person had the chat on screen
 
 import { celebrate } from '@/app/student/components/celebrate'
+import InfiSays from '@/app/student/components/InfiSays'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, CheckCheck, Clock, Flag, Send } from 'lucide-react'
 import {
@@ -130,7 +131,7 @@ export default function ChatThread({ role, threadId, studentId, active, onBack, 
   const mine = (m: { sender: ChatSender }) => m.sender === (role === 'teacher' ? 'teacher' : 'student')
 
   return (
-    <section className="flex min-h-[24rem] flex-col rounded-xl border bg-white text-gray-900" data-testid="chat-thread" aria-label="Chat">
+    <section className={`flex min-h-[24rem] flex-col rounded-xl border bg-white text-gray-900 ${role === 'student' ? 'sb-skin sb-skin-card' : ''}`} data-testid="chat-thread" aria-label="Chat">
       <header className="flex flex-wrap items-center gap-3 border-b p-3">
         <button type="button" onClick={onBack} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-sm font-semibold" data-testid="chat-back">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
@@ -201,6 +202,7 @@ export default function ChatThread({ role, threadId, studentId, active, onBack, 
             </div>
           </div>
         ))}
+        {role === 'student' && thread?.status === 'open' && view?.messages.at(-1)?.sender === 'student' && <div className="pt-3"><InfiSays size={64} mood="happy" testId="chat-infi-waiting">Sent! I’ll wait here with you for the reply.</InfiSays></div>}
         <div ref={bottom} />
       </div>
 

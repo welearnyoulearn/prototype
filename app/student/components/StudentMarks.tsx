@@ -8,6 +8,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { StudentAlert, StudentEmptyState, StudentPageIntro, StudentProgressTrack, studentReveal } from './StudentExperience'
 import { Sticker, subjectSticker, type StickerName, type Tone } from './stickers'
+import { celebrate } from './celebrate'
+import PlaySticker from './PlaySticker'
 import NotificationBell from '../../components/NotificationBell'
 
 type SubjectResult = {
@@ -102,6 +104,18 @@ export default function StudentMarks({ studentId, schoolId, classId }: Props) {
     fetchExams()
   }, [studentId, schoolId, classId]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A newly released pass is celebrated the first time this device shows it; the first visit only remembers.
+  const newest = exams[0]
+  useEffect(() => {
+    if (tab !== 'results' || !newest) return
+    const key = `wlyl-marks-seen:${studentId}`
+    try {
+      const before = localStorage.getItem(key)
+      localStorage.setItem(key, String(newest.exam_id))
+      if (before !== null && before !== String(newest.exam_id) && newest.pass) celebrate(`You passed ${newest.exam_name}!`)
+    } catch { /* storage switched off: no celebration, nothing else changes */ }
+  }, [tab, newest, studentId])
+
   async function fetchExams() {
     setLoading(true)
     try {
@@ -119,20 +133,20 @@ export default function StudentMarks({ studentId, schoolId, classId }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="flex gap-2" data-testid="student-exams-tabs">
+      <StudentPageIntro {...PAGE_INTRO} />
+      <div className="sb-seg sb-seg-lg" data-testid="student-exams-tabs">
         {([
-          { key: 'schedule', label: 'Upcoming Exams' },
-          { key: 'results',  label: 'Results' },
-        ] as const).map(({ key, label }) => (
-          <button key={key} onClick={() => setTab(key)} data-testid={`student-exam-tab-${key}`}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${tab === key ? 'bg-blue-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
-            {label}
+          { key: 'schedule', label: 'Upcoming Exams', sticker: 'calendar' },
+          { key: 'results',  label: 'Results', sticker: 'sports-medal' },
+        ] as const).map(({ key, label, sticker }) => (
+          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} data-testid={`student-exam-tab-${key}`}>
+            <Sticker name={sticker} size="xs" />{label}
           </button>
         ))}
       </div>
 
       {tab === 'schedule' && (
-        <TestCalendar mode="student" schoolId={schoolId} studentId={studentId} />
+        <div className="sb-skin"><TestCalendar mode="student" schoolId={schoolId} studentId={studentId} /></div>
       )}
 
       {tab === 'results' && (loading ? (
@@ -144,20 +158,19 @@ export default function StudentMarks({ studentId, schoolId, classId }: Props) {
         </div>
       ) : error ? (
         <div className="space-y-6">
-          <StudentPageIntro {...PAGE_INTRO} />
           <StudentAlert onRetry={fetchExams}>We couldn’t load your released results. {error}</StudentAlert>
         </div>
       ) : exams.length === 0 ? (
         <div className="space-y-6">
-          <StudentPageIntro {...PAGE_INTRO} />
           <StudentEmptyState sticker="hourglass" mood="idle" tone="yellow" title="No released results yet" description="Your exam results will appear here after your school releases them." />
         </div>
       ) : (() => {
         const latestExam = exams[0]
+        const previous = exams.find((e, i) => i > 0 && e.percentage !== null)
+        const climbed = latestExam.percentage !== null && previous?.percentage != null ? Math.round((latestExam.percentage - previous.percentage) * 10) / 10 : 0
         const latestTone: Tone = latestExam.pass === true ? 'mint' : latestExam.pass === false ? 'orange' : 'paper'
         return (
-        <div className="space-y-10">
-          <StudentPageIntro {...PAGE_INTRO} />
+        <div className="space-y-10 pt-4">
 
       {latestExam.percentage !== null && (
         <motion.section
@@ -177,6 +190,7 @@ export default function StudentMarks({ studentId, schoolId, classId }: Props) {
               </div>
               <div className="mt-5 max-w-sm"><StudentProgressTrack value={latestExam.percentage} tone="yellow" label={`${latestExam.total_obtained ?? '—'} of ${latestExam.total_max} total marks`} /></div>
               <p className="sb-hand mt-4">{cheerFor(latestExam.percentage, latestExam.pass)}</p>
+              {climbed > 0 && <span className="sb-chip mt-3" data-size="lg" data-tone="yellow" data-testid="marks-climbed"><Sticker name="rocket" size="xs" />{climbed}% higher than {previous!.exam_name}</span>}
             </div>
             <div className="flex flex-col items-center gap-5">
               <div className="sb-score-badge">
@@ -191,6 +205,20 @@ export default function StudentMarks({ studentId, schoolId, classId }: Props) {
             </div>
           </div>
         </motion.section>
+      )}
+
+      {exams.length > 1 && (
+        <section aria-labelledby="marks-shelf-title" data-testid="marks-shelf">
+          <h2 id="marks-shelf-title" className="sb-display text-2xl">My medal shelf</h2>
+          <ul className="sb-medals">
+            {exams.map((e, i) => (
+              <li key={e.exam_id}>
+                <PlaySticker name={resultSticker(e.percentage, e.pass)} size="xl" tilt={i % 2 ? 7 : -7} />
+                <strong>{e.exam_name}</strong>{e.percentage !== null && <span>{e.percentage}%</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <section className="space-y-4" aria-labelledby="marks-all-title">

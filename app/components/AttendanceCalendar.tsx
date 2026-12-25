@@ -10,6 +10,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { CalendarCheck2, ChevronLeft, ChevronRight, Clock3, Flame } from 'lucide-react'
 import { StudentAlert, StudentPageIntro } from '@/app/student/components/StudentExperience'
 import { Sticker, type StickerName, type Tone } from '@/app/student/components/stickers'
+import Infi, { type InfiMood } from '@/app/student/components/Infi'
+import PlaySticker from '@/app/student/components/PlaySticker'
+import { perfectWeeks } from '@/app/student/components/studentFun'
 
 // One student's attendance: month calendar, percentages, six-month trend, upcoming holidays.
 // Used by the PARENT app (one of their children) and the STUDENT app (themselves) — the same
@@ -74,6 +77,8 @@ function shortDate(date: string): string {
 const BAND_TONE: Record<AttendanceBand, Tone> = { good: 'mint', watch: 'yellow', low: 'coral', none: 'paper' }
 const BAND_STICKER: Record<AttendanceBand, StickerName> = { good: 'glowing-star', watch: 'warning', low: 'warning', none: 'hourglass' }
 
+const BAND_MOOD: Record<AttendanceBand, InfiMood> = { good: 'cheer', watch: 'wave', low: 'think', none: 'idle' }
+
 const sessionLabel = (s: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Not marked')
 
 export default function AttendanceCalendar({ endpoint, who }: {
@@ -135,6 +140,7 @@ export default function AttendanceCalendar({ endpoint, who }: {
       : <><strong>{longDate(d.date)}</strong> — Morning: <b>{sessionLabel(d.morning)}</b>{d.afternoon ? <> · Afternoon: <b>{sessionLabel(d.afternoon)}</b></> : null}</>
 
   if (who === 'student') {
+    const medals = view ? perfectWeeks(view.month.days) : 0
     return (
       <div data-testid="attendance-calendar" className="space-y-8">
         <StudentPageIntro eyebrow="Your consistency" title="My attendance" sticker="clipboard" tone="mint"
@@ -187,7 +193,8 @@ export default function AttendanceCalendar({ endpoint, who }: {
 
             <div data-testid="att-summary-message" className="sb-card-soft flex items-center gap-3 px-4 py-3 text-sm font-bold" data-tone={BAND_TONE[view.month.summary.band]}>
               <Sticker name={BAND_STICKER[view.month.summary.band]} size="md" tilt={-8} />
-              <span>{bandMessage(view.month.summary.pct, who)}</span>
+              <span className="min-w-0 flex-1">{bandMessage(view.month.summary.pct, who)}</span>
+              <Infi mood={BAND_MOOD[view.month.summary.band]} size={76} className="-my-2" />
             </div>
 
             <section className="sb-planner" aria-label="Attendance calendar">
@@ -203,6 +210,7 @@ export default function AttendanceCalendar({ endpoint, who }: {
                       aria-label={`${longDate(d.date)}: ${d.title ?? st.label}`} aria-pressed={isSelected}
                       className="sb-day">
                       <span>{Number(d.date.slice(8))}</span>
+                      {d.status === 'present' && <Sticker name="glowing-star" className="sb-day-stamp" tilt={(Number(d.date.slice(8)) * 37) % 40 - 20} style={{ animationDelay: `${Number(d.date.slice(8)) * 25}ms` }} />}
                       {d.status === 'late' && <Clock3 className="sb-day-late h-3.5 w-3.5" aria-hidden="true" />}
                       {d.status === 'holiday' && <Sticker name="beach" size="xs" className="hidden sm:inline-block" />}
                     </button>
@@ -218,6 +226,18 @@ export default function AttendanceCalendar({ endpoint, who }: {
                 {(['present', 'late', 'absent', 'half', 'holiday', 'weekly_off', 'not_marked'] as DayStatus[]).map(st => (
                   <span key={st} className="sb-chip" data-tone="paper"><span className="sb-swatch" data-status={st} />{DAY_STYLE[st].label}</span>
                 ))}
+              </div>
+            </section>
+
+            <section className="sb-card sb-tape p-5 pt-7" data-tone="yellow" data-testid="att-perfect-weeks" data-count={medals}>
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="min-w-0 flex-1 basis-56">
+                  <h2 className="sb-display text-2xl">{medals === 0 ? 'Perfect week medals' : `${medals} perfect week${medals === 1 ? '' : 's'}!`}</h2>
+                  <p className="mt-1 text-sm font-semibold">{medals === 0 ? 'Be here morning and afternoon on every school day of a week to win a medal.' : 'You were here morning and afternoon on every school day.'}</p>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {medals === 0 ? <Sticker name="sports-medal" size="xl" className="sb-ghost" /> : Array.from({ length: medals }, (_, i) => <PlaySticker key={i} name="sports-medal" size="xl" tilt={i % 2 ? 8 : -8} />)}
+                </div>
               </div>
             </section>
 

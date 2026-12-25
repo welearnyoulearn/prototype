@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, CheckCircle2, Plus } from 'lucide-react'
 import { AUTO_CLOSE_DAYS, categoriesFor, TICKET_CATEGORY_LABEL, TICKET_STATUS_LABEL, type SupportRole, type TicketStatus, type TicketSummary, type TicketView } from '@/lib/support/rules'
 import type { ChatTurn } from './HelpChat'
+import Infi from '@/app/student/components/Infi'
 
 const card = 'rounded-xl border border-[var(--look-line,#e3e8e3)] bg-white'
 const primary = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-[var(--look-action,#245b46)] px-5 text-sm font-semibold text-white hover:bg-[var(--look-action-strong,#1d4a39)] disabled:opacity-60'
@@ -45,7 +46,7 @@ function List({ role, onOpen }: { role: SupportRole; onOpen: (t: string) => void
       </div>
       {error ? <div role="alert" className={`${card} p-5`}><p>{error}</p><button type="button" onClick={load} data-testid="tickets-retry" className="mt-2 font-semibold text-[var(--look-action,#245b46)] underline">Try again</button></div>
         : !tickets ? <div className="h-24 animate-pulse rounded-xl bg-[var(--look-wash,#e9eeea)]" role="status" aria-label="Loading tickets" />
-        : !tickets.length ? <p className={`${card} p-6 text-[var(--look-text,#5d6b63)]`} data-testid="tickets-empty">No tickets yet. If the guides and the chat don’t solve your problem, raise a ticket and we will help you.</p>
+        : !tickets.length ? <p className={`${card} p-6 text-[var(--look-text,#5d6b63)]`} data-testid="tickets-empty">{role === 'student' && <Infi mood="happy" size={96} className="mb-2" />}No tickets yet. If the guides and the chat don’t solve your problem, raise a ticket and we will help you.</p>
         : <ul className="space-y-3">{tickets.map(t => (
             <li key={t.id}>
               <button type="button" onClick={() => onOpen(String(t.id))} data-testid={`ticket-${t.id}`} className={`${card} flex w-full flex-wrap items-center gap-x-4 gap-y-2 p-4 text-left hover:border-[var(--look-line-active,#9fbcad)]`}>
@@ -75,6 +76,7 @@ function NewTicket({ role, chat, onDone }: { role: SupportRole; chat: ChatTurn[]
 
   if (made) return (
     <section className={`${card} p-6 text-center sm:p-10`} data-testid="ticket-created" aria-live="polite">
+      {role === 'student' && <Infi mood="cheer" size={110} className="mx-auto mb-3" />}
       <CheckCircle2 className="mx-auto size-10 text-[var(--look-action,#245b46)]" aria-hidden />
       <h1 className="mt-3 text-xl font-semibold">We have your ticket</h1>
       <p className="mt-2 text-3xl font-bold tracking-tight text-[var(--look-action,#245b46)]" data-testid="ticket-number">{made.no}</p>

@@ -13,8 +13,9 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 **Progress:**
 - [x] Infi, celebrations, tests, docs
 - [x] Step 2: home sky and daily hello, quiz reactions, streak flame, sticker album, podium
+- [x] Step 3: plainer pages, syllabus map, attendance stars, games, newspaper, library
 - [ ] Review, PR, merge
-- [ ] Next steps: plainer pages; the same ideas in the app; festival themes and outfits
+- [ ] Next steps: the same ideas in the app; festival themes and outfits
 
 ### Weekly Test & Class Ranking
 **Type:** Feature

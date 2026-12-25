@@ -10,6 +10,8 @@ import GuideBody from '@/app/help/GuideBody'
 import HelpFeedback from '@/app/help/[slug]/HelpFeedback'
 import HelpChat, { type ChatTurn } from './HelpChat'
 import HelpTickets from './HelpTickets'
+import Infi from '@/app/student/components/Infi'
+import { Sticker, type StickerName } from '@/app/student/components/stickers'
 
 type Role = (typeof PUBLIC_ROLES)[number]
 type Home = { guides: HelpListGuide[]; contact: { email: string; phone: string } }
@@ -23,6 +25,12 @@ const SUGGESTIONS: Record<Role, string[]> = {
   teacher: ['mark attendance', 'enter exam marks', 'forgot password'],
   parent: ['pay fees', 'see attendance', 'parent app setup'],
   student: ['daily quiz', 'ask my teacher', 'play games'],
+}
+
+// Students see a sticker where the other portals show the category's line icon.
+const CATEGORY_STICKER: Record<HelpListGuide['category'], StickerName> = {
+  'getting-started': 'rocket', 'people-classes': 'bust-in-silhouette', attendance: 'calendar', fees: 'memo',
+  exams: 'sports-medal', communication: 'megaphone', learning: 'light-bulb',
 }
 
 const card = 'rounded-xl border border-[var(--look-line,#e3e8e3)] bg-white'
@@ -96,7 +104,7 @@ export default function PortalHelp({ role }: { role: Role }) {
   }
 
   return (
-    <div ref={top} className="mx-auto w-full max-w-4xl scroll-mt-24 text-[var(--look-ink,#1b2620)]" data-testid={`portal-help-${role}`}>
+    <div ref={top} className={`mx-auto w-full max-w-4xl scroll-mt-24 text-[var(--look-ink,#1b2620)] ${role === 'student' ? 'sb-skin' : ''}`} data-testid={`portal-help-${role}`}>
       {!slug && (
         <div role="tablist" aria-label="Help" className="mb-5 grid grid-cols-3 gap-1 rounded-xl border border-[var(--look-line,#e3e8e3)] bg-white p-1">
           {VIEWS.map(v => (
@@ -112,7 +120,8 @@ export default function PortalHelp({ role }: { role: Role }) {
         : view === 'tickets' ? <HelpTickets role={role} open={params.get('ticket')} onOpen={t => nav({ view: 'tickets', ticket: t ?? undefined })} chat={chat} />
         : (
         <>
-          <section className="rounded-2xl bg-[var(--look-action-strong,#1d4a39)] px-5 py-7 text-white sm:px-8">
+          <section className="relative rounded-2xl bg-[var(--look-action-strong,#1d4a39)] px-5 py-7 text-white sm:px-8">
+            {role === 'student' && <Infi mood="wave" className="absolute -top-11 right-3 size-20 sm:-top-3 sm:right-10 sm:size-27" />}
             <p className="flex items-center gap-2 text-sm font-semibold text-[var(--look-on-action,#a9d8c0)]"><LifeBuoy className="size-4" aria-hidden />WLYL Help</p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight !text-white sm:text-3xl">How can we help you?</h1>
             <form onSubmit={submit} role="search" className="mt-5 flex gap-2 rounded-xl bg-white p-1.5">
@@ -146,7 +155,7 @@ export default function PortalHelp({ role }: { role: Role }) {
           ) : query ? (
             <section className="mt-6" aria-live="polite">
               <h2 className="text-lg font-semibold">{results.length ? `${results.length} guide${results.length > 1 ? 's' : ''} found` : 'No guides found'}</h2>
-              {results.length ? <Cards guides={results} onOpen={go} testId="portal-help-results" />
+              {results.length ? <Cards guides={results} stickers={role === 'student'} onOpen={go} testId="portal-help-results" />
                 : <p className={`${card} mt-3 p-5`} data-testid="portal-help-no-results">No guide matches that yet. Try other words, press Ask AI, or raise a ticket.</p>}
             </section>
           ) : HELP_CATEGORIES.map(c => {
@@ -154,7 +163,7 @@ export default function PortalHelp({ role }: { role: Role }) {
             return list.length > 0 && (
               <section key={c} className="mt-7">
                 <h2 className="text-lg font-semibold">{CATEGORY_LABEL[c]}</h2>
-                <Cards guides={list} onOpen={go} />
+                <Cards guides={list} stickers={role === 'student'} onOpen={go} />
               </section>
             )
           })}
@@ -174,7 +183,7 @@ export default function PortalHelp({ role }: { role: Role }) {
   )
 }
 
-function Cards({ guides, onOpen, testId }: { guides: HelpListGuide[]; onOpen: (slug: string) => void; testId?: string }) {
+function Cards({ guides, stickers, onOpen, testId }: { guides: HelpListGuide[]; stickers: boolean; onOpen: (slug: string) => void; testId?: string }) {
   return (
     <ul className="mt-3 grid gap-3 sm:grid-cols-2" data-testid={testId}>
       {guides.map(g => {
@@ -183,7 +192,7 @@ function Cards({ guides, onOpen, testId }: { guides: HelpListGuide[]; onOpen: (s
           <li key={g.slug}>
             <button type="button" onClick={() => onOpen(g.slug)} data-testid={`portal-help-guide-${g.slug}`}
               className={`${card} flex h-full w-full gap-3 p-4 text-left hover:border-[var(--look-line-active,#9fbcad)] hover:bg-[var(--look-wash,#f7faf8)]`}>
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--look-wash,#eef4f0)] text-[var(--look-action,#245b46)]"><Icon className="size-4.5" aria-hidden /></span>
+              {stickers ? <Sticker name={CATEGORY_STICKER[g.category]} size="md" tilt={-6} /> : <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--look-wash,#eef4f0)] text-[var(--look-action,#245b46)]"><Icon className="size-4.5" aria-hidden /></span>}
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold leading-snug">{g.title}</span>
                 <span className="mt-1 line-clamp-2 block text-sm leading-relaxed text-[var(--look-text,#5d6b63)]">{g.summary}</span>

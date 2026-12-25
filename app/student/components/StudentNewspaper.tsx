@@ -8,6 +8,10 @@ import type { NewspaperView } from '@/lib/newspaper/service'
 import { StudentAlert, StudentEmptyState, StudentPageIntro, studentReveal } from './StudentExperience'
 import { Sticker, type Tone } from './stickers'
 import { celebrate } from './celebrate'
+import Infi from './Infi'
+import InfiSays from './InfiSays'
+import PlaySticker from './PlaySticker'
+import { newsSticker } from './studentFun'
 
 type Loaded = Extract<NewspaperView, { items: unknown }>
 type Screen = { kind: 'loading' } | { kind: 'error' } | { kind: 'disabled' } | { kind: 'view'; view: NewspaperView }
@@ -125,10 +129,20 @@ export default function StudentNewspaper() {
         description={done ? 'You’ve finished today’s newspaper. See you tomorrow morning!' : 'Read the short notes, then answer one question to earn up to 5 points.'}
         aside={<span className="sb-chip" data-size="lg" data-tone="mint" data-testid="newspaper-balance"><Sticker name="hundred-points" size="xs" />{v.balance} points</span>} />
 
+      <div className="sb-masthead" data-testid="newspaper-masthead">
+        <span>{new Date(`${v.edition.date.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}</span>
+        <strong className="sb-display">Hot off the press</strong>
+        <span>{v.items.length} {v.items.length === 1 ? 'story' : 'stories'}</span>
+      </div>
+      <InfiSays mood={done ? 'happy' : v.state === 'question' ? 'think' : 'wave'}>
+        {done ? 'All read. See you tomorrow morning!' : v.state === 'question' ? 'One question left. The answer is in the stories!' : 'Fresh stories! Let’s read them together.'}
+      </InfiSays>
+
       <div className="space-y-6">
         {v.items.map((item, index) => (
           <motion.article key={item.id} custom={index} variants={studentReveal} initial={reduceMotion ? false : 'hidden'} animate="visible"
             className="sb-card p-5 sm:p-6" data-tone={CARD_TONES[index % CARD_TONES.length]} data-testid={`newspaper-item-${item.position}`}>
+            <PlaySticker name={newsSticker(item.category)} size="xl" tilt={index % 2 ? -8 : 8} className="float-right -mt-10 ml-3" />
             <span className="sb-chip" data-tone="paper">{item.category}</span>
             <h2 className="sb-display mt-3 text-2xl">{item.headline}</h2>
             <p className="mt-2 leading-relaxed">{item.note}</p>
@@ -147,6 +161,7 @@ export default function StudentNewspaper() {
 
       {v.state === 'reading' && (
         <div className="sticky bottom-3 z-10 flex flex-col items-center gap-2" data-testid="newspaper-ack-bar">
+          <Infi mood={wait > 0 ? 'think' : 'cheer'} size={64} className="-mb-3" />
           <button type="button" onClick={acknowledge} disabled={wait > 0 || busy} className="sb-btn" data-tone="yellow" data-testid="newspaper-ack">
             <Check size={16} aria-hidden="true" />{wait > 0 ? `Read the notes… ${wait}s` : 'I’ve read it'}
           </button>
@@ -173,6 +188,7 @@ export default function StudentNewspaper() {
       {v.state === 'done' && v.result && (
         <section className="sb-card p-5 sm:p-6" data-tone={v.result.correct ? 'mint' : 'pink'} data-testid="newspaper-result" aria-live="polite">
           <div className="flex flex-wrap items-center gap-3">
+            <Infi mood={v.result.correct ? 'cheer' : 'happy'} size={84} />
             <Sticker name={v.result.correct ? 'star-struck' : 'light-bulb'} size="lg" />
             <h2 className="sb-display text-2xl">{v.result.correct ? 'Correct! Well done!' : 'Good try!'}</h2>
             <span className="sb-chip" data-tone="yellow" data-testid="newspaper-points">+{v.result.pointsAwarded} points</span>

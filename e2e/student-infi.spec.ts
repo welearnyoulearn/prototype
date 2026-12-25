@@ -1,4 +1,4 @@
-// Infi the owl and the celebrations on the student website and the home sky, streak flame, sticker album and podium (#642).
+// Infi the owl, the celebrations and the playful pages of the student website (#642).
 //
 // It seeds its own school and student straight into the database, so it only runs against a throwaway LOCAL database
 // (see student-games.spec.ts for the command). The quiz and birthday replies are stubbed: what is under test is how
@@ -21,7 +21,7 @@ test.beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 10)
   const school = (await pool.query<{ id: number }>(`INSERT INTO schools (name, city) VALUES ($1, 'Hyderabad') RETURNING id`, [`E2E Infi School ${RUN}`])).rows[0].id
   await pool.query(`INSERT INTO school_subscriptions (school_id, tier) VALUES ($1, 'premium')`, [school])
-  for (const key of ['student-portal', 'daily-quiz']) {
+  for (const key of ['student-portal', 'daily-quiz', 'syllabus', 'attendance', 'library', 'student-games', 'daily-newspaper']) {
     await pool.query(`INSERT INTO school_feature_overrides (school_id, feature_key, enabled) VALUES ($1, $2, TRUE)`, [school, key])
   }
   await pool.query(`INSERT INTO classes (school_id, grade, section) VALUES ($1, '6', 'A')`, [school])
@@ -166,4 +166,89 @@ test('the streak flame, sticker album and podium show the real numbers', async (
   await page.reload()
   await expect(page.getByTestId('infi-celebration')).toContainText('New sticker: Sharp Shooter!')
   await expect(page.getByTestId('streak-flame')).toHaveAttribute('data-level', 'out')
+})
+
+test('the syllabus map puts Infi at the chapter being taught, and a stop jumps to its chapter', async ({ page }) => {
+  const chapter = (n: number, covered: number) => ({
+    chapter_name: `Chapter ${n}`, chapter_order: n, total: 6, covered,
+    topics: Array.from({ length: 6 }, (_, i) => ({ id: n * 10 + i, subject: 'Science', chapter_name: `Chapter ${n}`, chapter_order: n, topic_name: `Topic ${n}.${i}`, topic_order: i, status: i < covered ? 'covered' : 'pending', covered_date: null, covered_by_name: null })),
+  })
+  await page.route('**/api/syllabus?*', r => r.fulfill({ json: { subjects: [{ subject: 'Science', total: 30, covered: 8, completion_pct: 27, chapters: [chapter(1, 6), chapter(2, 2), chapter(3, 0), chapter(4, 0), chapter(5, 0)] }] } }))
+  await openPortal(page, 'syllabus')
+  await expect(page.getByTestId('syllabus-map')).toHaveAttribute('data-infi-at', '1')
+  await expect(page.getByTestId('syllabus-stop-0')).toHaveAttribute('data-state', 'done')
+  await expect(page.getByTestId('topic-locked-55')).not.toBeInViewport()
+  await page.getByTestId('syllabus-stop-4').click()
+  await expect(page.locator('[data-stop="4"]')).toBeInViewport()
+  await expect(page.getByTestId('topic-study-10')).toBeAttached() // the chapter list is still there
+})
+
+test('attendance: a star on each full day and a medal for a perfect week', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+05:30'))
+  const days = Array.from({ length: 31 }, (_, i) => {
+    const date = `2026-12-${String(i + 1).padStart(2, '0')}`
+    const sunday = new Date(`${date}T00:00:00Z`).getUTCDay() === 0
+    return { date, status: i + 1 > 14 ? 'future' : sunday ? 'weekly_off' : i + 1 === 3 ? 'absent' : 'present', title: null, morning: 'present', afternoon: 'present' }
+  })
+  const summary = { present: 22, late: 0, absent: 2, marked: 24, attended: 22, pct: 92, band: 'good' }
+  await page.route('**/api/student/attendance?*', r => r.fulfill({ json: {
+    student: { id: 1, name: 'Infi Test', grade: '6', section: 'A' }, today: '2026-12-15', month: { month: '2026-12', days, summary, daysMarked: 12, absentDays: 1, halfDays: 0 },
+    yearToDate: { from: '2026-06-01', summary }, trend: [], upcomingHolidays: [],
+  } }))
+  await openPortal(page, 'attendance')
+  await expect(page.locator('.sb-day-stamp')).toHaveCount(11)
+  await expect(page.getByTestId('att-perfect-weeks')).toHaveAttribute('data-count', '1') // 7 to 12 December
+})
+
+test('games: today’s Daily stamps, and a surprise game', async ({ page }) => {
+  await openPortal(page, 'games')
+  await expect(page.getByTestId('games-dailies')).toHaveAttribute('data-done', '0')
+  await page.getByTestId('games-surprise').click()
+  await expect(page).toHaveURL(/\/student\/games\/[a-z-]+$/)
+})
+
+test('announcements are notes on a pinboard that can be searched and filtered', async ({ page }) => {
+  const notice = (id: number, title: string, seen: boolean) => ({ id, title, content: 'Body', announcement_type: 'general', priority: 'normal', seen, acked: false, requires_ack: false, pinned: false, created_at: '2026-12-01T00:00:00Z', published_at: null, expires_at: null, template_key: null, card_data: null, created_by_name: 'Office' })
+  await page.route('**/api/announcements?*', r => r.fulfill({ json: r.request().url().includes('scope=past') ? [] : [notice(1, 'Sports day', true), notice(2, 'Book fair', false)] }))
+  await page.route('**/api/announcements/*/read*', r => r.fulfill({ json: { ok: true } }))
+  await openPortal(page, 'announcements')
+  const popup = page.getByTestId('announcement-popup')
+  await popup.waitFor({ timeout: 5000 }).then(() => popup.getByRole('button').last().click()).catch(() => {})
+  const board = page.getByTestId('announcements-tab')
+  await expect(board.getByTestId('notices-infi')).toBeVisible()
+  await expect(board.locator('.sb-pin-note')).toHaveCount(2)
+  await board.getByTestId('notices-search').fill('sports')
+  await expect(board.locator('.sb-pin-note')).toHaveCount(1)
+  await board.getByTestId('notice-row-1').click()
+  await expect(page.getByTestId('notice-body')).toHaveText('Body')
+})
+
+test('the library keeps a bookmark at the last book opened', async ({ page, context }) => {
+  await context.route('**/science.pdf', r => r.fulfill({ body: 'book' }))
+  await page.route('**/api/school/library?*', r => r.fulfill({ json: [{ subject_id: 1, board: 'CBSE', grade: '6', subject_name: 'Science', category: 'core', material_id: 7, material_type: 'textbook', title: 'Science Book', file_url: '/science.pdf', created_at: '2026-06-01' }] }))
+  await openPortal(page, 'library')
+  await expect(page.getByTestId('library-infi')).toContainText('Which book')
+  await page.getByTestId('library-material-link').click()
+  await page.reload()
+  await expect(page.getByTestId('library-bookmark')).toHaveText('Science Book')
+})
+
+test('marks: countdown to the next exam, and a newly released pass is celebrated once', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 10, 9, 0))
+  await page.route('**/api/exams/calendar?*', r => r.fulfill({ json: [{ id: 1, exam_name: 'Unit Test 3', exam_type: 'unit_test', exam_date: '2026-12-12', start_time: null, end_time: null, duration_minutes: null, room: null, status: 'scheduled', grade: '6', section: 'A', subjects: ['Science'], total_subjects: 1, submitted_subjects: 0, class_id: 1 }] }))
+  const exam = (id: number, percentage: number) => ({ exam_id: id, exam_name: `Exam ${id}`, exam_type: 'unit_test', exam_date: '2026-11-01', passing_pct: 35, released_at: '2026-11-05', subjects: [], total_obtained: percentage, total_max: 100, percentage, pass: true, parent_acknowledged: false, parent_ack_name: null, parent_ack_at: null })
+  let released = [exam(1, 60)]
+  await page.route('**/api/students/*/exams?*', r => r.fulfill({ json: released }))
+  await openPortal(page, 'my-marks')
+  await expect(page.getByTestId('next-exam')).toHaveAttribute('data-days', '2')
+  await page.getByTestId('student-exam-tab-results').click()
+  await expect(page.getByTestId('exam-card-1')).toBeVisible()
+  await expect(page.getByTestId('infi-celebration')).toHaveCount(0) // the first visit only remembers
+
+  released = [exam(2, 72.5), exam(1, 60)]
+  await page.reload()
+  await page.getByTestId('student-exam-tab-results').click()
+  await expect(page.getByTestId('infi-celebration')).toContainText('You passed Exam 2!')
+  await expect(page.getByTestId('marks-climbed')).toContainText('12.5% higher than Exam 1')
+  await expect(page.getByTestId('marks-shelf').getByRole('listitem')).toHaveCount(2)
 })
