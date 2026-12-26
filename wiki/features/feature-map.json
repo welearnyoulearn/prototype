@@ -154,6 +154,14 @@
       "app/student/components/ScreenTimeGuard.tsx"
     ]
   },
+  "careers": {
+    "doc": "wiki/features/careers.md",
+    "ui": [
+      "app/student/components/StudentCareers.tsx",
+      "app/parent/components/ParentCareers.tsx",
+      "app/school-admin/components/CareerInterests.tsx"
+    ]
+  },
   "rewards-marketplace": {
     "doc": "wiki/features/rewards-marketplace.md",
     "ui": [

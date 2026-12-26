@@ -79,6 +79,7 @@ export const SCHOOL_NAV_NEEDS: Record<string, readonly SchoolPermission[]> = {
   library: ['academics'],
   'syllabus-tracking': ['academics'],
   'daily-quiz': ['academics'],
+  careers: ['academics'],
   'exam-schedule': ['academics'],
   students: ['students.edit', 'academics'],
   announcements: ['notices'],
