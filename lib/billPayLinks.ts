@@ -185,7 +185,7 @@ export async function billPayer(schoolId: number, db: Pool | PoolClient = pool):
 const appUrl = () => (process.env.APP_URL || '').replace(/\/+$/, '')
 export const payReturnUrl = (linkId: string) => appUrl() ? `${appUrl()}/pay/done?link=${encodeURIComponent(linkId)}` : null
 // Cashfree only calls https addresses.
-const notifyUrl = () => appUrl().startsWith('https://') ? `${appUrl()}/api/payments/cashfree/webhook` : null
+export const notifyUrl = () => appUrl().startsWith('https://') ? `${appUrl()}/api/payments/cashfree/webhook` : null
 
 export type PayLink = { url: string; amount: number; expiresAt: string }
 

@@ -3,6 +3,7 @@ import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { auditStaff } from '@/lib/staff/audit'
 import { canSeeQuote, getQuote, parseId } from '@/lib/sales/server'
+import { applyQuotePayments } from '@/lib/quotePayLinks'
 
 // POST /api/platform/sales/quotes/[id]/plan — record that the school's plan was set from this quote. The plan itself is
 // set through PUT /api/schools/[id]/subscription (its own checks, term and bill); the page calls this after that succeeds.
@@ -19,6 +20,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     if (sub?.tier !== quote.tier) return NextResponse.json({ error: 'The school is not on the plan in this quote yet' }, { status: 409 })
     await pool.query(`UPDATE sales_quotes SET plan_set_at = NOW(), updated_at = NOW() WHERE id = $1`, [id])
     await auditStaff(session, 'sales_quote_plan_set', 'sales_quote', id, quote.schoolName, { schoolId: quote.schoolId, tier: quote.tier, planPrice: quote.totals.planPrice })
+    // A first payment the school made online with the quote goes on the plan bill now, or becomes a credit when the
+    // plan has no plan bill (monthly) (#657). Usually already done when the plan bill was made.
+    await applyQuotePayments(id).catch(err => console.error('[quotes/:id/plan] quote payment not applied', id, err))
     return NextResponse.json(await getQuote(id))
   } catch (err) {
     console.error('[platform/sales/quotes/:id/plan POST]', err)

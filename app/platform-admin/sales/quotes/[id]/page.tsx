@@ -13,11 +13,13 @@ import { STATUS_LABEL, quoteMessage, type Quote, type QuoteAction } from '@/lib/
 import AddSchoolWizard, { type WizardPrefill } from '../../../components/AddSchoolWizard'
 import { useStaff } from '../../../components/StaffContext'
 import QuoteForm from '../../components/QuoteForm'
+import QuoteOnlinePay from '../../components/QuoteOnlinePay'
 import QuoteSummary from '../../components/QuoteSummary'
 import { STATUS_STYLE } from '../../components/status'
 
 // Platform Admin → Sales → one quote (#597): share it (PDF or WhatsApp), get a discount approved, mark it won or lost,
-// add the school from it, and set the school's plan from it.
+// add the school from it, and set the school's plan from it. The school can pay the first payment online when it says
+// yes (#657): the pay link goes in the WhatsApp message, and paying marks the quote won.
 
 const longDate = (d: string) => new Date(d.length === 10 ? d + 'T00:00:00Z' : d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: d.length === 10 ? 'UTC' : 'Asia/Kolkata' })
 
@@ -35,6 +37,7 @@ export default function QuotePage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [payLink, setPayLink] = useState<(PayLinkView & { billId: number; billTitle: string }) | null>(null)
+  const [acceptUrl, setAcceptUrl] = useState<string | null>(null)
 
   const load = useCallback(() => fetch(`/api/platform/sales/quotes/${id}`, { cache: 'no-store' })
     .then(async r => { const d = await r.json().catch(() => ({})) as Quote & { error?: string }; if (!r.ok) throw new Error(d.error ?? 'Could not load the quote'); setQuote(d) })
@@ -70,7 +73,7 @@ export default function QuotePage() {
   const mayAct = isOwner || canApprove
   const closed = quote.status === 'won' || quote.status === 'lost'
   const shareable = quote.status === 'approved' || quote.status === 'sent' || (quote.status === 'draft' && !t.needsApproval)
-  const message = quoteMessage({ number: quote.number, schoolName: quote.schoolName, contactName: quote.contactName, validUntil: quote.validUntil, totals: t, sender: quote.createdByName ?? 'WLYL' })
+  const message = quoteMessage({ number: quote.number, schoolName: quote.schoolName, contactName: quote.contactName, validUntil: quote.validUntil, totals: t, sender: quote.createdByName ?? 'WLYL', payUrl: acceptUrl })
   const waLink = quote.contactPhone ? `https://wa.me/91${quote.contactPhone}?text=${encodeURIComponent(message)}` : null
   const copy = () => void navigator.clipboard.writeText(message).then(() => setNotice('Message copied. Paste it in WhatsApp.')).catch(() => setError('Could not copy. Select the text instead.'))
   const dealNote = `Agreed in quote ${quote.number}: ${t.planName}, ${t.termLabel.toLowerCase()}, ${inr(t.net)} ${t.per} + GST${t.discountPct ? ` (${t.discountPct}% special discount)` : ''}. First payment ${inr(t.firstBill)}.`
@@ -165,6 +168,8 @@ export default function QuotePage() {
             <Button className="w-full" variant="ghost" onClick={copy} data-testid="quote-copy">Copy message</Button>
             {quote.status !== 'sent' && <Button className="w-full" disabled={busy} onClick={() => act('sent', {}, 'Marked as sent. It is valid for the next few days from today.')} data-testid="quote-mark-sent">Mark as sent</Button>}
           </div>}
+
+          <QuoteOnlinePay quote={quote} mayAct={mayAct} onPaid={load} onLink={setAcceptUrl} />
 
           {mayAct && !closed && !ask && quote.status !== 'pending' && quote.status !== 'rejected' && (shareable) && <div className="flex gap-2">
             <Button className="flex-1 bg-green-700 hover:bg-green-800" disabled={busy} onClick={() => act('won', {}, 'Won. Add the school next.')} data-testid="quote-won">School said yes</Button>

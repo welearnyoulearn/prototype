@@ -87,7 +87,7 @@ export function statusAfterEdit(status: QuoteStatus, needsApproval: boolean): Qu
 export const quoteNumber = (id: number, createdAt: string) => `Q-${createdAt.slice(0, 4)}-${String(id).padStart(4, '0')}`
 
 /** The WhatsApp message a salesperson sends the school. Plain text: WhatsApp shows *bold*. */
-export function quoteMessage(q: { number: string; schoolName: string; contactName: string; validUntil: string | null; totals: QuoteTotals; sender: string }): string {
+export function quoteMessage(q: { number: string; schoolName: string; contactName: string; validUntil: string | null; totals: QuoteTotals; sender: string; payUrl?: string | null }): string {
   const t = q.totals
   const lines = [
     `Hello${q.contactName ? ` ${q.contactName}` : ''},`,
@@ -102,6 +102,8 @@ export function quoteMessage(q: { number: string; schoolName: string; contactNam
     ...(t.once.length ? ['', ...t.once.map(o => `• ${o.name}${o.qty > 1 ? ` × ${o.qty}` : ''} (one time): ${inr(o.net)}`), `One-time total with GST: ${inr(t.onceTotal)}`] : []),
     '',
     `*First payment: ${inr(t.firstBill)}* (GST included)`,
+    // The Cashfree link for it, when the salesperson made one (#657): paying it is the school's yes.
+    ...(q.payUrl ? [`To go ahead, pay the first payment by UPI here: ${q.payUrl}`] : []),
     ...(q.validUntil ? [`This quote is valid until ${new Date(q.validUntil + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}.`] : []),
     '',
     `${q.sender}, WLYL`,
