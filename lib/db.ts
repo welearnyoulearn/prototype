@@ -1,6 +1,17 @@
 import { Pool, types } from 'pg'
 import { matchTeacher } from './matchTeacher'
 import { buildFeedbackCategoryBackfillAllQuery } from './feedback-defaults'
+import { ensureNewspaperSchema } from './newspaperSchema'
+import { ensureWeeklyTestSchema } from './weeklyTest/schema'
+import { ensureScreenTimeSchema } from './screenTime/schema'
+import { ensureStudentSearchSchema } from './studentSearch/schema'
+import { ensureTeacherChatSchema } from './teacherChat/schema'
+import { ensureHelpSchema } from './help/schema'
+import { ensureSupportSchema } from './support/schema'
+import { ensureStaffSchema } from './staff/schema'
+import { ensureSchoolSchema } from './school/schema'
+import { ensureSalesSchema } from './sales/schema'
+import { ensureMarketplaceSchema } from './marketplace/schema'
 
 // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date objects.
 // Without this, pg serialises dates as UTC midnight which JSON-stringifies to
@@ -19,6 +30,12 @@ const isLocalDb = dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1')
 // hold a real pool instead of contending for 1 connection across every request.
 const isVercel = process.env.VERCEL === '1'
 
+// TLS to the database (#612). With PG_CA_CERT set (the PEM from Supabase → Database settings →
+// SSL certificate; `\n` escapes allowed) the server's certificate is verified, so a machine in the
+// middle can't pose as the database. Unset = encrypted but unverified, as before.
+const pgCa = process.env.PG_CA_CERT?.replace(/\\n/g, '\n').trim()
+const remoteSsl = pgCa ? { ca: pgCa, rejectUnauthorized: true } : { rejectUnauthorized: false }
+
 // If individual params are set (avoids special-char URL encoding issues on Vercel),
 // use them directly. Otherwise fall back to the connection string URL.
 const poolConfig = (process.env.PGHOST)
@@ -28,7 +45,8 @@ const poolConfig = (process.env.PGHOST)
       database: process.env.PGDATABASE ?? 'postgres',
       user:     process.env.PGUSER,
       password: process.env.PGPASSWORD,
-      ssl: { rejectUnauthorized: false },
+      ssl: remoteSsl,
+      options: '-c timezone=Asia/Kolkata',
       max: isVercel ? 1 : 10,
       idleTimeoutMillis: 10000,
       connectionTimeoutMillis: 10000,
@@ -38,7 +56,8 @@ const poolConfig = (process.env.PGHOST)
       max: isVercel ? 1 : 10,
       idleTimeoutMillis: isVercel ? 10000 : 30000,
       connectionTimeoutMillis: isVercel ? 10000 : 5000,
-      ssl: isLocalDb ? false : { rejectUnauthorized: false },
+      ssl: isLocalDb ? false : remoteSsl,
+      options: '-c timezone=Asia/Kolkata',
     }
 
 const pool = new Pool(poolConfig)
@@ -53,8 +72,9 @@ const pool = new Pool(poolConfig)
 // the DATE-column half of this exact IST/UTC mismatch once (see the
 // setTypeParser comment above) — this closes the other half, at the
 // connection level, so every existing and future CURRENT_DATE/NOW() query is
-// correct without having to patch each one individually.
-pool.on('connect', client => { client.query(`SET TIME ZONE 'Asia/Kolkata'`).catch(() => {}) })
+// correct without having to patch each one individually. Supplying it in the
+// startup options also avoids racing a connect-event query with the first
+// application query on that client.
 
 export default pool
 
@@ -84,7 +104,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 33
+const SCHEMA_VERSION = 97  // 97: weekly test ranking on Wednesday (96 is taken by the customized quiz branch); 95: reward_items, reward_runs, reward_orders (#486); 94: screen time tables (#647); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -102,10 +122,61 @@ async function recordSchemaVersion(): Promise<void> {
   `, [BOOTSTRAP_MARKER_KEY, SCHEMA_VERSION])
 }
 
+// ── Lock Supabase's public API roles out of every table ─────────────────────
+// WLYL talks to Postgres only through this pool (server side). Nothing uses
+// Supabase's Data API, yet Supabase grants its public `anon` and `authenticated`
+// roles full rights on every table in `public` by default, so anyone holding the
+// project's publishable key could read and change every row over /rest/v1.
+// This revokes those grants on every table and sequence this connection owns, and
+// stops future tables getting them. It runs once per database (marker row below),
+// is idempotent, and does nothing on a plain Postgres where those roles don't exist.
+// It never touches the app's own role, `service_role` or Supabase-owned objects.
+// A failure is logged, not thrown, so it can never block the app from starting.
+const SECURITY_LOCKDOWN_KEY = 'security_lockdown_v1'
+
+async function ensureSecurityLockdown(alreadyDone: boolean): Promise<void> {
+  if (alreadyDone) return
+  try {
+    await pool.query(`
+      DO $lockdown$
+      DECLARE r record;
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')
+           OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+          RETURN;
+        END IF;
+        FOR r IN
+          SELECT c.relname, c.relkind
+          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public'
+            AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+            AND pg_get_userbyid(c.relowner) = current_user
+        LOOP
+          IF r.relkind = 'S' THEN
+            EXECUTE format('REVOKE ALL ON SEQUENCE public.%I FROM anon, authenticated', r.relname);
+          ELSE
+            EXECUTE format('REVOKE ALL ON TABLE public.%I FROM anon, authenticated', r.relname);
+          END IF;
+        END LOOP;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+      END
+      $lockdown$;
+    `)
+    await pool.query(
+      `INSERT INTO app_bootstrap_state (key) VALUES ($1) ON CONFLICT (key) DO NOTHING`,
+      [SECURITY_LOCKDOWN_KEY],
+    )
+  } catch (err) {
+    console.warn('[db] security lockdown skipped:', err instanceof Error ? err.message : err)
+  }
+}
+
 type BootstrapState = {
   tables_exist: boolean
   bootstrapped: boolean
   schema_version: number | null
+  lockdown_done: boolean
 }
 
 export async function initDB() {
@@ -128,8 +199,9 @@ export async function initDB() {
       EXISTS (SELECT 1 FROM information_schema.tables
               WHERE table_schema = 'public' AND table_name = 'schools') AS tables_exist,
       EXISTS (SELECT 1 FROM app_bootstrap_state WHERE key = $1)         AS bootstrapped,
-      (SELECT schema_version FROM app_bootstrap_state WHERE key = $1)   AS schema_version
-  `, [BOOTSTRAP_MARKER_KEY])).rows[0]
+      (SELECT schema_version FROM app_bootstrap_state WHERE key = $1)   AS schema_version,
+      EXISTS (SELECT 1 FROM app_bootstrap_state WHERE key = $2)         AS lockdown_done
+  `, [BOOTSTRAP_MARKER_KEY, SECURITY_LOCKDOWN_KEY])).rows[0]
 
   const isFreshDB = !state.tables_exist
 
@@ -141,9 +213,13 @@ export async function initDB() {
     // takes a cold start from ~115 round-trips to the 2 already spent above.
     // schema_version IS NULL = an existing production DB that predates versioning:
     // it must migrate once, then record the version and take the fast path after.
-    if ((state.schema_version ?? 0) >= SCHEMA_VERSION) return
+    if ((state.schema_version ?? 0) >= SCHEMA_VERSION) {
+      await ensureSecurityLockdown(state.lockdown_done)
+      return
+    }
     await runIncrementalMigrations()
     await recordSchemaVersion()
+    await ensureSecurityLockdown(state.lockdown_done)
     return
   }
 
@@ -159,6 +235,7 @@ export async function initDB() {
     if (rows.length > 0) {
       await runIncrementalMigrations()
       await recordSchemaVersion()
+      await ensureSecurityLockdown(state.lockdown_done)
       return
     }
   }
@@ -1427,6 +1504,22 @@ export async function initDB() {
     // changes the default for NEW subject-template rows; existing rows keep whatever
     // to_grade an admin already set.
     `ALTER TABLE school_subject_templates ALTER COLUMN to_grade SET DEFAULT 10`,
+
+    // ── Reports of AI-written content from the student app (#552). Google Play requires apps with
+    // generative AI to let users flag offensive output in the app; these rows are what they flag.
+    `CREATE TABLE IF NOT EXISTS ai_content_reports (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      source VARCHAR(20) NOT NULL CHECK (source IN ('tutor', 'doubt_ai')),
+      chat_session_id INTEGER,
+      content TEXT NOT NULL,
+      reason VARCHAR(30) NOT NULL CHECK (reason IN ('harmful', 'inappropriate', 'wrong', 'other')),
+      note TEXT,
+      status VARCHAR(20) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'reviewed')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_ai_content_reports_open ON ai_content_reports(status, created_at DESC)`,
   ]
 
   for (const sql of migrations) {
@@ -1439,6 +1532,7 @@ export async function initDB() {
   // Writes the bootstrap marker AND the schema level in one statement, so a
   // freshly created database takes the fast path from its very next cold start.
   await recordSchemaVersion()
+  await ensureSecurityLockdown(state.lockdown_done)
 }
 
 // ── Syllabus system: master curriculum library + per-school overlay ──────────
@@ -1659,6 +1753,121 @@ const SYLLABUS_SCHEMA: string[] = [
     // until a second same-type book actually shows up for that subject.
     `ALTER TABLE master_chapters ADD COLUMN IF NOT EXISTS book_name VARCHAR(200)`,
     `ALTER TABLE school_chapters ADD COLUMN IF NOT EXISTS book_name VARCHAR(200)`,
+
+    // Year Rollover keeps the class roll number a student had in the year that just ended, so
+    // the class history is complete even though promotion frees / reassigns the live roll number.
+    `ALTER TABLE student_class_history ADD COLUMN IF NOT EXISTS school_roll_number INTEGER`,
+
+    // What happened to the student at rollover: promoted / repeated / moved (promoted into another
+    // section) / graduated. NULL on rows written before this column existed.
+    `ALTER TABLE student_class_history ADD COLUMN IF NOT EXISTS outcome VARCHAR(12)`,
+    `ALTER TABLE student_class_history ADD COLUMN IF NOT EXISTS promoted_to_section VARCHAR(10)`,
+
+    // ── Announcement workflow (#205) ─────────────────────────────────────────
+    // Drafts + scheduling, pinning, class targeting, greeting cards, translations, acknowledgement,
+    // soft delete (archive + audit trail) and per-reader "seen" tracking.
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS status VARCHAR(10) NOT NULL DEFAULT 'published'`,
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS publish_at TIMESTAMPTZ`,
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT FALSE`,
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS requires_ack BOOLEAN NOT NULL DEFAULT FALSE`,
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS template_key VARCHAR(40)`,
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS card_data JSONB`,
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS target_classes JSONB`,
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS translations JSONB`,
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ`,
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS updated_by_name VARCHAR(100)`,
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`,
+    `ALTER TABLE announcements ADD COLUMN IF NOT EXISTS deleted_by_name VARCHAR(100)`,
+    `CREATE TABLE IF NOT EXISTS announcement_reads (
+      id SERIAL PRIMARY KEY,
+      announcement_id INTEGER NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+      reader_type VARCHAR(10) NOT NULL CHECK (reader_type IN ('teacher','student','parent')),
+      reader_id INTEGER NOT NULL,
+      seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      acked_at TIMESTAMPTZ,
+      UNIQUE (announcement_id, reader_type, reader_id)
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_announcement_reads_reader ON announcement_reads(reader_type, reader_id)`,
+    `CREATE TABLE IF NOT EXISTS announcement_audit (
+      id SERIAL PRIMARY KEY,
+      announcement_id INTEGER NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+      school_id INTEGER NOT NULL,
+      action VARCHAR(20) NOT NULL,
+      by_name VARCHAR(100),
+      details JSONB,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_announcement_audit_ann ON announcement_audit(announcement_id, created_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_announcements_live ON announcements(school_id, status, deleted_at)`,
+
+    // ── Export Data (#206): who downloaded what. Exports hold personal data, so each one is recorded. ──
+    `CREATE TABLE IF NOT EXISTS data_export_log (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      export_key VARCHAR(60) NOT NULL,
+      format VARCHAR(8) NOT NULL,
+      filters JSONB,
+      row_count INTEGER NOT NULL DEFAULT 0,
+      by_user_id INTEGER,
+      by_name VARCHAR(100),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_data_export_log_school ON data_export_log(school_id, created_at DESC)`,
+
+    // ── Fee year-end process (#343) ──
+    // Who runs year-end and who signs off write-offs. Both are existing staff logins; a school with
+    // one active login (or no approver chosen) has no sign-off step.
+    `CREATE TABLE IF NOT EXISTS fee_year_end_settings (
+      school_id INTEGER PRIMARY KEY REFERENCES schools(id) ON DELETE CASCADE,
+      owner_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      approver_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      writeoff_limit NUMERIC(12,2) NOT NULL DEFAULT 0,
+      leave_open_days INTEGER NOT NULL DEFAULT 30,
+      updated_by VARCHAR(100),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`,
+    // A write-off above the limit is requested by one person and approved by another before it is applied.
+    `CREATE TABLE IF NOT EXISTS fee_writeoff_requests (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      academic_year VARCHAR(20) NOT NULL,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      amount NUMERIC(12,2) NOT NULL,
+      reason TEXT,
+      status VARCHAR(12) NOT NULL DEFAULT 'pending',
+      requested_by VARCHAR(100),
+      requested_by_user_id INTEGER,
+      requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      decided_by VARCHAR(100),
+      decided_at TIMESTAMPTZ,
+      decision_note TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_fee_writeoff_requests_year ON fee_writeoff_requests(school_id, academic_year, status)`,
+    // Students left on "Leave Open" when a year closes: who follows up, what was promised, by when.
+    `CREATE TABLE IF NOT EXISTS fee_open_dues (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      academic_year VARCHAR(20) NOT NULL,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      amount_at_close NUMERIC(12,2) NOT NULL DEFAULT 0,
+      owner_user_id INTEGER,
+      owner_name VARCHAR(100),
+      promised_date DATE,
+      deadline DATE,
+      note TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_by VARCHAR(100),
+      updated_at TIMESTAMPTZ,
+      UNIQUE (school_id, academic_year, student_id)
+    )`,
+    // One row per reminder already raised, so the daily job never repeats itself.
+    `CREATE TABLE IF NOT EXISTS fee_year_end_notices (
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      academic_year VARCHAR(20) NOT NULL,
+      kind VARCHAR(30) NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (school_id, academic_year, kind)
+    )`,
 ]
 
 async function runIncrementalMigrations() {
@@ -1836,6 +2045,9 @@ async function runIncrementalMigrations() {
       UNIQUE(school_id, academic_year)
     )
   `)
+  // Why a year was closed with students still on Leave Open. Runs after the CREATE above: in
+  // SYLLABUS_SCHEMA (which runs first) it broke setting up a brand-new database (#459).
+  await pool.query(`ALTER TABLE fee_year_close ADD COLUMN IF NOT EXISTS close_reason TEXT`)
   // Only ever created inline in category-assignments/route.ts, but categories/route.ts's
   // DELETE unconditionally deletes from it — so deleting a fee category on any database
   // where category-assignments had never been hit 500s with "relation does not exist".
@@ -1924,21 +2136,34 @@ async function runIncrementalMigrations() {
   // ── DB-level safety constraints on fee ledger amounts ────────────────────────
   // NOT VALID skips scanning existing rows — only new/updated rows are checked.
   // This prevents ensureDB from failing if legacy data has edge-case values.
-  await pool.query(`
-    DO $$ BEGIN
-      ALTER TABLE student_fee_ledger ADD CONSTRAINT chk_amount_due_positive    CHECK (amount_due    >= 0) NOT VALID;
-    EXCEPTION WHEN duplicate_object THEN NULL; END $$
-  `).catch(() => {})
-  await pool.query(`
-    DO $$ BEGIN
-      ALTER TABLE student_fee_ledger ADD CONSTRAINT chk_amount_paid_positive   CHECK (amount_paid   >= 0) NOT VALID;
-    EXCEPTION WHEN duplicate_object THEN NULL; END $$
-  `).catch(() => {})
-  await pool.query(`
-    DO $$ BEGIN
-      ALTER TABLE student_fee_ledger ADD CONSTRAINT chk_waiver_amount_positive CHECK (waiver_amount >= 0) NOT VALID;
-    EXCEPTION WHEN duplicate_object THEN NULL; END $$
-  `).catch(() => {})
+  //
+  // `>= 0` alone does NOT exclude the numeric special value NaN — PostgreSQL's
+  // `numeric` type defines NaN as sorting ABOVE every finite value (so
+  // application code can still ORDER BY it predictably), which means
+  // `'NaN'::numeric >= 0` evaluates to TRUE. A NaN that reaches the database
+  // (e.g. from `Number("NaN")` in application code, which every `<= 0` /
+  // `< x` JS comparison silently treats as "not less than anything") would
+  // pass this constraint unless explicitly excluded — hence the added
+  // `!= 'NaN'` clause on each. (Application-level Number.isFinite() checks
+  // are the primary defense — see the ledger PATCH route — this is
+  // defense-in-depth for any other write path that isn't as careful.)
+  //
+  // DROP + re-ADD (same name), not ADD-with-duplicate_object-caught: these
+  // constraint names already exist on any database that ran an earlier
+  // version of this migration (`>= 0` only, no NaN exclusion) — silently
+  // swallowing "already exists" would leave that weaker check in place
+  // forever instead of upgrading it. Both are NOT VALID and DROP/ADD on a
+  // NOT VALID check is a metadata-only change, no table scan either way.
+  for (const [name, col] of [
+    ['chk_amount_due_positive', 'amount_due'],
+    ['chk_amount_paid_positive', 'amount_paid'],
+    ['chk_waiver_amount_positive', 'waiver_amount'],
+  ]) {
+    await pool.query(`ALTER TABLE student_fee_ledger DROP CONSTRAINT IF EXISTS ${name}`).catch(() => {})
+    await pool.query(
+      `ALTER TABLE student_fee_ledger ADD CONSTRAINT ${name} CHECK (${col} >= 0 AND ${col} != 'NaN') NOT VALID`
+    ).catch(() => {})
+  }
 
   // ── Plan pricing table (may not exist on older DBs that skipped migrations array) ──
   await pool.query(`
@@ -1966,16 +2191,82 @@ async function runIncrementalMigrations() {
   `).catch(() => {})
 
   // ── Staff limit per plan tier ─────────────────────────────────────────────────
+  // The defaults are seeded ONLY when the column is first created. NULL is a real,
+  // meaningful value here ("unlimited"), so `WHERE staff_limit IS NULL` cannot be used to
+  // find "not configured yet": this block re-runs every time SCHEMA_VERSION is bumped, and
+  // it used to put 1/2/5 back on any tier whose limit the platform admin had deliberately
+  // cleared — so "unlimited" silently reverted after an unrelated deploy.
+  const { rows: staffLimitCol } = await pool.query(
+    `SELECT 1 FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'plan_pricing' AND column_name = 'staff_limit'`
+  ).catch(() => ({ rows: [{}] as unknown[] }))
   await pool.query(`ALTER TABLE plan_pricing ADD COLUMN IF NOT EXISTS staff_limit INTEGER DEFAULT NULL`).catch(() => {})
+  if (staffLimitCol.length === 0) {
+    await pool.query(`
+      UPDATE plan_pricing SET staff_limit = CASE
+        WHEN tier = 'none'     THEN 1
+        WHEN tier = 'basic'    THEN 2
+        WHEN tier = 'standard' THEN 5
+        WHEN tier = 'premium'  THEN NULL
+      END
+    `).catch(() => {})
+  }
+
+  // ── Staff account history ─────────────────────────────────────────────────────
+  // Who created / deactivated / reactivated which staff login, and when. Written in the
+  // same transaction as the change (lib/staffAccounts.ts). No FK on user ids so the
+  // history outlives the accounts it describes.
   await pool.query(`
-    UPDATE plan_pricing SET staff_limit = CASE
-      WHEN tier = 'none'     THEN 1
-      WHEN tier = 'basic'    THEN 2
-      WHEN tier = 'standard' THEN 5
-      WHEN tier = 'premium'  THEN NULL
-    END
-    WHERE staff_limit IS NULL
-  `).catch(() => {})
+    CREATE TABLE IF NOT EXISTS staff_account_events (
+      id            SERIAL PRIMARY KEY,
+      school_id     INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      user_id       INTEGER NOT NULL,
+      action        VARCHAR(20) NOT NULL,
+      actor_user_id INTEGER,
+      detail        JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_staff_account_events_school ON staff_account_events (school_id, created_at DESC)`)
+
+  // ── Plan-expiry reminders sent ────────────────────────────────────────────────
+  // One row per (school, end date, reminder kind), so the daily cron never emails the same
+  // reminder twice, and a renewal (new end date) starts a fresh set. (app/api/cron/plan-expiry)
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS plan_expiry_notices (
+      school_id     INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      plan_end_date DATE NOT NULL,
+      kind          VARCHAR(20) NOT NULL,
+      sent_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (school_id, plan_end_date, kind)
+    )
+  `)
+
+  // ── Plan renewal requests ─────────────────────────────────────────────────────
+  // A school administrator asks WLYL to renew / change the plan; the platform admin works the
+  // queue (Platform Admin → Renewals): contacts the school, then sets the next plan and end date.
+  // status: open -> contacted -> renewed | dismissed. At most one open/contacted request per school
+  // (partial unique index), so repeat clicks never pile up. next_* record what was agreed.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS plan_renewal_requests (
+      id                 SERIAL PRIMARY KEY,
+      school_id          INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      requested_by       INTEGER,
+      requested_by_name  VARCHAR(255),
+      requested_by_email VARCHAR(255),
+      plan_tier          VARCHAR(20),
+      plan_end_date      DATE,
+      status             VARCHAR(20) NOT NULL DEFAULT 'open',
+      note               TEXT,
+      next_tier          VARCHAR(20),
+      next_end_date      DATE,
+      handled_by_email   VARCHAR(255),
+      handled_at         TIMESTAMPTZ,
+      created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `)
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_plan_renewal_active ON plan_renewal_requests (school_id) WHERE status IN ('open', 'contacted')`)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_plan_renewal_status ON plan_renewal_requests (status, created_at DESC)`)
 
   // ── Login performance indexes (functional, case-insensitive) ─────────────────
   // teachers.email: every teacher login was a full table scan — no index existed
@@ -2179,6 +2470,18 @@ async function runIncrementalMigrations() {
     INSERT INTO plan_features (feature_key, tier, enabled)
     VALUES
       ('online-payments', 'basic', false), ('online-payments', 'standard', false), ('online-payments', 'premium', false)
+    ON CONFLICT (feature_key, tier) DO NOTHING
+  `).catch(() => {})
+
+  // Daily Quiz + Student Doubts (#430/#431) — new Learning features. OFF at every tier
+  // until they launch: a platform admin switches them on in the features matrix. Without
+  // a row here /api/platform/features would show them unconfigured, and an explicit OFF
+  // row keeps a later default change from silently enabling an unfinished feature.
+  await pool.query(`
+    INSERT INTO plan_features (feature_key, tier, enabled)
+    VALUES
+      ('daily-quiz',     'basic', false), ('daily-quiz',     'standard', false), ('daily-quiz',     'premium', false),
+      ('student-doubts', 'basic', false), ('student-doubts', 'standard', false), ('student-doubts', 'premium', false)
     ON CONFLICT (feature_key, tier) DO NOTHING
   `).catch(() => {})
 
@@ -2973,6 +3276,53 @@ async function runIncrementalMigrations() {
   await pool.query(`ALTER TABLE feedback_submissions ADD COLUMN IF NOT EXISTS advanced_form_type VARCHAR(20)`).catch(() => {})
   await pool.query(`ALTER TABLE feedback_submissions ADD COLUMN IF NOT EXISTS advanced_form_data JSONB`).catch(() => {})
 
+  // School-editable tagline printed on the QR poster under the school name.
+  // NULL = use DEFAULT_POSTER_QUOTE from lib/feedback-defaults.ts, so the
+  // default can change without a data migration.
+  await pool.query(`ALTER TABLE feedback_settings ADD COLUMN IF NOT EXISTS poster_quote VARCHAR(160)`).catch(() => {})
+
+  // Event/place-specific QR codes ("QR points") — each has its own public
+  // code + poster, is scoped to an existing form (category ratings, or one
+  // Advanced Form type) and to chosen roles, and optionally stops accepting
+  // feedback after closes_on (inclusive, IST — the pool sets the session
+  // time zone). The school-wide feedback_settings.public_code keeps working
+  // alongside these as the general "any feedback" QR.
+  //   form_type     'rating' or an ADVANCED_FORM_TYPES key
+  //   roles         allowed FeedbackRole keys (never 'other')
+  //   category_ids  rating form only; empty = respondent picks from all
+  //                 active categories of their role
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS feedback_qr_points (
+      id            SERIAL PRIMARY KEY,
+      school_id     INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      code          VARCHAR(20) NOT NULL UNIQUE,
+      kind          VARCHAR(10) NOT NULL DEFAULT 'event',
+      title         VARCHAR(120) NOT NULL,
+      venue         VARCHAR(120),
+      event_date    DATE,
+      details       VARCHAR(300),
+      form_type     VARCHAR(20) NOT NULL DEFAULT 'rating',
+      roles         TEXT[] NOT NULL,
+      category_ids  INTEGER[] NOT NULL DEFAULT '{}',
+      poster_quote  VARCHAR(160),
+      closes_on     DATE,
+      is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `).catch(() => {})
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_feedback_qr_points_school ON feedback_qr_points(school_id, created_at DESC)`).catch(() => {})
+  // NULL = came in through the school-wide QR.
+  await pool.query(`ALTER TABLE feedback_submissions ADD COLUMN IF NOT EXISTS qr_point_id INTEGER REFERENCES feedback_qr_points(id) ON DELETE SET NULL`).catch(() => {})
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_feedback_submissions_qr_point ON feedback_submissions(qr_point_id) WHERE qr_point_id IS NOT NULL`).catch(() => {})
+
+  // Archive: "clearing" a feedback folder moves its submissions here instead
+  // of deleting them (after a mandatory Excel export). Archived rows are left
+  // out of every folder, dashboard and issue-pipeline query via
+  // lib/feedback-source.ts; the Archive folder can restore or purge them.
+  await pool.query(`ALTER TABLE feedback_submissions ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ`).catch(() => {})
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_feedback_submissions_archived ON feedback_submissions(school_id, archived_at) WHERE archived_at IS NOT NULL`).catch(() => {})
+
   // One-time backfill: seed default categories for schools that existed
   // before this feature shipped, in a single set-based query. New schools
   // get the same defaults synchronously in POST /api/schools — both read
@@ -2998,6 +3348,72 @@ async function runIncrementalMigrations() {
       id SERIAL PRIMARY KEY,
       school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE UNIQUE,
       tier VARCHAR(20) NOT NULL DEFAULT 'none' CHECK (tier IN ('none', 'ai_basic', 'ai_pro')),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `).catch(() => {})
+
+  // ── Exam Management v3 — schedule detail, targeting, cancellation, reminders ──
+  // Extends exam_records with the fields the v2 schema never carried (time,
+  // room, syllabus, instructions, an invigilator distinct from the marks-entry
+  // subject teacher, academic year) and adds a real 'cancelled' terminal
+  // status alongside hard DELETE (cancel keeps history + notifies; delete
+  // removes the row outright and stays restricted to pre-review exams).
+  // student_scope + exam_applicable_students let an exam target specific
+  // students instead of always "every active student in the class" — default
+  // 'all' preserves every existing exam's behavior unchanged.
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS academic_year VARCHAR(20)`).catch(() => {})
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS start_time TIME`).catch(() => {})
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS end_time TIME`).catch(() => {})
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS duration_minutes INTEGER`).catch(() => {})
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS room VARCHAR(100)`).catch(() => {})
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS syllabus TEXT`).catch(() => {})
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS instructions TEXT`).catch(() => {})
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS assigned_teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL`).catch(() => {})
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS student_scope VARCHAR(20) NOT NULL DEFAULT 'all'`).catch(() => {})
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ`).catch(() => {})
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS cancelled_by_admin_id INTEGER REFERENCES users(id) ON DELETE SET NULL`).catch(() => {})
+  await pool.query(`ALTER TABLE exam_records ADD COLUMN IF NOT EXISTS cancellation_reason TEXT`).catch(() => {})
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS exam_applicable_students (
+      id SERIAL PRIMARY KEY,
+      exam_id INTEGER NOT NULL REFERENCES exam_records(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      UNIQUE(exam_id, student_id)
+    )
+  `).catch(() => {})
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_exam_applicable_students_exam ON exam_applicable_students(exam_id)`).catch(() => {})
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_exam_applicable_students_student ON exam_applicable_students(student_id)`).catch(() => {})
+
+  // Dedup log for the 7-day / 1-day / exam-day reminder cron — without this,
+  // a cron re-run on the same day (a manual trigger, a retry after a
+  // transient failure) would re-send the same reminder to every recipient.
+  // One row per (exam_id, reminder_type); the cron INSERTs before it sends
+  // and skips any exam already logged for that reminder type.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS exam_reminders_sent (
+      id SERIAL PRIMARY KEY,
+      exam_id INTEGER NOT NULL REFERENCES exam_records(id) ON DELETE CASCADE,
+      reminder_type VARCHAR(20) NOT NULL,
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE(exam_id, reminder_type)
+    )
+  `).catch(() => {})
+
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_exam_records_date_time ON exam_records(school_id, exam_date, start_time, end_time) WHERE status != 'cancelled'`).catch(() => {})
+
+  // Per-school reminder toggles (spec section 11) — one row per school,
+  // defaults all-on so existing schools keep getting every reminder they
+  // already implicitly got, until an admin turns one off.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS exam_notification_settings (
+      school_id INTEGER PRIMARY KEY REFERENCES schools(id) ON DELETE CASCADE,
+      remind_7_day BOOLEAN NOT NULL DEFAULT TRUE,
+      remind_1_day BOOLEAN NOT NULL DEFAULT TRUE,
+      remind_exam_day BOOLEAN NOT NULL DEFAULT TRUE,
+      notify_schedule_change BOOLEAN NOT NULL DEFAULT TRUE,
+      notify_cancelled BOOLEAN NOT NULL DEFAULT TRUE,
+      notify_marks_published BOOLEAN NOT NULL DEFAULT TRUE,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `).catch(() => {})
@@ -3229,6 +3645,70 @@ async function runIncrementalMigrations() {
   `)
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id) WHERE revoked_at IS NULL`)
 
+  // Revocable sessions for teacher, student and parent portals.  A generic
+  // actor key is used because those identities live in three separate tables.
+  // The JWT only carries this row's UUID; deleting a cookie is therefore not
+  // the security boundary and copied cookies stop working after revocation.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS portal_sessions (
+      id UUID PRIMARY KEY,
+      actor_type VARCHAR(10) NOT NULL CHECK (actor_type IN ('teacher', 'student', 'parent')),
+      actor_id INTEGER NOT NULL,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      expires_at TIMESTAMPTZ NOT NULL,
+      revoked_at TIMESTAMPTZ,
+      user_agent VARCHAR(300)
+    )
+  `)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_portal_sessions_actor ON portal_sessions(actor_type, actor_id) WHERE revoked_at IS NULL`)
+
+  // Shared, database-backed throttling works across serverless instances. Keys
+  // are SHA-256 digests, so email addresses, phone numbers and IPs are not kept
+  // in this operational table.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS auth_rate_limits (
+      key_hash VARCHAR(64) PRIMARY KEY,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      window_started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      blocked_until TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_cleanup ON auth_rate_limits(updated_at)`)
+
+  // roll_number is the globally unique WLYL student login id (not the class
+  // roll number). Legacy rows may already contain a collision, so a normal
+  // unique index cannot always be installed safely. This serialized trigger
+  // rejects every future duplicate without rewriting an existing student's
+  // login behind their back.
+  await pool.query(`
+    CREATE OR REPLACE FUNCTION enforce_unique_student_login_id()
+    RETURNS trigger AS $$
+    BEGIN
+      IF NEW.roll_number IS NULL OR BTRIM(NEW.roll_number) = '' THEN
+        RETURN NEW;
+      END IF;
+      PERFORM pg_advisory_xact_lock(hashtext(LOWER(NEW.roll_number)));
+      IF EXISTS (
+        SELECT 1 FROM students
+         WHERE LOWER(roll_number) = LOWER(NEW.roll_number)
+           AND id IS DISTINCT FROM NEW.id
+      ) THEN
+        RAISE EXCEPTION 'student login id already exists' USING ERRCODE = '23505';
+      END IF;
+      RETURN NEW;
+    END;
+    $$ LANGUAGE plpgsql
+  `)
+  await pool.query(`DROP TRIGGER IF EXISTS trg_unique_student_login_id ON students`)
+  await pool.query(`
+    CREATE TRIGGER trg_unique_student_login_id
+    BEFORE INSERT OR UPDATE OF roll_number ON students
+    FOR EACH ROW EXECUTE FUNCTION enforce_unique_student_login_id()
+  `)
+
   // School ID is no longer a login credential, so every onboarding admin needs an email.
   // Older schools were created with the school's contact email optional — backfill the
   // owner account from it where that is unambiguous (skips addresses already used by
@@ -3326,4 +3806,866 @@ async function runIncrementalMigrations() {
   `)
   // 0 = Sunday … 6 = Saturday. Weekly-off days are not working days (no marking, not counted).
   await pool.query(`ALTER TABLE schools ADD COLUMN IF NOT EXISTS weekly_off_days SMALLINT[] NOT NULL DEFAULT '{0}'`)
+
+  // The onboarding admin (school_code IS NOT NULL) is the school's recovery path — the
+  // only account /api/platform/schools/reset-password recovers. Marked explicitly so it
+  // can never be deactivated, even by another school_admin, regardless of what happens
+  // to school_code later.
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_primary_admin BOOLEAN NOT NULL DEFAULT FALSE`)
+  await pool.query(`
+    UPDATE users SET is_primary_admin = TRUE
+    WHERE role = 'school_admin' AND school_code IS NOT NULL AND is_primary_admin = FALSE
+  `)
+
+  // Per-subject pass mark — exam_subjects already had max_marks (defaulted
+  // to 100 at creation, editable via PATCH /api/exams/[id]/subjects/[subjectId]).
+  // pass_marks stays NULL until a teacher explicitly configures it right
+  // before entering marks for that subject; NULL means "not configured yet"
+  // and callers fall back to exam_records.passing_pct (the old exam-wide
+  // percentage) so existing exams keep working unchanged.
+  await pool.query(`ALTER TABLE exam_subjects ADD COLUMN IF NOT EXISTS pass_marks INTEGER`)
+  await pool.query(`
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exam_records_status_chk') THEN
+        ALTER TABLE exam_records ADD CONSTRAINT exam_records_status_chk
+          CHECK (status IN ('scheduled', 'collecting', 'teacher_reviewed', 'released', 'cancelled')) NOT VALID;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exam_records_passing_pct_chk') THEN
+        ALTER TABLE exam_records ADD CONSTRAINT exam_records_passing_pct_chk
+          CHECK (passing_pct BETWEEN 0 AND 100) NOT VALID;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exam_records_student_scope_chk') THEN
+        ALTER TABLE exam_records ADD CONSTRAINT exam_records_student_scope_chk
+          CHECK (student_scope IN ('all', 'specific')) NOT VALID;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exam_records_duration_chk') THEN
+        ALTER TABLE exam_records ADD CONSTRAINT exam_records_duration_chk
+          CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 1440) NOT VALID;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exam_records_time_range_chk') THEN
+        ALTER TABLE exam_records ADD CONSTRAINT exam_records_time_range_chk
+          CHECK (start_time IS NULL OR end_time IS NULL OR end_time > start_time) NOT VALID;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exam_subjects_marks_chk') THEN
+        ALTER TABLE exam_subjects ADD CONSTRAINT exam_subjects_marks_chk
+          CHECK (max_marks > 0 AND (pass_marks IS NULL OR pass_marks BETWEEN 0 AND max_marks)) NOT VALID;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exam_subjects_status_chk') THEN
+        ALTER TABLE exam_subjects ADD CONSTRAINT exam_subjects_status_chk
+          CHECK (status IN ('pending', 'submitted')) NOT VALID;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exam_marks_value_chk') THEN
+        ALTER TABLE exam_marks ADD CONSTRAINT exam_marks_value_chk
+          CHECK (marks_obtained IS NULL OR marks_obtained >= 0) NOT VALID;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exam_marks_absence_chk') THEN
+        ALTER TABLE exam_marks ADD CONSTRAINT exam_marks_absence_chk
+          CHECK (NOT is_absent OR marks_obtained IS NULL) NOT VALID;
+      END IF;
+    END $$
+  `)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_exam_applicable_students_student_exam ON exam_applicable_students(student_id, exam_id)`)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_exam_marks_exam_student ON exam_marks(exam_id, student_id)`)
+  // A school or staff account must remain deletable after marks have been
+  // entered. The original FK used the implicit NO ACTION policy, leaving
+  // exam_marks as an unexpected blocker even though entered_by is nullable.
+  await pool.query(`
+    DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'exam_marks_entered_by_fkey') THEN
+        ALTER TABLE exam_marks DROP CONSTRAINT exam_marks_entered_by_fkey;
+      END IF;
+      ALTER TABLE exam_marks ADD CONSTRAINT exam_marks_entered_by_fkey
+        FOREIGN KEY (entered_by) REFERENCES teachers(id) ON DELETE SET NULL;
+    END $$
+  `)
+
+  // Syllabus integrity hardening: reject invalid future progress values and
+  // retain the same chapter-weighted percentage in historical snapshots that
+  // the live analytics UI displays (including partial chapter completion).
+  await pool.query(`ALTER TABLE syllabus_coverage_snapshots ADD COLUMN IF NOT EXISTS weighted_coverage_pct NUMERIC(5,2)`)
+  await pool.query(`
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'school_topic_progress_status_chk') THEN
+        ALTER TABLE school_topic_progress ADD CONSTRAINT school_topic_progress_status_chk
+          CHECK (status IN ('pending', 'covered')) NOT VALID;
+      END IF;
+    END $$
+  `)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_school_chapters_name_ci ON school_chapters(school_subject_id, LOWER(TRIM(chapter_name)))`)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_school_topics_name_ci ON school_topics(school_chapter_id, LOWER(TRIM(topic_name)))`)
+
+  // ── Push notifications (FCM) ────────────────────────────────────────────────
+  // device_tokens: one row per installed browser/app. recipient_role + recipient_id mirror the
+  // notifications recipient columns ('school' rows are keyed by school_id, because a school-level
+  // notification goes to every admin of that school). token is UNIQUE so a device that logs in as
+  // someone else is re-pointed instead of keeping a second owner.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS device_tokens (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      recipient_role VARCHAR(10) NOT NULL CHECK (recipient_role IN ('teacher','student','parent','school')),
+      recipient_id INTEGER NOT NULL,
+      token TEXT NOT NULL UNIQUE,
+      platform VARCHAR(10) NOT NULL CHECK (platform IN ('web','android','ios','expo')),
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      last_seen_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_device_tokens_recipient ON device_tokens(recipient_role, recipient_id)`)
+  // notifications.push_sent_at is the outbox marker: NULL = not pushed yet. Rows that already exist
+  // when the column is first added are stamped so rolling this out never replays old notifications.
+  await pool.query(`
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'notifications' AND column_name = 'push_sent_at') THEN
+        ALTER TABLE notifications ADD COLUMN push_sent_at TIMESTAMPTZ;
+        UPDATE notifications SET push_sent_at = NOW();
+      END IF;
+    END $$
+  `)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_notifications_push_pending ON notifications(created_at) WHERE push_sent_at IS NULL`)
+
+  // The parent mobile app (wlyl-parent-mobile, Expo) registers Expo push tokens, which go through Expo's
+  // push service rather than to Firebase directly: one more device_tokens platform, 'expo'.
+  await pool.query(`
+    DO $$ BEGIN
+      ALTER TABLE device_tokens DROP CONSTRAINT IF EXISTS device_tokens_platform_check;
+      ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_platform_check CHECK (platform IN ('web','android','ios','expo'));
+    END $$
+  `)
+  // An earlier, unmerged branch (#133) kept Expo tokens in their own table. Where a database has it, move
+  // the tokens across so those phones keep getting pushes. The old table is left in place.
+  await pool.query(`
+    DO $$ BEGIN
+      IF to_regclass('public.expo_push_tokens') IS NOT NULL THEN
+        INSERT INTO device_tokens (school_id, recipient_role, recipient_id, token, platform, created_at, last_seen_at)
+        SELECT school_id, 'parent', parent_id, token, 'expo', created_at, COALESCE(last_used_at, created_at)
+          FROM expo_push_tokens
+        ON CONFLICT (token) DO NOTHING;
+      END IF;
+    END $$
+  `)
+
+  // Usage tracking, prices and limits for paid services (#358). Records hold ids and
+  // counts only — never message text, phone numbers, emails or file names.
+  await pool.query(`
+    -- Billing tables from the fresh-bootstrap migrations[] list: databases bootstrapped
+    -- before they were added never got them, so create them here before altering them.
+    CREATE TABLE IF NOT EXISTS billing_cycles (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      cycle_start DATE NOT NULL,
+      cycle_end DATE NOT NULL,
+      tier VARCHAR(20) NOT NULL,
+      plan_fee NUMERIC(10,2) NOT NULL DEFAULT 0,
+      included_whatsapp INTEGER NOT NULL DEFAULT 0,
+      overage_rate NUMERIC(10,4) NOT NULL DEFAULT 0,
+      status VARCHAR(20) NOT NULL DEFAULT 'active',
+      closed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS usage_ledger (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      billing_cycle_id INTEGER NOT NULL REFERENCES billing_cycles(id) ON DELETE CASCADE,
+      event_type VARCHAR(50) NOT NULL,
+      quantity NUMERIC(10,2) NOT NULL DEFAULT 1,
+      reference_id INTEGER,
+      reference_type VARCHAR(30),
+      is_billable BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS saas_invoices (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      billing_cycle_id INTEGER NOT NULL REFERENCES billing_cycles(id),
+      invoice_number VARCHAR(50) NOT NULL UNIQUE,
+      invoice_date DATE NOT NULL,
+      due_date DATE NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
+      plan_fee NUMERIC(10,2) NOT NULL DEFAULT 0,
+      whatsapp_included INTEGER NOT NULL DEFAULT 0,
+      whatsapp_used INTEGER NOT NULL DEFAULT 0,
+      whatsapp_overage INTEGER NOT NULL DEFAULT 0,
+      overage_charge NUMERIC(10,2) NOT NULL DEFAULT 0,
+      total_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+      paid_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+      notes TEXT,
+      generated_by TEXT,
+      generated_at TIMESTAMPTZ,
+      sent_at TIMESTAMPTZ,
+      paid_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS saas_invoice_items (
+      id SERIAL PRIMARY KEY,
+      invoice_id INTEGER NOT NULL REFERENCES saas_invoices(id) ON DELETE CASCADE,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      item_type VARCHAR(50) NOT NULL,
+      description TEXT NOT NULL,
+      quantity NUMERIC(10,2) NOT NULL DEFAULT 1,
+      unit_rate NUMERIC(10,4) NOT NULL DEFAULT 0,
+      amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS saas_payments (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      invoice_id INTEGER NOT NULL REFERENCES saas_invoices(id),
+      amount NUMERIC(10,2) NOT NULL,
+      payment_mode VARCHAR(30) NOT NULL,
+      transaction_ref TEXT,
+      payment_date DATE NOT NULL,
+      recorded_by TEXT NOT NULL,
+      notes TEXT,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS usage_meters (
+      key VARCHAR(50) PRIMARY KEY,
+      name VARCHAR(100) NOT NULL,
+      unit_label VARCHAR(40) NOT NULL,
+      unit_size NUMERIC NOT NULL DEFAULT 1 CHECK (unit_size > 0),
+      category VARCHAR(30) NOT NULL,
+      our_cost_per_unit NUMERIC,
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      is_billable BOOLEAN NOT NULL DEFAULT FALSE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    INSERT INTO usage_meters (key, name, unit_label, unit_size, category, our_cost_per_unit, is_billable, sort_order) VALUES
+      ('whatsapp.message', 'WhatsApp messages', 'message', 1, 'messaging', 0.13, TRUE, 1),
+      ('ai.tokens', 'AI usage', '1,000 tokens', 1000, 'ai', 0.02, TRUE, 2),
+      ('ai.request', 'AI requests', 'request', 1, 'ai', NULL, FALSE, 3),
+      ('email.sent', 'Emails', 'email', 1, 'messaging', 0.08, FALSE, 4),
+      ('export.generated', 'Reports exported', 'export', 1, 'platform', NULL, FALSE, 5),
+      ('storage.upload', 'Files uploaded', 'MB', 1, 'storage', NULL, FALSE, 6)
+    ON CONFLICT (key) DO NOTHING;
+
+    CREATE TABLE IF NOT EXISTS usage_daily (
+      school_id INTEGER NOT NULL,
+      day DATE NOT NULL,
+      meter_key VARCHAR(50) NOT NULL REFERENCES usage_meters(key),
+      quantity NUMERIC(16,4) NOT NULL DEFAULT 0,
+      PRIMARY KEY (school_id, day, meter_key)
+    );
+    CREATE INDEX IF NOT EXISTS idx_usage_daily_day ON usage_daily(day);
+
+    CREATE TABLE IF NOT EXISTS usage_prices (
+      meter_key VARCHAR(50) NOT NULL REFERENCES usage_meters(key),
+      tier VARCHAR(20) NOT NULL,
+      effective_month DATE NOT NULL CHECK (EXTRACT(DAY FROM effective_month) = 1),
+      in_plan BOOLEAN NOT NULL DEFAULT TRUE,
+      included_per_month NUMERIC NOT NULL DEFAULT 0 CHECK (included_per_month >= 0),
+      unit_price NUMERIC(12,4) NOT NULL DEFAULT 0 CHECK (unit_price >= 0),
+      monthly_cap NUMERIC CHECK (monthly_cap IS NULL OR monthly_cap >= 0),
+      at_cap VARCHAR(10) NOT NULL DEFAULT 'block' CHECK (at_cap IN ('block', 'allow', 'notify')),
+      updated_by VARCHAR(255),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (meter_key, tier, effective_month)
+    );
+    INSERT INTO usage_prices (meter_key, tier, effective_month, in_plan, included_per_month, unit_price, monthly_cap, at_cap) VALUES
+      ('whatsapp.message', 'basic',    '2026-01-01', FALSE, 0, 0, NULL, 'block'),
+      ('whatsapp.message', 'standard', '2026-01-01', TRUE, 1000, 0.20, 2000, 'block'),
+      ('whatsapp.message', 'premium',  '2026-01-01', TRUE, 5000, 0.20, 10000, 'block'),
+      ('ai.tokens', 'basic',    '2026-01-01', FALSE, 0, 0, NULL, 'block'),
+      ('ai.tokens', 'standard', '2026-01-01', TRUE, 1000000, 0.05, 5000000, 'block'),
+      ('ai.tokens', 'premium',  '2026-01-01', TRUE, 5000000, 0.04, 25000000, 'block')
+    ON CONFLICT DO NOTHING;
+
+    CREATE TABLE IF NOT EXISTS school_usage_overrides (
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      meter_key VARCHAR(50) NOT NULL REFERENCES usage_meters(key),
+      included_per_month NUMERIC CHECK (included_per_month IS NULL OR included_per_month >= 0),
+      unit_price NUMERIC(12,4) CHECK (unit_price IS NULL OR unit_price >= 0),
+      monthly_cap NUMERIC CHECK (monthly_cap IS NULL OR monthly_cap >= 0),
+      at_cap VARCHAR(10) CHECK (at_cap IS NULL OR at_cap IN ('block', 'allow', 'notify')),
+      note TEXT NOT NULL,
+      updated_by VARCHAR(255),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (school_id, meter_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS usage_alerts_sent (
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      meter_key VARCHAR(50) NOT NULL,
+      month DATE NOT NULL,
+      threshold SMALLINT NOT NULL,
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (school_id, meter_key, month, threshold)
+    );
+
+    ALTER TABLE usage_ledger ALTER COLUMN school_id DROP NOT NULL;
+    ALTER TABLE usage_ledger ALTER COLUMN billing_cycle_id DROP NOT NULL;
+    ALTER TABLE usage_ledger ALTER COLUMN quantity TYPE NUMERIC(16,4);
+    ALTER TABLE usage_ledger ADD COLUMN IF NOT EXISTS occurred_at TIMESTAMPTZ DEFAULT NOW();
+    ALTER TABLE usage_ledger ADD COLUMN IF NOT EXISTS source VARCHAR(60);
+    ALTER TABLE usage_ledger ADD COLUMN IF NOT EXISTS actor_role VARCHAR(20);
+    ALTER TABLE usage_ledger ADD COLUMN IF NOT EXISTS actor_id INTEGER;
+    ALTER TABLE usage_ledger ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+    ALTER TABLE usage_ledger ADD COLUMN IF NOT EXISTS meta JSONB DEFAULT '{}';
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_usage_ledger_idem ON usage_ledger(idempotency_key) WHERE idempotency_key IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_usage_ledger_school_occurred ON usage_ledger(school_id, occurred_at);
+    CREATE INDEX IF NOT EXISTS idx_whatsapp_msg_provider_id ON whatsapp_messages(provider_message_id) WHERE provider_message_id IS NOT NULL;
+  `)
+
+  // Bills and plan prices (#358). Usage bills are keyed by school + month so the
+  // automatic run on the 1st can be repeated safely; plan bills point at a plan term.
+  await pool.query(`
+    ALTER TABLE plan_pricing ADD COLUMN IF NOT EXISTS yearly_price NUMERIC(10,2);
+    ALTER TABLE plan_pricing ADD COLUMN IF NOT EXISTS description TEXT;
+    ALTER TABLE plan_pricing ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE plan_pricing ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE plan_pricing ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
+    UPDATE plan_pricing SET yearly_price = monthly_price * 10, sort_order = CASE tier WHEN 'basic' THEN 1 WHEN 'standard' THEN 2 WHEN 'premium' THEN 3 ELSE 0 END
+     WHERE yearly_price IS NULL;
+
+    CREATE TABLE IF NOT EXISTS school_plan_terms (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      tier VARCHAR(20) NOT NULL,
+      start_date DATE NOT NULL,
+      end_date DATE NOT NULL CHECK (end_date >= start_date),
+      billing_period VARCHAR(10) NOT NULL CHECK (billing_period IN ('monthly', 'yearly')),
+      list_price NUMERIC(10,2) NOT NULL CHECK (list_price >= 0),
+      agreed_price NUMERIC(10,2) NOT NULL CHECK (agreed_price >= 0),
+      discount_reason TEXT,
+      created_by VARCHAR(255),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_school_plan_terms_school ON school_plan_terms(school_id, start_date DESC);
+
+    ALTER TABLE saas_invoices ALTER COLUMN billing_cycle_id DROP NOT NULL;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS kind VARCHAR(10) NOT NULL DEFAULT 'usage';
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS bill_month DATE;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS plan_term_id INTEGER REFERENCES school_plan_terms(id) ON DELETE SET NULL;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS subtotal NUMERIC(12,2) NOT NULL DEFAULT 0;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS gst_amount NUMERIC(12,2) NOT NULL DEFAULT 0;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS last_reminder_at TIMESTAMPTZ;
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_saas_invoices_usage_month ON saas_invoices(school_id, bill_month) WHERE kind = 'usage';
+    CREATE INDEX IF NOT EXISTS idx_saas_invoices_month ON saas_invoices(bill_month);
+
+    ALTER TABLE saas_invoice_items ADD COLUMN IF NOT EXISTS meter_key VARCHAR(50);
+    ALTER TABLE saas_invoice_items ADD COLUMN IF NOT EXISTS used NUMERIC(16,4);
+    ALTER TABLE saas_invoice_items ADD COLUMN IF NOT EXISTS included NUMERIC(16,4);
+    ALTER TABLE saas_invoice_items ADD COLUMN IF NOT EXISTS created_by VARCHAR(255);
+    CREATE INDEX IF NOT EXISTS idx_saas_invoice_items_invoice ON saas_invoice_items(invoice_id);
+    CREATE INDEX IF NOT EXISTS idx_saas_payments_invoice ON saas_payments(invoice_id);
+
+    -- Corrections never edit a closed bill: they wait here and land on the school's next usage bill.
+    CREATE TABLE IF NOT EXISTS billing_adjustments (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      source_invoice_id INTEGER REFERENCES saas_invoices(id) ON DELETE SET NULL,
+      amount NUMERIC(12,2) NOT NULL CHECK (amount <> 0),
+      description TEXT NOT NULL,
+      created_by VARCHAR(255),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      applied_invoice_id INTEGER REFERENCES saas_invoices(id) ON DELETE SET NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_billing_adjustments_pending ON billing_adjustments(school_id) WHERE applied_invoice_id IS NULL;
+
+    INSERT INTO usage_meters (key, name, unit_label, unit_size, category, is_billable, sort_order)
+    VALUES ('api.request', 'Platform activity', '1,000 requests', 1000, 'platform', FALSE, 7)
+    ON CONFLICT (key) DO NOTHING;
+
+    CREATE TABLE IF NOT EXISTS billing_runs (
+      id SERIAL PRIMARY KEY,
+      bill_month DATE NOT NULL,
+      ran_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      created INTEGER NOT NULL DEFAULT 0,
+      failed JSONB NOT NULL DEFAULT '[]'
+    );
+  `)
+
+  // ── Student AI tutor: textbook/handbook chunks for RAG (#407) ──────────────
+  // indexed_at/chunk_count/index_error are written by scripts/index-materials.ts.
+  await pool.query(`
+    ALTER TABLE master_subject_materials ADD COLUMN IF NOT EXISTS indexed_at TIMESTAMPTZ;
+    ALTER TABLE master_subject_materials ADD COLUMN IF NOT EXISTS chunk_count INTEGER;
+    ALTER TABLE master_subject_materials ADD COLUMN IF NOT EXISTS index_error TEXT;
+  `)
+  // pgvector may be unavailable (e.g. a plain local Postgres). The tutor is optional,
+  // so a missing extension must not abort initDB for the whole app.
+  try {
+    await pool.query(`
+      CREATE EXTENSION IF NOT EXISTS vector;
+      CREATE TABLE IF NOT EXISTS material_chunks (
+        id BIGSERIAL PRIMARY KEY,
+        material_id INTEGER NOT NULL REFERENCES master_subject_materials(id) ON DELETE CASCADE,
+        board VARCHAR(20) NOT NULL,
+        grade VARCHAR(10) NOT NULL,
+        subject VARCHAR(100) NOT NULL,
+        page INTEGER NOT NULL,
+        chunk_index INTEGER NOT NULL,
+        content TEXT NOT NULL,
+        embedding vector(1024) NOT NULL,
+        tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', content)) STORED,
+        UNIQUE (material_id, chunk_index)
+      );
+      CREATE INDEX IF NOT EXISTS idx_material_chunks_scope ON material_chunks(board, grade, subject);
+      CREATE INDEX IF NOT EXISTS idx_material_chunks_tsv ON material_chunks USING GIN (tsv);
+      CREATE INDEX IF NOT EXISTS idx_material_chunks_embedding ON material_chunks USING hnsw (embedding vector_cosine_ops);
+    `)
+  } catch (err) {
+    console.warn('[db] pgvector unavailable — material_chunks not created; AI tutor retrieval disabled:', err)
+  }
+  // Chunks indexed without an embedding provider keep embedding NULL (keyword search only).
+  try {
+    await pool.query(`ALTER TABLE material_chunks ALTER COLUMN embedding DROP NOT NULL`)
+  } catch (err) {
+    console.warn('[db] material_chunks.embedding DROP NOT NULL skipped:', err)
+  }
+  // Student AI tutor metering (#441). Questions carry the limit (what schools think in); tokens carry
+  // our cost — ₹0.013 per 1,000 tokens is Claude Haiku at $0.10 in / $0.50 out per million, ~3,000 in
+  // + 400 out per question, ₹88/$ (see DOCS/ai-tutor-cost-deck.html); editable in Plans & Pricing.
+  // Defaults: 10,000 questions a month per school, no extra charge.
+  await pool.query(`
+    INSERT INTO usage_meters (key, name, unit_label, unit_size, category, our_cost_per_unit, is_billable, sort_order) VALUES
+      ('tutor.question', 'AI tutor questions', 'question', 1, 'ai', NULL, TRUE, 8),
+      ('tutor.tokens', 'AI tutor tokens', '1,000 tokens', 1000, 'ai', 0.013, FALSE, 9)
+    ON CONFLICT (key) DO NOTHING;
+    INSERT INTO usage_prices (meter_key, tier, effective_month, in_plan, included_per_month, unit_price, monthly_cap, at_cap) VALUES
+      ('tutor.question', 'basic',    '2026-01-01', TRUE, 10000, 0, 10000, 'block'),
+      ('tutor.question', 'standard', '2026-01-01', TRUE, 10000, 0, 10000, 'block'),
+      ('tutor.question', 'premium',  '2026-01-01', TRUE, 10000, 0, 10000, 'block')
+    ON CONFLICT DO NOTHING;
+  `)
+
+  // What we know about a school (DOCS/SCHOOL-ONBOARDING.md): legal entity and GST details for the invoice
+  // (state → CGST+SGST or IGST), profile, size, commercial and needs; extra contacts (the accountant also gets
+  // the bills); and each bill's "bill to", fixed when the bill is made so later edits never change it.
+  await pool.query(`
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS legal_name VARCHAR(255);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS entity_type VARCHAR(20);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS state_code VARCHAR(2);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS pin VARCHAR(6);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS gstin VARCHAR(15);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS pan VARCHAR(10);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS website VARCHAR(255);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS medium VARCHAR(40);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS classes_from VARCHAR(20);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS classes_to VARCHAR(20);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS academic_start_month SMALLINT;
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS udise_code VARCHAR(20);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS affiliation_no VARCHAR(40);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS approx_students INTEGER;
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS approx_staff INTEGER;
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS sales_owner_id INTEGER;
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS referral_source VARCHAR(120);
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS go_live_date DATE;
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS onboarding_notes TEXT;
+    ALTER TABLE schools ADD COLUMN IF NOT EXISTS needs JSONB NOT NULL DEFAULT '{}';
+    CREATE TABLE IF NOT EXISTS school_contacts (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      role VARCHAR(20) NOT NULL CHECK (role IN ('principal', 'correspondent', 'accountant')),
+      name VARCHAR(120) NOT NULL,
+      mobile VARCHAR(10),
+      email VARCHAR(255),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (school_id, role)
+    );
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS bill_to_name VARCHAR(255);
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS bill_to_address TEXT;
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS bill_to_state_code VARCHAR(2);
+    ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS bill_to_gstin VARCHAR(15);
+  `)
+
+  // Daily Quiz question bank (#432). Questions belong to a syllabus topic: a master topic (shared by every
+  // school on that board) or, later, a school's own custom topic. Prepared once per subject from Platform
+  // Admin (Claude writes, Groq answers blind, only agreeing questions are kept), then published per subject.
+  // A subject's questions reach students only after quiz_bank_subjects.status = 'published'.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS quiz_questions (
+      id SERIAL PRIMARY KEY,
+      master_subject_id INTEGER REFERENCES master_subjects(id) ON DELETE CASCADE,
+      master_topic_id INTEGER REFERENCES master_topics(id) ON DELETE CASCADE,
+      school_topic_id INTEGER REFERENCES school_topics(id) ON DELETE CASCADE,
+      language VARCHAR(20) NOT NULL DEFAULT 'english',
+      stem TEXT NOT NULL,
+      options JSONB NOT NULL,
+      correct_index SMALLINT NOT NULL CHECK (correct_index BETWEEN 0 AND 3),
+      explanation TEXT,
+      difficulty VARCHAR(10) NOT NULL DEFAULT 'medium' CHECK (difficulty IN ('easy', 'medium', 'hard')),
+      source VARCHAR(10) NOT NULL CHECK (source IN ('ai', 'import', 'admin')),
+      status VARCHAR(10) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired', 'pulled')),
+      fingerprint VARCHAR(64) NOT NULL,
+      served_count INTEGER NOT NULL DEFAULT 0,
+      correct_count INTEGER NOT NULL DEFAULT 0,
+      report_count INTEGER NOT NULL DEFAULT 0,
+      updated_by INTEGER,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      CHECK (master_topic_id IS NOT NULL OR school_topic_id IS NOT NULL)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_quiz_questions_master_fp ON quiz_questions(master_topic_id, fingerprint) WHERE master_topic_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_quiz_questions_school_fp ON quiz_questions(school_topic_id, fingerprint) WHERE school_topic_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_quiz_questions_subject ON quiz_questions(master_subject_id, status);
+
+    CREATE TABLE IF NOT EXISTS quiz_question_reports (
+      id SERIAL PRIMARY KEY,
+      question_id INTEGER NOT NULL REFERENCES quiz_questions(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      reason VARCHAR(20) NOT NULL CHECK (reason IN ('wrong_answer', 'unclear', 'typo', 'other')),
+      note TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      resolved_at TIMESTAMPTZ,
+      UNIQUE (question_id, student_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS quiz_bank_subjects (
+      master_subject_id INTEGER PRIMARY KEY REFERENCES master_subjects(id) ON DELETE CASCADE,
+      -- Preparation progress only. Being live is published_at, kept separate so topping up a published
+      -- subject never takes it offline for the daily quiz.
+      status VARCHAR(12) NOT NULL DEFAULT 'idle' CHECK (status IN ('idle', 'generating', 'checking', 'ready')),
+      use_textbook BOOLEAN NOT NULL DEFAULT FALSE,
+      material_id INTEGER REFERENCES master_subject_materials(id) ON DELETE SET NULL,
+      anthropic_file_id VARCHAR(120),
+      anthropic_file_expires_at TIMESTAMPTZ,
+      textbook_tokens INTEGER,
+      batch_id VARCHAR(120),
+      batch_submitted_at TIMESTAMPTZ,
+      last_error TEXT,
+      started_by INTEGER,
+      published_by INTEGER,
+      published_at TIMESTAMPTZ,
+      -- Set while one caller (an open admin screen or the daily cron) collects this subject's batch,
+      -- so two callers never collect it twice. A stale claim (>10 min) is taken over.
+      claimed_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS quiz_bank_chapters (
+      master_chapter_id INTEGER PRIMARY KEY REFERENCES master_chapters(id) ON DELETE CASCADE,
+      master_subject_id INTEGER NOT NULL REFERENCES master_subjects(id) ON DELETE CASCADE,
+      status VARCHAR(10) NOT NULL CHECK (status IN ('queued', 'generated', 'done', 'failed')),
+      raw_output JSONB,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      generated_count INTEGER NOT NULL DEFAULT 0,
+      kept_count INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      claimed_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_quiz_bank_chapters_subject ON quiz_bank_chapters(master_subject_id, status);
+    -- Tokens Claude used for the chapter (#463), so the real cost can be shown.
+    ALTER TABLE quiz_bank_chapters ADD COLUMN IF NOT EXISTS input_tokens INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE quiz_bank_chapters ADD COLUMN IF NOT EXISTS output_tokens INTEGER NOT NULL DEFAULT 0;
+    -- OmniRoute writing (#478): the topics of the chapter still to write, and the questions already written.
+    ALTER TABLE quiz_bank_chapters ADD COLUMN IF NOT EXISTS omni JSONB;
+  `)
+
+  // Daily Quiz (#433). One quiz per class per working day: one question per class subject whose bank is
+  // published (lib/quizBank.ts), from topics the class covered recently. Each student draws their own
+  // questions. Answers stay hidden until the class quiz closes; a missed quiz can be taken late for 7 days.
+  await pool.query(`
+    -- Platform Admin only. school_id NULL = the global row; a school row overrides only the fields it sets.
+    CREATE TABLE IF NOT EXISTS quiz_settings (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER UNIQUE REFERENCES schools(id) ON DELETE CASCADE,
+      season_start CHAR(5),
+      season_end CHAR(5),
+      open_time CHAR(5),
+      close_time CHAR(5),
+      grades INTEGER[],
+      updated_by INTEGER,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_quiz_settings_global ON quiz_settings ((school_id IS NULL)) WHERE school_id IS NULL;
+    INSERT INTO quiz_settings (school_id, season_start, season_end, open_time, close_time, grades)
+    SELECT NULL, '07-01', '03-15', '15:30', '21:00', ARRAY[3,4,5,6,7,8,9,10]
+    WHERE NOT EXISTS (SELECT 1 FROM quiz_settings WHERE school_id IS NULL);
+
+    -- opens_at / closes_at are frozen when the quiz is created, so a later settings change never moves a past quiz.
+    CREATE TABLE IF NOT EXISTS daily_quizzes (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      quiz_date DATE NOT NULL,
+      opens_at TIMESTAMPTZ NOT NULL,
+      closes_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (class_id, quiz_date)
+    );
+    CREATE INDEX IF NOT EXISTS idx_daily_quizzes_school_date ON daily_quizzes(school_id, quiz_date);
+
+    -- One item per class subject. topic_ids are the class's own school_topics rows (master-backed or the
+    -- school's custom ones): 'covered' = the one newly completed topic of the day, 'revision' = earlier ones.
+    CREATE TABLE IF NOT EXISTS daily_quiz_items (
+      id SERIAL PRIMARY KEY,
+      quiz_id INTEGER NOT NULL REFERENCES daily_quizzes(id) ON DELETE CASCADE,
+      position SMALLINT NOT NULL,
+      school_subject_id INTEGER NOT NULL REFERENCES school_subjects(id) ON DELETE CASCADE,
+      subject_name VARCHAR(100) NOT NULL,
+      source VARCHAR(10) NOT NULL CHECK (source IN ('covered', 'revision')),
+      topic_ids INTEGER[] NOT NULL,
+      UNIQUE (quiz_id, school_subject_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS daily_quiz_attempts (
+      id SERIAL PRIMARY KEY,
+      quiz_id INTEGER NOT NULL REFERENCES daily_quizzes(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      is_late BOOLEAN NOT NULL DEFAULT FALSE,
+      status VARCHAR(12) NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'submitted')),
+      started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      submitted_at TIMESTAMPTZ,
+      correct_count INTEGER,
+      total_count INTEGER,
+      UNIQUE (quiz_id, student_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_daily_quiz_attempts_student ON daily_quiz_attempts(student_id, quiz_id);
+
+    -- One row per drawn question. chosen_index can change until submit; is_correct is set on submit.
+    CREATE TABLE IF NOT EXISTS daily_quiz_answers (
+      id SERIAL PRIMARY KEY,
+      attempt_id INTEGER NOT NULL REFERENCES daily_quiz_attempts(id) ON DELETE CASCADE,
+      item_id INTEGER NOT NULL REFERENCES daily_quiz_items(id) ON DELETE CASCADE,
+      question_id INTEGER NOT NULL REFERENCES quiz_questions(id) ON DELETE CASCADE,
+      -- The class's topic the question was drawn for (mastery, revision order, doubts).
+      school_topic_id INTEGER REFERENCES school_topics(id) ON DELETE SET NULL,
+      position SMALLINT NOT NULL,
+      chosen_index SMALLINT CHECK (chosen_index BETWEEN 0 AND 3),
+      is_correct BOOLEAN,
+      answered_at TIMESTAMPTZ,
+      UNIQUE (attempt_id, item_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_daily_quiz_answers_question ON daily_quiz_answers(question_id);
+
+    CREATE TABLE IF NOT EXISTS student_topic_mastery (
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      school_topic_id INTEGER NOT NULL REFERENCES school_topics(id) ON DELETE CASCADE,
+      attempted INTEGER NOT NULL DEFAULT 0,
+      correct INTEGER NOT NULL DEFAULT 0,
+      last_wrong_at TIMESTAMPTZ,
+      last_seen_at TIMESTAMPTZ,
+      PRIMARY KEY (student_id, school_topic_id)
+    );
+
+    -- Claimed before sending, so each notice (ready / reminder / results) goes once per quiz however often the cron runs.
+    CREATE TABLE IF NOT EXISTS daily_quiz_notices (
+      quiz_id INTEGER NOT NULL REFERENCES daily_quizzes(id) ON DELETE CASCADE,
+      kind VARCHAR(10) NOT NULL CHECK (kind IN ('ready', 'reminder', 'results')),
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (quiz_id, kind)
+    );
+  `)
+
+  // Daily Quiz rewards (#434). student_points is the points ledger (balance = sum; a future marketplace spends
+  // with negative rows). Learning awards are unique per (student, action, reference) so a retry or a second
+  // cron run never pays twice; older rows (no reference type in this list) are untouched by the index.
+  // lib/quizRewards.ts LEARNING_REFS must match the WHERE clause exactly.
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_student_points_learning
+      ON student_points (student_id, action_type, reference_type, reference_id)
+      WHERE reference_type IN ('daily_quiz_attempt', 'daily_quiz_week', 'student_doubt');
+    CREATE INDEX IF NOT EXISTS idx_student_points_earned ON student_points (student_id, earned_at);
+
+    -- Accuracy points are paid once the answers are out; this marks an attempt as paid.
+    ALTER TABLE daily_quiz_attempts ADD COLUMN IF NOT EXISTS points_settled_at TIMESTAMPTZ;
+
+    -- The parents' weekly "learning week" report, claimed per student per week so it goes once.
+    CREATE TABLE IF NOT EXISTS quiz_weekly_reports (
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      week_start DATE NOT NULL,
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (student_id, week_start)
+    );
+  `)
+
+  // Student Doubts (#435). After a quiz's answers are out: read the explanation → Ask WLYL AI → Ask Teacher.
+  // A doubt goes to the subject teacher (else the class teacher). It is clarified only when the student answers
+  // a fresh question on the same topic correctly and confirms; then the student earns points and the teacher
+  // who explained earns WLYL Stars (teacher_star_points, a ledger like student_points).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS student_doubts (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      attempt_id INTEGER REFERENCES daily_quiz_attempts(id) ON DELETE SET NULL,
+      question_id INTEGER NOT NULL REFERENCES quiz_questions(id) ON DELETE CASCADE,
+      school_topic_id INTEGER REFERENCES school_topics(id) ON DELETE SET NULL,
+      subject_name VARCHAR(100) NOT NULL,
+      chosen_index SMALLINT,
+      note TEXT,
+      ai_tried BOOLEAN NOT NULL DEFAULT FALSE,
+      teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+      status VARCHAR(12) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'explained', 'clarified')),
+      reply TEXT,
+      replied_by INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+      explained_at TIMESTAMPTZ,
+      explained_in_class BOOLEAN NOT NULL DEFAULT FALSE,
+      proof_question_id INTEGER REFERENCES quiz_questions(id) ON DELETE SET NULL,
+      proof_chosen_index SMALLINT,
+      proof_correct BOOLEAN,
+      proof_at TIMESTAMPTZ,
+      clarified_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (student_id, question_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_student_doubts_teacher ON student_doubts(teacher_id, status);
+    CREATE INDEX IF NOT EXISTS idx_student_doubts_class ON student_doubts(class_id, question_id, status);
+    CREATE INDEX IF NOT EXISTS idx_student_doubts_school ON student_doubts(school_id, status, created_at);
+
+    -- Every step, for the student, parent, teacher and school timelines.
+    CREATE TABLE IF NOT EXISTS student_doubt_events (
+      id SERIAL PRIMARY KEY,
+      doubt_id INTEGER NOT NULL REFERENCES student_doubts(id) ON DELETE CASCADE,
+      actor_type VARCHAR(10) NOT NULL CHECK (actor_type IN ('student', 'teacher', 'system')),
+      actor_id INTEGER,
+      event VARCHAR(20) NOT NULL,
+      note TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_student_doubt_events_doubt ON student_doubt_events(doubt_id, created_at);
+
+    -- "Ask WLYL AI" answers: shown again on reload, and counted for the per-student daily limit.
+    CREATE TABLE IF NOT EXISTS doubt_ai_help (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      question_id INTEGER NOT NULL REFERENCES quiz_questions(id) ON DELETE CASCADE,
+      attempt_id INTEGER REFERENCES daily_quiz_attempts(id) ON DELETE SET NULL,
+      message TEXT,
+      reply TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_doubt_ai_help_student ON doubt_ai_help(student_id, created_at);
+
+    -- A teacher's one-tap "Covered in class" on a most-missed question.
+    CREATE TABLE IF NOT EXISTS quiz_misconceptions_covered (
+      class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      question_id INTEGER NOT NULL REFERENCES quiz_questions(id) ON DELETE CASCADE,
+      teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+      covered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (class_id, question_id)
+    );
+
+    -- WLYL Stars for teachers: one row per award (balance = sum), unique per (teacher, action, reference).
+    CREATE TABLE IF NOT EXISTS teacher_star_points (
+      id SERIAL PRIMARY KEY,
+      teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      action VARCHAR(40) NOT NULL,
+      stars INTEGER NOT NULL,
+      reference_type VARCHAR(30) NOT NULL,
+      reference_id INTEGER NOT NULL,
+      earned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (teacher_id, action, reference_type, reference_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_teacher_star_points_school ON teacher_star_points(school_id, earned_at);
+  `)
+
+  // Questions made at syllabus import (#444). Importing or adding Master Syllabus topics prepares that subject's
+  // bank automatically (8 per topic) and publishes it once the checks pass; a school's own custom topics get
+  // their own questions through quiz_bank_school_chapters. The quiz language is a setting on the subject.
+  await pool.query(`
+    ALTER TABLE master_subjects ADD COLUMN IF NOT EXISTS quiz_language VARCHAR(10) CHECK (quiz_language IN ('english', 'telugu', 'hindi'));
+    ALTER TABLE school_subjects ADD COLUMN IF NOT EXISTS quiz_language VARCHAR(10) CHECK (quiz_language IN ('english', 'telugu', 'hindi'));
+
+    -- auto_prepare: preparation was started by an import (not a person), so the jobs retry it themselves.
+    -- rerun_requested: topics were added while a preparation was running; prepare again when it finishes.
+    -- unpublished_at: an admin took the subject offline; automatic publishing then leaves it offline.
+    ALTER TABLE quiz_bank_subjects ADD COLUMN IF NOT EXISTS auto_prepare BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE quiz_bank_subjects ADD COLUMN IF NOT EXISTS rerun_requested BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE quiz_bank_subjects ADD COLUMN IF NOT EXISTS auto_tries INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE quiz_bank_subjects ADD COLUMN IF NOT EXISTS unpublished_at TIMESTAMPTZ;
+
+    -- A school's own (custom) chapter whose topics need questions: one Claude batch request per chapter,
+    -- then the same Groq check. Questions are stored with school_topic_id and used only by that school.
+    CREATE TABLE IF NOT EXISTS quiz_bank_school_chapters (
+      school_chapter_id INTEGER PRIMARY KEY REFERENCES school_chapters(id) ON DELETE CASCADE,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      status VARCHAR(10) NOT NULL CHECK (status IN ('queued', 'generated', 'done', 'failed')),
+      batch_id VARCHAR(120),
+      raw_output JSONB,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      generated_count INTEGER NOT NULL DEFAULT 0,
+      kept_count INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      claimed_at TIMESTAMPTZ,
+      submitted_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_quiz_bank_school_chapters_status ON quiz_bank_school_chapters(status, batch_id);
+    ALTER TABLE quiz_bank_school_chapters ADD COLUMN IF NOT EXISTS input_tokens INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE quiz_bank_school_chapters ADD COLUMN IF NOT EXISTS output_tokens INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE quiz_bank_school_chapters ADD COLUMN IF NOT EXISTS omni JSONB;
+  `)
+
+  // Daily Newspaper (tables, ledger index, feature seeded OFF).
+  await ensureNewspaperSchema(pool)
+
+  // Student Search (#538): consent and history tables, feature seeded OFF.
+  await ensureStudentSearchSchema(pool)
+
+  // Teacher Chat (#558): chat tables, feature seeded OFF.
+  await ensureTeacherChatSchema(pool)
+
+  // Student Games (#582): one row per finished game, feature seeded OFF at every tier.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS student_game_results (
+      id BIGSERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      game_key TEXT NOT NULL,
+      mode TEXT NOT NULL CHECK (mode IN ('classic', 'daily')),
+      score INTEGER NOT NULL CHECK (score >= 0),
+      level INTEGER,
+      duration_ms INTEGER,
+      meta JSONB,
+      played_on DATE NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_student_game_results_student ON student_game_results (student_id, game_key);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_student_game_results_daily
+      ON student_game_results (student_id, game_key, played_on) WHERE mode = 'daily';
+
+    INSERT INTO plan_features (feature_key, tier, enabled)
+    VALUES ('student-games', 'basic', false), ('student-games', 'standard', false), ('student-games', 'premium', false)
+    ON CONFLICT (feature_key, tier) DO NOTHING;
+  `)
+
+  // Help Centre (#590): guides and the search log, with the first guides seeded.
+  await ensureHelpSchema(pool)
+
+  // Support tickets and reported help answers (#590).
+  await ensureSupportSchema(pool)
+
+  // WLYL staff roles, ticket teams, owners and escalation (#594).
+  await ensureStaffSchema(pool)
+
+  // School audit trail: who changed students, marks, attendance and staff logins (#624).
+  await ensureSchoolSchema(pool)
+
+  // Daily quiz levels (#633): each student's question level per subject (1 Easy, 2 Standard, 3 Challenge).
+  // No row means Standard. changed_at is the last time the level moved; the next move needs 6 answers after it.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS student_subject_levels (
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      school_subject_id INTEGER NOT NULL REFERENCES school_subjects(id) ON DELETE CASCADE,
+      level SMALLINT NOT NULL DEFAULT 2 CHECK (level BETWEEN 1 AND 3),
+      changed_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (student_id, school_subject_id)
+    );
+    -- The level the question was drawn for, kept for checking how well levels work.
+    ALTER TABLE daily_quiz_answers ADD COLUMN IF NOT EXISTS level SMALLINT;
+  `)
+
+  // Sales section: quotes, quote settings and the sales kit (#597).
+  await ensureSalesSchema(pool)
+
+  // Weekly Test: one 30-question test per class per week, feature seeded OFF.
+  await ensureWeeklyTestSchema(pool)
+
+  // Screen Time and eye protection (#647): a parent's settings and each child's daily total, feature seeded OFF.
+  await ensureScreenTimeSchema(pool)
+  // Rewards Marketplace (#486): school store on reward points, catalog, delivery runs, feature seeded OFF.
+  await ensureMarketplaceSchema(pool)
 }

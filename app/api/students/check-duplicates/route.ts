@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requireSchoolAdmin } from '@/lib/auth'
+import { route } from '@/lib/api'
 
 type IncomingStudent = {
   name: string
@@ -18,7 +19,7 @@ type ExistingMatch = {
   matched_student: { id: number; name: string; created_at: string }
 }
 
-export async function POST(req: NextRequest) {
+export const POST = route(async (req: NextRequest) => {
   const admin = await requireSchoolAdmin()
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -111,4 +112,4 @@ export async function POST(req: NextRequest) {
     new_count: students.length - existing.length,
     existing_count: existing.length,
   })
-}
+})

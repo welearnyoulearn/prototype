@@ -1,56 +1,64 @@
 # Authentication & Access
 
-**Status:** 3 Built | 2 Partial
-**Last updated:** 2026-09-20
+**Status:** 5 Built · **Last verified against the code:** 2026-09-21
+Full model: [`docs/product/features/00-platform-architecture.md`](../../docs/product/features/00-platform-architecture.md) §5.
 
 ---
 
 ## Overview
 
-Each portal has its own auth flow using JWT cookies. Platform Admin and School Admin have full auth. Teacher auth is complete. Student and Parent auth are partial.
+Each portal has its own login and its own cookie. Schools are never selected by the browser: the login decides the school and every school route compares the requested `school_id` with the session.
 
----
+| Portal | Cookie | Login identifier | Session |
+|---|---|---|---|
+| Platform Admin | `wlyl-platform` | email + password | JWT 7 days; only on `PLATFORM_ADMIN_HOST` when set (#605) |
+| School Admin / Principal / VP | `wlyl-auth` | **own email** + password (School ID is not a login) | JWT (12 h cap) + revocable `user_sessions` row: **20 min idle / 12 h max**, browser-session cookie |
+| Teacher | `wlyl-teacher` | email + password | Web: 20 min idle, 12 h cap. Teacher mobile app (`x-wlyl-client: mobile` at login): until logout, password change or reset, deactivation, removal or a login-email change; 50-year safety net |
+| Student | `wlyl-student` | system student id (`wlyl-stu-…`) + password | Web: 20 min idle, 12 h cap. Student mobile app (`x-wlyl-client: mobile` at login): until logout, password change or reset, a credentials reset by the school, deactivation, or Student Portal Access switched off; 50-year safety net (#552) |
+| Parent | `wlyl-parent` | email **or** phone + password | Web: 20 min idle, 12 h cap. Mobile app (`x-wlyl-client: mobile` at login): until logout or password change, 50-year safety net (#424) |
 
-## Features
+All five have login, logout, change-password, forgot/reset-password (email link) and a date-of-birth step for teacher, student and parent. **WhatsApp OTP is not live** (draft PR #155).
 
-| Feature | Status | Description |
-|---------|--------|-------------|
-| School Staff Auth (school admin / principal / VP) | Built | Login via **own email** + password (School ID is not a login). Server-side revocable sessions (`user_sessions`): 20 min idle / 12 h max, browser-session cookie. Owner adds staff, who get a one-time set-password link (48 h). Login page shows the last-used account (name + email) and always asks for the password. Deactivation, password reset and logout end sessions immediately |
-| Platform Admin Auth | Built | Login via email + password. Same JWT flow. Initial setup route (`/api/auth/setup-admin`) |
-| Teacher Auth | Built | Login via employee_id + password. Separate JWT cookie (`wlyl_teacher_auth`). First-login flag. Password change |
-| Student Auth | Partial | Password hash stored. Change-password API exists. Portal uses dropdown selection (demo mode) — no proper login form |
-| Parent Auth | Partial | Lookup by phone + child roll number. No JWT session. No persistent login |
+### Forgot password (#451)
 
----
+All portals use one screen (`app/components/ForgotPasswordForm.tsx`) and one response contract (`lib/forgotPassword.ts`). The API answers with a `status`: `sent` (with the **masked** email, e.g. `k****@gmail.com`), `not_found`, `no_contact` (account has no email, ask the school office), `ambiguous` (student only: the mobile/ID matches several accounts) or `rate_limited` (HTTP 429). Invalid input is 400.
 
-## Auth Flow
+- Student takes Student ID, email **or mobile** in one field; parent takes email or mobile; teacher takes email; school admin and platform admin (`/forgot-password`, `?role=platform`) take School ID or email. Mobile numbers match on the last 10 digits.
+- The link always goes by email. WhatsApp is still queued as an extra channel when the account also has an email, but an account with only a phone gets `no_contact` because WhatsApp is not live.
+- **Trade-off:** saying "not registered" lets someone test which emails/IDs exist. Mitigations: 5 attempts per 15 minutes per IP and per identifier, then a 30 minute block; only a masked address is shown; nothing but registered / not registered is revealed; deactivated and removed accounts look like "not found" and never get a link.
+
+## Flow
 
 ```
-User enters credentials
-    → POST /api/auth/login (or /api/auth/teacher-login)
-    → Validate credentials against DB
-    → Generate JWT (school staff: 12 h cap, carries session id `sid`; other portals 7 days)
-    → School staff: insert a user_sessions row, end any previous session in this browser
-    → Set HTTP-only cookie (school staff: browser-session cookie)
-    → If first_login: redirect to /change-password
-    → If school admin first login: redirect to /profile-setup
-    → Otherwise: redirect to portal dashboard
+credentials → POST /api/<portal>/auth/login → verify hash → sign JWT → HTTP-only cookie
+first login → forced password change; school admin first login → /profile-setup
+proxy.ts (Edge, jose only) redirects page requests without a valid cookie
+each API route re-checks the session in Node (lib/auth.ts)
 ```
 
----
+- `lib/auth-constants.ts` holds the cookie names and JWT secret so the Edge (`proxy.ts`) and Node runtimes cannot drift. In production the app **refuses to start without `JWT_SECRET`**.
+- `proxy.ts` (not `middleware.ts`) is the Edge gate; it also blocks Platform Admin on the main domain and feeds Watchline.
 
-## Known Gaps
+## School staff sessions (#145)
 
-- **Student auth:** needs a proper login form instead of dropdown selection
-- **Parent auth:** needs JWT session for persistent login instead of lookup-per-visit
+- `getSession()` validates the JWT **and** the `user_sessions` row (not revoked, within 20 min idle and 12 h max, user active). Normal API calls count as activity; pollers pass `{ passive: true }`.
+- `IdleSessionGuard` (mounted by `app/school-admin/layout.tsx`) heart-beats (`POST /api/auth/session`) and checks validity every 60 s, redirecting to `/login?role=school&reason=timeout`.
+- A session ends on: logout, login as another user in the same browser, deactivation, password change (others) or reset (all).
+- Adding staff: Settings → Staff Accounts → name, email, role. A one-time set-password link (48 h) is emailed; "Resend Invite Link" voids earlier links.
+- **Setting a password** (first login or voluntary change, all five portals): `validateNewPassword()` (`lib/auth.ts`) is the one rule — 8–128 characters, upper + lower case, a number, a symbol, not a common password, not the login identifier itself; its character-class checks live in `lib/passwordPolicy.ts` so the New Password screen's live checklist can never drift from what the server actually enforces. First-login screens never ask for the current/temp password — the signed-in session (JWT `firstLogin`/`passwordChanged`, tamper-proof) is what decides that, not anything the client sends. (#277)
+- The login page keeps `wlyl_last_staff_account` (name, email, role) in `localStorage` — never a password or session.
+- Platform "Reset Password" for a school resets only the owner (the account with a `school_code`).
 
----
+## Mobile sessions and login limits (#610)
 
-## School Staff Sessions (#145)
+- Parent, teacher and student apps (`x-wlyl-client: mobile`) stay signed in while used; a phone not opened for 90 days (`MOBILE_IDLE_DAYS`) is signed out. Logout, password change/reset, deactivation and credential resets still end it at once.
+- Login limiter (`lib/authRateLimit.ts`, `LOGIN_LIMIT`): 8 tries per device and account, 100 per internet address (schools share one), 30 per account from anywhere, in 15 minutes. Password reset (`RECOVERY_LIMIT`): 4 / 40 / 10 an hour. A successful login clears the device and account counters, never the address counter.
 
-- `getSession()` (lib/auth.ts) validates the JWT **and** the `user_sessions` row (not revoked, within 20 min idle and 12 h max, user not inactive). Normal API calls count as activity; pollers pass `{ passive: true }`.
-- `IdleSessionGuard` (mounted by `app/school-admin/layout.tsx`) sends an activity heartbeat (`POST /api/auth/session`) while the user is active, checks validity every 60 s (`GET`, passive) and redirects to `/login?role=school&reason=timeout` once the session has ended.
-- A session ends on: logout, login as another user in the same browser, deactivation, password change (other sessions) or reset (all sessions).
-- Adding staff: Settings, Staff Accounts, then name, email and role. An invite link is emailed. "Resend Invite Link" voids earlier links.
-- The login page keeps `wlyl_last_staff_account` (name, email, role) in localStorage. Never a password or a session.
-- Platform "Reset Password" for a school resets only the owner (the account that has a `school_code`).
+## Known gaps
+
+- Every protected API checks the session on the server and plan features are enforced in `proxy.ts` (#253) — see the architecture dossier §12.1 and `docs/KNOWN_ISSUES.md` for what remains.
+- No 2FA or SSO. Two parallel teacher-auth route sets exist (`/api/teacher-auth/*`, `/api/teacher/auth/*`).
+
+## Related
+
+- [settings.md](settings.md), [staff.md](staff.md)

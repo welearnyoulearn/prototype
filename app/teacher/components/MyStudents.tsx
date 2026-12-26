@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import StudentDetail from './StudentDetail'
+import { InlineLoader } from '@/components/loaders'
+import { readJson } from '@/lib/network/readJson'
 
 type Teacher = {
   id: number
@@ -17,6 +19,7 @@ type ClassOption = {
   grade: string
   section: string
   class_teacher_name: string | null
+  class_teacher_id: number | null
 }
 
 type Student = {
@@ -56,22 +59,19 @@ export default function MyStudents({ teacher, schoolId }: Props) {
   // Student detail view — shared with ClassView's Students tab
   const [detailStudent, setDetailStudent] = useState<Student | null>(null)
 
-  const isClassTeacher = teacher.class_teacher_grade === selectedClass?.grade &&
-    teacher.class_teacher_section === selectedClass?.section
+  const isClassTeacher = selectedClass?.class_teacher_id === teacher.id
 
   useEffect(() => {
     Promise.all([
-      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(r => r.json()).catch(() => []),
-      fetch(`/api/classes?school_id=${schoolId}`).then(r => r.json()).catch(() => []),
+      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(readJson).catch(() => []),
+      fetch(`/api/classes?school_id=${schoolId}`).then(readJson).catch(() => []),
     ]).then(([classSubjects, allClasses]: [ClassSubjectAssignment[], ClassOption[]]) => {
       const classMap = new Map<string, ClassOption>()
-      if (teacher.class_teacher_grade && teacher.class_teacher_section) {
-        const cls = allClasses.find(c => c.grade === teacher.class_teacher_grade && c.section === teacher.class_teacher_section)
-        if (cls) classMap.set(`${cls.grade}-${cls.section}`, cls)
-      }
+      allClasses.filter(c => c.class_teacher_id === teacher.id).forEach(cls => {
+        classMap.set(`${cls.grade}-${cls.section}`, cls)
+      })
       // Class Management's class_subjects assignment — same source used by
-      // Syllabus/My Classes, not the timetable (a class is "theirs" the
-      // moment it's assigned, with or without a timetable existing).
+      // Syllabus/My Classes (a class is "theirs" the moment it's assigned).
       classSubjects.forEach((a: ClassSubjectAssignment) => {
         if (!a.grade || !a.section) return
         const key = `${a.grade}-${a.section}`
@@ -84,8 +84,8 @@ export default function MyStudents({ teacher, schoolId }: Props) {
       setClasses(myClasses)
       if (myClasses.length === 1) {
         setSelectedClass(myClasses[0])
-      } else if (teacher.class_teacher_grade && teacher.class_teacher_section) {
-        const own = myClasses.find(c => c.grade === teacher.class_teacher_grade && c.section === teacher.class_teacher_section)
+      } else {
+        const own = myClasses.find(c => c.class_teacher_id === teacher.id)
         if (own) setSelectedClass(own)
       }
     }).finally(() => setLoading(false))
@@ -94,7 +94,7 @@ export default function MyStudents({ teacher, schoolId }: Props) {
   const fetchStudents = useCallback(async (cls: ClassOption) => {
     setStudentsLoading(true)
     try {
-      const data = await fetch(`/api/students?school_id=${schoolId}&grade=${cls.grade}&section=${cls.section}`).then(r => r.json()).catch(() => [])
+      const data = await fetch(`/api/students?school_id=${schoolId}&grade=${cls.grade}&section=${cls.section}`).then(readJson).catch(() => [])
       setStudents(Array.isArray(data) ? data : [])
     } finally {
       setStudentsLoading(false)
@@ -102,11 +102,16 @@ export default function MyStudents({ teacher, schoolId }: Props) {
   }, [schoolId])
 
   useEffect(() => {
-    setDetailStudent(null)
-    // Only the class teacher gets the full roster — a subject teacher sees
-    // an explanatory message instead, so there's nothing to fetch for them.
-    if (selectedClass && isClassTeacher) fetchStudents(selectedClass)
-    else setStudents([])
+    let cancelled = false
+    void Promise.resolve().then(() => {
+      if (cancelled) return
+      setDetailStudent(null)
+      // Only the class teacher gets the full roster — a subject teacher sees
+      // an explanatory message instead, so there's nothing to fetch for them.
+      if (selectedClass && isClassTeacher) void fetchStudents(selectedClass)
+      else setStudents([])
+    })
+    return () => { cancelled = true }
   }, [selectedClass, isClassTeacher, fetchStudents])
 
   function openDetail(s: Student) {
@@ -121,9 +126,7 @@ export default function MyStudents({ teacher, schoolId }: Props) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-      </div>
+      <InlineLoader portal="teacher" label="Loading your classes…" size="lg" className="min-h-64" />
     )
   }
 
@@ -137,7 +140,7 @@ export default function MyStudents({ teacher, schoolId }: Props) {
             </svg>
           </div>
           <h3 className="text-lg font-semibold text-gray-700 mb-2">No Class Assignments</h3>
-          <p className="text-gray-400 text-sm">Ask your school admin to assign you a subject in Class Management.</p>
+          <p className="text-muted-foreground text-sm">Ask your school admin to assign you a subject in Class Management.</p>
         </div>
       </div>
     )
@@ -168,18 +171,18 @@ export default function MyStudents({ teacher, schoolId }: Props) {
         </div>
         {selectedClass && (
           <input value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder="Search name / roll…"
-            className="text-sm border border-gray-200 rounded-lg px-3 py-2 w-48 focus:outline-none focus:ring-2 focus:ring-blue-300" />
+            className="text-sm border border-gray-200 rounded-lg px-3 py-2 w-48 focus:outline-none focus:ring-2 focus:ring-primary/25" />
         )}
       </div>
 
       {classes.length > 1 && (
-        <div className="bg-white rounded-xl border border-gray-200 px-4 py-3 flex items-center gap-3">
+        <div className="bg-white rounded-md border border-gray-200 px-4 py-3 flex items-center gap-3">
           <span className="text-sm font-medium text-gray-600 flex-shrink-0">Class</span>
           <div className="flex gap-2 flex-wrap">
             {classes.map(cls => (
               <button key={cls.id} onClick={() => setSelectedClass(cls)}
                 className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                  selectedClass?.id === cls.id ? 'bg-slate-800 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  selectedClass?.id === cls.id ? 'bg-primary text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}>
                 {cls.grade}-{cls.section}
               </button>
@@ -189,14 +192,14 @@ export default function MyStudents({ teacher, schoolId }: Props) {
       )}
 
       {selectedClass && !isClassTeacher && (
-        <div className="bg-white rounded-xl border border-gray-200 py-16 text-center">
+        <div className="bg-white rounded-2xl border border-border py-16 text-center shadow-xs">
           <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg className="w-8 h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
             </svg>
           </div>
           <h3 className="text-base font-semibold text-gray-700 mb-1">Student list is restricted</h3>
-          <p className="text-gray-400 text-sm max-w-sm mx-auto">
+          <p className="text-muted-foreground text-sm max-w-sm mx-auto">
             Only the class teacher can view the full student list for {selectedClass.grade}-{selectedClass.section}.
             {selectedClass.class_teacher_name
               ? ` Contact ${selectedClass.class_teacher_name} if you need student details.`
@@ -206,13 +209,11 @@ export default function MyStudents({ teacher, schoolId }: Props) {
       )}
 
       {selectedClass && isClassTeacher && (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           {studentsLoading ? (
-            <div className="flex items-center justify-center py-16">
-              <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-            </div>
+            <InlineLoader portal="teacher" label="Loading students…" className="py-16" />
           ) : filtered.length === 0 ? (
-            <div className="text-center py-16 text-gray-400">
+            <div className="text-center py-16 text-muted-foreground">
               {searchQ ? 'No students match your search' : 'No students enrolled in this class'}
             </div>
           ) : (
@@ -225,7 +226,7 @@ export default function MyStudents({ teacher, schoolId }: Props) {
                 ].map(item => (
                   <div key={item.label} className="px-6 py-3 text-center">
                     <p className={`text-xl font-bold ${item.cls}`}>{item.val}</p>
-                    <p className="text-xs text-gray-400">{item.label}</p>
+                    <p className="text-xs text-muted-foreground">{item.label}</p>
                   </div>
                 ))}
               </div>
@@ -236,24 +237,24 @@ export default function MyStudents({ teacher, schoolId }: Props) {
                     className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors group"
                     onClick={() => openDetail(s)}
                   >
-                    <span className="text-xs text-gray-400 w-6 text-right flex-shrink-0">{idx + 1}</span>
-                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
+                    <span className="text-xs text-muted-foreground w-6 text-right flex-shrink-0">{idx + 1}</span>
+                    <div className="w-9 h-9 rounded-full bg-role-soft text-role-deep flex items-center justify-center text-sm font-bold flex-shrink-0">
                       {s.name.charAt(0).toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-900">{s.name}</p>
-                      <p className="text-xs text-gray-400">{s.roll_number || 'No roll no.'}{s.email ? ` · ${s.email}` : ''}</p>
+                      <p className="text-sm font-semibold text-gray-900 truncate">{s.name}</p>
+                      <p className="text-xs text-muted-foreground truncate">{s.roll_number || 'No roll no.'}{s.email ? ` · ${s.email}` : ''}</p>
                     </div>
                     {isClassTeacher && s.parent_phone && (
                       <a href={`tel:${s.parent_phone}`} onClick={e => e.stopPropagation()}
-                        className="text-xs text-gray-400 hover:text-blue-600 flex items-center gap-1 flex-shrink-0">
+                        className="text-xs text-muted-foreground hover:text-primary-strong flex items-center justify-center gap-1 flex-shrink-0 max-sm:size-11 max-sm:rounded-full max-sm:bg-primary-soft max-sm:text-primary">
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                         </svg>
-                        {s.parent_phone}
+                        <span className="sr-only sm:not-sr-only">{s.parent_phone}</span>
                       </a>
                     )}
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${s.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${s.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
                       {s.status}
                     </span>
                     <svg className="w-4 h-4 text-gray-300 group-hover:text-gray-500 flex-shrink-0 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">

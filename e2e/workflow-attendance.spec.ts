@@ -83,7 +83,7 @@ test.describe.serial('Student attendance — all portals, end to end', () => {
 
     owner = await newCtx()
     expect((await call(owner, 'post', '/api/auth/login', { email: school.email, password: school.temp_password })).status).toBe(200)
-    expect((await call(owner, 'post', '/api/auth/change-password', { newPassword: OWNER_PASS })).status).toBe(200)
+    expect((await call(owner, 'post', '/api/auth/change-password', { currentPassword: school.temp_password, newPassword: OWNER_PASS })).status).toBe(200)
     ownerName = `School Owner ${ts}`
     expect((await call(owner, 'put', '/api/auth/profile', { full_name: ownerName, phone: '9000000031' })).status).toBe(200)
     // Start from "every weekday is a working day" so the run behaves the same on any weekday.
@@ -159,9 +159,12 @@ test.describe.serial('Student attendance — all portals, end to end', () => {
     // ── School B (cross-tenant checks) ────────────────────────────────────
     const schoolB = await createSchool(platformCookie, { name: `Attendance E2E B ${ts}`, email: `attb${ts}@e2etest.com`, phone: `97${String(ts).slice(-8)}` })
     schoolBId = schoolB.id
+    // Give school B a plan: without one the plan gate answers 403 FEATURE_DISABLED before the
+    // cross-school check runs, so the 'refused' assertions below would test nothing.
+    await setSubscription(platformCookie, schoolBId, 'premium')
     ownerB = await newCtx()
     expect((await call(ownerB, 'post', '/api/auth/login', { email: schoolB.email, password: schoolB.temp_password })).status).toBe(200)
-    expect((await call(ownerB, 'post', '/api/auth/change-password', { newPassword: OWNER_PASS })).status).toBe(200)
+    expect((await call(ownerB, 'post', '/api/auth/change-password', { currentPassword: schoolB.temp_password, newPassword: OWNER_PASS })).status).toBe(200)
 
     anon.ctx = await newCtx()
   })
@@ -184,7 +187,6 @@ test.describe.serial('Student attendance — all portals, end to end', () => {
     expect((await call(a, 'get', '/api/school-calendar')).status).toBe(401)
     expect((await call(a, 'post', '/api/school-calendar', { title: 'x', event_type: 'holiday', event_date: today })).status).toBe(403)
     expect((await call(a, 'delete', '/api/school-calendar/1')).status).toBe(403)
-    expect((await call(a, 'get', `/api/admin/briefing?school_id=${schoolId}`)).status).toBe(401)
     expect((await call(a, 'get', `/api/export/attendance?mode=absentees&date=${today}`)).status).toBe(401)
   })
 
@@ -458,9 +460,8 @@ test.describe.serial('Student attendance — all portals, end to end', () => {
     const during = await ytd()
     expect(during.month.days.find((d: any) => d.date === today).status).toBe('holiday')
     expect(during.yearToDate.summary).toMatchObject({ marked: 0, pct: null })                              // those records are ignored now
-    const brief = await call(owner, 'get', '/api/admin/briefing')
-    expect(brief.body.attendance.holiday).toMatchObject({ kind: 'holiday', title: 'Sudden Closure' })
-    expect(brief.body.attendance.unmarked_classes).toBe(0)
+    const ovHoliday = await call(owner, 'get', `/api/admin/overview?school_id=${schoolId}&features=attendance&date=${today}`)
+    expect(ovHoliday.body.attendance_holiday).toMatchObject({ kind: 'holiday', title: 'Sudden Closure' })
     expect((await call(teacherA, 'post', '/api/attendance', { class_id: classB, date: today, session: 'afternoon', records: allPresent([ids.Esha]) })).status).toBe(409)
     const reg = await call(owner, 'get', `/api/export/attendance?class_id=${classA}&from=${today}&to=${today}`)
     expect(String(reg.body)).toContain('Holiday: Sudden Closure (ignored in reports)')
@@ -536,13 +537,10 @@ test.describe.serial('Student attendance — all portals, end to end', () => {
   })
 
   test('22. Admin dashboards reflect the same day', async () => {
-    const brief = (await call(owner, 'get', '/api/admin/briefing')).body
-    expect(brief.attendance.holiday).toBeNull()
-    expect(brief.attendance.pct).toEqual(expect.any(Number))
-    const ov = (await call(owner, 'get', `/api/admin/overview?school_id=${schoolId}&features=attendance`)).body
+    const ov = (await call(owner, 'get', `/api/admin/overview?school_id=${schoolId}&features=attendance&date=${today}`)).body
+    expect(ov.attendance_holiday).toBeNull()
     expect(ov.attendance.find((c: any) => c.class_id === classA)).toMatchObject({ morning_marked: true })
     expect((await call(ownerB, 'get', `/api/admin/overview?school_id=${schoolId}&features=attendance`)).status).toBe(403)
-    expect((await call(ownerB, 'get', `/api/admin/briefing?school_id=${schoolId}`)).status).toBe(403)
   })
 
   // ═════════════════════════════════════════════════════════════════════════

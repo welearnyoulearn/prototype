@@ -1,30 +1,21 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, Fragment, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { GRADE_SEQUENCE } from '@/lib/grades'
 import type { CancelCorrectBundle, LedgerEntry, PaySuccess, PendingPayment, ReceiptHeaderBlock, StudentRow } from './types'
 import { printDualCopyReceipt } from './receipts'
 import { useFeeStore } from '@/lib/stores/feeStore'
 import { LoadErrorBanner } from './LoadErrorBanner'
+import FeeDayClosePanel from './FeeDayClosePanel'
+import { fmt, fmtDate, todayLocal, rollLabel, plural } from './format'
+import { isCarriedEntry, carriedBalance, carriedBilled, carriedOriginYears, summarizeCarriedNotes } from './dues'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 const GRADES = GRADE_SEQUENCE
 function gradeLabel(g: string): string { return /^\d+$/.test(g) ? `Grade ${g}` : g }
 
-function fmt(n: number | string) {
-  return `₹${Number(n).toLocaleString('en-IN')}`
-}
-// `new Date().toISOString().slice(0, 10)` always renders in UTC regardless of
-// the browser's own timezone, so for an admin in IST it silently shows
-// yesterday's date as "today" for the ~5.5 hours between 00:00-05:29 IST (UTC
-// is still on the previous day then). 'en-CA' formats as YYYY-MM-DD directly
-// and, with no explicit timeZone, uses the browser's own local time — what an
-// admin sitting at their desk actually means by "today".
-function todayLocal(): string {
-  return new Date().toLocaleDateString('en-CA')
-}
-function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-}
 const STATUS_COLORS: Record<string, string> = {
   paid:     'bg-green-100 text-green-700',
   partial:  'bg-yellow-100 text-yellow-700',
@@ -33,6 +24,24 @@ const STATUS_COLORS: Record<string, string> = {
   waived:   'bg-purple-100 text-purple-700',
   settled:  'bg-teal-100 text-teal-700',
   passout:  'bg-indigo-100 text-indigo-700',
+}
+
+// A stable colour per fee type, so Tuition / Transport / etc. are easy to tell apart in the collect list.
+// Classes are written out in full so Tailwind picks them up.
+const FEE_TYPE_COLORS = [
+  { dot: 'bg-blue-500',    text: 'text-blue-700',    border: 'border-blue-400',    tint: 'bg-blue-50',    tintHover: 'hover:bg-primary-soft' },
+  { dot: 'bg-emerald-500', text: 'text-emerald-700', border: 'border-emerald-400', tint: 'bg-emerald-50', tintHover: 'hover:bg-emerald-100' },
+  { dot: 'bg-violet-500',  text: 'text-violet-700',  border: 'border-violet-400',  tint: 'bg-violet-50',  tintHover: 'hover:bg-primary-soft' },
+  { dot: 'bg-rose-500',    text: 'text-rose-700',    border: 'border-rose-400',    tint: 'bg-rose-50',    tintHover: 'hover:bg-rose-100' },
+  { dot: 'bg-teal-500',    text: 'text-teal-700',    border: 'border-teal-400',    tint: 'bg-teal-50',    tintHover: 'hover:bg-teal-100' },
+  { dot: 'bg-orange-500',  text: 'text-orange-700',  border: 'border-orange-400',  tint: 'bg-orange-50',  tintHover: 'hover:bg-orange-100' },
+  { dot: 'bg-cyan-500',    text: 'text-cyan-700',    border: 'border-cyan-400',    tint: 'bg-cyan-50',    tintHover: 'hover:bg-cyan-100' },
+  { dot: 'bg-pink-500',    text: 'text-pink-700',    border: 'border-pink-400',    tint: 'bg-pink-50',    tintHover: 'hover:bg-pink-100' },
+]
+function feeTypeColor(name: string) {
+  let h = 0
+  for (const ch of name.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return FEE_TYPE_COLORS[h % FEE_TYPE_COLORS.length]
 }
 
 // Keeps only digits and a single decimal point (max 2 dp) — type="number" alone
@@ -189,7 +198,7 @@ export default function FeeCollectTab({
   const payIdemKeyRef = useRef<string | null>(null)
   const waiverIdemKeyRef = useRef<string | null>(null)
   const [showWaiver, setShowWaiver] = useState(false)
-  const [waiverForm, setWaiverForm] = useState({ waiver_type: 'percentage', waiver_value: '', reason: '', granted_by_name: adminName || '' })
+  const [waiverForm, setWaiverForm] = useState({ waiver_type: 'percentage', waiver_value: '', reason: '' })
   const [waiverLoading, setWaiverLoading] = useState(false)
   const [waiverError, setWaiverError] = useState('')
   const [showPayConfirm, setShowPayConfirm] = useState(false)
@@ -199,6 +208,9 @@ export default function FeeCollectTab({
   const [openStudentId, setOpenStudentId] = useState<number | null>(null)
   const [collectChecked, setCollectChecked] = useState<Set<number>>(new Set())
   const [showCollectForm, setShowCollectForm] = useState(false)
+  const collectDialogRef = useRef<HTMLDivElement>(null)
+  const collectTriggerRef = useRef<HTMLElement | null>(null)
+  const nestedPaymentDialogRef = useRef(false)
   const [counterPayments, setCounterPayments] = useState<import('./types').PaymentRecord[]>([])
   const [counterPmtLoading, setCounterPmtLoading] = useState(false)
   const [counterPmtError, setCounterPmtError] = useState('')
@@ -232,7 +244,12 @@ export default function FeeCollectTab({
   // A student expanded in one academic year's ledger shouldn't stay "open" once
   // the ledger reloads for a different year (the parent's year selector used to
   // reset this directly when this state lived there).
+  // Skip the initial mount: the tab can mount *because of* a hand-off (Leavers → Collect), and
+  // this effect runs after the hand-off effect above, so resetting on mount would wipe it.
+  const lastAcademicYearRef = useRef(academicYear)
   useEffect(() => {
+    if (lastAcademicYearRef.current === academicYear) return
+    lastAcademicYearRef.current = academicYear
     setOpenStudentId(null); setShowCollectForm(false); setPassoutOpenStudent(null)
   }, [academicYear])
 
@@ -360,6 +377,13 @@ export default function FeeCollectTab({
     || studentRows.find(r => r.student_id === openStudentId)
     || (passoutOpenStudent?.student_id === openStudentId ? passoutOpenStudent : undefined)
 
+  // A student handed off from Leavers / the passout panel isn't on the active roster, so they
+  // have no row of their own — append theirs so the collect form and the "Payment Recorded"
+  // panel (both rendered inside the student's row) have somewhere to appear.
+  const visibleRows = passoutOpenStudent && !collectionFiltered.some(r => r.student_id === passoutOpenStudent.student_id)
+    ? [...collectionFiltered, passoutOpenStudent]
+    : collectionFiltered
+
   const checkedTotal = openStudent
     ? openStudent.open_entries.filter(e => collectChecked.has(e.id)).reduce((s, e) => s + Number(e.balance), 0)
     : 0
@@ -405,6 +429,7 @@ export default function FeeCollectTab({
   }, [ledgerVersion])
 
   function startCollect(row: StudentRow) {
+    collectTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     payIdemKeyRef.current = null
     setOpenStudentId(row.student_id)
     setCollectChecked(new Set(row.open_entries.map(e => e.id)))
@@ -415,6 +440,31 @@ export default function FeeCollectTab({
     setPayError(''); setPaySuccess(null)
     setShowCollectForm(true)
   }
+
+  const closeCollect = useCallback(() => setShowCollectForm(false), [])
+
+  useEffect(() => {
+    nestedPaymentDialogRef.current = showPayConfirm || showWaiver
+  }, [showPayConfirm, showWaiver])
+
+  useEffect(() => {
+    if (!showCollectForm) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const focusTimer = window.setTimeout(() => {
+      collectDialogRef.current?.querySelector<HTMLElement>('input, select, button')?.focus()
+    }, 0)
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape' && !nestedPaymentDialogRef.current) closeCollect()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.clearTimeout(focusTimer)
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', onKeyDown)
+      collectTriggerRef.current?.focus()
+    }
+  }, [showCollectForm, closeCollect])
 
   // Multi-entry collection via the payments API (FIFO allocation across checked ledger ids)
   async function submitCounterPayment() {
@@ -446,7 +496,7 @@ export default function FeeCollectTab({
       setPaySuccess({
         receipt_number: d.receipt_number, student_name: d.student_name || openStudent.student_name,
         amount: d.total_paid ?? enteredAmount,
-        school_name: d.school_name || '', roll_number: openStudent.roll_number,
+        school_name: d.school_name || '', roll_number: openStudent.school_roll_number ? String(openStudent.school_roll_number) : '',
         grade: openStudent.grade, section: openStudent.section, parent_name: d.parent_name || null,
         category_name: d.category_name || 'Multiple fees', period_label: d.period_label || '',
         amount_due: d.amount_due || checkedTotal,
@@ -457,7 +507,11 @@ export default function FeeCollectTab({
         line_items: d.line_items || undefined,
       })
       setShowCollectForm(false)
-      setPassoutOpenStudent(null)
+      // Handed-off (leaver) rows aren't in the reloaded ledger, so keep their figures current here.
+      const paidNow = d.total_paid ?? enteredAmount
+      setPassoutOpenStudent(p => p && p.student_id === openStudent.student_id
+        ? { ...p, total_paid: p.total_paid + paidNow, outstanding: Math.max(0, p.outstanding - paidNow) }
+        : p)
       // The confirm dialog is a full-screen overlay — once it closes, the row
       // underneath (and the "Payment Recorded" success view inside it) can be
       // scrolled well out of view in a long list, with nothing telling the
@@ -474,7 +528,7 @@ export default function FeeCollectTab({
   function printCounterReceipt(row: StudentRow, paid: PaySuccess, lines: { cat: string; period: string; amount: number }[]) {
     printDualCopyReceipt({
       school_name: paid.school_name || 'School', logo_url: branding.logo_url, logo_align: branding.logo_align, header_blocks: branding.receipt_header_blocks,
-      student_name: row.student_name, roll_number: row.roll_number, grade: row.grade, section: row.section,
+      student_name: row.student_name, roll_number: row.school_roll_number ? String(row.school_roll_number) : '', system_id: row.roll_number, grade: row.grade, section: row.section,
       parent_name: paid.parent_name, receipt_number: paid.receipt_number,
       lines: lines.map(l => ({ label: l.cat, period: l.period, amount: l.amount })),
       total_paid: paid.amount, payment_mode: paid.payment_mode, paid_date: paid.paid_date,
@@ -509,7 +563,7 @@ export default function FeeCollectTab({
           school_id: schoolId, student_id: selectedEntry.student_id,
           ledger_id: selectedEntry.id, waiver_type: waiverForm.waiver_type,
           waiver_value: parseFloat(waiverForm.waiver_value) || null,
-          reason: waiverForm.reason, granted_by_name: waiverForm.granted_by_name || null,
+          reason: waiverForm.reason,
           idempotency_key: waiverIdemKeyRef.current,
         }),
       })
@@ -528,44 +582,6 @@ export default function FeeCollectTab({
       setWaiverError('Network error — please try again')
     }
     setWaiverLoading(false)
-  }
-
-  // ── Day Close ──
-  type DayCloseData = {
-    date: string
-    by_mode: Record<string, { count: number; total: number }>
-    receipts: { first: string | null; last: string | null; count: number; total: number }
-    payments: Array<{ id: number; student_name: string; grade: string; section: string; fee_head_name: string; period_label: string; amount: number; payment_mode: string; receipt_number: string; collected_by_name: string | null; notes: string | null }>
-    already_closed: boolean
-  }
-  const [dayCloseData, setDayCloseData] = useState<DayCloseData | null>(null)
-  const [dayCloseDate, setDayCloseDate] = useState(todayLocal())
-  const [dayCloseLoading, setDayCloseLoading] = useState(false)
-  const [actualCash, setActualCash] = useState('')
-  const [dayCloseMsg, setDayCloseMsg] = useState('')
-  const [dayCloseSubmitting, setDayCloseSubmitting] = useState(false)
-
-  const loadDayClose = useCallback(async (date: string) => {
-    setDayCloseLoading(true); setDayCloseMsg('')
-    const r = await fetch(`/api/fees/day-close?school_id=${schoolId}&date=${date}`)
-    if (r.ok) setDayCloseData(await r.json())
-    setDayCloseLoading(false)
-  }, [schoolId])
-
-  useEffect(() => {
-    if (collectionView === 'dayclose') loadDayClose(dayCloseDate)
-  }, [collectionView, dayCloseDate, loadDayClose])
-
-  async function submitDayClose() {
-    setDayCloseSubmitting(true); setDayCloseMsg('')
-    const r = await fetch('/api/fees/day-close', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ school_id: schoolId, date: dayCloseDate, actual_cash: actualCash || null, submitted_by: adminName || 'Admin' }),
-    })
-    const d = await r.json()
-    setDayCloseMsg(r.ok ? '✓ Day closed and locked' : (d.error || 'Failed'))
-    setDayCloseSubmitting(false)
-    if (r.ok) loadDayClose(dayCloseDate)
   }
 
   return (
@@ -606,16 +622,16 @@ export default function FeeCollectTab({
       {collectionView === 'counter' && (
         <div className="space-y-4">
           {/* Filters */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <input data-testid="input-ledger-search" type="text" placeholder="Search name, roll, grade, phone, parent…" value={ledgerSearch}
               onChange={e => setLedgerSearch(e.target.value)}
-              className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              className="flex-1 min-w-[12rem] text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/25" />
             <select data-testid="select-ledger-grade" value={ledgerGrade} onChange={e => setLedgerGrade(e.target.value)}
               className="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white">
               <option value="">All Grades</option>
               {GRADES.map(g => <option key={g} value={g}>{gradeLabel(g)}</option>)}
             </select>
-            <button data-testid="btn-refresh-ledger" onClick={loadLedger} className="text-sm bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Refresh</button>
+            <button data-testid="btn-refresh-ledger" onClick={loadLedger} className="text-sm bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-strong">Refresh</button>
             <a href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=ledger`} download
               className="text-sm border border-gray-200 text-gray-600 px-3 py-2 rounded-lg hover:bg-gray-50">Export</a>
           </div>
@@ -631,7 +647,7 @@ export default function FeeCollectTab({
             ] as const).map(f => (
               <button key={f.key} onClick={() => setLedgerStatus(f.key)}
                 className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${
-                  ledgerStatus === f.key ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                  ledgerStatus === f.key ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
                 }`}>
                 {f.label}
               </button>
@@ -640,46 +656,56 @@ export default function FeeCollectTab({
 
           {/* Student list */}
           {ledgerLoading ? (
-            <div className="bg-white rounded-xl border border-gray-100 p-12 text-center text-sm text-gray-400">Loading…</div>
+            <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
           ) : collectionFiltered.length === 0 ? (
-            <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center text-sm text-gray-400">
+            <div className="bg-white rounded-2xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">
               No students found. Generate bills from Fee Plan first.
             </div>
           ) : (
-            <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
-              <div className="hidden sm:grid px-4 py-2.5 bg-gray-50 border-b border-gray-100 grid-cols-12 gap-2 text-xs font-semibold text-gray-500">
+            <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
+              <div data-testid="ledger-table-header" className="hidden sm:grid px-4 py-3 bg-slate-100 border-b-2 border-slate-200 grid-cols-12 gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
                 <div className="col-span-4">Student</div>
                 <div className="col-span-2 text-right">Billed</div>
-                <div className="col-span-2 text-right">Paid+Waived</div>
-                <div className="col-span-2 text-right">Outstanding</div>
+                <div className="col-span-2 text-right text-green-700">Paid + Waived</div>
+                <div className="col-span-2 text-right text-red-700">Outstanding</div>
                 <div className="col-span-2 text-center">Action</div>
               </div>
               <div className="divide-y divide-gray-50 max-h-[600px] overflow-y-auto">
-                {collectionFiltered.map(row => (
+                {visibleRows.map(row => (
                   <Fragment key={row.student_id}>
                     <div id={`student-row-${row.student_id}`} className={`px-4 py-3 flex flex-col gap-2 sm:grid sm:grid-cols-12 sm:gap-2 sm:items-center hover:bg-gray-50/60 cursor-pointer ${openStudentId === row.student_id ? 'bg-blue-50/40' : ''}`}
                       onClick={() => toggleStudent(row.student_id)}>
                       <div className="sm:col-span-4">
                         <div className="flex items-center gap-2">
-                          <p className="text-sm font-medium text-gray-800">{row.student_name}</p>
+                          <button data-testid={`btn-ledger-details-${row.student_id}`} title="View student details & passbook"
+                            onClick={e => { e.stopPropagation(); onOpenPassbook(row.student_id) }}
+                            className="text-sm font-medium text-primary hover:underline text-left">{row.student_name}</button>
                           {row.student_status === 'inactive' && (
                             <span className="text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded font-medium">Inactive</span>
                           )}
                         </div>
-                        <p className="text-xs text-gray-400">Gr.{row.grade}{row.section}{row.school_roll_number != null ? ` · Roll ${row.school_roll_number}` : ''}</p>
+                        <p className="text-xs text-muted-foreground">Gr.{row.grade}{row.section}{row.school_roll_number != null ? ` · Roll ${row.school_roll_number}` : ''}</p>
                       </div>
-                      <div className="flex justify-between text-xs text-gray-400 sm:hidden">
+                      <div className="flex justify-between text-xs text-muted-foreground sm:hidden">
                         <span>Billed: <span className="text-gray-600">{fmt(row.total_billed)}</span></span>
                         <span>Paid+Waived: <span className="text-green-600">{fmt(row.total_paid)}</span></span>
-                        <span>Outstanding: <span className="font-bold text-red-600">{fmt(row.outstanding)}</span></span>
+                        <span>Outstanding: <span className="font-bold text-red-600">{fmt(row.outstanding)}</span>
+                          {carriedBalance(row.open_entries) > 0 && <span className="block text-[11px] text-amber-700">incl. {fmt(carriedBalance(row.open_entries))} from earlier years</span>}
+                        </span>
                       </div>
-                      <div className="hidden sm:block sm:col-span-2 text-right text-sm text-gray-600">{fmt(row.total_billed)}</div>
+                      <div className="hidden sm:block sm:col-span-2 text-right text-sm text-gray-600">
+                        {fmt(row.total_billed)}
+                        {carriedBilled(row.all_entries) > 0 && <span className="block text-[11px] text-amber-700">incl. {fmt(carriedBilled(row.all_entries))} carried</span>}
+                      </div>
                       <div className="hidden sm:block sm:col-span-2 text-right text-sm text-green-600">{fmt(row.total_paid)}</div>
-                      <div className="hidden sm:block sm:col-span-2 text-right text-sm font-bold text-red-600">{fmt(row.outstanding)}</div>
+                      <div className="hidden sm:block sm:col-span-2 text-right text-sm font-bold text-red-600">
+                        {fmt(row.outstanding)}
+                        {carriedBalance(row.open_entries) > 0 && <span data-testid={`ledger-carried-${row.student_id}`} className="block text-[11px] font-normal text-amber-700">incl. {fmt(carriedBalance(row.open_entries))} from earlier years</span>}
+                      </div>
                       <div className="flex justify-end sm:justify-center gap-1.5 sm:col-span-2" onClick={e => e.stopPropagation()}>
                         {row.outstanding > 0 ? (
-                          <button onClick={() => startCollect(row)}
-                            className="text-xs bg-blue-600 text-white px-3 py-1 rounded-lg font-medium hover:bg-blue-700">Collect</button>
+                          <button onClick={() => startCollect(row)} aria-haspopup="dialog"
+                            className="text-xs bg-primary text-white px-3 py-1 rounded-lg font-medium hover:bg-primary-strong">Collect</button>
                         ) : (
                           <span className="text-xs text-green-600 font-medium px-2 py-1">✓ Clear</span>
                         )}
@@ -695,7 +721,7 @@ export default function FeeCollectTab({
                       <div className="px-4 py-4 bg-gray-50 border-t border-gray-100">
                         {/* Pay success */}
                         {paySuccess ? (
-                          <div className="bg-white border border-green-200 rounded-xl p-5">
+                          <div className="bg-white border border-green-200 rounded-2xl p-5 shadow-xs">
                             <div className="flex items-center gap-2 mb-3">
                               <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
                                 <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
@@ -725,21 +751,79 @@ export default function FeeCollectTab({
                                 }
                                 printCounterReceipt(row, paySuccess, lines)
                               }}
-                                className="text-sm bg-white border border-green-300 text-green-700 px-4 py-1.5 rounded-lg font-medium hover:bg-green-50">🖨 Print Receipt</button>
-                              <button onClick={() => { setPaySuccess(null); setOpenStudentId(null) }}
-                                className="text-sm bg-green-600 text-white px-4 py-1.5 rounded-lg font-medium hover:bg-green-700">Done</button>
+                                className="text-sm bg-white border border-green-300 text-green-700 px-4 py-1.5 rounded-lg font-medium hover:bg-green-50"><Glyph name="print" /> Print Receipt</button>
+                              <button onClick={() => { setPaySuccess(null); setOpenStudentId(null); setPassoutOpenStudent(null) }}
+                                className="text-sm bg-primary text-white px-4 py-1.5 rounded-lg font-medium hover:bg-primary-strong">Done</button>
                             </div>
                           </div>
-                        ) : showCollectForm ? (
+                        ) : showCollectForm ? createPortal(
                           /* Collect form */
-                          <div className="bg-white border border-blue-200 rounded-xl p-5 space-y-4">
-                            <p className="text-sm font-semibold text-gray-700">Collect Payment — {row.student_name}</p>
+                          <div className="fixed inset-0 z-[190] flex items-center justify-center bg-black/45 p-3 sm:p-6" onMouseDown={closeCollect}>
+                          <div ref={collectDialogRef} role="dialog" aria-modal="true" aria-labelledby="collect-payment-title" className="max-h-[min(90dvh,760px)] w-full max-w-3xl overflow-y-auto rounded-lg bg-white shadow-2xl" onMouseDown={event => event.stopPropagation()}>
+                            <div className="sticky top-0 z-10 flex items-start justify-between border-b border-gray-200 bg-white px-5 py-4 sm:px-6">
+                              <div>
+                                <p className="text-xs font-semibold uppercase tracking-[.08em] text-primary">Fee collection</p>
+                                <h2 id="collect-payment-title" className="mt-1 text-lg font-semibold text-gray-900">{row.student_name}</h2>
+                                <p className="mt-0.5 text-xs text-gray-500">Grade {row.grade}{row.section}{row.school_roll_number != null ? ` · Roll ${row.school_roll_number}` : ''} · {fmt(row.outstanding)} outstanding{carriedBalance(row.open_entries) > 0 ? ` (${fmt(carriedBalance(row.open_entries))} earlier years + ${fmt(row.outstanding - carriedBalance(row.open_entries))} ${academicYear})` : ''}</p>
+                              </div>
+                              <button type="button" onClick={closeCollect} aria-label="Close payment window" className="grid h-10 w-10 place-items-center rounded-md text-xl text-gray-500 hover:bg-gray-100">×</button>
+                            </div>
+                            <div className="space-y-5 px-5 py-5 sm:px-6">
+                            {row.open_entries.some(isCarriedEntry) && row.open_entries.some(x => !isCarriedEntry(x)) && (
+                              <div data-testid="collect-order-note" className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                                <span className="flex-1 min-w-[12rem]">Payments are applied to the <strong>oldest bill first</strong> — previous years&apos; dues are cleared before {academicYear} fees. Everything is selected; tick only what this payment is for.</span>
+                                {([
+                                  { label: 'All dues', pick: row.open_entries },
+                                  { label: `Only ${academicYear} fees`, pick: row.open_entries.filter(x => !isCarriedEntry(x)) },
+                                  { label: 'Only previous years', pick: row.open_entries.filter(isCarriedEntry) },
+                                ]).map(opt => (
+                                  <button key={opt.label} type="button" data-testid={`collect-pick-${opt.label.replace(/\s+/g, '-').toLowerCase()}`}
+                                    onClick={() => { setCollectChecked(new Set(opt.pick.map(x => x.id))); setPayAmount(String(opt.pick.reduce((s, x) => s + Number(x.balance), 0))) }}
+                                    className="rounded-md border border-gray-200 bg-white px-2 py-1 font-medium text-gray-700 hover:bg-gray-100">{opt.label}</button>
+                                ))}
+                              </div>
+                            )}
+                            {(() => {
+                              const total = row.open_entries.length
+                              const picked = row.open_entries.filter(x => collectChecked.has(x.id)).length
+                              const setAll = (on: boolean) => {
+                                const ids = on ? row.open_entries.map(x => x.id) : []
+                                setCollectChecked(new Set(ids))
+                                setPayAmount(on ? String(row.open_entries.reduce((t, x) => t + Number(x.balance), 0)) : '0')
+                              }
+                              return (
+                                <div data-testid="collect-select-bar" className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
+                                  <label className="flex items-center gap-2 text-sm font-semibold text-gray-800 cursor-pointer">
+                                    <input type="checkbox" data-testid="collect-select-all" checked={picked === total && total > 0}
+                                      ref={el => { if (el) el.indeterminate = picked > 0 && picked < total }}
+                                      onChange={ev => setAll(ev.target.checked)}
+                                      className="w-4 h-4 rounded border-gray-300 text-blue-600" />
+                                    Select all
+                                  </label>
+                                  <span className="text-xs text-gray-500">{picked} of {total} selected</span>
+                                  <div className="flex gap-2">
+                                    <button type="button" data-testid="collect-btn-deselect-all" onClick={() => setAll(false)} disabled={picked === 0}
+                                      className="rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40">Deselect all</button>
+                                  </div>
+                                </div>
+                              )
+                            })()}
                             <div className="space-y-1.5">
-                              {row.open_entries.map(e => (
-                                <label key={e.id} className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer border-l-2 transition-colors ${
+                              {[...row.open_entries.filter(isCarriedEntry), ...row.open_entries.filter(e => !isCarriedEntry(e))].map((e, idx, ordered) => (
+                                <Fragment key={e.id}>
+                                {/* Name the two kinds of dues when a student has both, with a subtotal for each */}
+                                {ordered.some(isCarriedEntry) && ordered.some(x => !isCarriedEntry(x)) && (idx === 0 || isCarriedEntry(ordered[idx - 1]) !== isCarriedEntry(e)) && (
+                                  <p data-testid={isCarriedEntry(e) ? 'collect-heading-carried' : 'collect-heading-current'} className={`flex items-center justify-between pt-2 text-[11px] font-semibold uppercase tracking-wide ${isCarriedEntry(e) ? 'text-amber-700' : 'text-blue-700'}`}>
+                                    <span>{isCarriedEntry(e)
+                                      ? `Previous years' dues · from ${[...new Set(ordered.filter(isCarriedEntry).flatMap(carriedOriginYears))].join(' + ')}`
+                                      : `${academicYear} fees`}</span>
+                                    <span>{fmt(ordered.filter(x => isCarriedEntry(x) === isCarriedEntry(e)).reduce((s, x) => s + Number(x.balance), 0))}</span>
+                                  </p>
+                                )}
+                                <label className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer border-l-2 transition-colors ${
                                   e.source_academic_year
                                     ? (collectChecked.has(e.id) ? 'bg-amber-50 border-amber-400 hover:bg-amber-100' : 'bg-amber-50/40 border-amber-200 hover:bg-amber-50')
-                                    : (collectChecked.has(e.id) ? 'bg-blue-50 border-blue-400 hover:bg-blue-100' : 'border-transparent hover:bg-gray-50')
+                                    : (collectChecked.has(e.id) ? `${feeTypeColor(e.category_name).tint} ${feeTypeColor(e.category_name).border} ${feeTypeColor(e.category_name).tintHover}` : `${feeTypeColor(e.category_name).border} hover:bg-gray-50`)
                                 }`}>
                                   <input type="checkbox" checked={collectChecked.has(e.id)}
                                     onChange={ev => {
@@ -752,14 +836,15 @@ export default function FeeCollectTab({
                                     className="w-4 h-4 rounded border-gray-300 text-blue-600" />
                                   <span className="flex-1 text-sm text-gray-700">
                                     {e.source_academic_year ? (
-                                      <><span className="text-amber-700 font-medium">⏱ Previous Year Dues</span> · <span className="text-gray-400">{e.notes?.replace(/^Carried from [^:]+:\s*/, '') || e.period_label}</span></>
+                                      <><span className="text-amber-700 font-medium">⏱ Previous Year Dues ({carriedOriginYears(e).join(' + ')})</span> · <span className="text-muted-foreground">{summarizeCarriedNotes(e.notes, e.period_label)}</span></>
                                     ) : (
-                                      <>{e.category_name} · <span className="text-gray-400">{e.period_label}</span></>
+                                      <><span className={`inline-block w-2 h-2 rounded-full mr-1.5 ${feeTypeColor(e.category_name).dot}`} aria-hidden="true" /><span className={`font-semibold ${feeTypeColor(e.category_name).text}`}>{e.category_name}</span> · <span className="text-muted-foreground">{e.period_label}</span></>
                                     )}
                                   </span>
                                   <span className={`text-xs px-1.5 py-0.5 rounded-full capitalize ${STATUS_COLORS[e.status]}`}>{e.status}</span>
                                   <span className="text-sm font-bold text-gray-800 w-20 text-right">{fmt(e.balance)}</span>
                                 </label>
+                                </Fragment>
                               ))}
                             </div>
 
@@ -777,7 +862,7 @@ export default function FeeCollectTab({
                                   type="number" min="0" step="0.01" inputMode="decimal" value={payAmount}
                                   onKeyDown={blockNonNumericKeys}
                                   onChange={e => setPayAmount(sanitizeMoney(e.target.value))}
-                                  className="w-full pl-7 pr-3 py-2 border border-gray-200 rounded-lg text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                  className="w-full pl-7 pr-3 py-2 border border-gray-200 rounded-lg text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/25"
                                 />
                               </div>
                               {(() => {
@@ -793,7 +878,7 @@ export default function FeeCollectTab({
                                 if (entered > checkedTotal) {
                                   return <p className="text-xs text-red-600 mt-1">Amount exceeds selected dues ({fmt(checkedTotal)}).</p>
                                 }
-                                return <p className="text-xs text-gray-400 mt-1">Edit to take a partial amount (e.g. ₹5,000 of ₹10,000).</p>
+                                return <p className="text-xs text-muted-foreground mt-1">Edit to take a partial amount (e.g. ₹5,000 of ₹10,000).</p>
                               })()}
                             </div>
                             <div className="grid grid-cols-2 gap-3">
@@ -811,7 +896,7 @@ export default function FeeCollectTab({
                                 <input data-testid="input-pay-date" type="date" value={payDate} max={todayLocal()} onChange={e => setPayDate(e.target.value)}
                                   className={`w-full mt-1 border rounded-lg px-3 py-2 text-sm font-medium text-gray-900 ${payDate > todayLocal() ? 'border-red-300' : 'border-gray-200'}`} />
                                 {payDate > todayLocal() && (
-                                  <p className="text-xs text-red-600 mt-1">⚠ Future date — payments can&apos;t be backdated to the future.</p>
+                                  <p className="text-xs text-red-600 mt-1"><Glyph name="warning" /> Future date — payments can&apos;t be backdated to the future.</p>
                                 )}
                               </div>
                               <div>
@@ -846,20 +931,22 @@ export default function FeeCollectTab({
                                 data-testid="btn-review-payment"
                                 onClick={() => setShowPayConfirm(true)}
                                 disabled={collectLoading || !(parseFloat(payAmount) > 0) || parseFloat(payAmount) > checkedTotal + 0.01 || !payCollectedBy.trim() || payDate > todayLocal()}
-                                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-lg text-sm font-semibold disabled:opacity-50 flex items-center justify-center gap-2">
+                                className="flex-1 bg-primary hover:bg-primary-strong text-white py-2.5 rounded-lg text-sm font-semibold disabled:opacity-50 flex items-center justify-center gap-2">
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                 Review & Confirm
                               </button>
                               <button
                                 data-testid="btn-grant-waiver"
-                                onClick={() => { waiverIdemKeyRef.current = null; setSelectedEntry(row.open_entries[0]); setWaiverForm({ waiver_type: 'percentage', waiver_value: '', reason: '', granted_by_name: adminName || '' }); setWaiverError(''); setShowWaiver(true) }}
-                                className="px-3 py-2.5 border border-purple-200 text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg text-sm font-medium whitespace-nowrap">
+                                onClick={() => { waiverIdemKeyRef.current = null; setSelectedEntry(row.open_entries[0]); setWaiverForm({ waiver_type: 'percentage', waiver_value: '', reason: '' }); setWaiverError(''); setShowWaiver(true) }}
+                                className="px-3 py-2.5 border border-primary/30 text-primary bg-primary-soft hover:bg-primary-soft rounded-lg text-sm font-medium whitespace-nowrap">
                                 Grant Waiver
                               </button>
-                              <button onClick={() => setShowCollectForm(false)}
+                              <button onClick={closeCollect}
                                 className="text-sm text-gray-500 px-4 py-2.5 hover:text-gray-700">Cancel</button>
                             </div>
                           </div>
+                          </div>
+                          </div>, document.body
                         ) : (
                           /* Dues list (read mode) */
                           <div className="space-y-3">
@@ -871,8 +958,8 @@ export default function FeeCollectTab({
                                   {row.open_entries.map(e => (
                                     <div key={e.id} className="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-gray-100">
                                       <div>
-                                        <p className="text-sm text-gray-700">{e.category_name} · <span className="text-gray-400">{e.period_label}</span></p>
-                                        <p className="text-xs text-gray-400">Due {e.due_date}{Number(e.days_overdue) > 0 ? ` · ${e.days_overdue}d overdue` : ''}</p>
+                                        <p className="text-sm text-gray-700">{e.category_name} · <span className="text-muted-foreground">{e.period_label}</span></p>
+                                        <p className="text-xs text-muted-foreground">Due {e.due_date}{Number(e.days_overdue) > 0 ? ` · ${e.days_overdue}d overdue` : ''}</p>
                                       </div>
                                       <div className="flex items-center gap-3">
                                         <span className="text-sm font-bold text-red-600">{fmt(e.balance)}</span>
@@ -881,14 +968,14 @@ export default function FeeCollectTab({
                                     </div>
                                   ))}
                                   <div className="flex gap-2 mt-1">
-                                    <button onClick={() => startCollect(row)}
-                                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-sm font-semibold">
+                                    <button onClick={() => startCollect(row)} aria-haspopup="dialog"
+                                      className="flex-1 bg-primary hover:bg-primary-strong text-white py-2 rounded-lg text-sm font-semibold">
                                       Collect All ({fmt(row.outstanding)})
                                     </button>
                                     <button
                                       data-testid="btn-grant-waiver"
-                                      onClick={() => { waiverIdemKeyRef.current = null; setSelectedEntry(row.open_entries[0]); setWaiverForm({ waiver_type: 'percentage', waiver_value: '', reason: '', granted_by_name: adminName || '' }); setWaiverError(''); setShowWaiver(true) }}
-                                      className="px-3 py-2 border border-purple-200 text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg text-sm font-medium">
+                                      onClick={() => { waiverIdemKeyRef.current = null; setSelectedEntry(row.open_entries[0]); setWaiverForm({ waiver_type: 'percentage', waiver_value: '', reason: '' }); setWaiverError(''); setShowWaiver(true) }}
+                                      className="px-3 py-2 border border-primary/30 text-primary bg-primary-soft hover:bg-primary-soft rounded-lg text-sm font-medium">
                                       Grant Waiver
                                     </button>
                                   </div>
@@ -901,7 +988,7 @@ export default function FeeCollectTab({
                               {!showCounterHistory ? (
                                 <button
                                   onClick={() => { onOpenPassbook(row.student_id) }}
-                                  className="w-full flex items-center justify-center gap-2 text-sm font-medium text-indigo-600 border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 rounded-lg px-4 py-2.5 transition-colors">
+                                  className="w-full flex items-center justify-center gap-2 text-sm font-medium text-primary border border-primary/30 bg-primary-soft hover:bg-primary-soft rounded-lg px-4 py-2.5 transition-colors">
                                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
                                   </svg>
@@ -911,14 +998,14 @@ export default function FeeCollectTab({
                                 <div className="space-y-2">
                                   <div className="flex items-center justify-between">
                                     <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Payments</p>
-                                    <button onClick={() => { setShowCounterHistory(false); cancelCorrect.setPmtId(null) }} className="text-xs text-gray-400 hover:text-gray-600">Hide</button>
+                                    <button onClick={() => { setShowCounterHistory(false); cancelCorrect.setPmtId(null) }} className="text-xs text-muted-foreground hover:text-gray-600">Hide</button>
                                   </div>
                                   {counterPmtError ? (
                                     <p className="text-xs text-red-500">{counterPmtError}</p>
                                   ) : counterPmtLoading ? (
-                                    <p className="text-xs text-gray-400">Loading…</p>
+                                    <Loading inline />
                                   ) : counterPayments.length === 0 ? (
-                                    <p className="text-xs text-gray-400 italic">No payments recorded yet.</p>
+                                    <p className="text-xs text-muted-foreground italic">No payments recorded yet.</p>
                                   ) : (
                                     counterPayments.map(p => {
                                       const cancelled = p.payment_status === 'cancelled'
@@ -926,16 +1013,16 @@ export default function FeeCollectTab({
                                         <div key={p.id} className={`rounded-lg border px-3 py-2 ${cancelled ? 'bg-gray-50 border-gray-100' : 'bg-white border-gray-100'}`}>
                                           <div className="flex items-center justify-between">
                                             <div>
-                                              <p className={`text-sm ${cancelled ? 'text-gray-400 line-through' : 'text-gray-700'}`}>
+                                              <p className={`text-sm ${cancelled ? 'text-muted-foreground line-through' : 'text-gray-700'}`}>
                                                 <span className="font-mono text-xs text-indigo-600">{p.receipt_number}</span> · {fmt(p.amount)} · {p.payment_mode.toUpperCase()}
                                               </p>
-                                              <p className="text-xs text-gray-400">{fmtDate(p.paid_date)}{p.collected_by_name ? ` · ${p.collected_by_name}` : ''}</p>
+                                              <p className="text-xs text-muted-foreground">{fmtDate(p.paid_date)}{p.collected_by_name ? ` · ${p.collected_by_name}` : ''}</p>
                                             </div>
                                             {cancelled ? (
-                                              <span className="text-[10px] bg-gray-200 text-gray-500 px-2 py-0.5 rounded-full font-medium">Cancelled</span>
+                                              <span className="text-xs bg-gray-200 text-gray-500 px-2 py-0.5 rounded-full font-medium">Cancelled</span>
                                             ) : p.payment_status === 'completed' ? (
                                               cancelCorrect.pmtId === p.id ? (
-                                                <button onClick={() => cancelCorrect.setPmtId(null)} className="text-xs text-gray-400 hover:text-gray-600">Close</button>
+                                                <button onClick={() => cancelCorrect.setPmtId(null)} className="text-xs text-muted-foreground hover:text-gray-600">Close</button>
                                               ) : (
                                                 <button onClick={() => {
                                                   const le = row.all_entries.find(e => e.id === p.ledger_id)
@@ -943,7 +1030,7 @@ export default function FeeCollectTab({
                                                 }} className="text-xs border border-red-200 text-red-500 px-2.5 py-1 rounded-lg hover:bg-red-50">Cancel / Correct</button>
                                               )
                                             ) : (
-                                              <span className="text-[10px] bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full font-medium capitalize">{p.payment_status.replace('_', ' ')}</span>
+                                              <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full font-medium capitalize">{p.payment_status.replace('_', ' ')}</span>
                                             )}
                                           </div>
 
@@ -954,12 +1041,12 @@ export default function FeeCollectTab({
                                                 <button data-testid={`btn-counter-payment-mode-cancel-${p.id}`} onClick={() => cancelCorrect.setMode('cancel')}
                                                   className={`text-xs px-3 py-1 rounded-lg font-medium ${cancelCorrect.mode === 'cancel' ? 'bg-red-600 text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>Cancel</button>
                                                 <button data-testid={`btn-counter-payment-mode-correct-${p.id}`} onClick={() => { cancelCorrect.setMode('correct'); cancelCorrect.setAmount(String(p.amount)) }}
-                                                  className={`text-xs px-3 py-1 rounded-lg font-medium ${cancelCorrect.mode === 'correct' ? 'bg-blue-600 text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>Correct Amount</button>
+                                                  className={`text-xs px-3 py-1 rounded-lg font-medium ${cancelCorrect.mode === 'correct' ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>Correct Amount</button>
                                               </div>
                                               <div className="bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
                                                 {cancelCorrect.mode === 'cancel'
-                                                  ? <>⚠ Reverses <strong>{fmt(p.amount)}</strong> from the ledger. Balance increases by {fmt(p.amount)}; receipt {p.receipt_number} stays on record as cancelled.</>
-                                                  : <>⚠ Cancels {p.receipt_number} ({fmt(p.amount)}) and issues a new receipt for <strong>{cancelCorrect.amount ? fmt(parseFloat(cancelCorrect.amount) || 0) : '₹0'}</strong>. Net change: {fmt((parseFloat(cancelCorrect.amount) || 0) - Number(p.amount))}.</>}
+                                                  ? <><Glyph name="warning" /> Reverses <strong>{fmt(p.amount)}</strong> from the ledger. Balance increases by {fmt(p.amount)}; receipt {p.receipt_number} stays on record as cancelled.</>
+                                                  : <><Glyph name="warning" /> Cancels {p.receipt_number} ({fmt(p.amount)}) and issues a new receipt for <strong>{cancelCorrect.amount ? fmt(parseFloat(cancelCorrect.amount) || 0) : '₹0'}</strong>. Net change: {fmt((parseFloat(cancelCorrect.amount) || 0) - Number(p.amount))}.</>}
                                               </div>
                                               {cancelCorrect.mode === 'correct' && (
                                                 <div>
@@ -979,7 +1066,7 @@ export default function FeeCollectTab({
                                               {cancelCorrect.msg && <p className={`text-xs ${cancelCorrect.msg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{cancelCorrect.msg}</p>}
                                               <div className="flex gap-2">
                                                 <button data-testid={`btn-counter-payment-confirm-${p.id}`} onClick={() => cancelCorrect.submit('counter')} disabled={cancelCorrect.busy || !cancelCorrect.reason.trim()}
-                                                  className={`text-xs text-white px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 ${cancelCorrect.mode === 'cancel' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                                                  className={`text-xs text-white px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 ${cancelCorrect.mode === 'cancel' ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary-strong'}`}>
                                                   {cancelCorrect.busy ? 'Working…' : cancelCorrect.mode === 'cancel' ? `Confirm Cancel (${fmt(p.amount)})` : 'Confirm Correction'}
                                                 </button>
                                                 <button data-testid={`btn-counter-payment-close-${p.id}`} onClick={() => cancelCorrect.setPmtId(null)} className="text-xs text-gray-500 px-3 py-1.5">Close</button>
@@ -1011,7 +1098,7 @@ export default function FeeCollectTab({
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-semibold text-gray-800">Online Payments — Pending Verification</h3>
-              <p className="text-xs text-gray-400 mt-0.5">Check your school&apos;s UPI/bank statement, then approve or reject. Parent is notified by email.</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Check your school&apos;s UPI/bank statement, then approve or reject. Parent is notified by email.</p>
             </div>
             <button data-testid="btn-pending-payments-refresh" onClick={loadPending} className="text-sm border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50">Refresh</button>
           </div>
@@ -1024,27 +1111,27 @@ export default function FeeCollectTab({
             <div className="text-sm px-4 py-3 rounded-lg bg-red-50 text-red-600 border border-red-200">{pendingError}</div>
           )}
           {pendingLoading ? (
-            <div className="bg-white rounded-xl border border-gray-100 p-12 text-center text-sm text-gray-400">Loading…</div>
+            <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
           ) : !pendingError && pendingPayments.length === 0 ? (
-            <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center">
+            <div className="bg-white rounded-2xl border border-dashed border-border p-12 text-center">
               <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg className="w-7 h-7 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
               </div>
               <p className="text-green-700 font-medium">All clear!</p>
-              <p className="text-gray-400 text-sm mt-1">No online payments waiting.</p>
+              <p className="text-muted-foreground text-sm mt-1">No online payments waiting.</p>
             </div>
           ) : (
-            <div className="bg-white rounded-xl border border-gray-100 overflow-hidden divide-y divide-gray-50">
+            <div className="bg-white rounded-2xl border border-border overflow-hidden divide-y divide-gray-50 shadow-xs">
               {pendingPayments.map(pmt => (
                 <div key={pmt.id} className="px-4 py-4">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1">
                         <p className="text-sm font-semibold text-gray-800">{pmt.student_name}</p>
-                        <span className="text-xs text-gray-400">Gr.{pmt.grade}{pmt.section} · #{pmt.roll_number}</span>
+                        <span className="text-xs text-muted-foreground">Gr.{pmt.grade}{pmt.section}{rollLabel(pmt.school_roll_number) ? ` · ${rollLabel(pmt.school_roll_number)}` : ''}</span>
                       </div>
                       <p className="text-xs text-gray-500">{pmt.category_name} · {pmt.period_label}</p>
-                      <div className="flex items-center gap-3 mt-2 text-xs text-gray-400 flex-wrap">
+                      <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground flex-wrap">
                         <span className="font-mono bg-yellow-50 border border-yellow-200 text-yellow-800 px-2 py-0.5 rounded">{pmt.receipt_number}</span>
                         <span>{pmt.paid_date}</span>
                         <span className="uppercase font-medium">{pmt.payment_mode}</span>
@@ -1063,12 +1150,12 @@ export default function FeeCollectTab({
                       <button data-testid={`btn-online-payment-confirm-reject-${pmt.id}`} onClick={() => verifyPayment(pmt.id, 'reject')} disabled={verifyingId === pmt.id || !rejectReason.trim()}
                         className="text-sm bg-red-600 text-white px-4 py-1.5 rounded-lg hover:bg-red-700 disabled:opacity-50">Confirm Reject</button>
                       <button data-testid={`btn-online-payment-cancel-reject-${pmt.id}`} onClick={() => { setShowRejectForm(null); setRejectReason('') }}
-                        className="text-sm text-gray-400 px-3 py-1.5">Cancel</button>
+                        className="text-sm text-muted-foreground px-3 py-1.5">Cancel</button>
                     </div>
                   ) : (
                     <div className="mt-3 flex gap-2">
                       <button data-testid={`btn-online-payment-approve-${pmt.id}`} onClick={() => verifyPayment(pmt.id, 'approve')} disabled={verifyingId === pmt.id}
-                        className="text-sm bg-green-600 text-white px-4 py-1.5 rounded-lg hover:bg-green-700 disabled:opacity-50">✓ Approve</button>
+                        className="text-sm bg-primary text-white px-4 py-1.5 rounded-lg hover:bg-primary-strong disabled:opacity-50">✓ Approve</button>
                       <button data-testid={`btn-online-payment-reject-${pmt.id}`} onClick={() => setShowRejectForm(pmt.id)}
                         className="text-sm border border-red-200 text-red-600 px-4 py-1.5 rounded-lg hover:bg-red-50">✗ Reject</button>
                     </div>
@@ -1091,7 +1178,7 @@ export default function FeeCollectTab({
           <div className="flex items-center gap-3">
             <input data-testid="input-pending-search" type="text" placeholder="Search name, roll, grade, phone, parent…" value={pendingSearch}
               onChange={e => setPendingSearch(e.target.value)}
-              className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/25" />
             <select data-testid="select-pending-grade" value={pendingGrade} onChange={e => setPendingGrade(e.target.value)}
               className="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white">
               <option value="">All Grades</option>
@@ -1114,18 +1201,18 @@ export default function FeeCollectTab({
               }
               return true
             }).sort((a, b) => b.outstanding - a.outstanding)
-            if (ledgerLoading) return <div className="bg-white rounded-xl border border-gray-100 p-12 text-center text-sm text-gray-400">Loading…</div>
+            if (ledgerLoading) return <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
             if (defaulters.length === 0) return (
-              <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 text-center">
-                <p className={(pendingSearch || pendingGrade) ? 'text-gray-400 font-medium' : 'text-green-700 font-medium'}>
+              <div className="bg-white rounded-2xl border border-dashed border-border p-12 text-center">
+                <p className={(pendingSearch || pendingGrade) ? 'text-muted-foreground font-medium' : 'text-green-700 font-medium'}>
                   {(pendingSearch || pendingGrade) ? 'No students match this search/filter.' : 'No pending payments — all dues cleared!'}
                 </p>
               </div>
             )
             return (
-              <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                 <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-100 flex justify-between">
-                  <p className="text-sm text-gray-500">{defaulters.length} students with outstanding dues</p>
+                  <p className="text-sm text-gray-500">{plural(defaulters.length, 'student')} with outstanding dues</p>
                   <p className="text-sm font-bold text-red-600">Total: {fmt(defaulters.reduce((s, r) => s + r.outstanding, 0))}</p>
                 </div>
                 <div className="overflow-x-auto max-h-[600px]">
@@ -1144,17 +1231,17 @@ export default function FeeCollectTab({
                         <tr key={r.student_id} className="border-b border-gray-50 hover:bg-gray-50">
                           <td className="px-4 py-2.5">
                             <p className="font-medium text-gray-800">{r.student_name}</p>
-                            <p className="text-xs text-gray-400">#{r.roll_number}</p>
+                            {rollLabel(r.school_roll_number) && <p className="text-xs text-muted-foreground">{rollLabel(r.school_roll_number)}</p>}
                           </td>
                           <td className="px-4 py-2.5 text-gray-600">Gr.{r.grade}{r.section}</td>
                           <td className="px-4 py-2.5 text-right font-bold text-red-600">{fmt(r.outstanding)}</td>
                           <td className="px-4 py-2.5 text-center">
                             <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-medium">{r.open_entries.length}</span>
-                            {r.has_overdue && <span className="text-[10px] text-red-400 ml-1">overdue</span>}
+                            {r.has_overdue && <span className="text-[11px] text-red-400 ml-1">overdue</span>}
                           </td>
                           <td className="px-4 py-2.5 text-center">
                             <button onClick={() => { setCollectionView('counter'); setLedgerSearch(r.roll_number); setOpenStudentId(r.student_id); startCollect(r) }}
-                              className="text-xs bg-blue-600 text-white px-3 py-1 rounded-lg font-medium hover:bg-blue-700">Collect</button>
+                              className="text-xs bg-primary text-white px-3 py-1 rounded-lg font-medium hover:bg-primary-strong">Collect</button>
                           </td>
                         </tr>
                       ))}
@@ -1168,155 +1255,18 @@ export default function FeeCollectTab({
       )}
 
       {/* ─── DAY CLOSE ─── */}
-      {collectionView === 'dayclose' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-semibold text-gray-800">Day Close — End of Day Reconciliation</h3>
-              <p className="text-xs text-gray-400 mt-0.5">Review the day&apos;s collections and verify cash in hand. Closing locks the day&apos;s record.</p>
-            </div>
-            <input type="date" value={dayCloseDate} onChange={e => setDayCloseDate(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white" />
-          </div>
-
-          {dayCloseLoading ? (
-            <div className="bg-white rounded-xl border border-gray-100 p-12 text-center text-sm text-gray-400">Loading…</div>
-          ) : dayCloseData ? (
-            <>
-              <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
-                <div className="px-4 py-3 border-b border-gray-100">
-                  <p className="text-sm font-semibold text-gray-700">Collections on {fmtDate(dayCloseDate)}</p>
-                </div>
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-gray-50 text-xs text-gray-500 border-b border-gray-100">
-                      <th className="text-left px-4 py-2 font-semibold">Mode</th>
-                      <th className="text-right px-4 py-2 font-semibold">Transactions</th>
-                      <th className="text-right px-4 py-2 font-semibold">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {['cash','cheque','dd','upi','online'].map(mode => {
-                      const m = dayCloseData.by_mode[mode]
-                      if (!m) return null
-                      return (
-                        <tr key={mode} className="border-b border-gray-50">
-                          <td className="px-4 py-2.5 capitalize text-gray-700">{mode}</td>
-                          <td className="px-4 py-2.5 text-right text-gray-500">{m.count}</td>
-                          <td className="px-4 py-2.5 text-right font-medium text-gray-800">{fmt(m.total)}</td>
-                        </tr>
-                      )
-                    })}
-                    <tr className="bg-gray-50 font-bold">
-                      <td className="px-4 py-2.5 text-gray-700">Total</td>
-                      <td className="px-4 py-2.5 text-right text-gray-600">{dayCloseData.receipts.count}</td>
-                      <td className="px-4 py-2.5 text-right text-gray-900">{fmt(dayCloseData.receipts.total)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-                {dayCloseData.receipts.first && (
-                  <div className="px-4 py-2.5 border-t border-gray-100 text-xs text-gray-400">
-                    Receipts issued: {dayCloseData.receipts.first} → {dayCloseData.receipts.last}
-                  </div>
-                )}
-              </div>
-
-              {/* Transaction list */}
-              {dayCloseData.payments.length > 0 && (
-                <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
-                  <div className="px-4 py-3 border-b border-gray-100">
-                    <p className="text-sm font-semibold text-gray-700">Transactions ({dayCloseData.payments.length})</p>
-                  </div>
-                  <div className="overflow-x-auto max-h-64">
-                    <table className="w-full text-sm">
-                      <thead className="sticky top-0 bg-gray-50">
-                        <tr className="text-xs text-gray-500 border-b border-gray-100">
-                          <th className="text-left px-4 py-2 font-semibold">Receipt</th>
-                          <th className="text-left px-4 py-2 font-semibold">Student</th>
-                          <th className="text-left px-4 py-2 font-semibold">Fee Head</th>
-                          <th className="text-left px-4 py-2 font-semibold">Mode</th>
-                          <th className="text-right px-4 py-2 font-semibold">Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {dayCloseData.payments.map(p => (
-                          <tr key={p.id} className="border-b border-gray-50 hover:bg-gray-50">
-                            <td className="px-4 py-2 font-mono text-xs text-indigo-600">{p.receipt_number}</td>
-                            <td className="px-4 py-2 text-gray-700">
-                              {p.student_name}
-                              <span className="text-gray-400 ml-1 text-xs">{p.grade}{p.section ? `-${p.section}` : ''}</span>
-                            </td>
-                            <td className="px-4 py-2 text-gray-500 text-xs">{p.fee_head_name} · {p.period_label}</td>
-                            <td className="px-4 py-2 capitalize text-gray-500 text-xs">{p.payment_mode}</td>
-                            <td className="px-4 py-2 text-right font-medium text-gray-800">{fmt(p.amount)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* Cash verification */}
-              <div className="bg-white rounded-xl border border-gray-100 p-5">
-                <p className="text-sm font-semibold text-gray-700 mb-3">Cash Verification</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-                  <div>
-                    <p className="text-xs text-gray-400">System says cash collected</p>
-                    <p className="text-lg font-bold text-gray-800">{fmt(dayCloseData.by_mode['cash']?.total || 0)}</p>
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium text-gray-600">Actual cash in hand</label>
-                    <div className="relative mt-1">
-                      <span className="absolute left-3 top-2.5 text-gray-400 text-sm">₹</span>
-                      <input type="number" min="0" placeholder="0" value={actualCash}
-                        onChange={e => setActualCash(e.target.value)}
-                        className="w-full pl-7 pr-3 py-2 border border-gray-200 rounded-lg text-sm" />
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-400">Difference</p>
-                    {(() => {
-                      const sys = dayCloseData.by_mode['cash']?.total || 0
-                      const diff = actualCash !== '' ? parseFloat(actualCash) - sys : null
-                      if (diff === null) return <p className="text-lg font-bold text-gray-300">—</p>
-                      return <p className={`text-lg font-bold ${diff === 0 ? 'text-green-600' : 'text-red-600'}`}>{diff === 0 ? '✓ Matches' : fmt(diff)}</p>
-                    })()}
-                  </div>
-                </div>
-              </div>
-
-              {dayCloseData.already_closed && (
-                <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-700">
-                  🔒 This day was already closed. Re-submitting will update the record.
-                </div>
-              )}
-              {dayCloseMsg && (
-                <p className={`text-sm font-medium ${dayCloseMsg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{dayCloseMsg}</p>
-              )}
-              <div className="flex justify-end gap-2">
-                <a href={`/api/fees/export?school_id=${schoolId}&academic_year=${academicYear}&type=payments&date=${dayCloseDate}`} download
-                  className="text-sm border border-gray-200 text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-50">Export Day Report</a>
-                <button data-testid="btn-submit-dayclose" onClick={submitDayClose} disabled={dayCloseSubmitting || dayCloseData.receipts.count === 0}
-                  className="text-sm bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
-                  {dayCloseSubmitting ? 'Closing…' : dayCloseData.already_closed ? 'Update Day Close' : 'Submit Day Close'}
-                </button>
-              </div>
-            </>
-          ) : null}
-        </div>
-      )}
+      {collectionView === 'dayclose' && <FeeDayClosePanel schoolId={schoolId} academicYear={academicYear} />}
 
       {/* ══ Payment Confirmation Modal ══════════════════════════════════════════ */}
-      {showPayConfirm && openStudent && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      {showPayConfirm && openStudent && createPortal(
+        <div className="fixed inset-0 z-[200] flex overflow-y-auto p-4 bg-black/50 backdrop-blur-sm"
           onClick={() => setShowPayConfirm(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden"
+          <div role="dialog" aria-modal="true" className="m-auto bg-white rounded-lg w-full max-w-sm shadow-2xl overflow-hidden"
             onClick={e => e.stopPropagation()}>
 
             {/* Header */}
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 pt-6 pb-8 text-white">
-              <p className="text-xs font-semibold uppercase tracking-widest text-blue-200 mb-1">Confirm Payment</p>
+            <div className="bg-primary-strong px-6 pt-6 pb-8 text-white">
+              <p className="text-xs font-semibold uppercase tracking-widest text-white/60 mb-1">Confirm payment</p>
               <p className="text-2xl font-black tracking-tight">{openStudent.student_name}</p>
               <p className="text-sm text-blue-200 mt-0.5">
                 Gr.{openStudent.grade}{openStudent.section}
@@ -1347,7 +1297,7 @@ export default function FeeCollectTab({
                     <div key={e.id} className="flex items-center justify-between text-sm">
                       <span className="text-gray-600">
                         {e.source_academic_year ? (
-                          <><span className="text-amber-700 font-medium">⏱ Previous Year Dues</span> · {e.notes?.replace(/^Carried from [^:]+:\s*/, '') || e.period_label}</>
+                          <><span className="text-amber-700 font-medium">⏱ Previous Year Dues ({carriedOriginYears(e).join(' + ')})</span> · {summarizeCarriedNotes(e.notes, e.period_label)}</>
                         ) : (
                           <>{e.category_name} · {e.period_label}</>
                         )}
@@ -1411,7 +1361,7 @@ export default function FeeCollectTab({
                 data-testid="btn-confirm-payment"
                 onClick={() => { setShowPayConfirm(false); submitCounterPayment() }}
                 disabled={collectLoading}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl text-sm font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-blue-200">
+                className="flex-1 bg-primary hover:bg-primary-strong text-white py-3 rounded-md text-sm font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
                 {collectLoading
                   ? <><svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>Recording…</>
                   : <><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>Confirm & Record</>
@@ -1420,17 +1370,17 @@ export default function FeeCollectTab({
             </div>
           </div>
         </div>
-      )}
+        , document.body)}
 
       {/* ══ Grant Waiver Modal ══════════════════════════════════════════════════ */}
-      {showWaiver && selectedEntry && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      {showWaiver && selectedEntry && createPortal(
+        <div className="fixed inset-0 z-[200] flex overflow-y-auto p-4 bg-black/50 backdrop-blur-sm"
           onClick={() => setShowWaiver(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden"
+          <div role="dialog" aria-modal="true" className="m-auto bg-white rounded-lg w-full max-w-md shadow-2xl overflow-hidden"
             onClick={e => e.stopPropagation()}>
 
             {/* Header */}
-            <div className="bg-gradient-to-r from-purple-600 to-purple-700 px-6 py-4">
+            <div className="bg-primary-strong px-6 py-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-white font-bold text-base">Grant Fee Waiver</h3>
@@ -1453,7 +1403,7 @@ export default function FeeCollectTab({
                     const entry = allEntries.find(x => String(x.id) === e.target.value)
                     if (entry) setSelectedEntry(entry)
                   }}
-                  className="w-full mt-1.5 border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400">
+                  className="w-full mt-1.5 border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25">
                   {(studentRows.find(r => r.student_id === selectedEntry.student_id)?.open_entries ?? [selectedEntry]).map(e => (
                     <option key={e.id} value={e.id}>{e.category_name} · {e.period_label} · {fmt(e.balance)}</option>
                   ))}
@@ -1477,7 +1427,7 @@ export default function FeeCollectTab({
                       onClick={() => setWaiverForm(f => ({ ...f, waiver_type: opt.value, waiver_value: '' }))}
                       className={`flex flex-col items-center gap-1 py-2.5 rounded-xl border-2 text-sm font-medium transition-all ${
                         waiverForm.waiver_type === opt.value
-                          ? 'border-purple-500 bg-purple-50 text-purple-700'
+                          ? 'border-primary bg-primary-soft text-primary'
                           : 'border-gray-200 text-gray-500 hover:border-gray-300'
                       }`}>
                       <span className="text-base font-bold">{opt.icon}</span>
@@ -1494,7 +1444,7 @@ export default function FeeCollectTab({
                     {waiverForm.waiver_type === 'percentage' ? 'Percentage to Waive' : 'Amount to Waive (₹)'}
                   </label>
                   <div className="relative mt-1.5">
-                    <span className="absolute left-3 top-2.5 text-gray-400 text-sm font-medium">
+                    <span className="absolute left-3 top-2.5 text-muted-foreground text-sm font-medium">
                       {waiverForm.waiver_type === 'percentage' ? '%' : '₹'}
                     </span>
                     <input type="number" min="0"
@@ -1502,7 +1452,7 @@ export default function FeeCollectTab({
                       value={waiverForm.waiver_value}
                       onChange={e => setWaiverForm(f => ({ ...f, waiver_value: e.target.value }))}
                       placeholder={waiverForm.waiver_type === 'percentage' ? '50' : String(selectedEntry.balance)}
-                      className="w-full pl-8 pr-3 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                      className="w-full pl-8 pr-3 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/25" />
                   </div>
                   {/* Preview */}
                   {waiverForm.waiver_value && (
@@ -1545,17 +1495,11 @@ export default function FeeCollectTab({
                   value={waiverForm.reason}
                   onChange={e => setWaiverForm(f => ({ ...f, reason: e.target.value }))}
                   placeholder="e.g. Financial hardship · Merit waiver · Staff ward"
-                  className="w-full mt-1.5 border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                  className="w-full mt-1.5 border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
               </div>
 
-              {/* Granted by */}
-              <div>
-                <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Granted By</label>
-                <input type="text"
-                  value={waiverForm.granted_by_name}
-                  onChange={e => setWaiverForm(f => ({ ...f, granted_by_name: e.target.value }))}
-                  className="w-full mt-1.5 border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
-              </div>
+              {/* The server records the logged-in staff member, so this is shown, not editable. */}
+              <p className="text-xs text-gray-500">Granted by: <span className="font-semibold text-gray-700">{adminName || 'you'}</span> (recorded from your login)</p>
 
               {/* Error */}
               {waiverError && (
@@ -1572,7 +1516,7 @@ export default function FeeCollectTab({
                   data-testid="btn-submit-waiver"
                   onClick={submitWaiver}
                   disabled={waiverLoading || !waiverForm.reason.trim() || (waiverForm.waiver_type !== 'full' && !waiverForm.waiver_value)}
-                  className="flex-1 bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-xl text-sm font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-purple-200">
+                  className="flex-1 bg-primary hover:bg-primary-strong text-white py-3 rounded-md text-sm font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
                   {waiverLoading
                     ? <><svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>Saving…</>
                     : <><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>Confirm Waiver</>
@@ -1582,7 +1526,7 @@ export default function FeeCollectTab({
             </div>
           </div>
         </div>
-      )}
+        , document.body)}
     </div>
   )
 }

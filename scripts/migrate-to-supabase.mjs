@@ -13,11 +13,16 @@ import pg from 'pg'
 const { Pool } = pg
 
 // ── Connection strings ─────────────────────────────────────────────────────
-const LOCAL_URL = 'postgresql://postgres:1234@localhost:5432/wlyl_local'
+// Both connection strings come from the environment. Never put a password in this file.
+const LOCAL_URL = process.env.LOCAL_DATABASE_URL
 
 // Session-mode pooler (port 5432) — supports parameterized queries + SET commands.
-const SUPA_URL =
-  'postgresql://postgres.kqumkvdreyxwlrpqhfph:ILvuIndia111%23%23%23@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres'
+const SUPA_URL = process.env.SUPABASE_DATABASE_URL
+
+if (!LOCAL_URL || !SUPA_URL) {
+  console.error('\nUsage: LOCAL_DATABASE_URL=<local> SUPABASE_DATABASE_URL=<supabase> node scripts/migrate-to-supabase.mjs\n')
+  process.exit(1)
+}
 
 // ── Tables in topological order (parent before child) ─────────────────────
 const TABLE_ORDER = [

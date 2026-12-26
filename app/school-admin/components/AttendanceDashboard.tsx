@@ -4,24 +4,15 @@ import { useEffect, useState, useCallback } from 'react'
 import { ClipboardList } from 'lucide-react'
 import { useOfflineAttendance } from '../hooks/useOfflineAttendance'
 import AttendanceTodayPanel, { type AttendanceOverview } from './AttendanceTodayPanel'
-import { todayIST } from '@/lib/attendanceRules'
+import { todayIST, attendancePercent } from '@/lib/attendanceRules'
 import { EmptyState } from '@/components/ui/empty-state'
 import AttendanceOverviewDashboard from './AttendanceOverviewDashboard'
+import AttendanceAbsentees from './AttendanceAbsentees'
+import NotificationBell from '../../components/NotificationBell'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
 
 type Props = { schoolId: number; onNavigate?: (key: string) => void }
-
-type SubstituteRecord = {
-  id: number
-  period_number: number
-  subject_name: string | null
-  grade: string
-  section: string
-  original_teacher_name: string | null
-  substitute_teacher_name: string | null
-  time_from: string | null
-  time_to: string | null
-  date: string
-}
 
 type ClassAttendance = {
   id: number
@@ -55,9 +46,10 @@ function fmt(t: string | null) {
   return new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
 }
 
-function pct(present: number | null, total: number | null) {
-  if (!total || !present) return null
-  return Math.round((present / total) * 100)
+// Late counts as attended — the one rule every attendance screen follows (lib/attendanceRules.ts).
+function pct(present: number | null, late: number | null, total: number | null) {
+  // The day's counts arrive as text from the database, so convert before adding ("3" + "1" is "31").
+  return attendancePercent(Number(present ?? 0) + Number(late ?? 0), Number(total ?? 0))
 }
 
 function SessionCell({ total, present, absent, late, markedBy, markedAt, session }: {
@@ -70,19 +62,19 @@ function SessionCell({ total, present, absent, late, markedBy, markedAt, session
   session: 'morning' | 'afternoon'
 }) {
   const marked = !!total
-  const pctVal = pct(present, total)
+  const pctVal = pct(present, late, total)
   const time = fmt(markedAt)
 
   if (!marked) {
     return (
       <div className={`rounded-lg px-3 py-2 border ${session === 'morning' ? 'bg-orange-50/40 border-orange-100' : 'bg-purple-50/40 border-purple-100'}`}>
         <div className="flex items-center gap-1.5 mb-1">
-          <span className="text-xs">{session === 'morning' ? '🌅' : '🌆'}</span>
-          <span className={`text-[10px] font-semibold ${session === 'morning' ? 'text-orange-400' : 'text-purple-400'}`}>
+          <span className="text-xs">{session === 'morning' ? <Glyph name="sunrise" /> : <Glyph name="sunset" />}</span>
+          <span className={`text-[11px] font-semibold ${session === 'morning' ? 'text-orange-400' : 'text-purple-400'}`}>
             {session === 'morning' ? 'Morning' : 'Afternoon'}
           </span>
         </div>
-        <p className="text-[10px] text-gray-400 font-medium">Not marked</p>
+        <p className="text-xs text-muted-foreground font-medium">Not marked</p>
       </div>
     )
   }
@@ -90,23 +82,23 @@ function SessionCell({ total, present, absent, late, markedBy, markedAt, session
   return (
     <div className={`rounded-lg px-3 py-2 border ${session === 'morning' ? 'bg-orange-50 border-orange-200' : 'bg-purple-50 border-purple-200'}`}>
       <div className="flex items-center gap-1.5 mb-1">
-        <span className="text-xs">{session === 'morning' ? '🌅' : '🌆'}</span>
-        <span className={`text-[10px] font-semibold ${session === 'morning' ? 'text-orange-600' : 'text-purple-600'}`}>
+        <span className="text-xs">{session === 'morning' ? <Glyph name="sunrise" /> : <Glyph name="sunset" />}</span>
+        <span className={`text-[11px] font-semibold ${session === 'morning' ? 'text-orange-600' : 'text-purple-600'}`}>
           {session === 'morning' ? 'Morning' : 'Afternoon'}
         </span>
         {pctVal !== null && (
-          <span className={`ml-auto text-[10px] font-bold ${pctVal >= 75 ? 'text-green-600' : pctVal >= 50 ? 'text-yellow-600' : 'text-red-600'}`}>
+          <span className={`ml-auto text-[11px] font-bold ${pctVal >= 75 ? 'text-green-600' : pctVal >= 50 ? 'text-yellow-600' : 'text-red-600'}`}>
             {pctVal}%
           </span>
         )}
       </div>
-      <div className="flex gap-2 text-[10px]">
+      <div className="flex gap-2 text-[11px]">
         <span className="text-green-700 font-semibold">P:{present ?? 0}</span>
         <span className="text-red-600 font-semibold">A:{absent ?? 0}</span>
         {(late ?? 0) > 0 && <span className="text-yellow-600 font-semibold">L:{late}</span>}
       </div>
       {markedBy && (
-        <p className="text-[9px] text-gray-400 mt-0.5 truncate" title={markedBy}>
+        <p className="text-xs text-muted-foreground mt-0.5 truncate" title={markedBy}>
           by {markedBy}{time ? ` · ${time}` : ''}
         </p>
       )}
@@ -117,11 +109,12 @@ function SessionCell({ total, present, absent, late, markedBy, markedAt, session
 export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
   const { isOnline, queue, retryFailed, dismissRejected } = useOfflineAttendance()
   const [tab, setTab]           = useState<'overview' | 'daily'>('overview')
+  // Day register: the class cards, or every absentee on one page
+  const [dailyView, setDailyView] = useState<'classes' | 'absentees'>('classes')
   const [date, setDate]         = useState(todayIST())
   const [data, setData]         = useState<ClassAttendance[]>([])
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState('')
-  const [substitutes, setSubstitutes] = useState<SubstituteRecord[]>([])
   const [overview, setOverview] = useState<AttendanceOverview | null>(null)
   // Class detail modal
   const [modalClass, setModalClass]         = useState<ClassAttendance | null>(null)
@@ -132,17 +125,14 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
     setLoading(true)
     setError('')
     try {
-      const [attRes, subRes, ovRes] = await Promise.all([
+      const [attRes, ovRes] = await Promise.all([
         fetch(`/api/attendance?school_id=${schoolId}&date=${d}&view=school`),
-        fetch(`/api/substitutes?school_id=${schoolId}&date=${d}`),
         fetch(`/api/attendance/overview?date=${d}`),
       ])
       setOverview(ovRes.ok ? await ovRes.json() : null)
       const attJson = await attRes.json()
       if (!attRes.ok) throw new Error(attJson.error)
       setData(Array.isArray(attJson) ? attJson : [])
-      const subJson = await subRes.json()
-      setSubstitutes(Array.isArray(subJson) ? subJson : [])
     } catch {
       setError('Failed to load attendance data')
     } finally {
@@ -178,8 +168,8 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
       {/* Offline banner */}
       {!isOnline && !modalClass && (
         <div className="mb-4 bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-amber-600 text-lg">📶</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-amber-600 text-lg"><Glyph name="wifi" /></span>
             <div>
               <p className="text-sm font-semibold text-amber-800">Offline mode — attendance will sync when reconnected</p>
               {queue.filter(q => q.status === 'pending').length > 0 && (
@@ -205,7 +195,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
             </div>
           </div>
           {queue.some(q => q.status === 'failed' && !q.terminal) && (
-            <button onClick={retryFailed} data-testid="attendance-retry-failed-btn" className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg">Retry Failed</button>
+            <button onClick={retryFailed} data-testid="attendance-retry-failed-btn" className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg">Retry Failed</button>
           )}
           {queue.some(q => q.terminal) && (
             <div className="w-full basis-full" data-testid="attendance-rejected-queue">
@@ -222,17 +212,17 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
       {/* Header — hidden when viewing class detail */}
       <div className={`flex items-center justify-between mb-5 flex-wrap gap-3 ${modalClass ? 'hidden' : ''}`}>
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Attendance</h2>
+          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">Attendance <NotificationBell schoolId={schoolId} group="attendance" /></h2>
           <p className="text-sm text-gray-500 mt-0.5">School overview, class and student attendance, and the daily register</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {tab === 'daily' && (
             <>
               <input type="date" value={date} max={todayIST()}
                 data-testid="attendance-date-input"
                 onChange={e => setDate(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
-              <button onClick={() => load(date)} data-testid="attendance-refresh-btn" className="text-sm text-blue-600 border border-blue-200 px-3 py-2 rounded-lg hover:bg-blue-50">Refresh</button>
+                className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25" />
+              <button onClick={() => load(date)} data-testid="attendance-refresh-btn" className="text-sm text-primary border border-primary/30 px-3 py-2 rounded-lg hover:bg-primary-soft">Refresh</button>
             </>
           )}
           <div className="flex gap-1 bg-gray-100 p-1 rounded-lg" role="tablist" aria-label="Attendance view">
@@ -249,6 +239,20 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
 
       {tab === 'daily' && !modalClass && <p className="text-sm text-gray-500 mb-4">{dateFormatted}</p>}
       {tab === 'daily' && !modalClass && (
+        <div className="flex gap-1 bg-gray-100 p-1 rounded-lg w-fit mb-4" role="tablist" aria-label="Day register view">
+          {(['classes', 'absentees'] as const).map(v => (
+            <button key={v} type="button" role="tab" aria-selected={dailyView === v} data-testid={`attendance-daily-view-${v}`}
+              onClick={() => setDailyView(v)}
+              className={`px-4 py-1.5 rounded-md text-xs font-semibold transition-colors ${dailyView === v ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+              {v === 'classes' ? 'Classes' : 'Absentees'}
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === 'daily' && !modalClass && dailyView === 'absentees' && (
+        <AttendanceAbsentees date={date} onOpenClass={id => { const c = data.find(x => x.id === id); if (c) void openClassDetail(c) }} />
+      )}
+      {tab === 'daily' && !modalClass && dailyView === 'classes' && (
         <AttendanceTodayPanel overview={overview} onNavigate={onNavigate}
           onOpenClass={id => { const c = data.find(x => x.id === id); if (c) void openClassDetail(c) }} />
       )}
@@ -270,7 +274,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
             </button>
             <div>
               <h3 className="text-xl font-bold text-gray-900">Class {modalClass.grade}-{modalClass.section}</h3>
-              <p className="text-xs text-gray-400 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {new Date(date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                 {modalClass.class_teacher_name && ` · CT: ${modalClass.class_teacher_name}`}
               </p>
@@ -282,50 +286,50 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
             <div className="grid grid-cols-2 gap-3">
               {/* Morning */}
               <div className={`rounded-xl border p-4 ${modalClass.morning_total ? 'bg-orange-50 border-orange-200' : 'bg-gray-50 border-gray-200'}`}>
-                <p className="text-sm font-bold text-gray-700 mb-2">🌅 Morning Session</p>
+                <p className="text-sm font-bold text-gray-700 mb-2"><Glyph name="sunrise" /> Morning Session</p>
                 {modalClass.morning_total ? (
                   <>
                     <div className="flex gap-4 mb-2">
-                      <div><p className="text-2xl font-black text-green-600">{modalClass.morning_present ?? 0}</p><p className="text-[10px] text-gray-400">Present</p></div>
-                      <div><p className="text-2xl font-black text-red-500">{modalClass.morning_absent ?? 0}</p><p className="text-[10px] text-gray-400">Absent</p></div>
-                      <div><p className="text-2xl font-black text-yellow-500">{modalClass.morning_late ?? 0}</p><p className="text-[10px] text-gray-400">Late</p></div>
-                      <div><p className="text-2xl font-black text-gray-700">{modalClass.morning_total}</p><p className="text-[10px] text-gray-400">Total</p></div>
+                      <div><p className="text-2xl font-black text-green-600">{modalClass.morning_present ?? 0}</p><p className="text-xs text-muted-foreground">Present</p></div>
+                      <div><p className="text-2xl font-black text-red-500">{modalClass.morning_absent ?? 0}</p><p className="text-xs text-muted-foreground">Absent</p></div>
+                      <div><p className="text-2xl font-black text-yellow-500">{modalClass.morning_late ?? 0}</p><p className="text-xs text-muted-foreground">Late</p></div>
+                      <div><p className="text-2xl font-black text-gray-700">{modalClass.morning_total}</p><p className="text-xs text-muted-foreground">Total</p></div>
                     </div>
                     {modalClass.morning_marked_by && (
                       <p className="text-xs text-gray-500">Marked by <span className="font-semibold text-gray-800">{modalClass.morning_marked_by}</span>
-                        {modalClass.morning_marked_at && <span className="text-gray-400"> · {fmt(modalClass.morning_marked_at)}</span>}
+                        {modalClass.morning_marked_at && <span className="text-muted-foreground"> · {fmt(modalClass.morning_marked_at)}</span>}
                       </p>
                     )}
                   </>
-                ) : <p className="text-xs text-gray-400">Not marked yet</p>}
+                ) : <p className="text-xs text-muted-foreground">Not marked yet</p>}
               </div>
               {/* Afternoon */}
               <div className={`rounded-xl border p-4 ${modalClass.afternoon_total ? 'bg-purple-50 border-purple-200' : 'bg-gray-50 border-gray-200'}`}>
-                <p className="text-sm font-bold text-gray-700 mb-2">🌆 Afternoon Session</p>
+                <p className="text-sm font-bold text-gray-700 mb-2"><Glyph name="sunset" /> Afternoon Session</p>
                 {modalClass.afternoon_total ? (
                   <>
                     <div className="flex gap-4 mb-2">
-                      <div><p className="text-2xl font-black text-green-600">{modalClass.afternoon_present ?? 0}</p><p className="text-[10px] text-gray-400">Present</p></div>
-                      <div><p className="text-2xl font-black text-red-500">{modalClass.afternoon_absent ?? 0}</p><p className="text-[10px] text-gray-400">Absent</p></div>
-                      <div><p className="text-2xl font-black text-yellow-500">{modalClass.afternoon_late ?? 0}</p><p className="text-[10px] text-gray-400">Late</p></div>
-                      <div><p className="text-2xl font-black text-gray-700">{modalClass.afternoon_total}</p><p className="text-[10px] text-gray-400">Total</p></div>
+                      <div><p className="text-2xl font-black text-green-600">{modalClass.afternoon_present ?? 0}</p><p className="text-xs text-muted-foreground">Present</p></div>
+                      <div><p className="text-2xl font-black text-red-500">{modalClass.afternoon_absent ?? 0}</p><p className="text-xs text-muted-foreground">Absent</p></div>
+                      <div><p className="text-2xl font-black text-yellow-500">{modalClass.afternoon_late ?? 0}</p><p className="text-xs text-muted-foreground">Late</p></div>
+                      <div><p className="text-2xl font-black text-gray-700">{modalClass.afternoon_total}</p><p className="text-xs text-muted-foreground">Total</p></div>
                     </div>
                     {modalClass.afternoon_marked_by && (
                       <p className="text-xs text-gray-500">Marked by <span className="font-semibold text-gray-800">{modalClass.afternoon_marked_by}</span>
-                        {modalClass.afternoon_marked_at && <span className="text-gray-400"> · {fmt(modalClass.afternoon_marked_at)}</span>}
+                        {modalClass.afternoon_marked_at && <span className="text-muted-foreground"> · {fmt(modalClass.afternoon_marked_at)}</span>}
                       </p>
                     )}
                   </>
-                ) : <p className="text-xs text-gray-400">Not marked yet</p>}
+                ) : <p className="text-xs text-muted-foreground">Not marked yet</p>}
               </div>
             </div>
 
             {/* Student list */}
             {modalLoading ? (
-              <div className="py-10 text-center text-gray-400 text-sm">Loading student records...</div>
+              <Loading label="Loading student records…" />
             ) : modalRecords.length === 0 ? (
               <div className="py-10 text-center bg-gray-50 rounded-xl border border-gray-200">
-                <p className="text-gray-400 text-sm">No attendance marked for this class on this date</p>
+                <p className="text-muted-foreground text-sm">No attendance marked for this class on this date</p>
               </div>
             ) : (() => {
               const studentMap = new Map<number, { name: string; roll: string; morning: string | null; afternoon: string | null }>()
@@ -342,8 +346,8 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
               const late   = students.filter(s => (s.morning === 'late' || s.afternoon === 'late') && s.morning !== 'absent' && s.afternoon !== 'absent')
 
               const statusBadge = (st: string | null) => {
-                if (!st) return <span className="text-[10px] text-gray-300">—</span>
-                return <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                if (!st) return <span className="text-xs text-gray-300">—</span>
+                return <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                   st === 'present' ? 'bg-green-100 text-green-700' :
                   st === 'absent'  ? 'bg-red-100 text-red-700' :
                   'bg-yellow-100 text-yellow-700'
@@ -359,7 +363,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
                           <p className="text-xs font-bold text-red-700 mb-2">Absent · {absent.length}</p>
                           <div className="space-y-1">
                             {absent.map((s, i) => (
-                              <p key={i} className="text-xs text-gray-700">{s.name} <span className="text-gray-400">#{s.roll}</span></p>
+                              <p key={i} className="text-xs text-gray-700">{s.name} <span className="text-muted-foreground">#{s.roll}</span></p>
                             ))}
                           </div>
                         </div>
@@ -369,7 +373,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
                           <p className="text-xs font-bold text-yellow-700 mb-2">Late · {late.length}</p>
                           <div className="space-y-1">
                             {late.map((s, i) => (
-                              <p key={i} className="text-xs text-gray-700">{s.name} <span className="text-gray-400">#{s.roll}</span></p>
+                              <p key={i} className="text-xs text-gray-700">{s.name} <span className="text-muted-foreground">#{s.roll}</span></p>
                             ))}
                           </div>
                         </div>
@@ -377,8 +381,8 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
                     </div>
                   )}
 
-                  <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-                    <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-100 grid grid-cols-[1fr_80px_80px] text-[10px] font-semibold text-gray-500 uppercase">
+                  <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
+                    <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-100 grid grid-cols-[1fr_80px_80px] text-xs font-semibold text-gray-500 uppercase">
                       <span>Student</span>
                       <span className="text-center">Morning</span>
                       <span className="text-center">Afternoon</span>
@@ -388,7 +392,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
                         <div key={i} className="grid grid-cols-[1fr_80px_80px] items-center px-4 py-2.5">
                           <div>
                             <p className="text-sm font-medium text-gray-800">{s.name}</p>
-                            {s.roll && <p className="text-[10px] text-gray-400">#{s.roll}</p>}
+                            {s.roll && <p className="text-xs text-muted-foreground">#{s.roll}</p>}
                           </div>
                           <div className="text-center">{statusBadge(s.morning)}</div>
                           <div className="text-center">{statusBadge(s.afternoon)}</div>
@@ -403,7 +407,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
         </div>
       )}
 
-      {tab === 'daily' && !modalClass && !overview?.nonWorking && <>
+      {tab === 'daily' && !modalClass && dailyView === 'classes' && !overview?.nonWorking && <>
       {error && (
         <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
           {error}
@@ -414,7 +418,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5" data-testid="attendance-day-stats">
         <div className="bg-white border border-gray-200 rounded-xl px-4 py-3">
           <p className="text-2xl font-bold text-gray-900">{totalClasses}</p>
-          <p className="text-xs text-gray-400 mt-0.5">Total Classes</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Total Classes</p>
         </div>
         <div className="bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
           <p className="text-2xl font-bold text-orange-700">{morningDone}</p>
@@ -431,45 +435,6 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
           </p>
         </div>
       </div>
-
-      {/* Substitutes active on selected date */}
-      {substitutes.length > 0 && (
-        <div className="mb-4 bg-amber-50 border border-amber-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-amber-100 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-amber-800">Substitute Assignments</span>
-              <span className="text-xs bg-amber-200 text-amber-800 px-2 py-0.5 rounded-full font-medium">{substitutes.length} period{substitutes.length > 1 ? 's' : ''}</span>
-            </div>
-            <p className="text-xs text-amber-600">Teachers covering for absent staff on this date</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="bg-amber-100/50">
-                  <th className="text-left px-4 py-2 font-semibold text-amber-700">Class</th>
-                  <th className="text-left px-3 py-2 font-semibold text-amber-700">Period</th>
-                  <th className="text-left px-3 py-2 font-semibold text-amber-700">Subject</th>
-                  <th className="text-left px-3 py-2 font-semibold text-amber-700">Time</th>
-                  <th className="text-left px-3 py-2 font-semibold text-amber-700">Absent Teacher</th>
-                  <th className="text-left px-3 py-2 font-semibold text-amber-700">Substitute</th>
-                </tr>
-              </thead>
-              <tbody>
-                {substitutes.map(s => (
-                  <tr key={s.id} className="border-t border-amber-100 hover:bg-amber-50">
-                    <td className="px-4 py-2 font-semibold text-gray-800">Class {s.grade}-{s.section}</td>
-                    <td className="px-3 py-2 text-gray-600">P{s.period_number}</td>
-                    <td className="px-3 py-2 text-gray-700">{s.subject_name || '—'}</td>
-                    <td className="px-3 py-2 text-gray-500">{s.time_from ? `${s.time_from}–${s.time_to}` : '—'}</td>
-                    <td className="px-3 py-2 text-red-600">{s.original_teacher_name || '—'}</td>
-                    <td className="px-3 py-2 text-green-700 font-medium">{s.substitute_teacher_name || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
       {/* Alert: classes with no attendance */}
       {notMarkedAny > 0 && (
@@ -491,7 +456,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
       )}
 
       {loading ? (
-        <div className="bg-white border border-gray-200 rounded-xl py-16 text-center text-gray-400">Loading...</div>
+        <div className="rounded-2xl border border-border bg-card shadow-xs"><Loading /></div>
       ) : data.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
@@ -514,9 +479,9 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
                 <div className="flex items-start justify-between mb-3">
                   <div>
                     <p className="text-lg font-bold text-gray-900">Class {cls.grade}-{cls.section}</p>
-                    <p className="text-xs text-gray-400 mt-0.5 truncate">CT: {cls.class_teacher_name || 'Not assigned'}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate">CT: {cls.class_teacher_name || 'Not assigned'}</p>
                   </div>
-                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                     bothMarked ? 'bg-green-100 text-green-700' :
                     noneMarked ? 'bg-red-100 text-red-600' :
                     'bg-orange-100 text-orange-700'
@@ -529,7 +494,7 @@ export default function AttendanceDashboard({ schoolId, onNavigate }: Props) {
                   <SessionCell session="morning" total={cls.morning_total} present={cls.morning_present} absent={cls.morning_absent} late={cls.morning_late} markedBy={cls.morning_marked_by} markedAt={cls.morning_marked_at} />
                   <SessionCell session="afternoon" total={cls.afternoon_total} present={cls.afternoon_present} absent={cls.afternoon_absent} late={cls.afternoon_late} markedBy={cls.afternoon_marked_by} markedAt={cls.afternoon_marked_at} />
                 </div>
-                <p className="text-[10px] text-gray-300 mt-2 text-right">Click for details →</p>
+                <p className="text-xs text-gray-300 mt-2 text-right">Click for details →</p>
               </button>
             )
           })}

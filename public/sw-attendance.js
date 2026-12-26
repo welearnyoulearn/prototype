@@ -1,6 +1,4 @@
 // WLYL Offline Attendance Service Worker
-const CACHE_NAME = 'wlyl-v1'
-const QUEUE_KEY  = 'attendance_queue'
 
 self.addEventListener('install',  () => self.skipWaiting())
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()))
@@ -14,26 +12,24 @@ self.addEventListener('fetch', e => {
 })
 
 async function handleAttendancePost(request) {
+  // Read now: once the request has been sent its body can no longer be read.
+  const copy = request.clone()
   try {
-    // Try online first
-    const response = await fetch(request.clone())
-    return response
-  } catch {
-    // Offline — queue it
-    const body = await request.clone().json()
-    const queue = await getQueue()
-    const entry = { id: Date.now(), body, status: 'pending', queued_at: new Date().toISOString() }
-    queue.push(entry)
-    await saveQueue(queue)
-
-    // Notify all clients
-    const clients = await self.clients.matchAll()
-    clients.forEach(c => c.postMessage({ type: 'QUEUED', id: entry.id, count: queue.length }))
-
-    return new Response(JSON.stringify({ offline: true, queued: true, id: entry.id }), {
-      status: 202,
-      headers: { 'Content-Type': 'application/json' },
-    })
+    return await fetch(request)
+  } catch (error) {
+    try {
+      const body = await copy.json()
+      const entry = { id: Date.now(), body, status: 'pending', queued_at: new Date().toISOString() }
+      await withQueue('readwrite', store => store.put(entry))
+      await tell({ type: 'QUEUED', id: entry.id, count: (await getQueue()).length })
+      return new Response(JSON.stringify({ offline: true, queued: true, id: entry.id }), {
+        status: 202,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    } catch {
+      // It could not be kept on this device, so the page must hear that it was not saved.
+      throw error
+    }
   }
 }
 
@@ -51,16 +47,26 @@ self.addEventListener('fetch', e => {
   }
 })
 
-async function syncQueue() {
-  const queue = await getQueue()
-  if (queue.length === 0) return
+// The page asks for this on reconnect and from "Retry".
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'SYNC') e.waitUntil(syncQueue())
+})
 
+// One run at a time: every page load asks for a sync, and two runs would send the same attendance twice.
+let running = null
+function syncQueue() {
+  if (!running) running = runSync().finally(() => { running = null })
+  return running
+}
+
+async function runSync() {
+  const queue = await getQueue()
   const results = []
   for (const entry of queue) {
     // 'terminal' = the server understood and REFUSED it (already marked by someone else, holiday,
     // outside the allowed dates…). Retrying can never succeed, so it is kept for the user to see
     // — with the reason — and never re-sent.
-    if (entry.status === 'synced' || entry.terminal) continue
+    if (entry.terminal) continue
     try {
       const r = await fetch('/api/attendance', {
         method: 'POST',
@@ -77,36 +83,38 @@ async function syncQueue() {
           entry.reason = j.error || 'Rejected by the server'
         }
       }
-      results.push({ id: entry.id, status: entry.status })
     } catch {
-      entry.status = 'failed'
-      results.push({ id: entry.id, status: 'failed' })
+      // Still offline: it stays 'pending' and goes out next time.
+      break
     }
+    // Entry by entry, so attendance queued during this run is never wiped.
+    await withQueue('readwrite', store => (entry.status === 'synced' ? store.delete(entry.id) : store.put(entry)))
+    results.push({ id: entry.id, status: entry.status })
   }
-
-  // Remove synced entries, keep failed for retry
-  const remaining = queue.filter(e => e.status !== 'synced')
-  await saveQueue(remaining)
-
-  const clients = await self.clients.matchAll()
-  clients.forEach(c => c.postMessage({ type: 'SYNC_COMPLETE', results, remaining: remaining.length }))
+  if (results.length > 0) await tell({ type: 'SYNC_COMPLETE', results, remaining: (await getQueue()).length })
 }
 
-async function getQueue() {
-  try {
-    const db   = await openDB()
-    const tx   = db.transaction('queue', 'readonly')
-    const all  = await tx.objectStore('queue').getAll()
-    return all || []
-  } catch { return [] }
+async function tell(message) {
+  const clients = await self.clients.matchAll({ includeUncontrolled: true })
+  clients.forEach(c => c.postMessage(message))
 }
 
-async function saveQueue(queue) {
+function getQueue() {
+  return withQueue('readonly', store => store.getAll())
+}
+
+// IndexedDB requests are not promises: wait for the transaction, then hand back the request's result.
+async function withQueue(mode, work) {
   const db = await openDB()
-  const tx = db.transaction('queue', 'readwrite')
-  const store = tx.objectStore('queue')
-  await store.clear()
-  for (const item of queue) await store.put(item)
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('queue', mode)
+      const request = work(tx.objectStore('queue'))
+      tx.oncomplete = () => resolve(request.result)
+      tx.onerror = () => reject(tx.error)
+      tx.onabort = () => reject(tx.error)
+    })
+  } finally { db.close() }
 }
 
 function openDB() {

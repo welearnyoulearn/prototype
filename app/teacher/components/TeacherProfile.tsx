@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import BirthdayField from '@/app/components/BirthdayField'
+import { Glyph } from '@/components/ui/glyph'
 
 type Teacher = {
   id: number
@@ -52,7 +53,8 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
     setSaving(true)
     setError('')
     try {
-      const res = await fetch(`/api/teachers/${teacher.id}`, {
+      if (Object.keys(form).length === 0) { setEditing(false); return }
+      const res = await fetch('/api/teacher/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
@@ -106,21 +108,16 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
     }
   }
 
-  const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300'
+  const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
 
-  const fields: { field: keyof Teacher; label: string; type?: string }[] = [
-    { field: 'name', label: 'Full Name' },
-    { field: 'email', label: 'Email', type: 'email' },
-    { field: 'phone', label: 'Phone' },
-    { field: 'subject', label: 'Subject' },
-    { field: 'department', label: 'Department' },
+  // A teacher keeps their own contact details up to date; everything else belongs to the school admin.
+  const fields: { field: 'phone' | 'qualification'; label: string; type?: string }[] = [
+    { field: 'phone', label: 'Phone', type: 'tel' },
     { field: 'qualification', label: 'Qualification' },
-    { field: 'date_of_joining', label: 'Date of Joining', type: 'date' },
-    { field: 'teaches_grades', label: 'Teaches Grades (e.g. 8A,8B,9A)' },
   ]
 
   return (
-    <div className="max-w-2xl">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-bold text-gray-900">My Profile</h2>
@@ -128,13 +125,13 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
         </div>
         {!editing ? (
           <button onClick={() => setEditing(true)}
-            className="border border-blue-200 text-blue-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-50 transition-colors">
+            className="border border-primary/30 text-primary px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-soft transition-colors">
             Edit Profile
           </button>
         ) : (
           <div className="flex gap-2">
             <button onClick={handleSave} disabled={saving}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+              className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
               {saving ? 'Saving...' : 'Save'}
             </button>
             <button onClick={() => { setEditing(false); setForm({}) }}
@@ -153,9 +150,9 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
       )}
 
       {/* Avatar + badge */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6 mb-4">
+      <div className="bg-white rounded-2xl border border-border p-6 mb-4 shadow-xs">
         <div className="flex items-center gap-4 mb-6">
-          <div className="w-16 h-16 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-2xl flex-shrink-0">
+          <div className="w-12 h-12 rounded-md bg-secondary flex items-center justify-center text-primary font-semibold text-xl flex-shrink-0" aria-hidden="true">
             {teacher.name.charAt(0).toUpperCase()}
           </div>
           <div>
@@ -189,17 +186,18 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
               { label: 'Teaches Grades', value: teacher.teaches_grades },
             ].map(({ label, value }) => (
               <div key={label}>
-                <p className="text-xs text-gray-400 mb-0.5">{label}</p>
+                <p className="text-xs text-muted-foreground mb-0.5">{label}</p>
                 <p className="text-sm text-gray-900 font-medium">{value || <span className="text-gray-300">Not set</span>}</p>
               </div>
             ))}
           </div>
         ) : (
           <div className="space-y-4">
+            <p className="text-xs text-muted-foreground">You can change your phone number and qualification. Ask your school admin to change anything else.</p>
             {fields.map(({ field, label, type }) => (
               <div key={field}>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-                <input type={type || 'text'}
+                <label htmlFor={`teacher-profile-${field}`} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+                <input id={`teacher-profile-${field}`} type={type || 'text'}
                   value={(form[field] as string) ?? (teacher[field] as string) ?? ''}
                   onChange={e => setForm(f => ({ ...f, [field]: e.target.value }))}
                   className={inputCls} />
@@ -209,28 +207,26 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
         )}
       </div>
 
-      {/* Birthday — self-service, separate from the admin-gated fields above
-          (PUT /api/teachers/{id}) since a teacher may only ever set this one
-          field for themselves */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6 mb-4">
+      {/* Birthday — saved on its own, like the contact details above (PUT /api/teacher/profile). */}
+      <div className="bg-white rounded-2xl border border-border p-6 mb-4 shadow-xs">
         <h3 className="text-base font-semibold text-gray-900 mb-0.5">Birthday</h3>
-        <p className="text-xs text-gray-400 mb-4">Shared with your school so they can wish you on the day</p>
+        <p className="text-xs text-muted-foreground mb-4">Shared with your school so they can wish you on the day</p>
         <BirthdayField
           value={dob}
           endpoint="/api/teacher/auth/date-of-birth"
           kind="adult"
-          ring="focus:ring-blue-300"
+          ring="focus:ring-primary/25"
           accentGradient="from-blue-600 to-blue-700"
           onSaved={setDob}
         />
       </div>
 
       {/* Password change section */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <div className="bg-white rounded-2xl border border-border p-6 shadow-xs">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-semibold text-gray-900">Password</h3>
-            <p className="text-xs text-gray-400 mt-0.5">Change your login password</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Change your login password</p>
           </div>
           {!pwSection && (
             <button onClick={() => { setPwSection(true); setPwError(''); setPwSuccess('') }}
@@ -269,7 +265,7 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
             </div>
             <div className="flex gap-2 pt-1">
               <button onClick={handlePasswordChange} disabled={pwSaving}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+                className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
                 {pwSaving ? 'Saving...' : 'Update Password'}
               </button>
               <button onClick={() => { setPwSection(false); setPwForm({ current: '', next: '', confirm: '' }); setPwError('') }}
@@ -288,17 +284,17 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
           capability. Selecting a non-current year makes the rest of the
           portal (currently: Syllabus tracking) read-only. */}
       {availableYears.length > 0 && (
-        <div className="bg-white rounded-xl border border-gray-200 p-6 mt-4">
+        <div className="bg-white rounded-2xl border border-border p-6 mt-4 shadow-xs">
           <div className="mb-4">
             <h3 className="text-base font-semibold text-gray-900">Academic Year</h3>
-            <p className="text-xs text-gray-400 mt-0.5">Choose which year to view across your portal. Only the current year is editable.</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Choose which year to view across your portal. Only the current year is editable.</p>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             <select
               value={selectedAcademicYear}
               onChange={e => onSelectYear(e.target.value)}
               data-testid="teacher-academic-year-select"
-              className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300"
+              className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25"
             >
               {availableYears.map(y => (
                 <option key={y.id} value={y.label}>{y.label}{y.is_current ? ' (current)' : ''}</option>
@@ -306,7 +302,7 @@ export default function TeacherProfile({ teacher, onUpdate, availableYears, sele
             </select>
             {selectedAcademicYear && selectedAcademicYear !== schoolCurrentYear && (
               <span className="text-xs px-3 py-1.5 rounded-full font-medium bg-amber-100 text-amber-700" data-testid="teacher-year-readonly-badge">
-                👁 View only — {selectedAcademicYear} is closed
+                <Glyph name="eye" /> View only — {selectedAcademicYear} is closed
               </span>
             )}
           </div>

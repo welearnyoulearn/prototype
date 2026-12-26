@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 
+/** A refusal whose message was written for the person using the screen. Any other error's text stays in the server log. */
+export class UserError extends Error {
+  constructor(message: string, readonly status = 400) { super(message); this.name = 'UserError' }
+}
+
 type RouteHandler<C = unknown> = (req: NextRequest, ctx: C) => Promise<NextResponse>
 
 /**

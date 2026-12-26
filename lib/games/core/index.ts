@@ -1,0 +1,11 @@
+// What the WLYL student games import from '@/lib/games/core' (a trimmed copy of brain-arcade's @arcade/core).
+export * from './types'
+export * from './i18n'
+export { I18nProvider, useT } from './i18n/react'
+export * from './rng'
+export * from './levels'
+export * from './fx'
+export * from './storage'
+export * from './theme'
+export * from './ui'
+export { fromArcade } from './adapter'

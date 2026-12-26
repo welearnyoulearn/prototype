@@ -1,10 +1,21 @@
 'use client'
 
+import SchoolDetailsPanel from '../../components/SchoolDetailsPanel'
+import { useStaff } from '../../components/StaffContext'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { FullPageLoader } from '@/components/loaders'
 import { useConfirm } from '@/components/ui/use-confirm'
+import { overLimitMessage } from '@/lib/planChangeMessage'
+import { planStatus, nextTerm, daysBetween, addDays } from '@/lib/planExpiry'
+import { todayIST } from '@/lib/istDate'
+import type { PlanRow, PlanTerm } from '@/lib/billingTypes'
+import { PLAN_STATUS_STYLE, planStatusLabel } from '@/lib/planStatusUi'
+import { Glyph } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
+import { readJson } from '@/lib/network/readJson'
+import { saveFailed } from '@/lib/network/saveFailed'
 
 type SchoolDetail = {
   id: number
@@ -19,6 +30,8 @@ type SchoolDetail = {
   school_code?: string
   created_at: string
   tier?: string
+  plan_start_date?: string | null
+  plan_end_date?: string | null
   teacher_count?: number
   student_count?: number
   admin_email?: string
@@ -32,6 +45,30 @@ type EditForm = {
 
 type Feature = { key: string; label: string; category: string }
 type FeatureMatrix = Record<string, Record<string, boolean>>  // feature_key → { basic, standard, premium }
+
+// Cumulative: Standard includes Basic features, Premium includes all — same rule lib/auth.ts's
+// schoolHasFeature() enforces server-side. Kept in one place so the Portal Access toggles below
+// can't drift from what a login actually checks.
+const TIER_INCLUDES: Record<string, string[]> = {
+  basic: ['basic'], standard: ['basic', 'standard'], premium: ['basic', 'standard', 'premium'],
+}
+
+/**
+ * Whether `featureKey` is actually granted for `tier` by the plan matrix alone (no override) —
+ * mirrors schoolHasFeature()'s bool_or(enabled) over every tier the plan includes. Missing rows
+ * mean "not configured", which schoolHasFeature treats as disabled, not enabled — matching that
+ * default is what this function is for.
+ */
+function planGrantsFeature(matrix: FeatureMatrix, tier: string | undefined, featureKey: string): boolean {
+  if (!tier || tier === 'none') return false
+  const fMatrix = matrix[featureKey]
+  if (!fMatrix) return false
+  return (TIER_INCLUDES[tier] ?? [tier]).some(t => fMatrix[t] === true)
+}
+
+const TIER_RANK: Record<string, number> = { none: 0, basic: 1, standard: 2, premium: 3 }
+const inr = (n: number, decimals = 2) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+const shortDate = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
 const TIER_META = [
   { key: 'none',     label: 'No Plan',  color: 'gray',   border: 'border-gray-200',   bg: 'bg-gray-50',   ring: 'ring-2 ring-gray-400',    dot: 'border-gray-500 bg-gray-500',     badge: 'bg-gray-100 text-gray-600',     bullet: 'bg-gray-400' },
@@ -59,7 +96,21 @@ export default function SchoolDetailPage() {
   const [selectedTier, setSelectedTier] = useState<string>('none')
   const [savingSub, setSavingSub]       = useState(false)
   const [savedSub, setSavedSub]         = useState(false)
+  const [endInput, setEndInput]         = useState('')      // plan end date being assigned ('' = default: 1 year from today)
+  const [noExpiry, setNoExpiry]         = useState(false)
+  const [savingTerm, setSavingTerm]     = useState(false)
+  const [termMsg, setTermMsg]           = useState('')
   const [tierPopup, setTierPopup]       = useState<{ tier: string; from: string } | null>(null)
+  // Plan price (#358): list prices, the agreed price in force today, and this save's choices (null = default).
+  const { can }                         = useStaff()
+  const canPlan                         = can('schools.plan')
+  const [plans, setPlans]               = useState<PlanRow[]>([])
+  const [term, setTerm]                 = useState<PlanTerm | null>(null)
+  const [scheduled, setScheduled]       = useState<PlanTerm | null>(null)
+  const [periodInput, setPeriodInput]   = useState<'yearly' | 'monthly' | null>(null)
+  const [agreedInput, setAgreedInput]   = useState<string | null>(null)
+  const [reasonInput, setReasonInput]   = useState<string | null>(null)
+  const [planMsg, setPlanMsg]           = useState('')
 
   // Edit mode
   const [editing, setEditing]     = useState(false)
@@ -68,7 +119,7 @@ export default function SchoolDetailPage() {
 
   // Reset password
   const [resetting, setResetting]   = useState(false)
-  const [resetCreds, setResetCreds] = useState<{ email: string; pass: string } | null>(null)
+  const [resetCreds, setResetCreds] = useState<{ email: string } | null>(null)
 
   // Portal access overrides (student-portal / parent-portal)
   const [portalOverrides, setPortalOverrides] = useState<Record<string, boolean>>({})
@@ -83,6 +134,7 @@ export default function SchoolDetailPage() {
   const [backfillResult, setBackfillResult] = useState<{ backfilled: number; credentials: { students: unknown[]; parents: unknown[] } } | null>(null)
 
   async function fetchPortalPending() {
+    if (!can('schools.data')) return
     try {
       const res = await fetch(`/api/school-admin/students/backfill-portal?school_id=${schoolId}`)
       if (res.ok) setPortalPending(await res.json())
@@ -113,11 +165,19 @@ export default function SchoolDetailPage() {
   useEffect(() => {
     async function load() {
       try {
-        const [schoolRes, featRes, overridesRes] = await Promise.all([
+        const [schoolRes, featRes, overridesRes, plansRes, subRes] = await Promise.all([
           fetch(`/api/schools/${schoolId}`),
           fetch('/api/platform/features'),
           fetch(`/api/platform/schools/${schoolId}/feature-overrides`),
+          fetch('/api/platform/plans'),
+          fetch(`/api/schools/${schoolId}/subscription`),
         ])
+        if (plansRes.ok) setPlans(await plansRes.json())
+        if (subRes.ok) {
+          const sub = (await subRes.json()) as { term?: PlanTerm | null; scheduled?: PlanTerm | null }
+          setTerm(sub.term ?? null)
+          setScheduled(sub.scheduled ?? null)
+        }
         const schoolData = await schoolRes.json()
         const featData   = await featRes.json()
         const overridesData = await overridesRes.json().catch(() => ({ overrides: {} }))
@@ -126,6 +186,7 @@ export default function SchoolDetailPage() {
 
         setSchool(schoolData)
         setSelectedTier(schoolData.tier || 'none')
+        setEndInput(schoolData.tier && schoolData.tier !== 'none' ? (schoolData.plan_end_date ?? '') : '')
         setEditForm({
           name: schoolData.name || '', type: schoolData.type || 'Private',
           city: schoolData.city || '', country: schoolData.country || '',
@@ -150,23 +211,86 @@ export default function SchoolDetailPage() {
   }, [schoolId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleSaveSub() {
-    setSavingSub(true); setSavedSub(false); setError('')
+    setSavingSub(true); setSavedSub(false); setError(''); setPlanMsg('')
     const prevTier = school?.tier || 'none'
     try {
-      const res = await fetch(`/api/schools/${schoolId}/subscription`, {
+      const send = (confirmOverLimit: boolean) => fetch(`/api/schools/${schoolId}/subscription`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tier: selectedTier }),
+        body: JSON.stringify({
+          tier: selectedTier, confirm_over_limit: confirmOverLimit || undefined,
+          ...(selectedTier !== 'none' && noExpiry ? { no_expiry: true } : {}),
+          ...(selectedTier !== 'none' && !noExpiry && endInput && endInput !== (school?.plan_end_date ?? '') ? { plan_end_date: endInput } : {}),
+          ...(billed ? { billingPeriod, agreedPrice: agreedNum, ...(reason.trim() ? { discountReason: reason.trim() } : {}) } : {}),
+        }),
       })
-      const data = await res.json()
+      let res = await send(false)
+      let data = await res.json()
+      // A downgrade that leaves the school with more active staff than the new plan allows
+      // is refused until the admin has seen the numbers and confirmed.
+      if (res.status === 409 && data.code === 'OVER_SEAT_LIMIT') {
+        const ok = await confirm(overLimitMessage(data), { title: 'This leaves the school over its staff limit', confirmText: 'Apply anyway', destructive: true })
+        if (!ok) return
+        res = await send(true)
+        data = await res.json()
+      }
       if (!res.ok) throw new Error(data.error)
-      setSchool(s => s ? { ...s, tier: data.tier } : s)
-      setSavedSub(true)
-      setTierPopup({ tier: selectedTier, from: prevTier })
+      setSchool(s => s ? { ...s, tier: data.tier, plan_start_date: data.plan_start_date ?? s.plan_start_date, plan_end_date: data.plan_end_date ?? s.plan_end_date } : s)
+      setEndInput(data.plan_end_date ?? '')
+      setNoExpiry(data.no_expiry === true)
+      setSavedSub(data.tier === selectedTier)
+      // A mid-term downgrade is stored for renewal: the tier and today's term stay as they are.
+      if (data.term && data.term.startDate <= today) setTerm(data.term)
+      setScheduled(data.term && data.term.startDate > today ? data.term : null)
+      setPeriodInput(null); setAgreedInput(null); setReasonInput(null)
+      setPlanMsg(typeof data.message === 'string' ? data.message : '')
+      setSelectedTier(data.tier)
+      if (data.tier === selectedTier) setTierPopup({ tier: selectedTier, from: prevTier })
       setTimeout(() => setSavedSub(false), 3000)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save')
     } finally { setSavingSub(false) }
+  }
+
+  // Renew: one more year from the later of today / the current end. (An exact end date is chosen when the plan is assigned.)
+  // Only the plan's dates change — the tier is re-sent as-is, so no seat check is triggered.
+  async function handleTerm(body: { renew: true }) {
+    if (!school?.tier || school.tier === 'none') return
+    setSavingTerm(true); setTermMsg(''); setError('')
+    try {
+      const res = await fetch(`/api/schools/${schoolId}/subscription`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tier: school.tier, ...body }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error)
+      setSchool(s => s ? { ...s, plan_start_date: data.plan_start_date, plan_end_date: data.plan_end_date } : s)
+      setEndInput(data.plan_end_date ?? '')
+      const cancelled = scheduled ? ' · The waiting plan change was cancelled' : ''
+      setScheduled(null)
+      setTermMsg(`Plan now runs until ${data.plan_end_date}${cancelled}`)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to update plan dates')
+    } finally { setSavingTerm(false) }
+  }
+
+  // Saving the current plan again replaces any change waiting to start.
+  async function cancelScheduled() {
+    if (!school?.tier) return
+    setSavingTerm(true); setError(''); setPlanMsg('')
+    try {
+      const res = await fetch(`/api/schools/${schoolId}/subscription`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tier: school.tier }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error)
+      setScheduled(null)
+      setSelectedTier(school.tier)
+      setPlanMsg(typeof data.message === 'string' ? data.message : '')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to cancel the plan change')
+    } finally { setSavingTerm(false) }
   }
 
   async function handlePortalToggle(featureKey: string, enabled: boolean) {
@@ -201,7 +325,8 @@ export default function SchoolDetailPage() {
       const res = await fetch(`/api/schools/${schoolId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editForm),
+        // Status is a separate permission: leave it out unless this person may change it.
+        body: JSON.stringify(can('schools.delete') ? editForm : { ...editForm, status: undefined }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
@@ -213,7 +338,7 @@ export default function SchoolDetailPage() {
   }
 
   async function handleResetPassword() {
-    const ok = await confirm('Generate a new temporary password for this school admin?', { title: 'Reset password?', confirmText: 'Generate', destructive: true })
+    const ok = await confirm('Revoke active sessions and email a secure password reset link to this school admin?', { title: 'Reset password?', confirmText: 'Send reset link', destructive: true })
     if (!ok) return
     setResetting(true); setError('')
     try {
@@ -224,7 +349,7 @@ export default function SchoolDetailPage() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
-      setResetCreds({ email: data.email, pass: data.temp_password })
+      setResetCreds({ email: data.email })
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to reset password')
     } finally { setResetting(false) }
@@ -240,13 +365,6 @@ export default function SchoolDetailPage() {
     } catch { setError('Failed to delete school') }
   }
 
-  // Cumulative: Standard includes Basic features, Premium includes all
-  const TIER_INCLUDES: Record<string, string[]> = {
-    basic:    ['basic'],
-    standard: ['basic', 'standard'],
-    premium:  ['basic', 'standard', 'premium'],
-  }
-
   function getFeaturesForTier(tierKey: string): string[] {
     if (tierKey === 'none') return []
     const tiers = TIER_INCLUDES[tierKey] ?? [tierKey]
@@ -260,8 +378,43 @@ export default function SchoolDetailPage() {
       .map(f => f.label)
   }
 
-  const inputCls   = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300'
-  const hasChanged = school?.tier !== selectedTier
+  const inputCls   = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary/25'
+  const dateChanged = selectedTier !== 'none' && (noExpiry
+    ? !!school?.plan_end_date || school?.tier === 'none'
+    : !!endInput && endInput !== (school?.plan_end_date ?? ''))
+  // What this save does to the school's plan price — mirrors PUT /api/schools/[id]/subscription.
+  const today = todayIST()
+  const billingPeriod = periodInput ?? term?.billingPeriod ?? 'yearly'
+  const planRow = plans.find(p => p.tier === selectedTier)
+  const listPrice = planRow ? (billingPeriod === 'yearly' ? planRow.yearly : planRow.monthly) : null
+  const sameTerm = !!term && term.tier === selectedTier && term.billingPeriod === billingPeriod
+  const agreedValue = agreedInput ?? (sameTerm ? String(term.agreedPrice) : listPrice == null ? '' : String(listPrice))
+  const reason = reasonInput ?? (sameTerm ? term.discountReason ?? '' : '')
+  const agreedNum = agreedValue.trim() === '' ? NaN : Number(agreedValue)
+  const billed = selectedTier !== 'none' && !noExpiry && plans.length > 0
+  const needsReason = listPrice != null && Number.isFinite(agreedNum) && (agreedNum < listPrice || agreedNum === 0)
+  const priceError = !billed ? ''
+    : listPrice == null ? `Set a ${billingPeriod} price for ${planRow?.name ?? selectedTier} on Plans & Pricing first.`
+    : !Number.isFinite(agreedNum) || agreedNum < 0 ? 'Enter the agreed price.'
+    : needsReason && reason.trim().length < 3 ? 'Give a reason for a price below the list price.'
+    : reason.trim().length > 200 ? 'Reason is too long (200 characters at most).' : ''
+  const priceChanged = billed && (!sameTerm || term.agreedPrice !== agreedNum || (term.discountReason ?? '') !== reason.trim())
+  function billPreview(): string {
+    if (!billed || priceError) return ''
+    if (billingPeriod === 'monthly') return 'Billed monthly: the plan fee is added to each monthly bill.'
+    const cur = term?.billingPeriod === 'yearly' ? term : null
+    const started = nextTerm(school?.tier || 'none', { start: school?.plan_start_date ?? null, end: school?.plan_end_date ?? null }, selectedTier, null, today)?.started ?? true
+    if (cur && !started) {
+      if (TIER_RANK[selectedTier] < (TIER_RANK[cur.tier] ?? 0)) return `Downgrade: ${planRow?.name} starts on ${shortDate(addDays(cur.endDate, 1))}, when the current term ends. No bill now.`
+      const remaining = daysBetween(today, cur.endDate) + 1
+      const amount = Math.round((agreedNum - cur.agreedPrice) * remaining / (daysBetween(cur.startDate, cur.endDate) + 1) * 100) / 100
+      return amount > 0 ? `Upgrade: ${inr(amount)} + GST is billed now for the remaining ${remaining} days.` : 'No bill: this term is already billed.'
+    }
+    if (agreedNum === 0) return 'No bill: complimentary.'
+    const gst = Math.round(agreedNum * 18) / 100
+    return `Saving creates a plan bill for ${inr(agreedNum + gst)} (${inr(agreedNum, 0)} + ${inr(gst, 0)} GST), dated ${shortDate(today)}, and emails the school admin.`
+  }
+  const hasChanged = school?.tier !== selectedTier || dateChanged || priceChanged
   const currentBadge = TIER_META.find(t => t.key === (school?.tier || 'none'))
 
   if (loading) return <FullPageLoader portal="platform-admin" message="Loading school details" />
@@ -271,7 +424,7 @@ export default function SchoolDetailPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-500 font-medium">School not found</p>
-          <Link href="/platform-admin" className="text-purple-600 text-sm mt-2 block hover:underline">← Back</Link>
+          <Link href="/platform-admin" className="text-primary text-sm mt-2 block hover:underline">← Back</Link>
         </div>
       </div>
     )
@@ -283,11 +436,11 @@ export default function SchoolDetailPage() {
       {/* Top bar */}
       <div className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/platform-admin" className="text-gray-400 hover:text-gray-600 text-sm">← Platform Admin</Link>
+          <Link href="/platform-admin" className="text-muted-foreground hover:text-gray-600 text-sm">← Platform Admin</Link>
           <span className="text-gray-300">/</span>
           <span className="text-gray-800 font-medium text-sm">{school.name}</span>
         </div>
-        <span className="bg-purple-100 text-purple-700 text-xs font-medium px-3 py-1 rounded-full">Platform Admin</span>
+        <span className="bg-primary-soft text-primary-strong text-xs font-medium px-3 py-1 rounded-full">Platform Admin</span>
       </div>
 
       <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
@@ -299,13 +452,13 @@ export default function SchoolDetailPage() {
         )}
 
         {/* ── School Info Card ─────────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
             <h2 className="font-semibold text-gray-900">School Info</h2>
             <div className="flex gap-2">
-              {!editing ? (
+              {!can('schools.onboard') ? null : !editing ? (
                 <button onClick={() => setEditing(true)}
-                  className="text-xs px-3 py-1.5 rounded-lg border border-purple-200 text-purple-600 hover:bg-purple-50 transition-colors">
+                  className="text-xs px-3 py-1.5 rounded-lg border border-primary/30 text-primary hover:bg-primary-soft transition-colors">
                   Edit
                 </button>
               ) : (
@@ -315,7 +468,7 @@ export default function SchoolDetailPage() {
                     Cancel
                   </button>
                   <button onClick={handleSaveEdit} disabled={savingEdit}
-                    className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 text-white hover:bg-purple-700 transition-colors disabled:opacity-50">
+                    className="text-xs px-3 py-1.5 rounded-lg bg-primary text-white hover:bg-primary-strong transition-colors disabled:opacity-50">
                     {savingEdit ? 'Saving…' : 'Save Changes'}
                   </button>
                 </>
@@ -337,7 +490,7 @@ export default function SchoolDetailPage() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-500 mb-1">Status</label>
-                <select value={editForm.status} onChange={e => setEditForm(f => ({ ...f, status: e.target.value }))} className={inputCls}>
+                <select value={editForm.status} disabled={!can('schools.delete')} onChange={e => setEditForm(f => ({ ...f, status: e.target.value }))} className={inputCls}>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                 </select>
@@ -366,7 +519,7 @@ export default function SchoolDetailPage() {
           ) : (
             <div className="px-6 py-5">
               <div className="flex items-start gap-4">
-                <div className="w-14 h-14 rounded-xl bg-purple-100 flex items-center justify-center text-purple-700 font-bold text-xl flex-shrink-0">
+                <div className="w-14 h-14 rounded-xl bg-primary-soft flex items-center justify-center text-primary-strong font-bold text-xl flex-shrink-0">
                   {school.name.charAt(0).toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -387,28 +540,28 @@ export default function SchoolDetailPage() {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-5 pt-4 border-t border-gray-100">
                 <div>
-                  <p className="text-xs text-gray-400">School ID</p>
-                  <code className="text-xs font-mono text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded mt-0.5 block truncate">{school.school_code || '—'}</code>
+                  <p className="text-xs text-muted-foreground">School ID</p>
+                  <code className="text-xs font-mono text-primary-strong bg-primary-soft px-1.5 py-0.5 rounded mt-0.5 block truncate">{school.school_code || '—'}</code>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-400">Teachers</p>
+                  <p className="text-xs text-muted-foreground">Teachers</p>
                   <p className="font-bold text-gray-900 text-lg">{school.teacher_count ?? '—'}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-400">Students</p>
+                  <p className="text-xs text-muted-foreground">Students</p>
                   <p className="font-bold text-gray-900 text-lg">{school.student_count ?? '—'}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-400">Created</p>
+                  <p className="text-xs text-muted-foreground">Created</p>
                   <p className="text-sm text-gray-700 mt-0.5">{new Date(school.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
                 </div>
               </div>
 
               {(school.email || school.phone || school.address) && (
                 <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-gray-100">
-                  {school.email && <div><p className="text-xs text-gray-400">Email</p><p className="text-sm text-gray-700 mt-0.5 truncate">{school.email}</p></div>}
-                  {school.phone && <div><p className="text-xs text-gray-400">Phone</p><p className="text-sm text-gray-700 mt-0.5">{school.phone}</p></div>}
-                  {school.address && <div><p className="text-xs text-gray-400">Address</p><p className="text-sm text-gray-700 mt-0.5 leading-snug">{school.address}</p></div>}
+                  {school.email && <div><p className="text-xs text-muted-foreground">Email</p><p className="text-sm text-gray-700 mt-0.5 truncate">{school.email}</p></div>}
+                  {school.phone && <div><p className="text-xs text-muted-foreground">Phone</p><p className="text-sm text-gray-700 mt-0.5">{school.phone}</p></div>}
+                  {school.address && <div><p className="text-xs text-muted-foreground">Address</p><p className="text-sm text-gray-700 mt-0.5 leading-snug">{school.address}</p></div>}
                 </div>
               )}
             </div>
@@ -416,31 +569,31 @@ export default function SchoolDetailPage() {
         </div>
 
         {/* ── School Admin Account ─────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
             <div>
               <h2 className="font-semibold text-gray-900">School Admin Account</h2>
-              <p className="text-xs text-gray-400 mt-0.5">Login credentials and access control</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Login credentials and access control</p>
             </div>
-            <button onClick={handleResetPassword} disabled={resetting}
+            {can('schools.reset') && <button onClick={handleResetPassword} disabled={resetting}
               className="text-xs px-3 py-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 transition-colors disabled:opacity-50 font-medium">
               {resetting ? 'Resetting…' : 'Reset Password'}
-            </button>
+            </button>}
           </div>
           <div className="px-6 py-5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
               <div>
-                <p className="text-xs text-gray-400 mb-1">School ID (reference only — not a login)</p>
-                <code className="text-sm font-mono text-purple-700 bg-purple-50 border border-purple-100 px-2 py-1 rounded block truncate">
+                <p className="text-xs text-muted-foreground mb-1">School ID (reference only — not a login)</p>
+                <code className="text-sm font-mono text-primary-strong bg-primary-soft border border-primary/25 px-2 py-1 rounded block truncate">
                   {school.school_code || '—'}
                 </code>
               </div>
               <div>
-                <p className="text-xs text-gray-400 mb-1">Admin Email</p>
-                <p className="text-sm text-gray-800">{school.admin_email || <span className="text-gray-400">Not set</span>}</p>
+                <p className="text-xs text-muted-foreground mb-1">Admin Email</p>
+                <p className="text-sm text-gray-800">{school.admin_email || <span className="text-muted-foreground">Not set</span>}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-400 mb-1">Account Status</p>
+                <p className="text-xs text-muted-foreground mb-1">Account Status</p>
                 {school.admin_first_login ? (
                   <span className="text-xs bg-amber-100 text-amber-700 px-2 py-1 rounded-full font-medium">Awaiting First Login</span>
                 ) : (
@@ -452,13 +605,14 @@ export default function SchoolDetailPage() {
         </div>
 
         {/* ── Subscription Plan ────────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        {!canPlan && <p className="text-sm text-gray-600" data-testid="plan-read-only">Your role can see the plan and access settings but not change them.</p>}
+        <fieldset disabled={!canPlan} className="min-w-0 bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
             <div>
               <h2 className="font-semibold text-gray-900">Subscription Plan</h2>
-              <p className="text-xs text-gray-400 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Features shown below are based on your{' '}
-                <Link href="/platform-admin/features" className="text-purple-600 hover:underline">Feature Plan config</Link>.
+                <Link href="/platform-admin/features" className="text-primary hover:underline">Feature Plan config</Link>.
                 Changes take effect immediately.
               </p>
             </div>
@@ -466,7 +620,7 @@ export default function SchoolDetailPage() {
 
           <div className="px-6 py-5">
             {featLoading ? (
-              <p className="text-gray-400 text-sm">Loading plan features…</p>
+              <Loading label="Loading plan features…" inline />
             ) : (
               <div className="grid grid-cols-2 gap-4">
                 {TIER_META.map(tier => {
@@ -476,7 +630,7 @@ export default function SchoolDetailPage() {
                   return (
                     <div
                       key={tier.key}
-                      onClick={() => setSelectedTier(tier.key)}
+                      onClick={() => { setSelectedTier(tier.key); setAgreedInput(null); setReasonInput(null) }}
                       className={`relative rounded-xl border-2 p-5 cursor-pointer transition-all hover:shadow-md
                         ${tier.bg} ${tier.border}
                         ${isSelected ? tier.ring : ''}`}
@@ -498,11 +652,11 @@ export default function SchoolDetailPage() {
 
                       {/* Feature list */}
                       {tier.key === 'none' ? (
-                        <p className="text-xs text-gray-400 ml-7">No features — school admin cannot log in.</p>
+                        <p className="text-xs text-muted-foreground ml-7">No features — school admin cannot log in.</p>
                       ) : tierFeatures.length === 0 ? (
-                        <p className="text-xs text-gray-400 ml-7 italic">
+                        <p className="text-xs text-muted-foreground ml-7 italic">
                           No features configured.{' '}
-                          <Link href="/platform-admin/features" className="text-purple-600 hover:underline" onClick={e => e.stopPropagation()}>
+                          <Link href="/platform-admin/features" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>
                             Set up Feature Plans →
                           </Link>
                         </p>
@@ -522,19 +676,122 @@ export default function SchoolDetailPage() {
               </div>
             )}
 
+            {selectedTier !== 'none' && (
+              <div className="mt-5 rounded-lg border border-gray-200 p-4" data-testid="plan-end-field">
+                <label className="block text-sm font-semibold text-gray-800" htmlFor="plan-end-date">Plan end date</label>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  After this date (plus a 14-day grace period) the school is locked: teachers, students and parents can no longer log in,
+                  and the school administrator can only export data and request a renewal. Nothing is deleted, and renewing restores everything.
+                  Leave blank for one year from today.
+                </p>
+                <div className="flex flex-wrap items-center gap-3 mt-3">
+                  <input id="plan-end-date" data-testid="plan-end-date" type="date" value={endInput} disabled={noExpiry}
+                    onChange={e => setEndInput(e.target.value)}
+                    className="border border-gray-300 rounded-lg px-3 py-2 text-sm disabled:bg-gray-100 disabled:text-gray-400" />
+                  {[{ label: '6 months', m: 6 }, { label: '1 year', m: 12 }, { label: '2 years', m: 24 }].map(o => (
+                    <button key={o.m} type="button" disabled={noExpiry} data-testid={`plan-end-preset-${o.m}`}
+                      onClick={() => { const d = new Date(); d.setMonth(d.getMonth() + o.m); setEndInput(d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })) }}
+                      className="border border-gray-300 text-gray-700 hover:bg-gray-50 px-3 py-2 rounded-lg text-xs font-medium disabled:opacity-50">
+                      {o.label}
+                    </button>
+                  ))}
+                  <label className="flex items-center gap-2 text-sm text-gray-700">
+                    <input data-testid="plan-no-expiry" type="checkbox" checked={noExpiry} onChange={e => setNoExpiry(e.target.checked)} />
+                    No expiry
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {billed && (
+              <div className="mt-5 rounded-lg border border-gray-200 p-4" data-testid="plan-price-field">
+                <p className="text-sm font-semibold text-gray-800">Plan price</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
+                  <label className="text-xs text-gray-600">Billing
+                    <select data-testid="plan-billing-period" value={billingPeriod}
+                      onChange={e => { setPeriodInput(e.target.value as 'yearly' | 'monthly'); setAgreedInput(null); setReasonInput(null) }}
+                      className="mt-1 block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+                      <option value="yearly">Yearly</option>
+                      <option value="monthly">Monthly</option>
+                    </select>
+                  </label>
+                  <div className="text-xs text-gray-600">List price
+                    <p className="mt-1 py-2 text-sm text-gray-900" data-testid="plan-list-price">{listPrice == null ? 'Not set' : `${inr(listPrice, 0)} / ${billingPeriod === 'yearly' ? 'year' : 'month'}`}</p>
+                  </div>
+                  <label className="text-xs text-gray-600">Agreed price (₹)
+                    <input data-testid="plan-agreed-price" type="number" min={0} value={agreedValue} onChange={e => setAgreedInput(e.target.value)}
+                      className="mt-1 block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                  </label>
+                  <label className="text-xs text-gray-600">Reason{needsReason ? '' : ' (if below list)'}
+                    <input data-testid="plan-discount-reason" type="text" maxLength={200} value={reason} onChange={e => setReasonInput(e.target.value)}
+                      placeholder={needsReason ? 'Required, e.g. Founding school' : ''} aria-invalid={needsReason && reason.trim().length < 3}
+                      className="mt-1 block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                  </label>
+                </div>
+                {priceError
+                  ? <p className="mt-3 text-sm text-red-700" role="alert" data-testid="plan-price-error">{priceError}</p>
+                  : <p className="mt-3 text-sm text-gray-700" data-testid="plan-bill-preview">{billPreview()}</p>}
+              </div>
+            )}
+
+            {scheduled && (
+              <div className="mt-5 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="plan-scheduled-change">
+                <span>
+                  This school moves to the <span className="font-semibold capitalize">{scheduled.tier}</span> plan on{' '}
+                  {new Date(scheduled.startDate + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}.
+                </span>
+                <button type="button" onClick={cancelScheduled} disabled={savingTerm} data-testid="plan-scheduled-cancel"
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-medium disabled:opacity-50">
+                  Cancel this change
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center gap-4 mt-5">
-              <button onClick={handleSaveSub} disabled={savingSub || !hasChanged}
-                className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+              <button onClick={handleSaveSub} disabled={savingSub || !hasChanged || !!priceError} data-testid="plan-assign-save"
+                className="bg-primary hover:bg-primary-strong text-white px-6 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                 {savingSub ? 'Saving…' : 'Assign Plan'}
               </button>
               {savedSub && <span className="text-green-600 text-sm font-medium">✓ Plan assigned — school admin sidebar updated</span>}
-              {!hasChanged && !savedSub && <span className="text-gray-400 text-sm">No changes</span>}
+              {planMsg && <span className="text-sm text-gray-700" data-testid="plan-save-message">{planMsg}</span>}
+              {!hasChanged && !savedSub && <span className="text-muted-foreground text-sm">No changes</span>}
             </div>
+
+            {school?.tier && school.tier !== 'none' && (() => {
+              const st = planStatus(school.tier, school.plan_end_date ?? null)
+              return (
+                <div className="mt-5 pt-5 border-t border-gray-100" data-testid="plan-term">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-sm font-semibold text-gray-800">Plan term</span>
+                    <span data-testid="plan-term-status"
+                      className={`text-xs px-2 py-0.5 rounded-full border ${PLAN_STATUS_STYLE[st.status]}`}>
+                      {planStatusLabel(st.status, st.days_left, st.grace_ends, school.plan_end_date ?? null) || 'Active'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1" data-testid="plan-term-dates">
+                    {school.plan_end_date
+                      ? `${school.plan_start_date ?? '—'} → ${school.plan_end_date}`
+                      : 'No end date set'}
+                    {' · '}Renews and end-date changes never touch staff or data.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 mt-3">
+                    {school.plan_end_date ? <button data-testid="plan-renew" onClick={() => handleTerm({ renew: true })} disabled={savingTerm}
+                      className="border border-primary/30 text-primary hover:bg-primary-soft px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+                      {savingTerm ? 'Saving…' : 'Renew 1 year'}
+                    </button> : <span className="text-xs text-gray-500">This plan has no expiry.</span>}
+                    {termMsg && <span data-testid="plan-term-msg" className="text-green-600 text-sm font-medium">✓ {termMsg}</span>}
+                  </div>
+                </div>
+              )
+            })()}
           </div>
-        </div>
+        </fieldset>
+
+        {/* ── School details (onboarding info, setup checklist) ── */}
+        <SchoolDetailsPanel schoolId={Number(schoolId)} />
 
         {/* ── Portal Access ────────────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <fieldset disabled={!canPlan} className="min-w-0 bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="px-6 py-4 border-b border-gray-100">
             <h2 className="font-semibold text-gray-900">Portal Access</h2>
             <p className="text-xs text-gray-500 mt-0.5">
@@ -547,7 +804,10 @@ export default function SchoolDetailPage() {
               { key: 'student-portal', label: 'Student Portal Access' },
               { key: 'parent-portal',  label: 'Parent Portal Access' },
             ].map(({ key, label }) => {
-              const enabled = portalOverrides[key] !== false // default true unless explicitly overridden off
+              // An explicit override wins; otherwise this must show what the plan itself grants —
+              // schoolHasFeature() denies student/parent login when the plan doesn't include the
+              // portal, so a toggle defaulting to "on" here was showing access that didn't exist.
+              const enabled = key in portalOverrides ? portalOverrides[key] : planGrantsFeature(matrix, school?.tier, key)
               return (
                 <div key={key} className="flex items-center justify-between">
                   <span className="text-sm text-gray-800">{label}</span>
@@ -556,8 +816,8 @@ export default function SchoolDetailPage() {
                     <button
                       onClick={() => setPortalConfirm({ key, label, enabled: !enabled })}
                       disabled={savingPortal === key}
-                      data-testid={`portal-toggle-${key}`}
-                      className={`relative w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${enabled ? 'bg-purple-600' : 'bg-gray-300'}`}
+                      data-testid={`portal-toggle-${key}`} role="switch" aria-checked={enabled} aria-label={label}
+                      className={`relative w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${enabled ? 'bg-primary' : 'bg-gray-300'}`}
                     >
                       <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${enabled ? 'translate-x-5' : ''}`} />
                     </button>
@@ -570,7 +830,7 @@ export default function SchoolDetailPage() {
               <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-800">{portalPending.pendingCount} student{portalPending.pendingCount !== 1 ? 's' : ''} missing a login</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Onboarded while the portal was disabled, or before this feature existed.</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Onboarded while the portal was disabled, or before this feature existed.</p>
                 </div>
                 <button onClick={() => setShowBackfillConfirm(true)} disabled={backfilling}
                   data-testid="platform-activate-portal-access-btn"
@@ -580,16 +840,17 @@ export default function SchoolDetailPage() {
               </div>
             )}
           </div>
-        </div>
+        </fieldset>
 
         {/* ── AI Access ────────────────────────────────────────────────────── */}
-        <AiAccessCard schoolId={schoolId} portalOverrides={portalOverrides} />
+        <fieldset disabled={!canPlan} className="min-w-0"><AiAccessCard schoolId={schoolId}
+          studentPortalEnabled={'student-portal' in portalOverrides ? portalOverrides['student-portal'] : planGrantsFeature(matrix, school?.tier, 'student-portal')} /></fieldset>
 
         {/* ── Watchline ────────────────────────────────────────────────────── */}
-        <WatchlineCard schoolId={schoolId} schoolName={school?.name ?? ''} portalOverrides={portalOverrides} />
+        {can('logs') && <fieldset disabled={!canPlan} className="min-w-0"><WatchlineCard schoolId={schoolId} schoolName={school?.name ?? ''} portalOverrides={portalOverrides} /></fieldset>}
 
         {/* ── Danger Zone ──────────────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-red-200 overflow-hidden">
+        {can('schools.delete') && <div className="bg-white rounded-2xl border border-red-200 overflow-hidden shadow-xs">
           <div className="px-6 py-4 border-b border-red-100 bg-red-50">
             <h2 className="font-semibold text-red-800">Danger Zone</h2>
             <p className="text-xs text-red-600 mt-0.5">Permanent — cannot be undone.</p>
@@ -597,14 +858,14 @@ export default function SchoolDetailPage() {
           <div className="px-6 py-5 flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-900">Delete this school</p>
-              <p className="text-xs text-gray-500 mt-0.5">Removes the school and all associated data — teachers, students, timetables, attendance records.</p>
+              <p className="text-xs text-gray-500 mt-0.5">Removes the school and all associated data — teachers, students, classes, attendance records.</p>
             </div>
             <button onClick={handleDelete}
               className="ml-6 flex-shrink-0 text-sm px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-medium transition-colors">
               Delete School
             </button>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Reset Password Credentials Modal */}
@@ -612,8 +873,8 @@ export default function SchoolDetailPage() {
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl">
             <div className="bg-amber-500 px-6 py-5 rounded-t-2xl">
-              <h3 className="text-white font-bold text-lg">New Credentials Generated</h3>
-              <p className="text-amber-100 text-sm mt-0.5">Share these with the school admin</p>
+              <h3 className="text-white font-bold text-lg">Reset Link Sent</h3>
+              <p className="text-amber-100 text-sm mt-0.5">Active sessions were revoked</p>
             </div>
             <div className="px-6 py-5">
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
@@ -621,16 +882,12 @@ export default function SchoolDetailPage() {
                   <p className="text-xs text-amber-700 font-semibold uppercase tracking-wide mb-1">Admin Email (Login)</p>
                   <code className="text-sm font-mono text-amber-900 bg-white border border-amber-200 rounded px-3 py-2 block">{resetCreds.email}</code>
                 </div>
-                <div>
-                  <p className="text-xs text-amber-700 font-semibold uppercase tracking-wide mb-1">New Temporary Password</p>
-                  <code className="text-sm font-mono text-amber-900 bg-white border border-amber-200 rounded px-3 py-2 block">{resetCreds.pass}</code>
-                </div>
               </div>
-              <p className="text-xs text-gray-400 mt-3 bg-gray-50 rounded-lg px-3 py-2">
-                ⚠️ School admin will be forced to set a new password on next login.
+              <p className="text-xs text-muted-foreground mt-3 bg-gray-50 rounded-lg px-3 py-2">
+                The one-time link expires in one hour and invalidates any older reset link.
               </p>
               <button onClick={() => setResetCreds(null)}
-                className="w-full mt-4 bg-gray-900 hover:bg-gray-800 text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
+                className="w-full mt-4 bg-primary hover:bg-primary-strong text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
                 Done
               </button>
             </div>
@@ -665,21 +922,21 @@ export default function SchoolDetailPage() {
                     <div className="flex items-center justify-center gap-4 mb-4">
                       <div className="text-center">
                         <span className={`text-sm font-semibold px-2.5 py-1 rounded-full ${fromMeta.badge}`}>{fromMeta.label}</span>
-                        <p className="text-xs text-gray-400 mt-1">Before</p>
+                        <p className="text-xs text-muted-foreground mt-1">Before</p>
                       </div>
-                      <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-5 h-5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                       </svg>
                       <div className="text-center">
                         <span className={`text-sm font-bold px-2.5 py-1 rounded-full ${meta.badge}`}>{meta.label}</span>
-                        <p className="text-xs text-gray-400 mt-1">Now</p>
+                        <p className="text-xs text-muted-foreground mt-1">Now</p>
                       </div>
                     </div>
                     <p className="text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2 mb-4 text-center">
                       School admin will see updated features on next login.
                     </p>
                     <button onClick={() => setTierPopup(null)}
-                      className="w-full bg-gray-900 hover:bg-gray-800 text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
+                      className="w-full bg-primary hover:bg-primary-strong text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
                       Done
                     </button>
                   </div>
@@ -694,7 +951,7 @@ export default function SchoolDetailPage() {
       {portalConfirm && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
-            <div className={`px-6 py-5 border-b ${portalConfirm.enabled ? 'bg-purple-50 border-purple-100' : 'bg-amber-50 border-amber-100'}`}>
+            <div className={`px-6 py-5 border-b ${portalConfirm.enabled ? 'bg-primary-soft border-primary/25' : 'bg-amber-50 border-amber-100'}`}>
               <h3 className="font-bold text-gray-900 text-base">
                 {portalConfirm.enabled ? 'Enable' : 'Disable'} {portalConfirm.label}?
               </h3>
@@ -711,7 +968,7 @@ export default function SchoolDetailPage() {
                   Cancel
                 </button>
                 <button onClick={confirmPortalToggle} data-testid="portal-confirm-confirm"
-                  className={`flex-1 text-white py-2.5 rounded-xl text-sm font-medium transition-colors ${portalConfirm.enabled ? 'bg-purple-600 hover:bg-purple-700' : 'bg-amber-600 hover:bg-amber-700'}`}>
+                  className={`flex-1 text-white py-2.5 rounded-xl text-sm font-medium transition-colors ${portalConfirm.enabled ? 'bg-primary hover:bg-primary-strong' : 'bg-amber-600 hover:bg-amber-700'}`}>
                   {portalConfirm.enabled ? 'Enable' : 'Disable'}
                 </button>
               </div>
@@ -761,11 +1018,11 @@ export default function SchoolDetailPage() {
                 {backfillResult.credentials.parents.length > 0 && <> and <strong>{backfillResult.credentials.parents.length}</strong> parent{backfillResult.credentials.parents.length !== 1 ? 's' : ''}</>}.
                 Welcome emails were sent where an email address was on file.
               </p>
-              <p className="text-xs text-gray-400 mt-3 bg-gray-50 rounded-lg px-3 py-2">
+              <p className="text-xs text-muted-foreground mt-3 bg-gray-50 rounded-lg px-3 py-2">
                 Individual credentials aren&apos;t shown here — the school admin can view/reset them from the student onboarding screen.
               </p>
               <button onClick={() => setBackfillResult(null)}
-                className="w-full mt-4 bg-gray-900 hover:bg-gray-800 text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
+                className="w-full mt-4 bg-primary hover:bg-primary-strong text-white py-2.5 rounded-xl text-sm font-medium transition-colors">
                 Done
               </button>
             </div>
@@ -787,7 +1044,7 @@ const AI_TIER_META: { key: string; label: string; desc: string }[] = [
   { key: 'ai_pro',   label: 'AI Pro',   desc: 'Full doubt-clearing AI chatbot. Coming soon — not available yet.' },
 ]
 
-function AiAccessCard({ schoolId, portalOverrides }: { schoolId: string; portalOverrides: Record<string, boolean> }) {
+function AiAccessCard({ schoolId, studentPortalEnabled }: { schoolId: string; studentPortalEnabled: boolean }) {
   const [tier, setTier]             = useState('none')
   const [selectedTier, setSelectedTier] = useState('none')
   const [loading, setLoading]       = useState(true)
@@ -795,14 +1052,9 @@ function AiAccessCard({ schoolId, portalOverrides }: { schoolId: string; portalO
   const [saved, setSaved]           = useState(false)
   const [error, setError]           = useState('')
 
-  // Same override map the parent page's Portal Access section reads —
-  // re-derived on every render, so flipping the Student Portal Access toggle
-  // unlocks this card immediately with no reload.
-  const studentPortalEnabled = portalOverrides['student-portal'] !== false
-
   useEffect(() => {
     fetch(`/api/schools/${schoolId}/ai-access`)
-      .then(r => r.json())
+      .then(readJson)
       .then(d => { setTier(d.tier || 'none'); setSelectedTier(d.tier || 'none') })
       .catch(() => {})
       .finally(() => setLoading(false))
@@ -829,7 +1081,7 @@ function AiAccessCard({ schoolId, portalOverrides }: { schoolId: string; portalO
   const hasChanged = tier !== selectedTier
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
       <div className="px-6 py-4 border-b border-gray-100">
         <h2 className="font-semibold text-gray-900">AI Access</h2>
         <p className="text-xs text-gray-500 mt-0.5">
@@ -839,11 +1091,11 @@ function AiAccessCard({ schoolId, portalOverrides }: { schoolId: string; portalO
 
       {!studentPortalEnabled ? (
         <div className="px-6 py-8 text-center" data-testid="ai-access-locked">
-          <p className="text-sm text-gray-500 font-medium">🔒 Enable Student Portal Access first</p>
-          <p className="text-xs text-gray-400 mt-1">AI Access can only be assigned once students have portal logins.</p>
+          <p className="text-sm text-gray-500 font-medium"><Glyph name="lock" /> Enable Student Portal Access first</p>
+          <p className="text-xs text-muted-foreground mt-1">AI Access can only be assigned once students have portal logins.</p>
         </div>
       ) : loading ? (
-        <div className="px-6 py-5"><p className="text-gray-400 text-sm">Loading…</p></div>
+        <div className="px-6 py-5"><Loading inline /></div>
       ) : (
         <div className="px-6 py-5">
           {error && <div className="mb-4 text-sm text-red-600">{error}</div>}
@@ -856,18 +1108,18 @@ function AiAccessCard({ schoolId, portalOverrides }: { schoolId: string; portalO
                   onClick={() => setSelectedTier(t.key)}
                   data-testid={`ai-access-option-${t.key}`}
                   className={`relative rounded-xl border-2 p-4 cursor-pointer transition-all hover:shadow-md ${
-                    isSelected ? 'border-purple-400 ring-2 ring-purple-300 bg-purple-50' : 'border-gray-200 bg-white'
+                    isSelected ? 'border-primary ring-2 ring-primary/25 bg-primary-soft' : 'border-gray-200 bg-white'
                   }`}
                 >
                   <div className="flex items-center gap-2 mb-1">
                     <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                      isSelected ? 'border-purple-500 bg-purple-500' : 'border-gray-300 bg-white'
+                      isSelected ? 'border-primary bg-primary' : 'border-gray-300 bg-white'
                     }`}>
                       {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                     </div>
                     <span className="font-bold text-gray-900 text-sm">{t.label}</span>
                     {t.key === 'ai_pro' && (
-                      <span className="ml-auto text-[10px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-full flex-shrink-0">
+                      <span className="ml-auto text-xs font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-full flex-shrink-0">
                         Coming soon
                       </span>
                     )}
@@ -881,7 +1133,7 @@ function AiAccessCard({ schoolId, portalOverrides }: { schoolId: string; portalO
           <div className="flex items-center gap-4 mt-5">
             <button onClick={handleSave} disabled={saving || !hasChanged}
               data-testid="ai-access-save-btn"
-              className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+              className="bg-primary hover:bg-primary-strong text-white px-6 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
               {saving ? 'Saving…' : 'Save AI Access'}
             </button>
             {saved && (
@@ -889,7 +1141,7 @@ function AiAccessCard({ schoolId, portalOverrides }: { schoolId: string; portalO
                 ✓ Saved{selectedTier === 'ai_pro' ? ' — AI Pro is coming soon, no chatbot enabled yet' : ''}
               </span>
             )}
-            {!hasChanged && !saved && <span className="text-gray-400 text-sm">No changes</span>}
+            {!hasChanged && !saved && <span className="text-muted-foreground text-sm">No changes</span>}
           </div>
         </div>
       )}
@@ -934,6 +1186,7 @@ function WatchlineCard({ schoolId, schoolName, portalOverrides }: { schoolId: st
         body: JSON.stringify({ feature_key: 'api-monitoring', enabled: nextEnabled }),
       })
       if (res.ok) { setEnabled(nextEnabled); setSaved(true); setTimeout(() => setSaved(false), 3000) }
+      else await saveFailed(res, 'Monitoring was not changed. Please try again.')
     } finally { setSaving(false) }
   }
 
@@ -943,7 +1196,7 @@ function WatchlineCard({ schoolId, schoolName, portalOverrides }: { schoolId: st
   }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
       <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -960,7 +1213,7 @@ function WatchlineCard({ schoolId, schoolName, portalOverrides }: { schoolId: st
           </p>
         </div>
         <a href={`/platform-admin/logs?school_id=${schoolId}`}
-          className="text-xs text-gray-400 hover:text-gray-700 underline underline-offset-2 flex-shrink-0 ml-4">
+          className="text-xs text-muted-foreground hover:text-gray-700 underline underline-offset-2 flex-shrink-0 ml-4">
           View logs →
         </a>
       </div>
@@ -969,7 +1222,7 @@ function WatchlineCard({ schoolId, schoolName, portalOverrides }: { schoolId: st
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm text-gray-800">Request monitoring</p>
-            <p className="text-xs text-gray-400 mt-0.5">Captures route, latency, and actor for every API call from this school</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Captures route, latency, and actor for every API call from this school</p>
           </div>
           <div className="flex items-center gap-3">
             {saved && <span className="text-green-600 text-xs font-medium">✓ Saved</span>}
@@ -986,19 +1239,19 @@ function WatchlineCard({ schoolId, schoolName, portalOverrides }: { schoolId: st
           <div className="flex items-center justify-between mb-3">
             <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Recent errors</p>
             <a href={`/platform-admin/logs?school_id=${schoolId}&type=error`}
-              className="text-xs text-gray-400 hover:text-gray-700 underline underline-offset-2">
+              className="text-xs text-muted-foreground hover:text-gray-700 underline underline-offset-2">
               View all →
             </a>
           </div>
           {errLoading ? (
-            <p className="text-xs text-gray-400">Loading…</p>
+            <Loading inline />
           ) : recentErrors.length === 0 ? (
-            <p className="text-xs text-gray-400">No errors recorded for this school.</p>
+            <p className="text-xs text-muted-foreground">No errors recorded for this school.</p>
           ) : (
             <div className="space-y-2">
               {recentErrors.map(e => (
                 <div key={e.id} className="flex items-start gap-2 text-xs">
-                  <span className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold ${SEV[e.severity] || 'bg-gray-100 text-gray-600'}`}>
+                  <span className={`flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-semibold ${SEV[e.severity] || 'bg-gray-100 text-gray-600'}`}>
                     {e.severity}
                   </span>
                   <span className="text-gray-700 truncate flex-1" title={e.error_message}>{e.error_message}</span>

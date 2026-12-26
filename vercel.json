@@ -1,9 +1,16 @@
 {
   "framework": "nextjs",
+  "regions": [
+    "bom1"
+  ],
   "crons": [
     {
-      "path": "/api/cron/weekly-test",
-      "schedule": "30 1 * * 0"
+      "path": "/api/cron/newspaper?run=build",
+      "schedule": "30 22 * * *"
+    },
+    {
+      "path": "/api/cron/newspaper?run=notify",
+      "schedule": "30 1 * * *"
     },
     {
       "path": "/api/cron/usage-digest",
@@ -26,8 +33,80 @@
       "schedule": "0 0 * * *"
     },
     {
+      "path": "/api/cron/exam-reminders",
+      "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/cron/fee-year-end-reminders",
+      "schedule": "20 1 * * *"
+    },
+    {
       "path": "/api/cron/birthday-sweep",
       "schedule": "30 18 * * *"
+    },
+    {
+      "path": "/api/cron/notification-retention",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/cron/plan-expiry",
+      "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/cron/billing",
+      "schedule": "30 0 * * *"
+    },
+    {
+      "path": "/api/cron/quiz-bank",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/daily-quiz?run=open",
+      "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/cron/daily-quiz?run=remind",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/teacher-chat?run=escalate",
+      "schedule": "30 2 * * *"
+    },
+    {
+      "path": "/api/cron/teacher-chat?run=summary",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/daily-quiz?run=close",
+      "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=prepare",
+      "schedule": "35 0 * * 0"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=morning",
+      "schedule": "31 1 * * 0-2"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=afternoon",
+      "schedule": "31 10 * * 0-2"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=evening",
+      "schedule": "31 14 * * 0-2"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=close",
+      "schedule": "1 16 * * 2"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=results",
+      "schedule": "31 1 * * 3"
+    },
+    {
+      "path": "/api/cron/weekly-test?run=backup",
+      "schedule": "1 2 * * 0,3"
     }
   ]
 }

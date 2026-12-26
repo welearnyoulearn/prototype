@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse, after } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
+import { auditedSchool } from '@/lib/school/audit'
 import { z } from 'zod'
 import pool, { ensureDB } from '@/lib/db'
 import { gradeOrderSql } from '@/lib/grades'
@@ -26,6 +27,7 @@ import {
 // GET  ?view=class-month&class_id&month=   every student's month %, by the shared rules
 // GET  ?class_id&date[&session]      raw records for one day
 // GET  ?class_id&date&summary=true   per-session counts + who marked
+// GET  ?class_id&view=recent-summary&days=7  recent morning totals in one call
 // GET  ?class_id&month=YYYY-MM       a month of records
 // GET  ?class_id&previous=true[&session]  the last recorded day (for "copy last day")
 // POST {class_id,date,session,records}   claim + save a session (409 if already marked / holiday)
@@ -122,6 +124,34 @@ export async function GET(req: NextRequest) {
     const cls = await getClassForSchool(schoolId, classId)
     if (!cls) return json('Class not found', 404)
 
+    // ── Recent overview used by Class Management. One bounded query replaces
+    // seven per-day requests and keeps the snapshot internally consistent.
+    if (view === 'recent-summary') {
+      const days = Number(p.get('days') ?? '7')
+      if (!Number.isInteger(days) || days < 1 || days > 31) return json('days must be between 1 and 31', 400)
+      const { rows } = await pool.query<{
+        date: string; present: string; absent: string; late: string
+      }>(
+        `SELECT a.date::text AS date,
+                SUM(CASE WHEN a.status = 'present' THEN 1 ELSE 0 END) AS present,
+                SUM(CASE WHEN a.status = 'absent' THEN 1 ELSE 0 END) AS absent,
+                SUM(CASE WHEN a.status = 'late' THEN 1 ELSE 0 END) AS late
+         FROM attendance a
+         WHERE a.class_id = $1 AND a.school_id = $2 AND a.session = 'morning'
+           AND a.date BETWEEN ($3::date - ($4::int - 1)) AND $3::date
+         GROUP BY a.date ORDER BY a.date`,
+        [classId, schoolId, todayIST(), days],
+      )
+      return NextResponse.json({
+        days: rows.map(row => ({
+          date: row.date,
+          present: Number(row.present),
+          absent: Number(row.absent),
+          late: Number(row.late),
+        })),
+      })
+    }
+
     // ── Mark sheet: roster + lock + holiday + what this person may do, in one round trip
     if (view === 'sheet') {
       if (!date || !session) return json('date and session required', 400)
@@ -185,6 +215,7 @@ export async function GET(req: NextRequest) {
     // ── Summary: per-session counts + who marked, for one date
     if (p.get('summary') === 'true') {
       if (!date) return json('date required for summary', 400)
+      const nw = await nonWorkingDay(schoolId, date)
       const { rows } = await pool.query(
         `SELECT a.session,
                 COUNT(*) AS total,
@@ -205,6 +236,9 @@ export async function GET(req: NextRequest) {
           marked_by_name: r.marked_by_name, marked_at: r.marked_at,
         }
       }
+      // A holiday or weekly off has nothing to mark, so screens can say so
+      // instead of "not marked yet".
+      out.nonWorking = nw
       return NextResponse.json(out)
     }
 
@@ -279,21 +313,24 @@ async function handleSave(req: NextRequest, mode: 'mark' | 'edit') {
     const result = mode === 'mark' ? await markSession(actor, name, input) : await editSession(actor, name, input)
     if (!result.ok) return json(result.message, result.status, { code: result.code, ...(result.extra ?? {}) })
 
+    // Sent before responding so `notified` is the number of parent emails that actually went out:
+    // it used to be the count of newly absent students, which claimed parents were told on a past
+    // date (no mail is sent then) and for students with no parent email. notifyAbsentParents never
+    // throws for a failed mail; the attendance is already saved either way.
+    let notified = 0
     if (result.newlyAbsent.length > 0) {
-      after(async () => {
-        try {
-          await notifyAbsentParents({
-            schoolId: actor.schoolId, classId: input.classId, date: input.date,
-            session: input.session, studentIds: result.newlyAbsent,
-          })
-        } catch (err) { console.error('[attendance] notify', err) }
-      })
+      try {
+        notified = await notifyAbsentParents({
+          schoolId: actor.schoolId, classId: input.classId, date: input.date,
+          session: input.session, studentIds: result.newlyAbsent,
+        })
+      } catch (err) { console.error('[attendance] notify', err) }
     }
 
     return NextResponse.json({
       success: true,
       saved: result.saved,
-      notified: result.newlyAbsent.length,   // parents being told (email is sent after this response)
+      notified,   // parent emails sent for the new absences (field name kept for older apps)
       lock: {
         markedBy: result.lock.marked_by_name, markedAt: result.lock.marked_at,
         editedBy: result.lock.last_edited_by_name, editedAt: result.lock.last_edited_at,
@@ -305,5 +342,5 @@ async function handleSave(req: NextRequest, mode: 'mark' | 'edit') {
   }
 }
 
-export async function POST(req: NextRequest) { return handleSave(req, 'mark') }
-export async function PUT(req: NextRequest)  { return handleSave(req, 'edit') }
+export const POST = auditedSchool((req: NextRequest) => handleSave(req, 'mark'))
+export const PUT  = auditedSchool((req: NextRequest) => handleSave(req, 'edit'))

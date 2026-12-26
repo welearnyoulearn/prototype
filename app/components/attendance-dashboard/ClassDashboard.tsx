@@ -137,7 +137,7 @@ export default function ClassDashboard({ classId, subtitle, onBack, onOpenProfil
             </div>
 
             {rows.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-8">
+              <p className="text-sm text-muted-foreground text-center py-8">
                 {data.students.length === 0 ? 'No students in this class yet.' : 'No students match.'}
               </p>
             ) : (
@@ -148,7 +148,7 @@ export default function ClassDashboard({ classId, subtitle, onBack, onOpenProfil
                       className="w-full text-left py-3 px-1 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 hover:bg-gray-50 rounded-lg">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-gray-900 truncate">{s.name}
-                          {s.rollNumber !== null && <span className="text-xs font-normal text-gray-400"> · Roll {s.rollNumber}</span>}
+                          {s.rollNumber !== null && <span className="text-xs font-normal text-muted-foreground"> · Roll {s.rollNumber}</span>}
                         </p>
                         <p className="text-xs text-gray-500 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
                           <span>{s.absentDays} day{s.absentDays === 1 ? '' : 's'} absent</span>

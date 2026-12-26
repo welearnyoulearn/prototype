@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react'
 import { SyllabusTracking, type TeacherObj } from './ClassView'
 import { INK, GOLD, BORDER, CREAM } from '@/app/components/ulearn/theme'
 import { Pills, UlearnCard } from '@/app/components/ulearn/primitives'
+import { Skeleton } from '@/components/ui/skeleton'
+import NotificationBell from '../../components/NotificationBell'
+import { readJson } from '@/lib/network/readJson'
 
 type ClassOption = {
   id: number
@@ -37,19 +40,16 @@ export default function TeacherSyllabus({
     // Class visibility comes from two sources: the class they're class
     // teacher of (they oversee the whole class regardless of subject), plus
     // every (class, subject) pair Class Management explicitly assigned them
-    // via class_subjects — replacing the old "any timetable slot" heuristic,
+    // via class_subjects — replacing an older heuristic,
     // which let a teacher see subjects that weren't actually theirs.
     Promise.all([
-      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(r => r.json()).catch(() => []),
-      fetch(`/api/classes?school_id=${schoolId}`).then(r => r.json()).catch(() => []),
+      fetch(`/api/teachers/${teacher.id}/class-subjects`).then(readJson).catch(() => []),
+      fetch(`/api/classes?school_id=${schoolId}`).then(readJson).catch(() => []),
     ]).then(([classSubjects, allClasses]: [ClassSubjectAssignment[], ClassOption[]]) => {
       const list = Array.isArray(allClasses) ? allClasses : []
       const picked = new Map<number, ClassOption>()
 
-      if (teacher.class_teacher_grade && teacher.class_teacher_section) {
-        const own = list.find(c => c.grade === teacher.class_teacher_grade && c.section === teacher.class_teacher_section)
-        if (own) picked.set(own.id, own)
-      }
+      list.filter(c => c.class_teacher_id === teacher.id).forEach(c => picked.set(c.id, c))
       const assigned = Array.isArray(classSubjects) ? classSubjects : []
       assigned.forEach(a => {
         const cls = list.find(c => c.id === a.class_id)
@@ -66,15 +66,22 @@ export default function TeacherSyllabus({
       // class-pill selection back to the first class every time.
       setActiveKey(prev => prev || (found.length > 0 ? `${found[0].grade}-${found[0].section}` : prev))
     }).finally(() => setLoading(false))
-  }, [teacher.id, teacher.class_teacher_grade, teacher.class_teacher_section, schoolId])
+  }, [teacher.id, schoolId])
 
-  if (loading) return <div className="text-sm text-gray-400 p-4">Loading your classes…</div>
+  if (loading) return (
+    <div className="space-y-4" role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">Loading your classes</span>
+      <Skeleton className="h-20 w-full" />
+      <div className="flex gap-2"><Skeleton className="h-10 w-24" /><Skeleton className="h-10 w-24" /></div>
+      <Skeleton className="h-48 w-full" />
+    </div>
+  )
 
   if (classes.length === 0) {
     return (
       <UlearnCard className="p-6 text-center" borderColor={BORDER}>
         <div className="text-sm font-medium" style={{ color: INK }}>No classes assigned</div>
-        <p className="text-sm text-gray-400 mt-1">
+        <p className="text-sm text-muted-foreground mt-1">
           You&apos;ll see a syllabus here once you&apos;re set as a class teacher or assigned a subject in Class Management.
         </p>
       </UlearnCard>
@@ -87,8 +94,8 @@ export default function TeacherSyllabus({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl p-4 sm:p-5" style={{ background: CREAM, border: `1px solid ${BORDER}` }}>
-        <h2 className="text-lg font-semibold" style={{ color: INK }}>Syllabus</h2>
+      <div className="rounded-lg border-l-4 p-4 sm:p-5" style={{ background: CREAM, borderColor: BORDER, borderLeftColor: GOLD }}>
+        <h2 className="text-xl font-semibold flex items-center gap-2" style={{ color: INK }}>Syllabus <NotificationBell teacherId={teacher.id} group="syllabus" /></h2>
         <p className="text-sm text-gray-500 mt-0.5">
           Pick a class to track what&apos;s been taught and mark topics as covered.
         </p>

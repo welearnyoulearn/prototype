@@ -101,7 +101,7 @@ export default function AttendanceOverviewDashboard({ overview, onOpenRegister }
                   <button type="button" data-testid={`att-find-result-${s.id}`}
                     onClick={() => { setStudent({ id: s.id, name: s.name }); setQ(''); setFound([]) }}
                     className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50">
-                    {s.name} <span className="text-xs text-gray-400">· Class {s.grade}-{s.section}{s.school_roll_number !== null ? ` · Roll ${s.school_roll_number}` : ''}</span>
+                    {s.name} <span className="text-xs text-muted-foreground">· Class {s.grade}-{s.section}{s.school_roll_number !== null ? ` · Roll ${s.school_roll_number}` : ''}</span>
                   </button>
                 </li>
               ))}
@@ -128,7 +128,7 @@ export default function AttendanceOverviewDashboard({ overview, onOpenRegister }
           )}
           <div className="flex gap-2">
             <button type="button" onClick={onOpenRegister} data-testid="att-open-register"
-              className="text-xs font-semibold bg-blue-600 text-white rounded-lg px-3 py-2">Open today&apos;s register</button>
+              className="text-xs font-semibold bg-primary text-white rounded-lg px-3 py-2">Open today&apos;s register</button>
             {!overview.nonWorking && (
               <a href={`/api/export/attendance?mode=absentees&date=${overview.today}`} data-testid="att-export-absentees"
                 className="text-xs font-semibold border border-gray-200 rounded-lg px-3 py-2 text-gray-700 hover:bg-gray-50">Absentee list (CSV)</a>
@@ -178,7 +178,7 @@ export default function AttendanceOverviewDashboard({ overview, onOpenRegister }
                 <option value="class">Class order</option>
               </select>
             )} testid="att-classes-card">
-            {classes.length === 0 ? <p className="text-sm text-gray-400 text-center py-8">No classes yet.</p> : (
+            {classes.length === 0 ? <p className="text-sm text-muted-foreground text-center py-8">No classes yet.</p> : (
               <ul className="divide-y divide-gray-100" data-testid="att-class-list">
                 {classes.map(c => (
                   <li key={c.classId}>
@@ -186,7 +186,7 @@ export default function AttendanceOverviewDashboard({ overview, onOpenRegister }
                       className="w-full text-left py-3 px-1 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 hover:bg-gray-50 rounded-lg">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-gray-900">Class {c.grade}-{c.section}
-                          <span className="text-xs font-normal text-gray-400"> · {c.students} student{c.students === 1 ? '' : 's'}</span>
+                          <span className="text-xs font-normal text-muted-foreground"> · {c.students} student{c.students === 1 ? '' : 's'}</span>
                         </p>
                         <p className="text-xs text-gray-500 mt-0.5">
                           {c.classTeacher ?? 'No class teacher'}
@@ -214,7 +214,7 @@ export default function AttendanceOverviewDashboard({ overview, onOpenRegister }
                         className="w-full text-left py-2.5 px-1 flex items-center justify-between gap-3 hover:bg-gray-50 rounded-lg">
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-gray-900 truncate">{s.name}
-                            <span className="text-xs font-normal text-gray-400"> · Class {s.grade}-{s.section}</span></p>
+                            <span className="text-xs font-normal text-muted-foreground"> · Class {s.grade}-{s.section}</span></p>
                           <p className="text-xs text-gray-500">{s.absentDays} day{s.absentDays === 1 ? '' : 's'} absent{s.lastAbsent ? ` · last ${shortDate(s.lastAbsent)}` : ''}</p>
                         </div>
                         <BandPill band="low" pct={s.pct} />
@@ -223,7 +223,7 @@ export default function AttendanceOverviewDashboard({ overview, onOpenRegister }
                   ))}
                 </ul>
                 {data.atRiskTotal > data.attention.length && (
-                  <p className="text-xs text-gray-400 mt-2">Showing the {data.attention.length} lowest of {data.atRiskTotal}. Open a class to see the rest.</p>
+                  <p className="text-xs text-muted-foreground mt-2">Showing the {data.attention.length} lowest of {data.atRiskTotal}. Open a class to see the rest.</p>
                 )}
               </>
             )}

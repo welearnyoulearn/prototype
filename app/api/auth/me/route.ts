@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getSession, getPlatformSession } from '@/lib/auth'
 import pool from '@/lib/db'
+import { schoolPermissionsFor } from '@/lib/school/roles'
 
 export async function GET() {
   try {
@@ -21,7 +22,9 @@ export async function GET() {
     )
 
     if (result.rows.length === 0) return NextResponse.json({ error: 'User not found' }, { status: 404 })
-    return NextResponse.json(result.rows[0])
+    // What this school staff member may do (lib/school/roles.ts), so the portal menu matches the server's checks.
+    const me = result.rows[0]
+    return NextResponse.json({ ...me, permissions: schoolPermissionsFor(me.role) })
 } catch (err: unknown) {
     console.error('[API]', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

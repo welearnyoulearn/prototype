@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getStudentSession, schoolHasFeature, clearStudentAuthCookie } from '@/lib/auth'
+import { removeStudentDevices } from '@/lib/portalSessionPolicy'
 
 export async function GET() {
   try {
@@ -13,6 +14,8 @@ export async function GET() {
     // signed in, not just new login attempts.
     if (!(await schoolHasFeature(session.schoolId, 'student-portal'))) {
       await clearStudentAuthCookie()
+      // The app can't unregister once it is signed out, so its phones go now (#552).
+      await removeStudentDevices(pool, session.studentId)
       return NextResponse.json(
         { error: 'access_revoked', message: "Your school has disabled student portal access. Please contact your school admin." },
         { status: 401 }
@@ -23,7 +26,7 @@ export async function GET() {
       `SELECT s.id, s.name, s.email, s.phone, s.grade, s.section, s.roll_number,
               s.school_id, s.parent_name, s.parent_phone, s.parent_email,
               s.password_changed, s.date_of_birth,
-              sc.name AS school_name, sc.city AS school_city
+              sc.name AS school_name, sc.city AS school_city, sc.logo_url AS school_logo_url
        FROM students s
        JOIN schools sc ON sc.id = s.school_id
        WHERE s.id = $1 AND s.status = 'active'`,

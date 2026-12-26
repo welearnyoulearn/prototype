@@ -10,7 +10,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params
     const schoolId = Number(id)
 
-    const platformSession = await getPlatformSession()
+    const platformSession = await getPlatformSession('schools.view')
     if (platformSession?.role !== 'platform_admin') {
       const session = await getAnySession()
       if (!session || Number(session.schoolId) !== schoolId) {
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 // Assignment is a platform-admin-only action — same as school_subscriptions tier.
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const platformSession = await getPlatformSession()
+    const platformSession = await getPlatformSession('schools.plan')
     if (platformSession?.role !== 'platform_admin') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

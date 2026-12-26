@@ -1,6 +1,7 @@
 import { headers } from 'next/headers'
 import pool from './db'
 import { getSession, getTeacherSession, getStudentSession, getParentSession } from './auth'
+import { isSchoolRole } from '@/lib/school/roles'
 
 // Who is calling? Attendance routes derive identity ONLY from the signed session cookie —
 // never from ids in the request body or query string — and each portal gets exactly the
@@ -14,7 +15,6 @@ export type AttendanceActor =
 
 export type StaffActor = Extract<AttendanceActor, { kind: 'admin' | 'teacher' }>
 
-const SCHOOL_STAFF_ROLES = ['school_admin', 'principal', 'vice_principal']
 
 /** True when the request came from a school-admin page — used to pick the right login if a browser holds several. */
 async function fromAdminPortal(): Promise<boolean> {
@@ -39,7 +39,7 @@ export async function getAttendanceActor(): Promise<AttendanceActor | null> {
   const parent = await getParentSession()
   if (parent) return { kind: 'parent', schoolId: parent.schoolId, parentId: parent.parentId }
   const admin = await getSession()
-  if (admin?.schoolId && SCHOOL_STAFF_ROLES.includes(admin.role)) {
+  if (admin?.schoolId && isSchoolRole(admin.role)) {
     return { kind: 'admin', schoolId: admin.schoolId, userId: admin.userId, role: admin.role }
   }
   return null
@@ -55,7 +55,7 @@ export async function getStaffActor(): Promise<StaffActor | null> {
 // teacher/student/parent cookie left in the same browser hide the admin login ("Only the school admin can…").
 export async function getAdminActor(): Promise<Extract<AttendanceActor, { kind: 'admin' }> | null> {
   const admin = await getSession()
-  if (admin?.schoolId && SCHOOL_STAFF_ROLES.includes(admin.role)) {
+  if (admin?.schoolId && isSchoolRole(admin.role)) {
     return { kind: 'admin', schoolId: admin.schoolId, userId: admin.userId, role: admin.role }
   }
   return null

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
-import { requireSchoolAdmin, generateTempPassword, hashPassword } from '@/lib/auth'
+import { requireSchoolAdmin, generateTempPassword, hashPassword, revokePortalSessions } from '@/lib/auth'
 import { sendStudentWelcomeEmail, sendChildCredentialsToParentEmail } from '@/lib/email'
+import { removeStudentDevices } from '@/lib/portalSessionPolicy'
+import { auditedSchool } from '@/lib/school/audit'
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await ensureDB()
   const admin = await requireSchoolAdmin()
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -36,13 +38,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     `UPDATE students SET password_hash = $1, password_changed = FALSE WHERE id = $2`,
     [passwordHash, studentId]
   )
+  await revokePortalSessions('student', studentId)
+  await removeStudentDevices(pool, studentId)
 
   const appUrl = process.env.APP_URL || 'http://localhost:3000'
 
   // Send new credentials via email if student has one
   if (student.email) {
     sendStudentWelcomeEmail({
-      to: student.email, name: student.name, schoolName: student.school_name,
+      schoolId: student.school_id, to: student.email, name: student.name, schoolName: student.school_name,
       rollNumber: student.roll_number, tempPassword,
       loginUrl: `${appUrl}/student/login`,
     }).catch(console.error)
@@ -59,7 +63,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   )
   for (const parent of parentRes.rows) {
     sendChildCredentialsToParentEmail({
-      to: parent.email, parentName: parent.name || parent.email,
+      schoolId: student.school_id, to: parent.email, parentName: parent.name || parent.email,
       studentName: student.name, schoolName: student.school_name,
       rollNumber: student.roll_number, tempPassword,
       loginUrl: `${appUrl}/student/login`,
@@ -68,3 +72,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   return NextResponse.json({ temp_password: tempPassword })
 }
+
+export const POST = auditedSchool(handlePOST)

@@ -51,7 +51,7 @@ export function isValidIngestSecret(candidate: unknown): boolean {
   return INGEST_SECRET !== '' && candidate === INGEST_SECRET
 }
 
-// COOKIE_ADMIN is for school-side staff (school_admin/principal/vice_principal) only.
+// COOKIE_ADMIN is for school-side staff only (the roles in lib/school/roles.ts).
 // Platform Admin gets its own cookie so logging into one portal in a browser
 // can never silently overwrite/invalidate a session in the other.
 export const COOKIE_ADMIN    = 'wlyl-auth'

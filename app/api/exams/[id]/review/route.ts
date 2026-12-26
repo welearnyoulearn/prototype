@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
+import { dispatchPendingPushes } from '@/lib/push'
 import pool, { ensureDB } from '@/lib/db'
-import { requireExamsTeacher, isClassTeacherOf } from '@/lib/examsAuth'
+import { requireExamsTeacher, isClassTeacherOf, getApplicableExamStudentIds, examMarkCoverage } from '@/lib/examsAuth'
 
 // POST /api/exams/[id]/review
 // The class teacher's "I've checked every subject's marks, forward this to
@@ -49,11 +50,26 @@ export async function POST(
       }, { status: 400 })
     }
 
-    await pool.query(`
+    // A student who joined between two subject submissions has only some marks. That can only be
+    // fixed before review, so say so now rather than leaving the exam impossible to release.
+    const roster = await getApplicableExamStudentIds(Number(exam_id), actor.schoolId)
+    const { partial } = await examMarkCoverage(Number(exam_id), roster)
+    if (partial.length > 0) {
+      const { rows: names } = await pool.query<{ name: string }>(`SELECT name FROM students WHERE id = ANY($1::int[]) ORDER BY name`, [partial])
+      return NextResponse.json({
+        error: `Marks are incomplete for ${names.map(n => n.name).join(', ')}. Reopen the missing subject and enter them before forwarding.`,
+      }, { status: 400 })
+    }
+
+    const reviewed = await pool.query(`
       UPDATE exam_records
       SET status = 'teacher_reviewed', teacher_reviewed_at = NOW(), teacher_reviewed_by = $2, updated_at = NOW()
-      WHERE id = $1
+      WHERE id = $1 AND status = 'collecting'
+      RETURNING id
     `, [exam_id, actor.teacherId])
+    if (reviewed.rows.length === 0) {
+      return NextResponse.json({ error: 'Exam status changed while you were reviewing it. Refresh and try again.' }, { status: 409 })
+    }
 
     // Notify every school-admin-role user so the release queue doesn't rely
     // on someone remembering to check it — recipient_school_id already
@@ -71,6 +87,7 @@ export async function POST(
       ])
     } catch { /* non-critical */ }
 
+    after(() => dispatchPendingPushes())
     return NextResponse.json({ success: true })
   } catch (err: unknown) {
     console.error('[API]', err)

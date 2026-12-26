@@ -14,7 +14,7 @@ import { ALL_FEATURES } from '@/lib/features'
 // isn't a meaningful question for them the same way; their usage still shows
 // up in the overview's by-role breakdown.
 export async function GET(req: NextRequest) {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('usage')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {

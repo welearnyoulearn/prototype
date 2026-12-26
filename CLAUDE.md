@@ -36,7 +36,7 @@ Maintain these files in `docs/`:
 The `wiki/` folder is the living documentation of this project. Read it to understand what exists and what's in progress.
 
 - **[wiki/README.md](wiki/README.md)** — Index of all wiki docs
-- **[wiki/features/](wiki/features/)** — Feature docs per portal (school-admin, teacher, student, parent, platform-admin, display, auth)
+- **[wiki/features/](wiki/features/)** — Feature docs per portal (school-admin, teacher, student, parent, platform-admin, auth)
 - **[wiki/tasks/completed.md](wiki/tasks/completed.md)** — All finished work
 - **[wiki/tasks/in-progress.md](wiki/tasks/in-progress.md)** — Currently active work
 - **[wiki/tasks/planned.md](wiki/tasks/planned.md)** — Upcoming features
@@ -46,6 +46,9 @@ The `wiki/` folder is the living documentation of this project. Read it to under
 2. **When starting new work:** add an entry to `wiki/tasks/in-progress.md`
 3. **When a feature status changes** (Planned → Partial → Built): update both the feature doc and `wiki/tasks/planned.md`
 4. **Use the template** at `wiki/features/_template.md` when documenting new features
+
+### Product docs (definition of done)
+A feature PR is not done until its doc is current: update `wiki/features/<feature>.md` and `wiki/features/feature-map.json`, run `node scripts/product-docs.mjs`, commit the regenerated `wiki/features/CATALOG.md` and `docs/product/PRODUCT-FACTBOOK.md`. See `.claude/skills/update-product-docs/SKILL.md`. `e2e/docs-coverage.spec.ts` fails if a feature in `lib/features.ts` has no doc or the generated files are stale.
 
 ## Project Rules
 
@@ -100,7 +103,7 @@ Platform Admin is served on `admin.welearnyoulearn.com` subdomain only — block
 - Feature keys in `lib/features.ts` — `OVERRIDABLE_FEATURE_KEYS = ['student-portal', 'parent-portal', 'api-monitoring', 'online-payments']` (`'whatsapp'` is not a feature key — `sendWhatsappMessage()` in `lib/whatsapp.ts` is a logging-only scaffold called from onboarding, ungated, not wired to any real send)
 
 ### Fee Management
-- `app/school-admin/components/FeeManagement.tsx` — large single component (~4000 lines), tabs: overview/setup/ledger/collect/students/reports/yearend + optional online-payments/whatsapp
+- `app/school-admin/components/FeeManagement.tsx` — shell (~1400 lines) that hosts the fee tabs; each tab lives in `app/school-admin/components/fee-management/` (`FeeOverviewTab`, `FeeSetupTab`, `FeeCollectTab`, `FeePassbookTab`, `FeeReportsTab`, `FeeYearEndTab`, …) plus optional online-payments/whatsapp
 - `requireFeeAccess(school_id)` — tenant isolation guard used in all fee API routes
 - Ledger sorted by `grade, section, school_roll_number NULLS LAST, name`
 

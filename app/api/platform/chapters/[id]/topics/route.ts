@@ -1,12 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import pool from '@/lib/db'
+import { autoPrepareForChapter } from '@/lib/quizBank'
 import { requirePlatformAdmin } from '@/lib/auth'
+import { audited } from '@/lib/staff/auditedRoute'
 
 // GET /api/platform/chapters/[id]/topics
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const { id } = await params
   try {
     const { rows: topics } = await pool.query(
@@ -30,12 +33,12 @@ export async function GET(
 }
 
 // POST /api/platform/chapters/[id]/topics
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id: chapterId } = await params
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const { id, topic_name, topic_order = 0, content_text = '', content_pdf_url = '', resources = [], questions = [] } = await req.json()
     if (!topic_name) {
@@ -84,6 +87,8 @@ export async function POST(
     // Fetch final resources to return
     const { rows: finalResources } = await pool.query('SELECT * FROM master_resources WHERE topic_id = $1', [topicId])
     topicRow.resources = finalResources
+    // A new or changed topic gets its questions in the background (#444).
+    after(() => autoPrepareForChapter(Number(chapterId)))
 
     return NextResponse.json({ topic: topicRow })
   } catch (err) {
@@ -91,3 +96,6 @@ export async function POST(
     return NextResponse.json({ error: 'Failed to save master topic' }, { status: 500 })
   }
 }
+
+// Each successful change writes one line to Platform Admin → Audit Log (#618).
+export const POST = audited(handlePOST)

@@ -1,9 +1,16 @@
 'use client'
 
+import { rollLabel, plural } from './format'
 import { useEffect, useState, Fragment, type Dispatch, type SetStateAction, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { GRADE_SEQUENCE } from '@/lib/grades'
+import AmendFeeDialog, { type AmendRequest } from './AmendFeeDialog'
 import type { FeeCategory, FeeStructure, StructureLock, Amendment, ApplStudent, ApplCategory, FeeStats } from './types'
 import { LoadErrorBanner } from './LoadErrorBanner'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useFeeStore } from '@/lib/stores/feeStore'
+import { Glyph, type GlyphName } from '@/components/ui/glyph'
+import { Loading } from '@/components/ui/loading'
+import { saveFailed } from '@/lib/network/saveFailed'
 
 const GRADES = GRADE_SEQUENCE
 function gradeLabel(g: string): string { return /^\d+$/.test(g) ? `Grade ${g}` : g }
@@ -21,15 +28,20 @@ const FREQ_LABEL: Record<string, string> = {
 const FREQ_HELP: Record<string, string> = {
   monthly: '12 bills/year (Apr–Mar)', quarterly: '4 bills/year', half_yearly: '2 bills/year (Apr & Oct)', annual: '1 bill/year, repeats', one_time: '1 bill ever, never repeats',
 }
-const FEE_ICONS: Record<string, string> = {
-  tuition: '📘', transport: '🚌', exam: '📝', admission: '🎓', hostel: '🏠',
-  book: '📚', uniform: '👕', sport: '⚽', activity: '⚽', annual: '📅',
-  library: '📖', lab: '🔬', fine: '⚠️', late: '⚠️', misc: '📋',
+// What one entered amount covers, per billing frequency
+const FREQ_PERIOD: Record<string, { per: string; bills: number }> = {
+  monthly: { per: 'month', bills: 12 }, quarterly: { per: 'quarter', bills: 4 }, half_yearly: { per: 'half-year', bills: 2 },
+  annual: { per: 'year', bills: 1 }, one_time: { per: 'one-time', bills: 1 },
 }
-function feeIcon(name: string): string {
+const FEE_ICONS: Record<string, GlyphName> = {
+  tuition: 'book', transport: 'bus', exam: 'file', admission: 'graduate', hostel: 'house',
+  book: 'book', uniform: 'shirt', sport: 'sport', activity: 'sport', annual: 'calendar',
+  library: 'book', lab: 'lab', fine: 'warning', late: 'warning', misc: 'list',
+}
+function feeIcon(name: string): React.ReactNode {
   const n = name.toLowerCase()
-  for (const key of Object.keys(FEE_ICONS)) if (n.includes(key)) return FEE_ICONS[key]
-  return '💰'
+  const key = Object.keys(FEE_ICONS).find(k => n.includes(k))
+  return <Glyph name={key ? FEE_ICONS[key] : 'rupee'} />
 }
 
 const CATEGORY_SUGGESTIONS = [
@@ -71,7 +83,7 @@ function blockNonNumericKeys(e: ReactKeyboardEvent<HTMLInputElement>) {
   if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault()
 }
 
-type VarGridStudent = { id: number; name: string; roll_number: string; section: string }
+type VarGridStudent = { id: number; name: string; roll_number: string; school_roll_number?: number | null; section: string }
 type VarGridCategory = { id: number; name: string; frequency: string }
 type StructureHistoryRow = { id: number; grade: string; old_amount: number | null; new_amount: number; old_due_day: number | null; new_due_day: number; change_type: string; changed_by: string; changed_at: string }
 type CategoryChangeRow = { id: number; field_changed: string; old_value: string | null; new_value: string | null; changed_by: string; changed_at: string }
@@ -131,11 +143,9 @@ export default function FeeSetupTab({
   const [lockingStructure, setLockingStructure] = useState(false)
   const [structureMsg, setStructureMsg] = useState('')
   const [showAmendLog, setShowAmendLog] = useState(false)
-  // Saving an amount here (unlike the dedicated Amend flow) never touches
-  // already-generated student_fee_ledger rows — it only updates fee_structures.
-  // Students already billed at the old amount silently keep owing it. This
-  // check warns before that happens instead of letting it pass silently.
+  // Preview the existing bills that a midyear amount change will update.
   const [checkingImpact, setCheckingImpact] = useState(false)
+  const [amendRequest, setAmendRequest] = useState<AmendRequest | null>(null)
   const [pendingAmountWarning, setPendingAmountWarning] = useState<{
     cat: FeeCategory
     structs: { fee_category_id: number; grade: string; amount: number }[]
@@ -290,27 +300,35 @@ export default function FeeSetupTab({
     })
     const d = await r.json()
     setStructureMsg(r.ok
-      ? d.created > 0
-        ? `✓ Generated ${d.created} new bill${d.created !== 1 ? 's' : ''}${d.skipped > 0 ? ` · ${d.skipped} already existed (not duplicated)` : ''}`
-        : `✓ All bills already exist — nothing new to generate (${d.skipped} existing)`
+      ? `✓ ${d.created} new bills · ${d.updated || 0} existing bills updated · ${d.skipped} unchanged`
       : d.error || 'Failed')
+    if (r.ok) {
+      const feeStore = useFeeStore.getState()
+      feeStore.bumpLedger(); feeStore.bumpReports(); feeStore.bumpYearEnd()
+    }
     setGeneratingLedger(false)
     onStatsChanged(); onSetupChanged()
   }
 
-  // Generate bills only for students who have no ledger rows yet (safe after lock)
+  // Create missing bills without changing existing student balances.
   async function generateForNew() {
     setGeneratingLedger(true); setStructureMsg('')
     const r = await fetch('/api/fees/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ school_id: schoolId, academic_year: academicYear }),
+      body: JSON.stringify({ school_id: schoolId, academic_year: academicYear, only_missing: true }),
     })
     const d = await r.json()
     setStructureMsg(r.ok
       ? d.created > 0
-        ? `✓ Billed ${d.created} new student${d.created !== 1 ? 's' : ''}${d.skipped > 0 ? ` · ${d.skipped} already billed (not duplicated)` : ''}`
-        : '✓ All active students already billed — no new entries needed'
+        ? `✓ Created ${d.created} new bill${d.created !== 1 ? 's' : ''}${d.skipped > 0 ? ` · ${d.skipped} existing bills unchanged` : ''}`
+        : (stats?.unbilled_no_plan?.count ?? 0) > 0
+          ? `No new bills created — ${stats!.unbilled_no_plan!.count} student(s) are in grade(s) with no fee amount set (${stats!.unbilled_no_plan!.grades.join(', ')}). Set amounts for those grades first.`
+          : '✓ All active students already billed — no new entries needed'
       : d.error || 'Failed')
+    if (r.ok) {
+      const feeStore = useFeeStore.getState()
+      feeStore.bumpLedger(); feeStore.bumpReports(); feeStore.bumpYearEnd()
+    }
     setGeneratingLedger(false)
     onStatsChanged(); onSetupChanged()
   }
@@ -328,7 +346,7 @@ export default function FeeSetupTab({
       setNewCategory({ name: '', frequency: 'monthly', description: '', category_type: 'fixed' })
       setShowAddFee(false); setAddFeeStep(1)
       onSetupChanged()
-    }
+    } else await saveFailed(r, 'The fee was not added. Please try again.')
   }
 
   // Apply a group amount to all grades in that group for the managed fee
@@ -357,6 +375,19 @@ export default function FeeSetupTab({
       await doSaveFeeAmounts(cat, structs)
       return
     }
+    // A locked plan can't be edited directly — changes go through an amendment with a reason.
+    if (structureLock) {
+      setStructureMsg('')
+      setAmendRequest({
+        catName: cat.name,
+        changes: changedGrades.map(grade => ({
+          grade, label: gradeLabel(grade),
+          from: Number(structures.find(s => s.fee_category_id === cat.id && s.grade === grade)!.amount),
+          to: parseFloat(editAmounts[`${cat.id}_${grade}`]),
+        })),
+      })
+      return
+    }
     // Some of these grades already have a saved amount that's being changed —
     // check how many students are already billed under the old amount before
     // committing (reuses the same per-grade impact count the Amend flow computes).
@@ -365,7 +396,7 @@ export default function FeeSetupTab({
       const results = await Promise.all(changedGrades.map(async grade => {
         const r = await fetch(`/api/fees/structures/amend?school_id=${schoolId}&academic_year=${academicYear}&preview=1&fee_category_id=${cat.id}&grade=${grade}`)
         const d = r.ok ? await r.json() : { count: 0, partial_count: 0 }
-        return { grade, count: (d.count || 0) + (d.partial_count || 0) }
+        return { grade, count: (d.count || 0) + (d.partial_count || 0) + (d.paid_count || 0) + (d.waived_count || 0) }
       }))
       const totalAffected = results.reduce((s, r) => s + r.count, 0)
       if (totalAffected > 0) {
@@ -382,6 +413,33 @@ export default function FeeSetupTab({
     }
   }
 
+  // Applies a locked-plan amendment one grade at a time. Returns an error message (the dialog
+  // stays open to show it) or null once every grade has been amended.
+  async function confirmAmendment(cat: FeeCategory, reason: string): Promise<string | null> {
+    if (!amendRequest) return null
+    const done: string[] = []
+    for (const c of amendRequest.changes) {
+      const r = await fetch('/api/fees/structures/amend', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ school_id: schoolId, academic_year: academicYear, fee_category_id: cat.id, grade: c.grade, new_amount: c.to, reason }),
+      })
+      if (!r.ok) {
+        const d = await r.json().catch(() => null)
+        const partial = done.length ? ` (${done.join(', ')} already amended)` : ''
+        if (done.length) onSetupChanged()
+        return `${c.label}: ${d?.error || 'Failed to amend'}${partial}`
+      }
+      done.push(c.label)
+    }
+    setAmendRequest(null)
+    setStructureMsg(`✓ ${cat.name} amended for ${done.join(', ')}; existing bills updated`)
+    onStatsChanged()
+    const feeStore = useFeeStore.getState()
+    feeStore.bumpLedger(); feeStore.bumpReports(); feeStore.bumpYearEnd()
+    onSetupChanged()
+    return null
+  }
+
   async function doSaveFeeAmounts(cat: FeeCategory, structs: { fee_category_id: number; grade: string; amount: number }[]) {
     setSavingStructure(true); setStructureMsg('')
     const r = await fetch('/api/fees/structures', {
@@ -392,7 +450,10 @@ export default function FeeSetupTab({
       const d = await r.json().catch(() => null)
       setStructureMsg(d?.error || 'Failed to save')
     } else {
-      setStructureMsg(`✓ Amounts saved for ${cat.name}`)
+      setStructureMsg(`✓ Amounts saved for ${cat.name}; existing bills updated`)
+      onStatsChanged()
+      const feeStore = useFeeStore.getState()
+      feeStore.bumpLedger(); feeStore.bumpReports(); feeStore.bumpYearEnd()
     }
     setSavingStructure(false)
     setPendingAmountWarning(null)
@@ -465,7 +526,7 @@ export default function FeeSetupTab({
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ school_id: schoolId, academic_year: academicYear, action: 'lock', locked_by: adminName || 'Admin' }),
     })
-    if (r.ok) onSetupChanged()
+    if (r.ok) { setStructureMsg(''); onSetupChanged() }
     else { const d = await r.json().catch(() => ({})); setStructureMsg(d.error || 'Failed to lock fee plan') }
     setLockingStructure(false)
   }
@@ -477,7 +538,7 @@ export default function FeeSetupTab({
       body: JSON.stringify({ school_id: schoolId, academic_year: academicYear, action: 'unlock', locked_by: adminName || 'Admin' }),
     })
     if (!r.ok) { const d = await r.json().catch(() => ({})); setStructureMsg(d.error || 'Failed to unlock fee plan') }
-    else onSetupChanged()
+    else { setStructureMsg(''); onSetupChanged() }
     setLockingStructure(false)
   }
 
@@ -519,10 +580,22 @@ export default function FeeSetupTab({
     })
     const d = await r.json()
     if (r.ok) {
-      setApplMsg(`✓ Saved — ${d.upserted} assignments${d.ledgerUpdated > 0 ? `, ${d.ledgerUpdated} ledger entries updated` : ''}`)
+      // historyPreserved: zeroing out a student's assignment normally removes
+      // their unpaid bill for that category, but a bill with real payment/
+      // waiver history attached (even cancelled/revoked) is deliberately left
+      // alone instead — silently, from the API's point of view. Surfacing the
+      // count here is the only way the admin finds out some removals didn't
+      // fully take effect and still need a manual look.
+      setApplMsg(
+        `✓ Saved — ${d.upserted} assignments` +
+        (d.ledgerUpdated > 0 ? `, ${d.ledgerUpdated} ledger entries updated` : '') +
+        (d.historyPreserved > 0 ? `, ${d.historyPreserved} removal${d.historyPreserved !== 1 ? 's' : ''} skipped (existing payment/waiver history)` : '')
+      )
       // Variable-fee assignments can change amount_due on existing bills (ledgerUpdated),
       // so the Overview tab's totals would otherwise stay stale until a tab switch.
       onStatsChanged()
+      const feeStore = useFeeStore.getState()
+      feeStore.bumpLedger(); feeStore.bumpReports(); feeStore.bumpYearEnd()
     } else {
       setApplMsg(d.error || 'Failed to save')
     }
@@ -575,6 +648,8 @@ export default function FeeSetupTab({
       setVgMsg(`✓ Saved — ${d.upserted} assignments${d.ledgerUpdated > 0 ? `, ${d.ledgerUpdated} ledger entries updated` : ''}`)
       setVgOriginal({ ...vgAmounts })   // reset change highlight baseline
       onStatsChanged()
+      const feeStore = useFeeStore.getState()
+      feeStore.bumpLedger(); feeStore.bumpReports(); feeStore.bumpYearEnd()
     } else {
       setVgMsg(d.error || 'Failed to save')
     }
@@ -635,14 +710,15 @@ export default function FeeSetupTab({
           <LoadErrorBanner message={setupError} onRetry={onRetrySetup} testId="btn-load-error-retry-setup" />
 
           {setupLoading && (
-            <div className="space-y-4 animate-pulse">
-              <div className="bg-white rounded-xl border border-gray-100 p-4">
-                <div className="h-4 bg-gray-200 rounded w-48 mb-4" />
+            <div className="space-y-4" role="status" aria-live="polite" aria-busy="true">
+              <span className="sr-only">Loading fee setup</span>
+              <div className="bg-white rounded-2xl border border-border p-4 shadow-xs">
+                <Skeleton className="mb-4 h-4 w-48" />
                 <div className="flex items-center gap-2">
-                  {[1,2,3,4,5].map(i => <div key={i} className="h-8 bg-gray-100 rounded flex-1" />)}
+                  {[1,2,3,4,5].map(i => <Skeleton key={i} className="h-8 flex-1" />)}
                 </div>
               </div>
-              {[1,2,3].map(i => <div key={i} className="bg-white rounded-xl border border-gray-100 p-5 h-20" />)}
+              {[1,2,3].map(i => <Skeleton key={i} className="h-20" />)}
             </div>
           )}
 
@@ -662,10 +738,10 @@ export default function FeeSetupTab({
             ]
             const doneCount = steps.filter(s => s.done).length
             return (
-              <div className="bg-white rounded-xl border border-gray-100 p-4">
+              <div className="bg-white rounded-2xl border border-border p-4 shadow-xs">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-sm font-semibold text-gray-700">Fee Plan Setup — {academicYear}</h3>
-                  <span className="text-xs text-gray-400">{doneCount} of 5 steps done</span>
+                  <span className="text-xs text-muted-foreground">{doneCount} of 5 steps done</span>
                 </div>
                 <div className="flex items-center gap-2">
                   {steps.map((s, i) => (
@@ -716,20 +792,20 @@ export default function FeeSetupTab({
 
           {/* ── UPI ID — only when online-payments feature is enabled ── */}
           {hasOnlinePayments && (
-            <div className="bg-white rounded-xl border border-gray-100 p-4">
+            <div className="bg-white rounded-2xl border border-border p-4 shadow-xs">
               <div className="flex items-center justify-between mb-1">
                 <p className="text-sm font-semibold text-gray-700">School UPI ID — for online fee payments</p>
                 <div className="flex items-center gap-1.5">
                   {upiLocked && (
-                    <span className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
+                    <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
                       <svg className="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" /></svg>
                       Locked
                     </span>
                   )}
-                  {upiId && <span className="text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">Configured</span>}
+                  {upiId && <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">Configured</span>}
                 </div>
               </div>
-              <p className="text-xs text-gray-400 mb-3">
+              <p className="text-xs text-muted-foreground mb-3">
                 Parents pay to this UPI ID via the QR code in their portal. Without it, online payment is disabled.
                 {upiLocked && ' Saved — verify your password to make changes.'}
               </p>
@@ -762,7 +838,7 @@ export default function FeeSetupTab({
                       onChange={e => { setUpiId(e.target.value); setUpiMsg('') }}
                       placeholder="e.g. school@okhdfcbank"
                       readOnly={upiLocked}
-                      className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${upiLocked ? 'border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed' : 'border-gray-200 focus:ring-2 focus:ring-blue-500'}`} />
+                      className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${upiLocked ? 'border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed' : 'border-gray-200 focus:ring-2 focus:ring-primary/25'}`} />
                   </div>
                   {upiLocked ? (
                     <button data-testid="btn-upi-id-unlock-to-edit" onClick={() => setUpiShowUnlock(true)}
@@ -771,7 +847,7 @@ export default function FeeSetupTab({
                     </button>
                   ) : (
                     <button data-testid="btn-upi-id-save" onClick={saveUpiId} disabled={upiSaving}
-                      className="text-sm bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
+                      className="text-sm bg-primary text-white px-4 py-2 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-50">
                       {upiSaving ? 'Saving…' : 'Save UPI ID'}
                     </button>
                   )}
@@ -784,15 +860,15 @@ export default function FeeSetupTab({
           {/* ── Lock banner ── */}
           {structureLock ? (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="text-amber-600 text-lg">🔒</span>
+                  <span className="text-amber-600 text-lg"><Glyph name="lock" /></span>
                   <div>
                     <p className="text-sm font-semibold text-amber-800">Fee Plan Locked</p>
                     <p className="text-xs text-amber-600">Locked by <strong>{structureLock.locked_by}</strong> on {fmtDate(structureLock.locked_at)} · Changes need an Amendment with a reason</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {/* Generate for new students — safe even when locked (ON CONFLICT DO NOTHING) */}
                   <button
                     onClick={generateForNew}
@@ -802,9 +878,14 @@ export default function FeeSetupTab({
                         ? 'No unbilled students — all active students already have bills'
                         : `${stats.unbilled_students} student(s) have no bills yet — click to generate`
                     }
-                    className="text-xs bg-green-600 text-white px-3 py-1.5 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium">
+                    className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg hover:bg-primary-strong disabled:opacity-50 disabled:cursor-not-allowed font-medium">
                     {generatingLedger ? 'Generating…' : `Generate for New${stats && (stats.unbilled_students ?? 0) > 0 ? ` (${stats.unbilled_students})` : ''}`}
                   </button>
+                  {(stats?.unbilled_no_plan?.count ?? 0) > 0 && (
+                    <span data-testid="unbilled-no-plan" className="text-xs text-amber-700">
+                      <Glyph name="warning" /> {stats!.unbilled_no_plan!.count} student(s) can&apos;t be billed — no fee amount set for grade {stats!.unbilled_no_plan!.grades.join(', ')}
+                    </span>
+                  )}
                   <button onClick={() => setShowAmendLog(p => !p)} className="text-xs text-amber-700 border border-amber-300 px-3 py-1.5 rounded-lg hover:bg-amber-100">
                     {showAmendLog ? 'Hide' : 'View'} Amendments ({amendments.length})
                   </button>
@@ -818,7 +899,7 @@ export default function FeeSetupTab({
 
           {/* Amendment log */}
           {showAmendLog && amendments.length > 0 && (
-            <div className="bg-white rounded-xl border border-amber-100 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-amber-100 overflow-hidden shadow-xs">
               <div className="px-4 py-3 bg-amber-50 border-b border-amber-100">
                 <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Amendment History</p>
               </div>
@@ -844,7 +925,7 @@ export default function FeeSetupTab({
                       <td className="px-4 py-2 text-right text-green-600 font-semibold">{fmt(a.new_amount)}</td>
                       <td className="px-4 py-2 text-gray-500">{a.reason}</td>
                       <td className="px-4 py-2 text-gray-500">{a.changed_by}</td>
-                      <td className="px-4 py-2 text-gray-400">{fmtDate(a.created_at)}</td>
+                      <td className="px-4 py-2 text-muted-foreground">{fmtDate(a.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -866,13 +947,13 @@ export default function FeeSetupTab({
               {!structureLock && (
                 <>
                   <button data-testid="btn-add-fee-head" onClick={() => { setShowAddFee(true); setAddFeeStep(1) }}
-                    className="text-sm border border-blue-200 text-blue-600 hover:bg-blue-50 px-4 py-2 rounded-lg font-medium">
+                    className="text-sm border border-primary/30 text-primary hover:bg-primary-soft px-4 py-2 rounded-lg font-medium">
                     + Add Fee Head
                   </button>
                   <button data-testid="btn-generate-bills" onClick={generateLedger}
                     disabled={generatingLedger || fixedFeeHeads().length === 0 || !fixedAmountsComplete()}
                     title={!fixedAmountsComplete() ? `Set amounts for all fixed fees first${fixedFeesMissingAmounts().length ? ': ' + fixedFeesMissingAmounts().join(', ') : ''}` : 'Generate bills for all students'}
-                    className="text-sm bg-green-600 text-white hover:bg-green-700 px-4 py-2 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+                    className="text-sm bg-primary text-white hover:bg-primary-strong px-4 py-2 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed">
                     {generatingLedger ? 'Generating…' : 'Generate All Bills'}
                   </button>
                 </>
@@ -910,7 +991,7 @@ export default function FeeSetupTab({
             return (
               <div className="space-y-3">
                 {/* Class picker */}
-                <div className="bg-white rounded-xl border border-gray-100 p-4 flex items-center gap-3 flex-wrap">
+                <div className="bg-white rounded-2xl border border-border p-4 flex items-center gap-3 flex-wrap shadow-xs">
                   <span className="text-sm font-medium text-gray-600">Class:</span>
                   <select value={vgGrade} onChange={e => { setVgGrade(e.target.value); setVgStudents([]); setVgCategories([]); setVgMsg('') }}
                     className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white">
@@ -923,18 +1004,18 @@ export default function FeeSetupTab({
                     {['A','B','C','D','E','F'].map(s => <option key={s} value={s}>Section {s}</option>)}
                   </select>
                   <button onClick={loadVarGrid} disabled={!vgGrade || vgLoading}
-                    className="text-sm bg-blue-600 text-white px-4 py-1.5 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
+                    className="text-sm bg-primary text-white px-4 py-1.5 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-50">
                     {vgLoading ? 'Loading…' : 'Load'}
                   </button>
-                  <p className="text-xs text-gray-400 ml-auto">Enter every variable fee for a student in one row, save once.</p>
+                  <p className="text-xs text-muted-foreground ml-auto">Enter every variable fee for a student in one row, save once.</p>
                 </div>
 
                 {vgMsg && <p className={`text-sm font-medium ${vgMsg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{vgMsg}</p>}
 
                 {vgStudents.length > 0 && (
-                  <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+                  <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-xs">
                     <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
-                      <p className="text-sm text-gray-600">{vgStudents.length} students · {varHeads.length} variable fees</p>
+                      <p className="text-sm text-gray-600">{plural(vgStudents.length, 'student')} · {plural(varHeads.length, 'variable fee')}</p>
                       {changedCount > 0 && <p className="text-xs text-amber-600 font-medium">{changedCount} unsaved change{changedCount !== 1 ? 's' : ''}</p>}
                     </div>
                     <div className="overflow-x-auto max-h-[540px]">
@@ -944,7 +1025,7 @@ export default function FeeSetupTab({
                             <th className="text-left px-4 py-2 font-semibold whitespace-nowrap">Student</th>
                             {varHeads.map(c => (
                               <th key={c.id} className="text-right px-3 py-2 font-semibold whitespace-nowrap">
-                                {c.name}<div className="text-[10px] text-gray-400 font-normal capitalize">{c.frequency}</div>
+                                {c.name}<div className="text-xs text-muted-foreground font-normal capitalize">{c.frequency}</div>
                               </th>
                             ))}
                             <th className="text-right px-4 py-2 font-semibold whitespace-nowrap">Row total</th>
@@ -957,7 +1038,7 @@ export default function FeeSetupTab({
                               <tr key={s.id} className="border-b border-gray-50 hover:bg-gray-50/50">
                                 <td className="px-4 py-2 whitespace-nowrap">
                                   <p className="font-medium text-gray-800">{s.name}</p>
-                                  <p className="text-xs text-gray-400">{s.section ? `Sec ${s.section} · ` : ''}#{s.roll_number}</p>
+                                  <p className="text-xs text-muted-foreground">{[s.section ? `Sec ${s.section}` : '', rollLabel(s.school_roll_number)].filter(Boolean).join(' · ')}</p>
                                 </td>
                                 {varHeads.map(c => {
                                   const key = `${s.id}:${c.id}`
@@ -965,12 +1046,12 @@ export default function FeeSetupTab({
                                   return (
                                     <td key={c.id} className="px-2 py-2 text-right">
                                       <div className="relative inline-flex items-center">
-                                        <span className="absolute left-2 text-gray-400 text-xs pointer-events-none">₹</span>
+                                        <span className="absolute left-2 text-muted-foreground text-xs pointer-events-none">₹</span>
                                         <input type="number" min="0" placeholder="—"
                                           value={vgAmounts[key] || ''}
                                           onKeyDown={blockNonNumericKeys}
                                           onChange={e => setVgAmounts(p => ({ ...p, [key]: sanitizeMoney(e.target.value) }))}
-                                          className={`w-24 pl-5 pr-1 py-1 text-right border rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-400 ${changed ? 'border-amber-400 bg-amber-50' : 'border-gray-200'}`} />
+                                          className={`w-24 pl-5 pr-1 py-1 text-right border rounded text-xs focus:outline-none focus:ring-1 focus:ring-primary/25 ${changed ? 'border-amber-400 bg-amber-50' : 'border-gray-200'}`} />
                                       </div>
                                     </td>
                                   )
@@ -995,12 +1076,12 @@ export default function FeeSetupTab({
                       </table>
                     </div>
                     <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between">
-                      <p className="text-xs text-gray-400">Blank = not applicable. Changed cells are highlighted until saved.</p>
+                      <p className="text-xs text-muted-foreground">Blank = not applicable. Changed cells are highlighted until saved.</p>
                       <div className="flex gap-2">
                         <button onClick={() => { setVgAmounts({ ...vgOriginal }); setVgMsg('') }}
                           className="text-sm text-gray-500 hover:text-gray-700 px-3 py-1.5">Reset</button>
                         <button onClick={saveVarGrid} disabled={vgSaving || changedCount === 0}
-                          className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-5 py-1.5 rounded-lg font-medium disabled:opacity-50">
+                          className="text-sm bg-primary hover:bg-primary-strong text-white px-5 py-1.5 rounded-lg font-medium disabled:opacity-50">
                           {vgSaving ? 'Saving…' : 'Save All & Update Ledger'}
                         </button>
                       </div>
@@ -1009,7 +1090,7 @@ export default function FeeSetupTab({
                 )}
 
                 {vgGrade && !vgLoading && vgStudents.length === 0 && !vgMsg && (
-                  <p className="text-sm text-gray-400 px-1">Click Load to show students for this class.</p>
+                  <p className="text-sm text-muted-foreground px-1">Click Load to show students for this class.</p>
                 )}
               </div>
             )
@@ -1018,11 +1099,11 @@ export default function FeeSetupTab({
           {/* ── Empty state ── */}
           {planView === 'heads' && (categories.filter(cat => !cat.is_system).length === 0 ? (
             <div className="bg-white rounded-xl border border-dashed border-gray-200 p-16 text-center">
-              <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">💰</div>
+              <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl"><Glyph name="rupee" /></div>
               <p className="text-gray-600 font-medium mb-1">No fee heads yet</p>
-              <p className="text-gray-400 text-sm mb-5">Start by adding what your school charges — Tuition, Transport, Exam Fee, etc.</p>
+              <p className="text-muted-foreground text-sm mb-5">Start by adding what your school charges — Tuition, Transport, Exam Fee, etc.</p>
               <button onClick={() => { setShowAddFee(true); setAddFeeStep(1) }}
-                className="bg-blue-600 text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-700">
+                className="bg-primary text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-primary-strong">
                 + Add Your First Fee Head
               </button>
             </div>
@@ -1042,13 +1123,13 @@ export default function FeeSetupTab({
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg bg-gray-50 flex items-center justify-center text-xl">{feeIcon(cat.name)}</div>
                         <div>
-                          <p className="font-semibold text-gray-800">{cat.name}{!cat.is_active && <span className="ml-2 text-[10px] bg-gray-100 text-gray-400 px-1.5 py-0.5 rounded">Inactive</span>}</p>
-                          <p className="text-xs text-gray-400">
+                          <p className="font-semibold text-gray-800">{cat.name}{!cat.is_active && <span className="ml-2 text-xs bg-gray-100 text-muted-foreground px-1.5 py-0.5 rounded">Inactive</span>}</p>
+                          <p className="text-xs text-muted-foreground">
                             {FREQ_LABEL[cat.frequency]} · {cat.category_type === 'variable' ? 'Per student' : 'Same for all'}
                           </p>
                         </div>
                       </div>
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${cat.is_system ? 'bg-indigo-100 text-indigo-600' : cat.category_type === 'variable' ? 'bg-orange-100 text-orange-600' : 'bg-green-100 text-green-600'}`}>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${cat.is_system ? 'bg-indigo-100 text-indigo-600' : cat.category_type === 'variable' ? 'bg-orange-100 text-orange-600' : 'bg-green-100 text-green-600'}`}>
                         {cat.is_system ? 'System' : cat.category_type === 'variable' ? 'Variable' : 'Fixed'}
                       </span>
                     </div>
@@ -1056,17 +1137,19 @@ export default function FeeSetupTab({
                     {/* Status row */}
                     <div className="flex items-center gap-4 mt-4 text-xs flex-wrap">
                       {cat.is_system ? (
-                        <span className="text-gray-400">Billed directly to each student — no setup needed</span>
+                        <span className="text-muted-foreground">Billed directly to each student — no setup needed</span>
+                      ) : cat.category_type === 'variable' ? (
+                        <span className="text-gray-500">Amount set per student</span>
                       ) : (
                         <span className={amountsSet ? 'text-green-600' : 'text-amber-600'}>
-                          {amountsSet ? '✅ Amounts set' : '⚠ Amounts not set'}
+                          {amountsSet ? <><Glyph name="check" /> Amounts set</> : <><Glyph name="warning" /> Amounts not set</>}
                         </span>
                       )}
-                      <span className={generated ? 'text-green-600' : 'text-gray-400'}>
-                        {generated ? '✅ Bills generated' : '◌ Bills not generated'}
+                      <span className={generated ? 'text-green-600' : 'text-muted-foreground'}>
+                        {generated ? <><Glyph name="check" /> Bills generated</> : '◌ Bills not generated'}
                       </span>
                       {/* Overdue date = academic year end */}
-                      <span className="flex items-center gap-1 ml-auto text-gray-400">
+                      <span className="flex items-center gap-1 ml-auto text-muted-foreground">
                         Overdue after academic year ends
                       </span>
                     </div>
@@ -1075,7 +1158,7 @@ export default function FeeSetupTab({
                     {generated && due > 0 && (
                       <div className="mt-3">
                         <div className="flex justify-between text-xs mb-1">
-                          <span className="text-gray-400">Collected</span>
+                          <span className="text-muted-foreground">Collected</span>
                           <span className="font-bold text-gray-600">{collPct}% · {fmt(collected)} / {fmt(due)}</span>
                         </div>
                         <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
@@ -1089,7 +1172,7 @@ export default function FeeSetupTab({
                       {!cat.is_system && (
                         <button
                           onClick={() => { setPlanManageCatId(planManageCatId === cat.id ? null : cat.id); setGroupAmounts({}); setStructureMsg(''); if (cat.category_type === 'variable') { setApplGrade(''); setApplStudents([]); setApplCategories([]); setApplAmounts({}) } }}
-                          className="text-sm bg-blue-600 text-white px-4 py-1.5 rounded-lg font-medium hover:bg-blue-700"
+                          className="text-sm bg-primary text-white px-4 py-1.5 rounded-lg font-medium hover:bg-primary-strong"
                         >
                           {planManageCatId === cat.id ? 'Close' : 'Manage →'}
                         </button>
@@ -1110,19 +1193,19 @@ export default function FeeSetupTab({
 
                     {/* Structure history inline — fixed fees only (per-grade amounts) */}
                     {structHistCatId === cat.id && (
-                      <div className="mt-3 bg-indigo-50 rounded-lg p-2 text-[10px] max-h-40 overflow-y-auto">
+                      <div className="mt-3 bg-indigo-50 rounded-lg p-2 text-[11px] max-h-40 overflow-y-auto">
                         <p className="font-semibold text-indigo-700 mb-1 uppercase tracking-wide">Amount Change History</p>
-                        {structHistLoading ? <p className="text-indigo-400">Loading…</p> :
-                          structHistError ? <p className="text-red-500 text-[10px]">{structHistError}</p> :
-                          !(structHistories[cat.id]?.length) ? <p className="text-gray-400 italic">No changes recorded yet.</p> : (
+                        {structHistLoading ? <Loading inline /> :
+                          structHistError ? <p className="text-red-500 text-[11px]">{structHistError}</p> :
+                          !(structHistories[cat.id]?.length) ? <p className="text-muted-foreground italic">No changes recorded yet.</p> : (
                           <div className="space-y-1">
                             {structHistories[cat.id].map(h => (
                               <div key={h.id} className="bg-white rounded px-2 py-1 border border-indigo-100 flex items-center gap-2 flex-wrap">
                                 <span className="font-semibold text-indigo-600">Gr.{h.grade}</span>
-                                {h.old_amount !== null && <><span className="line-through text-gray-400">₹{h.old_amount}</span><span className="text-gray-300">→</span></>}
+                                {h.old_amount !== null && <><span className="line-through text-muted-foreground">₹{h.old_amount}</span><span className="text-gray-300">→</span></>}
                                 <span className="font-bold text-indigo-800">₹{h.new_amount}</span>
-                                <span className="text-gray-400">· {h.changed_by}</span>
-                                <span className="text-gray-400">· {new Date(h.changed_at).toLocaleDateString('en-IN', { day:'2-digit', month:'short' })}</span>
+                                <span className="text-muted-foreground">· {h.changed_by}</span>
+                                <span className="text-muted-foreground">· {new Date(h.changed_at).toLocaleDateString('en-IN', { day:'2-digit', month:'short' })}</span>
                               </div>
                             ))}
                           </div>
@@ -1136,19 +1219,19 @@ export default function FeeSetupTab({
                         Passbook, not here — there's no single "history" for a category
                         whose amounts are set per student. */}
                     {catChangelogId === cat.id && (
-                      <div className="mt-3 bg-indigo-50 rounded-lg p-2 text-[10px] max-h-40 overflow-y-auto">
+                      <div className="mt-3 bg-indigo-50 rounded-lg p-2 text-[11px] max-h-40 overflow-y-auto">
                         <p className="font-semibold text-indigo-700 mb-1 uppercase tracking-wide">Change History</p>
-                        {catChangelogLoading ? <p className="text-indigo-400">Loading…</p> :
-                          catChangelogError ? <p className="text-red-500 text-[10px]">{catChangelogError}</p> :
-                          !(catChangelogs[cat.id]?.length) ? <p className="text-gray-400 italic">No changes recorded yet.</p> : (
+                        {catChangelogLoading ? <Loading inline /> :
+                          catChangelogError ? <p className="text-red-500 text-[11px]">{catChangelogError}</p> :
+                          !(catChangelogs[cat.id]?.length) ? <p className="text-muted-foreground italic">No changes recorded yet.</p> : (
                           <div className="space-y-1">
                             {catChangelogs[cat.id].map(h => (
                               <div key={h.id} className="bg-white rounded px-2 py-1 border border-indigo-100 flex items-center gap-2 flex-wrap">
                                 <span className="font-semibold text-indigo-600 capitalize">{h.field_changed.replace(/_/g, ' ')}</span>
-                                {h.old_value !== null && <><span className="line-through text-gray-400">{h.old_value}</span><span className="text-gray-300">→</span></>}
+                                {h.old_value !== null && <><span className="line-through text-muted-foreground">{h.old_value}</span><span className="text-gray-300">→</span></>}
                                 <span className="font-bold text-indigo-800">{h.new_value}</span>
-                                <span className="text-gray-400">· {h.changed_by}</span>
-                                <span className="text-gray-400">· {new Date(h.changed_at).toLocaleDateString('en-IN', { day:'2-digit', month:'short' })}</span>
+                                <span className="text-muted-foreground">· {h.changed_by}</span>
+                                <span className="text-muted-foreground">· {new Date(h.changed_at).toLocaleDateString('en-IN', { day:'2-digit', month:'short' })}</span>
                               </div>
                             ))}
                           </div>
@@ -1171,7 +1254,7 @@ export default function FeeSetupTab({
                                 {GRADES.map(g => <option key={g} value={g}>{gradeLabel(g)}</option>)}
                               </select>
                               <button onClick={() => loadApplicability(applGrade)} disabled={!applGrade || applLoading}
-                                className="text-sm bg-blue-600 text-white px-4 py-1.5 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
+                                className="text-sm bg-primary text-white px-4 py-1.5 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-50">
                                 {applLoading ? 'Loading…' : 'Load Students'}
                               </button>
                             </div>
@@ -1194,7 +1277,7 @@ export default function FeeSetupTab({
                                           <tr key={s.id} className="hover:bg-gray-50/60">
                                             <td className="px-3 py-1.5">
                                               <p className="font-medium text-gray-800 text-sm">{s.name}</p>
-                                              <p className="text-[10px] text-gray-400">#{s.roll_number}</p>
+                                              <p className="text-xs text-muted-foreground">{rollLabel(s.school_roll_number)}</p>
                                             </td>
                                             <td className="px-3 py-1.5 text-xs text-gray-500">{s.section}</td>
                                             <td className="px-3 py-1.5 text-center">
@@ -1202,7 +1285,7 @@ export default function FeeSetupTab({
                                                 value={applAmounts[key] || ''}
                                                 onKeyDown={blockNonNumericKeys}
                                                 onChange={e => setApplAmounts(p => ({ ...p, [key]: sanitizeMoney(e.target.value) }))}
-                                                className="w-24 text-center border border-gray-200 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-blue-400" />
+                                                className="w-24 text-center border border-gray-200 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-primary/25" />
                                             </td>
                                           </tr>
                                         )
@@ -1214,35 +1297,50 @@ export default function FeeSetupTab({
                                   {applMsg && <span className={`text-xs ${applMsg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{applMsg}</span>}
                                   <div className="ml-auto flex items-center gap-3">
                                     <button onClick={() => saveApplicability()} disabled={applSaving}
-                                      className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-5 py-1.5 rounded-lg font-medium disabled:opacity-50">
+                                      className="text-sm bg-primary hover:bg-primary-strong text-white px-5 py-1.5 rounded-lg font-medium disabled:opacity-50">
                                       {applSaving ? 'Saving…' : 'Save Amounts'}
                                     </button>
                                   </div>
                                 </div>
-                                <p className="text-[10px] text-gray-400">Tip: leave blank = student is not charged this fee.</p>
+                                <p className="text-xs text-muted-foreground">Tip: leave blank = student is not charged this fee.</p>
                               </>
                             )}
                             {applGrade && !applLoading && applStudents.length === 0 && (
-                              <p className="text-xs text-gray-400">No active students in Grade {applGrade}.</p>
+                              <p className="text-xs text-muted-foreground">No active students in Grade {applGrade}.</p>
                             )}
                           </div>
                         ) : (
                           /* ── Fixed: grade-group amounts ── */
                           <div className="space-y-4">
                             <div className="flex items-center justify-between">
-                              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Set amounts by grade</p>
+                              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Set amounts by grade{FREQ_PERIOD[cat.frequency] && FREQ_PERIOD[cat.frequency].bills > 1 ? ` (per ${FREQ_PERIOD[cat.frequency].per})` : ''}</p>
                             </div>
+                            {(() => {
+                              const pd = FREQ_PERIOD[cat.frequency]
+                              const unit = !pd ? '' : pd.bills > 1 ? `per ${pd.per}` : pd.per === 'year' ? 'for the full year' : 'one time'
+                              return (
+                                <div data-testid={`notice-amount-for-${cat.id}`} role="note"
+                                  className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
+                                  <span className="text-lg" aria-hidden="true">{feeIcon(cat.name)}</span>
+                                  <div className="min-w-0 text-xs text-amber-900">
+                                    <p className="font-semibold">Setting amounts for: {cat.name}</p>
+                                    <p>{FREQ_LABEL[cat.frequency]} billing — type the amount <strong>{unit}</strong>
+                                      {pd && pd.bills > 1 ? <>; it is billed <strong>{pd.bills} times a year</strong>. The yearly total shows under each grade.</> : '.'}</p>
+                                  </div>
+                                </div>
+                              )
+                            })()}
 
                             {/* Grade group quick-fill */}
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 gap-2">
                               {GRADE_GROUPS.map(grp => (
                                 <div key={grp.key} className="flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-2">
                                   <div className="flex-1">
                                     <p className="text-xs font-medium text-gray-700">{grp.label}</p>
-                                    <p className="text-[10px] text-gray-400">{grp.sub}</p>
+                                    <p className="text-xs text-muted-foreground">{grp.sub}</p>
                                   </div>
                                   <div className="relative">
-                                    <span className="absolute left-2 top-1.5 text-gray-400 text-xs">₹</span>
+                                    <span className="absolute left-2 top-1.5 text-muted-foreground text-xs">₹</span>
                                     <input type="number" min="0" placeholder="0"
                                       value={groupAmounts[grp.key] || ''}
                                       onKeyDown={blockNonNumericKeys}
@@ -1250,7 +1348,7 @@ export default function FeeSetupTab({
                                       className="w-24 pl-5 pr-1 py-1 text-xs border border-gray-200 rounded" />
                                   </div>
                                   <button onClick={() => applyGroupAmount(cat.id, grp.grades, groupAmounts[grp.key] || '')}
-                                    className="text-[10px] bg-blue-600 text-white px-2 py-1 rounded font-medium hover:bg-blue-700">
+                                    className="text-[11px] bg-primary text-white px-2 py-1 rounded font-medium hover:bg-primary-strong">
                                     Apply
                                   </button>
                                 </div>
@@ -1259,16 +1357,24 @@ export default function FeeSetupTab({
 
                             {/* Individual grades */}
                             <div>
-                              <p className="text-[10px] text-gray-400 mb-1.5 uppercase tracking-wide">Individual grades (review &amp; adjust)</p>
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                              <p className="text-xs text-muted-foreground mb-1.5 uppercase tracking-wide">Individual grades (review &amp; adjust)</p>
+                              <div className="grid grid-cols-2 gap-2">
                                 {GRADES.map(g => (
-                                  <div key={g} className="flex items-center gap-1">
-                                    <span className="text-[10px] text-gray-400 w-10 shrink-0">{/^\d+$/.test(g) ? `Gr.${g}` : g}</span>
+                                  <div key={g} className="flex items-center gap-1 min-w-0">
+                                    <span className="text-xs text-muted-foreground w-10 shrink-0">{/^\d+$/.test(g) ? `Gr.${g}` : g}</span>
+                                    <div className="w-full">
                                     <input type="number" min="0" placeholder="0"
                                       value={editAmounts[`${cat.id}_${g}`] || ''}
                                       onKeyDown={blockNonNumericKeys}
                                       onChange={e => setEditAmounts(p => ({ ...p, [`${cat.id}_${g}`]: sanitizeMoney(e.target.value) }))}
                                       className="w-full text-center border border-gray-200 rounded px-1 py-1 text-xs" />
+                                    {(() => {
+                                      const pd = FREQ_PERIOD[cat.frequency]
+                                      const amt = Number(editAmounts[`${cat.id}_${g}`] || 0)
+                                      if (!pd || pd.bills < 2 || !(amt > 0)) return null
+                                      return <p data-testid={`yearly-total-${cat.id}-${g}`} className="text-xs text-muted-foreground text-center mt-0.5">× {pd.bills} = <span className="font-semibold text-gray-600">₹{(amt * pd.bills).toLocaleString('en-IN')}</span>/yr</p>
+                                    })()}
+                                    </div>
                                   </div>
                                 ))}
                               </div>
@@ -1276,7 +1382,7 @@ export default function FeeSetupTab({
 
                             <div className="flex items-center justify-end">
                               <button onClick={() => saveFeeAmounts(cat)} disabled={savingStructure || checkingImpact}
-                                className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-5 py-1.5 rounded-lg font-medium disabled:opacity-50">
+                                className="text-sm bg-primary hover:bg-primary-strong text-white px-5 py-1.5 rounded-lg font-medium disabled:opacity-50">
                                 {checkingImpact ? 'Checking…' : savingStructure ? 'Saving…' : 'Save Amounts'}
                               </button>
                             </div>
@@ -1303,33 +1409,38 @@ export default function FeeSetupTab({
               </div>
               <button data-testid="btn-lock-plan" onClick={lockStructure} disabled={lockingStructure || !anyBillsGenerated()}
                 title={!anyBillsGenerated() ? 'Generate bills before locking' : 'Lock the fee plan'}
-                className="text-sm bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0">
-                {lockingStructure ? 'Locking…' : '🔒 Lock Fee Plan'}
+                className="text-sm bg-primary text-white px-5 py-2 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0">
+                {lockingStructure ? 'Locking…' : <><Glyph name="lock" /> Lock Fee Plan</>}
               </button>
             </div>
           )}
+
+          {amendRequest && (() => {
+            const cat = categories.find(c => c.name === amendRequest.catName)
+            return cat ? <AmendFeeDialog request={amendRequest} onCancel={() => setAmendRequest(null)} onConfirm={reason => confirmAmendment(cat, reason)} /> : null
+          })()}
 
           {/* ── Warn before changing an amount students are already billed at ── */}
           {pendingAmountWarning && (
             <div className="fixed inset-0 bg-black/40 z-[100] flex items-center justify-center p-4" onClick={() => setPendingAmountWarning(null)}>
               <div className="bg-white rounded-2xl w-full max-w-md shadow-xl" onClick={e => e.stopPropagation()}>
                 <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-                  <p className="font-semibold text-amber-700">⚠ Students already billed at the old amount</p>
-                  <button onClick={() => setPendingAmountWarning(null)} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+                  <p className="font-semibold text-amber-700"><Glyph name="warning" /> Existing bills at the old amount</p>
+                  <button onClick={() => setPendingAmountWarning(null)} className="text-muted-foreground hover:text-gray-600 text-xl leading-none">×</button>
                 </div>
                 <div className="p-5 space-y-3">
                   <p className="text-sm text-gray-600">
-                    <strong>{pendingAmountWarning.totalAffected}</strong> student{pendingAmountWarning.totalAffected === 1 ? '' : 's'} already {pendingAmountWarning.totalAffected === 1 ? 'has' : 'have'} a bill for{' '}
-                    <strong>{pendingAmountWarning.cat.name}</strong> at the current amount:
+                    <strong>{pendingAmountWarning.totalAffected}</strong> existing bill{pendingAmountWarning.totalAffected === 1 ? '' : 's'} for{' '}
+                    <strong>{pendingAmountWarning.cat.name}</strong> {pendingAmountWarning.totalAffected === 1 ? 'is' : 'are'} billed at the current amount:
                   </p>
                   <ul className="text-sm text-gray-700 bg-amber-50 border border-amber-100 rounded-lg px-4 py-2.5 space-y-1">
                     {pendingAmountWarning.byGrade.map(g => (
-                      <li key={g.grade}>{gradeLabel(g.grade)}: <strong>{g.count}</strong> student{g.count === 1 ? '' : 's'}</li>
+                      <li key={g.grade}>{gradeLabel(g.grade)}: <strong>{g.count}</strong> bill{g.count === 1 ? '' : 's'}</li>
                     ))}
                   </ul>
                   <p className="text-sm text-gray-500">
-                    Saving here only changes the fee plan going forward — it will <strong>not</strong> update these students&apos; existing bills.
-                    They&apos;ll keep owing the old amount while new bills use the new one, with no note on the ledger explaining the difference.
+                    Saving updates the fee plan and existing bills, including fully paid and waived bills, with an audit entry for each changed bill.
+                    Recorded payments and waiver amounts are retained, and the remaining balance is recalculated. A reduction below payments plus waivers already recorded will be rejected.
                   </p>
                 </div>
                 <div className="px-5 py-4 border-t border-gray-100 flex items-center justify-between">
@@ -1340,7 +1451,7 @@ export default function FeeSetupTab({
                   <button data-testid="btn-confirm-amount-change" onClick={() => doSaveFeeAmounts(pendingAmountWarning.cat, pendingAmountWarning.structs)}
                     disabled={savingStructure}
                     className="text-sm bg-amber-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-amber-700 disabled:opacity-50">
-                    {savingStructure ? 'Saving…' : 'Save anyway'}
+                    {savingStructure ? 'Saving…' : 'Save and update bills'}
                   </button>
                 </div>
               </div>
@@ -1353,12 +1464,15 @@ export default function FeeSetupTab({
               <div className="bg-white rounded-2xl w-full max-w-md shadow-xl" onClick={e => e.stopPropagation()}>
                 <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
                   <p className="font-semibold text-gray-800">Confirm — Generate Bills</p>
-                  <button onClick={() => setShowGenerateConfirm(false)} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+                  <button onClick={() => setShowGenerateConfirm(false)} className="text-muted-foreground hover:text-gray-600 text-xl leading-none">×</button>
                 </div>
                 <div className="p-5 space-y-3">
                   <p className="text-sm text-gray-500">
                     Bills will be generated for academic year <strong>{academicYear}</strong>. Every fee head, regardless of frequency,
                     becomes due on the academic year&apos;s end date.
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    Existing bills, including paid and waived bills, will be updated to the current fee amounts. Recorded payments and waivers are retained; balances and payment status are recalculated.
                   </p>
                   <div className="border border-gray-100 rounded-xl overflow-hidden">
                     <table className="w-full text-sm">
@@ -1385,7 +1499,7 @@ export default function FeeSetupTab({
                     ← Go back
                   </button>
                   <button onClick={confirmGenerateLedger}
-                    className="text-sm bg-green-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-green-700">
+                    className="text-sm bg-primary text-white px-6 py-2 rounded-lg font-medium hover:bg-primary-strong">
                     Looks correct — Generate Bills
                   </button>
                 </div>
@@ -1399,7 +1513,7 @@ export default function FeeSetupTab({
               <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl" onClick={e => e.stopPropagation()}>
                 <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
                   <p className="font-semibold text-gray-800">Add Fee Head — Step {addFeeStep} of 3</p>
-                  <button onClick={() => { setShowAddFee(false); setAddFeeStep(1) }} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+                  <button onClick={() => { setShowAddFee(false); setAddFeeStep(1) }} className="text-muted-foreground hover:text-gray-600 text-xl leading-none">×</button>
                 </div>
 
                 <div className="p-5">
@@ -1411,7 +1525,7 @@ export default function FeeSetupTab({
                         {CATEGORY_SUGGESTIONS.map(s => (
                           <button key={s.name} type="button"
                             onClick={() => setNewCategory({ name: s.name, frequency: s.frequency, description: '', category_type: s.category_type })}
-                            className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-all ${newCategory.name === s.name ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300 hover:bg-blue-50'}`}>
+                            className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-all ${newCategory.name === s.name ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300 hover:bg-primary-soft'}`}>
                             {s.name}
                           </button>
                         ))}
@@ -1420,13 +1534,13 @@ export default function FeeSetupTab({
                         <label className="text-xs font-medium text-gray-600">Or type a custom name</label>
                         <input type="text" placeholder="e.g. Smart Class Fee" value={newCategory.name}
                           onChange={e => setNewCategory(p => ({ ...p, name: e.target.value }))}
-                          className="w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500" />
+                          className="w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/25" />
                       </div>
                       <div>
-                        <label className="text-xs font-medium text-gray-600">Description <span className="text-gray-400">(optional)</span></label>
+                        <label className="text-xs font-medium text-gray-600">Description <span className="text-muted-foreground">(optional)</span></label>
                         <input type="text" placeholder="e.g. Monthly smart class infrastructure charge" value={newCategory.description}
                           onChange={e => setNewCategory(p => ({ ...p, description: e.target.value }))}
-                          className="w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500" />
+                          className="w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/25" />
                       </div>
                     </div>
                   )}
@@ -1443,7 +1557,7 @@ export default function FeeSetupTab({
                             <div className={`w-3.5 h-3.5 rounded-full border-2 ${newCategory.frequency === f ? 'border-blue-500 bg-blue-500' : 'border-gray-300'}`} />
                             <span className="text-sm font-semibold text-gray-700">{FREQ_LABEL[f]}</span>
                           </div>
-                          <p className="text-xs text-gray-400 pl-5">{FREQ_HELP[f]}</p>
+                          <p className="text-xs text-muted-foreground pl-5">{FREQ_HELP[f]}</p>
                         </button>
                       ))}
                     </div>
@@ -1459,7 +1573,7 @@ export default function FeeSetupTab({
                           <div className={`w-3.5 h-3.5 rounded-full border-2 ${newCategory.category_type === 'fixed' ? 'border-green-500 bg-green-500' : 'border-gray-300'}`} />
                           <span className="text-sm font-semibold text-gray-700">Same for everyone in a grade</span>
                         </div>
-                        <p className="text-xs text-gray-400 pl-5">One amount per grade. Example: Tuition Fee.</p>
+                        <p className="text-xs text-muted-foreground pl-5">One amount per grade. Example: Tuition Fee.</p>
                       </button>
                       <button type="button" onClick={() => setNewCategory(p => ({ ...p, category_type: 'variable' }))}
                         className={`w-full text-left px-4 py-3 rounded-xl border-2 transition-all ${newCategory.category_type === 'variable' ? 'border-orange-400 bg-orange-50' : 'border-gray-200 hover:border-gray-300'}`}>
@@ -1467,7 +1581,7 @@ export default function FeeSetupTab({
                           <div className={`w-3.5 h-3.5 rounded-full border-2 ${newCategory.category_type === 'variable' ? 'border-orange-500 bg-orange-500' : 'border-gray-300'}`} />
                           <span className="text-sm font-semibold text-gray-700">Different per student</span>
                         </div>
-                        <p className="text-xs text-gray-400 pl-5">Set individual amounts. Example: Transport (varies by route).</p>
+                        <p className="text-xs text-muted-foreground pl-5">Set individual amounts. Example: Transport (varies by route).</p>
                       </button>
                     </div>
                   )}
@@ -1480,12 +1594,12 @@ export default function FeeSetupTab({
                   </button>
                   {addFeeStep < 3 ? (
                     <button onClick={() => setAddFeeStep(addFeeStep + 1)} disabled={addFeeStep === 1 && !newCategory.name.trim()}
-                      className="text-sm bg-blue-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-40">
+                      className="text-sm bg-primary text-white px-6 py-2 rounded-lg font-medium hover:bg-primary-strong disabled:opacity-40">
                       Next →
                     </button>
                   ) : (
                     <button onClick={createFeeHead}
-                      className="text-sm bg-blue-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-700">
+                      className="text-sm bg-primary text-white px-6 py-2 rounded-lg font-medium hover:bg-primary-strong">
                       Create Fee Head
                     </button>
                   )}
@@ -1517,7 +1631,7 @@ export default function FeeSetupTab({
                 Cancel
               </button>
               <button data-testid="toggle-type-confirm" onClick={confirmToggleCategoryType}
-                className="flex-1 bg-indigo-600 text-white py-2 rounded-xl text-sm font-semibold hover:bg-indigo-700">
+                className="flex-1 bg-primary text-white py-2 rounded-xl text-sm font-semibold hover:bg-primary-strong">
                 Switch Type
               </button>
             </div>

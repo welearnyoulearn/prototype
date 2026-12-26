@@ -6,7 +6,7 @@ export type { WatchlineHealth } from '@/lib/watchline'
 
 // GET /api/platform/watchline/health
 export async function GET() {
-  const session = await requirePlatformAdmin()
+  const session = await requirePlatformAdmin('logs')
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {

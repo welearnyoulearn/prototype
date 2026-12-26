@@ -4,6 +4,9 @@ import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import AuthShell, { THEMES, AuthError, PasswordField } from '@/app/components/AuthShell'
+import { ButtonLoader } from '@/components/loaders'
+import { Loading } from '@/components/ui/loading'
+import { readJson } from '@/lib/network/readJson'
 
 function ResetForm() {
   const router = useRouter()
@@ -21,7 +24,7 @@ function ResetForm() {
   useEffect(() => {
     if (!token) { setValid(false); return }
     fetch(`/api/parent/auth/reset-password?token=${token}`)
-      .then(r => r.json()).then(d => setValid(d.valid)).catch(() => setValid(false))
+      .then(readJson).then(d => setValid(d.valid)).catch(() => setValid(false))
   }, [token])
 
   async function handleSubmit(e: React.FormEvent) {
@@ -41,7 +44,7 @@ function ResetForm() {
     } catch { setError('Connection error.') } finally { setLoading(false) }
   }
 
-  if (valid === null) return <p className="text-center text-gray-400 py-8">Validating link...</p>
+  if (valid === null) return <p className="text-center text-muted-foreground py-8">Validating link...</p>
   if (!valid) return (
     <div className="text-center py-4">
       <div className="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -69,8 +72,8 @@ function ResetForm() {
         <PasswordField label="New Password" value={newPw} onChange={setNewPw} placeholder="At least 8 characters" ring={theme.ring} autoComplete="new-password" />
         <PasswordField label="Confirm Password" value={confirm} onChange={setConfirm} placeholder="Repeat your new password" ring={theme.ring} autoComplete="new-password" />
         <button type="submit" disabled={loading}
-          className={`w-full bg-gradient-to-r ${theme.btnGradient} text-white font-semibold py-3 rounded-xl text-sm transition-all disabled:opacity-50 shadow-lg hover:shadow-xl hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2`}>
-          {loading ? <><svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>Saving...</> : 'Reset Password'}
+          className="auth-submit">
+          {loading ? <ButtonLoader label="Saving…" /> : 'Reset password'}
         </button>
       </form>
     </>
@@ -80,7 +83,7 @@ function ResetForm() {
 export default function ParentResetPasswordPage() {
   return (
     <AuthShell theme={THEMES.parent} title="Reset Your Password" subtitle="Enter a new password for your parent account">
-      <Suspense fallback={<p className="text-center text-gray-400 py-8">Loading...</p>}>
+      <Suspense fallback={<Loading />}>
         <ResetForm />
       </Suspense>
     </AuthShell>

@@ -5,6 +5,14 @@ Current bugs and workarounds for the WLYL School prototype.
 <!-- 
 ## Active Issues
 
+### School details — before go-live
+- **Severity:** Low
+- **Detail:**
+  - **GST needs WLYL's state.** The CGST/SGST vs IGST split needs `BILLING_GSTIN` (or `BILLING_STATE_CODE`) and the school's State. Older schools show one "GST 18%" line until Platform Admin fills in School details.
+  - **Policy pages need real company details.** The legal name, email and phone are built in; the registered address and jurisdiction city are left out until `BILLING_ADDRESS` / `LEGAL_JURISDICTION_CITY` are set. The text needs legal review.
+  - **No classes 11–12.** "Classes run" goes up to class 10, the app-wide grade list.
+- **Status:** See DOCS/SCHOOL-ONBOARDING.md.
+
 ### [#153] No direct LEAP (AP govt attendance app) integration
 - **Severity:** Low (manual route exists)
 - **Detail:** LEAP has no public API or bulk import that we could find. Attendance still has to be keyed into LEAP by the school.
@@ -40,11 +48,41 @@ Current bugs and workarounds for the WLYL School prototype.
 
 ## Active Issues
 
-### [#131] 75 API operations have no session check
-- **Severity:** High
-- **Detail:** The OpenAPI spec marks 75 of 362 operations as public. Some are intentional (sign-in, password reset, public feedback form, health, the spec itself). Others expose student data or allow writes without a login, for example attendance analytics, per-student homework submissions and rewards, the weekly test, notification writes and school calendar writes. `/api-docs` is public by product decision, so this list is visible to anyone.
-- **Workaround:** None. Search `/api-docs` for routes with the red Public badge.
-- **Status:** Needs a separate issue to triage each route. Out of scope for #131, which only documents current behaviour.
+### [#407] About 25 textbooks have legacy-font text the tutor can't read
+- **Severity:** Medium
+- **Detail:** Telugu & Sanskrit literature, Value Education, all Maths SEM-II books and parts of the bilingual science/social books use legacy non-Unicode fonts and extract as garbage. The chunker drops the garbled text, so these books have few or no chunks and the tutor can't answer from them.
+- **Workaround:** None; students get answers only from the readable books.
+- **Status:** Needs OCR (e.g. a vision model) — not done.
+
+### [#407] Telugu keyword search is weak
+- **Severity:** Low
+- **Detail:** These PDFs extract Telugu with broken conjuncts, so full-text matching rarely hits.
+- **Workaround:** None needed — vector search carries Telugu questions.
+- **Status:** Revisit if Telugu answers are poor after OCR.
+
+### [#407] `material_chunks` was dropped from the shared Supabase DB (2026-10-24)
+- **Severity:** Medium (tutor had no textbook context until restored)
+- **Detail:** An external SQL call (`drop table if exists public.material_chunks`) removed the table; cause unknown. It was recreated from the `lib/db.ts` migration and fully re-indexed.
+- **Workaround:** If the tutor stops finding passages, re-run `pnpm dlx tsx scripts/index-materials.ts` (resumable).
+- **Status:** Cause still unknown; watch for a repeat.
+
+### [#358] Two upload screens aren't counted as storage usage
+- **Severity:** Low (track-only service, nothing is billed)
+- **Detail:** School logos (School Profile) and platform curriculum images upload to Cloudinary, but their save calls don't send the file size, so `storage.upload` misses them.
+- **Workaround:** None needed.
+- **Status:** Send Cloudinary's `bytes` with those saves when storage starts being charged.
+
+### [#358] Billing must not go live on Vercel Hobby
+- **Severity:** High before the first school is charged
+- **Detail:** Vercel's Hobby plan forbids commercial use. The monthly bill run, the WhatsApp sends and the plan bills are all commercial.
+- **Workaround:** Keep `usage_meters.is_billable` false, or don't assign billed plans, until production is on Vercel Pro or Cloudflare.
+- **Status:** Hosting decision Q21 in the platform handoff.
+
+### Local dev DB has an incomplete `plan_features` table
+- **Severity:** Low (local only)
+- **Detail:** `wlyl_dev` has only 10 rows per tier, so school admins are locked out of most tabs, including School Profile, and land on the Library.
+- **Workaround:** Insert the missing keys from `lib/features.ts` (enabled) for each tier in the local DB.
+- **Status:** Refresh the local DB from a production-shaped seed.
 
 ### [#116] Syllabus Translate relies on Google's undocumented Input Tools endpoint
 - **Severity:** Medium

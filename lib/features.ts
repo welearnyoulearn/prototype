@@ -20,11 +20,6 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
 
   // ── Scheduling ───────────────────────────────────────────────────────────────
   { key: 'attendance',         label: 'Attendance Tracking',             category: 'Scheduling', portals: ['school-admin', 'student', 'parent', 'teacher'] },
-  // Standalone, independently-sellable main feature (own tier row, and
-  // per-school overridable the same as any other feature). Class Management
-  // reads schoolHasFeature('timetable') directly and shows/hides its whole
-  // Timetable tab and generation/editing UI based on it — see ClassManagement.tsx.
-  { key: 'timetable',          label: 'Timetable Management',            category: 'Scheduling', portals: ['school-admin', 'student', 'parent', 'teacher'] },
   { key: 'curriculum',         label: 'Syllabus Customizer',             category: 'Scheduling', portals: ['school-admin', 'student', 'parent', 'teacher'] },
   // Combined switch for the entire exam/marks feature — school admin's
   // create-and-release screen, teacher's marks entry/review, and the
@@ -35,16 +30,35 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   // lib/db.ts's migration for how existing schools were carried over.
   { key: 'exam-marks',         label: 'Exam Schedule & Marks',           category: 'Scheduling', portals: ['school-admin', 'student', 'parent', 'teacher'] },
 
+  // ── Learning ─────────────────────────────────────────────────────────────────
+  // Daily Quiz + Student Doubts (epic #430). Seeded OFF at every tier in lib/db.ts until
+  // launch. The doubts key is deliberately not 'doubts': older databases can still hold
+  // plan_features / override rows for the removed Ask a Doubt (#137) under that name.
+  { key: 'daily-quiz',         label: 'Daily Quiz & Leaderboard',        category: 'Learning', portals: ['school-admin', 'teacher', 'student', 'parent'] },
+  // Weekly Test: 30 questions, Sunday 7 AM to Tuesday 9 PM, own score on finishing, class ranks on Wednesday 7 AM. Seeded OFF in lib/weeklyTest/schema.ts.
+  { key: 'weekly-test',        label: 'Weekly Test & Class Ranking',     category: 'Learning', portals: ['student', 'parent'] },
+  { key: 'student-doubts',     label: 'Student Doubts',                  category: 'Learning', portals: ['school-admin', 'teacher', 'student', 'parent'] },
+  // Teacher Chat (#556): a student asks a teacher any doubt; parents can read it. Seeded OFF in lib/teacherChat/schema.ts.
+  { key: 'teacher-chat',        label: 'Teacher Chat',                    category: 'Learning', portals: ['school-admin', 'teacher', 'student', 'parent'] },
+  // Daily Newspaper. Seeded OFF at every tier in lib/newspaperSchema.ts until the pilot.
+  { key: 'daily-newspaper',     label: 'Daily Newspaper',                 category: 'Learning', portals: ['student'] },
+  // Rewards Marketplace (#486): spend points on stationery. Seeded OFF at every tier in lib/marketplace/schema.ts.
+  { key: 'rewards-marketplace', label: 'Rewards Marketplace',             category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
+  // Student Search (#538). Seeded OFF at every tier; a student also needs a parent's consent.
+  { key: 'student-search',      label: 'Student Search',                  category: 'Learning', portals: ['student', 'parent'] },
+  // The "See Google AI answer" button inside Student Search. Seeded OFF; also needs a separate parent consent.
+  { key: 'student-search-ai',   label: 'Student Search: Google AI button', category: 'Learning', portals: ['student', 'parent'] },
+
+  // Student memory games (#582). Seeded OFF at every tier in lib/db.ts.
+  { key: 'student-games',       label: 'Student Games',                   category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
+  // Screen Time and eye protection (#647): a parent's daily limit and a warm evening screen. Seeded OFF in lib/screenTime/schema.ts.
+  { key: 'screen-time',         label: 'Screen Time & Eye Protection',    category: 'Learning', portals: ['student', 'parent'] },
+
   // ── Analytics & Intelligence ─────────────────────────────────────────────────
-  { key: 'briefing',           label: 'Daily Briefing',                  category: 'Analytics', portals: ['school-admin'] },
-  { key: 'analysis',           label: 'Student–Teacher Analysis',        category: 'Analytics', portals: ['school-admin'] },
-  { key: 'class-analytics',    label: 'Class Analytics',                 category: 'Analytics', portals: ['school-admin'] },
 
   // ── Communication ────────────────────────────────────────────────────────────
-  { key: 'announcements',      label: 'Announcement Board',              category: 'Communication', portals: ['school-admin'] },
+  { key: 'announcements',      label: 'Announcement Board',              category: 'Communication', portals: ['school-admin', 'teacher', 'student', 'parent'] },
   { key: 'feedback-management', label: 'Feedback Management',            category: 'Communication', portals: ['school-admin'] },
-  { key: 'notifications',      label: 'Notification Center',             category: 'Communication', portals: ['school-admin'] },
-  { key: 'parent-engagement',  label: 'Parent Engagement',               category: 'Communication', portals: ['school-admin'] },
 
   // ── Finance ──────────────────────────────────────────────────────────────────
   { key: 'fee-management',     label: 'Fee Management',                  category: 'Finance', portals: ['school-admin', 'parent'] },
@@ -54,18 +68,17 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   // ── Administration ───────────────────────────────────────────────────────────
   // The school admin manages it; teachers, students and parents see it read-only (all governed by this one toggle).
   { key: 'calendar',           label: 'Academic Calendar',               category: 'Administration', portals: ['school-admin', 'teacher', 'student', 'parent'] },
-  { key: 'leaderboard',        label: 'Student Leaderboard',             category: 'Administration', portals: ['school-admin'] },
-  { key: 'export',             label: 'Export & Reports',                category: 'Administration', portals: ['school-admin'] },
+  { key: 'export',             label: 'Export Data',                     category: 'Administration', portals: ['school-admin'] },
   { key: 'settings',           label: 'School Settings',                 category: 'Administration', portals: ['school-admin'] },
   { key: 'year-rollover',      label: 'Year Rollover',                   category: 'Administration', portals: ['school-admin'] },
-  { key: 'year-review',        label: 'Year-in-Review Report',           category: 'Administration', portals: ['school-admin'] },
-  { key: 'api-monitoring',   label: 'Watchline (API Monitoring)',       category: 'Administration', portals: ['school-admin'] },
 ]
 
-export const CATEGORY_ORDER = ['Core', 'Scheduling', 'Analytics', 'Finance', 'Communication', 'Administration']
+export const CATEGORY_ORDER = ['Core', 'Scheduling', 'Learning', 'Analytics', 'Finance', 'Communication', 'Administration']
 
 // Features that can be overridden per-school via school_feature_overrides,
 // taking precedence over the tier-level plan_features setting.
+// NOTE: 'api-monitoring' (Watchline) is deliberately NOT in ALL_FEATURES: it is not a plan feature. It is switched on
+// per school only (Platform Admin -> school -> Watchline), stored as an override, and read by the logger.
 export const OVERRIDABLE_FEATURE_KEYS = ['student-portal', 'parent-portal', 'api-monitoring', 'online-payments']
 
 // A portal's nav key doesn't always match the ALL_FEATURES key that gates it
@@ -77,10 +90,13 @@ export const PORTAL_NAV_KEY_ALIASES: Record<string, string> = {
   'syllabus-tracking': 'curriculum',  // school-admin's own alias, pre-existing
   'exam-schedule': 'exam-marks',      // school-admin's nav key for the combined exam/marks feature
   'syllabus': 'curriculum',           // student/parent portals' nav key for the same capability
-  'today': 'timetable',               // parent portal's "Today's Schedule" nav key
   'my-marks': 'exam-marks',           // student portal's results nav key
   'results': 'exam-marks',            // parent portal's results nav key
   'exams': 'exam-marks',              // parent portal's exam-calendar nav key
   'fees': 'fee-management',           // parent portal's fees nav key for the same capability
   'academic-calendar': 'calendar',    // school-admin's nav key for the Academic Calendar feature
+  'newspaper': 'daily-newspaper',     // student portal's Daily Newspaper nav key
+  'search': 'student-search',         // student and parent portals' Search nav key
+  'games': 'student-games',            // student portal's Games nav key
+  'rewards': 'rewards-marketplace',   // student/parent portals' and school admin's Rewards nav key
 }

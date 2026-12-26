@@ -12,7 +12,7 @@ import { requirePlatformAdmin } from '@/lib/auth'
 // gap means going back to that subject's normal bulk-import/chapter-editing
 // flow.
 export async function GET() {
-  if (!await requirePlatformAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!await requirePlatformAdmin('content')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
     const emptySubjects = await pool.query(`

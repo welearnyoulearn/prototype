@@ -1,7 +1,7 @@
 'use client'
 
 import { ButtonHTMLAttributes } from 'react'
-import { TEAL, BORDER, SURFACE, INK } from '@/app/components/ulearn/theme'
+import { TEAL, BORDER, SURFACE, INK } from '../palette'
 
 // Shared primary/secondary buttons for the wizard — one solid accent color
 // (TEAL, the product's own palette) rather than a gradient on every button,

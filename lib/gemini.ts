@@ -1,8 +1,13 @@
 // AI powered by Groq (llama-3.3-70b-versatile) — free tier: 14,400 req/day
 // Key: https://console.groq.com → API Keys → add as GROQ_API_KEY env var
 
+import { checkAllowance, recordUsage } from './usage'
+
 const GROQ_URL   = 'https://api.groq.com/openai/v1/chat/completions'
 const GROQ_MODEL = 'llama-3.3-70b-versatile'
+
+// Which school an AI call is metered against (#358). Omitted = not metered.
+export type AIUsage = { schoolId: number; source: string }
 
 // ─── Internal helpers ──────────────────────────────────────────────────────
 
@@ -10,10 +15,18 @@ async function callAI(
   systemPrompt: string,
   userPrompt: string,
   maxTokens = 1024,
-  jsonMode = false
+  jsonMode = false,
+  usage?: AIUsage,
+  temperature = 0.7
 ): Promise<string> {
   const key = process.env.GROQ_API_KEY
   if (!key) throw new Error('GROQ_API_KEY not set')
+  if (usage) {
+    const allowance = await checkAllowance(usage.schoolId, 'ai.tokens', 1)
+    if (!allowance.allowed) {
+      throw new Error(allowance.reason === 'not_in_plan' ? 'AI is not included in your plan.' : 'This month\'s AI limit is reached.')
+    }
+  }
 
   const body: Record<string, unknown> = {
     model: GROQ_MODEL,
@@ -22,7 +35,7 @@ async function callAI(
       { role: 'user',   content: userPrompt   },
     ],
     max_tokens: maxTokens,
-    temperature: 0.7,
+    temperature,
   }
   if (jsonMode) body.response_format = { type: 'json_object' }
 
@@ -41,71 +54,84 @@ async function callAI(
   }
 
   const data = await res.json()
+  if (usage) {
+    const totalTokens = Number(data.usage?.total_tokens)
+    await recordUsage({ schoolId: usage.schoolId, meterKey: 'ai.request', quantity: 1, source: usage.source })
+    if (totalTokens > 0) await recordUsage({ schoolId: usage.schoolId, meterKey: 'ai.tokens', quantity: totalTokens, source: usage.source })
+  }
   return (data.choices?.[0]?.message?.content ?? '').trim()
 }
 
+/** Thrown when Groq is rate-limited or unavailable: the caller should stop and try again later. */
+export class AIRetryLaterError extends Error {}
 
-// ─── 2. Daily Newspaper ────────────────────────────────────────────────────
-
-export interface GeminiNewspaper {
-  title: string
-  subtitle: string
-  content: string
-  fun_fact: string
-  quiz_question: string
-  quiz_answer: string
-  quiz_options: string[]   // [correct, wrong1, wrong2, wrong3]
-  topic: string
-  category: string
+// ─── Quiz bank: blind answer check (#432) ─────────────────────────────────
+// Groq answers each question without being told the key. A question is kept only when its answer matches
+// the one Claude wrote — two different models agreeing catches far more wrong keys than one model
+// checking itself. Platform-level work for the shared bank, so it is not metered against a school.
+export async function answerMcqsBlind(
+  items: { key: string; stem: string; options: string[] }[],
+  context: { board: string; grade: string; subject: string }
+): Promise<Map<string, number>> {
+  if (items.length === 0) return new Map()
+  const list = items.map(i => ({ id: i.key, question: i.stem, options: i.options.map((o, n) => `${n}: ${o}`) }))
+  let raw: string
+  try {
+    raw = await callAI(
+      `You are an expert ${context.board} Grade ${context.grade} ${context.subject} teacher checking quiz questions. For each question choose the single best option. Reply with JSON only: {"answers":[{"id":"<id>","answer":<0-3>}]}. If a question has no correct option or more than one, answer -1.`,
+      JSON.stringify(list),
+      Math.min(4000, 60 + items.length * 30),
+      true,
+      undefined,
+      0
+    )
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    if (/Groq API error (429|5\d\d)/.test(msg) || /fetch failed|ECONN|ETIMEDOUT/i.test(msg)) throw new AIRetryLaterError(msg)
+    throw err
+  }
+  const answers = new Map<string, number>()
+  try {
+    const parsed = JSON.parse(raw) as { answers?: { id?: unknown; answer?: unknown }[] }
+    for (const a of parsed.answers ?? []) {
+      if (typeof a.id === 'string' && Number.isInteger(a.answer)) answers.set(a.id, a.answer as number)
+    }
+  } catch { /* unparseable reply: nothing agrees, so nothing from this chunk is kept */ }
+  return answers
 }
 
-const NEWSPAPER_CATEGORIES = [
-  { topic: 'Space & Astronomy',       category: 'Science & Tech' },
-  { topic: 'Human Body & Health',     category: 'Science & Tech' },
-  { topic: 'World History',           category: 'History' },
-  { topic: 'Geography & Earth',       category: 'Environment' },
-  { topic: 'Mathematics',             category: 'Math & Logic' },
-  { topic: 'Technology & AI',         category: 'Science & Tech' },
-  { topic: 'Animals & Wildlife',      category: 'Nature' },
-  { topic: 'Indian History',          category: 'History' },
-  { topic: 'Environment & Climate',   category: 'Environment' },
-  { topic: 'Sports & Records',        category: 'General Knowledge' },
-  { topic: 'Famous Scientists',       category: 'Science & Tech' },
-  { topic: 'World Cultures',          category: 'General Knowledge' },
-  { topic: 'Physics Concepts',        category: 'Science & Tech' },
-  { topic: 'Chemistry in Daily Life', category: 'Science & Tech' },
-]
-
-export async function generateNewspaper(date: string): Promise<GeminiNewspaper> {
-  const dayOfYear = Math.floor(
-    (new Date(date).getTime() - new Date(new Date(date).getFullYear(), 0, 0).getTime()) /
-    86400000
-  )
-  const cat = NEWSPAPER_CATEGORIES[dayOfYear % NEWSPAPER_CATEGORIES.length]
-
-  const raw = await callAI(
-    'You are an educational content writer for Indian school students (grades 6-12). Always respond with valid JSON only, no markdown, no code fences.',
-    `Generate a daily knowledge article on the topic: "${cat.topic}".
-
-Return a JSON object with exactly these fields:
-{
-  "title": "Engaging headline under 10 words",
-  "subtitle": "One sentence teaser under 15 words",
-  "content": "180-200 word article, factual, engaging, age-appropriate for grades 6-12",
-  "fun_fact": "One surprising fact (1-2 sentences)",
-  "quiz_question": "One multiple-choice question about the article",
-  "quiz_answer": "The exact correct answer (must match quiz_options[0])",
-  "quiz_options": ["correct answer", "wrong option 1", "wrong option 2", "wrong option 3"]
-}`,
-    900,
-    true  // json mode
-  )
-
-  const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim()
-  const parsed = JSON.parse(cleaned) as GeminiNewspaper
-  parsed.topic    = cat.topic
-  parsed.category = cat.category
-  return parsed
+// ─── Daily Quiz: "Ask WLYL AI" about a reviewed question (#435) ───────────
+// Only after the answers are out, so nothing is given away. Short, kind, at the student's level, in the
+// question's language. Not metered against the school's AI plan: it is part of the Student Doubts feature
+// and capped per student per day by the caller (lib/studentDoubts.ts).
+export async function explainQuizDoubt(q: {
+  grade: string; subject: string; language: string; stem: string; options: string[]
+  correctIndex: number; explanation: string | null; chosenIndex: number | null; studentMessage: string | null
+}): Promise<string> {
+  const letters = ['A', 'B', 'C', 'D']
+  const lang = q.language === 'telugu' ? 'Telugu' : q.language === 'hindi' ? 'Hindi' : 'simple English'
+  const prompt = [
+    `Question: ${q.stem}`,
+    ...q.options.map((o, i) => `${letters[i]}. ${o}`),
+    `Correct answer: ${letters[q.correctIndex]}. ${q.options[q.correctIndex]}`,
+    q.chosenIndex === null ? 'The student did not answer.' : `The student chose: ${letters[q.chosenIndex]}. ${q.options[q.chosenIndex]}`,
+    q.explanation ? `Book explanation: ${q.explanation}` : '',
+    q.studentMessage ? `The student says: "${q.studentMessage}"` : 'The student read the explanation and is still confused.',
+  ].filter(Boolean).join('\n')
+  try {
+    return await callAI(
+      `You are WLYL's friendly tutor for a Grade ${q.grade} ${q.subject} student. Explain why the correct answer is right${q.chosenIndex !== null && q.chosenIndex !== q.correctIndex ? ' and why the student\'s choice is not' : ''}, using a simple everyday example. Write in ${lang}, in at most 120 words, no markdown headings. Never be discouraging. Only talk about this question and its topic.`,
+      prompt,
+      400,
+      false,
+      undefined,
+      0.4,
+    )
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    if (/Groq API error (429|5\d\d)/.test(msg) || /fetch failed|ECONN|ETIMEDOUT/i.test(msg)) throw new AIRetryLaterError(msg)
+    throw err
+  }
 }
 
 // ─── 4. Announcement Drafter ──────────────────────────────────────────────
@@ -113,7 +139,8 @@ Return a JSON object with exactly these fields:
 export async function draftAnnouncement(
   type: string,
   topic: string,
-  audience: string
+  audience: string,
+  usage?: AIUsage
 ): Promise<{ title: string; content: string }> {
   const raw = await callAI(
     'You are a school administrator. Write professional but warm school announcements. Always respond with valid JSON only.',
@@ -128,7 +155,8 @@ Return a JSON object:
   "content": "50-80 word announcement body, professional but warm, no markdown"
 }`,
     400,
-    true  // json mode
+    true,  // json mode
+    usage
   )
   const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim()
   return JSON.parse(cleaned) as { title: string; content: string }
@@ -145,7 +173,7 @@ export async function generateSchoolInsights(context: {
   attendancePct?: number
   uncoveredPeriods?: number
   upcomingExams?: number
-}): Promise<string> {
+}, usage?: AIUsage): Promise<string> {
   const lines = [
     `${context.teachers} teachers, ${context.students} students, ${context.classes} classes`,
     `Pending leave requests: ${context.pendingLeaves}`,
@@ -157,77 +185,9 @@ export async function generateSchoolInsights(context: {
   return callAI(
     'You are a school management assistant. Write concise, actionable summaries for school principals. Plain text only, no markdown.',
     `Generate a brief daily summary for ${context.date}.\n\nSchool data:\n${lines}\n\nWrite 3-4 sentences: highlight what needs immediate attention, what looks good, and one suggested action for the day.`,
-    200
-  )
-}
-
-// ─── 6. Lesson Plan Generator ──────────────────────────────────────────────
-
-export interface LessonPlan {
-  objectives: string[]
-  duration_minutes: number
-  sections: { title: string; duration: string; activity: string; notes: string }[]
-  materials: string[]
-  assessment: string
-  homework: string
-}
-
-export async function generateLessonPlan(
-  subject: string,
-  chapter: string,
-  topic: string,
-  grade: string
-): Promise<LessonPlan> {
-  const raw = await callAI(
-    'You are an experienced school teacher creating lesson plans for Indian schools. Always respond with valid JSON only, no markdown.',
-    `Create a detailed lesson plan for Grade ${grade}, ${subject}.
-Chapter: ${chapter}
-Topic: ${topic}
-
-Return a JSON object:
-{
-  "objectives": ["3 learning objectives"],
-  "duration_minutes": 45,
-  "sections": [
-    { "title": "Introduction", "duration": "5 min", "activity": "what to do", "notes": "tips" },
-    { "title": "Main Teaching", "duration": "25 min", "activity": "what to do", "notes": "tips" },
-    { "title": "Practice", "duration": "10 min", "activity": "what to do", "notes": "tips" },
-    { "title": "Wrap-up", "duration": "5 min", "activity": "what to do", "notes": "tips" }
-  ],
-  "materials": ["list of materials needed"],
-  "assessment": "how to assess understanding (1-2 sentences)",
-  "homework": "suggested homework (1 sentence)"
-}`,
-    800,
-    true
-  )
-  const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim()
-  return JSON.parse(cleaned) as LessonPlan
-}
-
-// ─── 8. Post-Test AI Diagnosis ──────────────────────────────────────────────
-
-export async function generateTestDiagnosis(
-  grade: string,
-  score: number,
-  maxScore: number,
-  wrongQuestions: { question: string; subject: string; correct: string; chosen: string }[],
-  rightCount: number
-): Promise<string> {
-  const pct = Math.round((score / maxScore) * 100)
-  const wrongList = wrongQuestions.slice(0, 5)
-    .map(q => `- ${q.subject}: "${q.question}" (chose "${q.chosen}", correct: "${q.correct}")`)
-    .join('\n')
-
-  return callAI(
-    `You are a caring, encouraging school tutor giving a Grade ${grade} student personalised feedback on their weekly test. Write in second person ("You..."). Be warm and specific. Plain text only, no markdown, no bullet points. Under 80 words.`,
-    `Test result: ${score}/${maxScore} (${pct}%)
-Got right: ${rightCount}
-Wrong answers:
-${wrongList || 'None — perfect score!'}
-
-Write 2-3 sentences: acknowledge their score warmly, identify the 1-2 topics they should review, and end with one specific encouragement.`,
-    180
+    200,
+    false,
+    usage
   )
 }
 
@@ -237,7 +197,8 @@ export async function generateCoverageSuggestion(
   absentTeacher: string,
   subject: string,
   periods: { class: string; day: string; time: string }[],
-  availableTeachers: { name: string; subject: string }[]
+  availableTeachers: { name: string; subject: string }[],
+  usage?: AIUsage
 ): Promise<string> {
   const periodsList = periods.map(p => `  - ${p.class} on ${p.day} at ${p.time}`).join('\n')
   const teachersList = availableTeachers.map(t => `  - ${t.name} (teaches ${t.subject})`).join('\n')
@@ -251,7 +212,9 @@ Available teachers:
 ${teachersList}
 
 Write 2-3 sentences: suggest the best coverage arrangement, mention any subject mismatch risks, and recommend any self-study alternatives if no suitable cover is available.`,
-    180
+    180,
+    false,
+    usage
   )
 }
 
@@ -266,7 +229,8 @@ export async function generateParentMessage(
     pendingTasks?: number
     lastActive?: string
     concern?: string
-  }
+  },
+  usage?: AIUsage
 ): Promise<string> {
   const lines = [
     stats.attendancePct !== undefined ? `Attendance this month: ${stats.attendancePct}%` : null,
@@ -284,7 +248,9 @@ Student data:
 ${lines}
 
 Write 2-3 sentences: start with something positive, mention any concern naturally, end with one actionable suggestion for the parent. Warm but professional tone.`,
-    160
+    160,
+    false,
+    usage
   )
 }
 
@@ -302,7 +268,7 @@ export async function generateSchoolHealthReport(data: {
   testsCompleted: number
   feeCollected?: number
   feeOutstanding?: number
-}): Promise<string> {
+}, usage?: AIUsage): Promise<string> {
   const lines = [
     `Week: ${data.weekLabel}`,
     `Teacher attendance: ${data.totalTeachers - data.absentTeachers}/${data.totalTeachers} present (${Math.round(((data.totalTeachers - data.absentTeachers) / data.totalTeachers) * 100)}%)`,
@@ -317,84 +283,11 @@ export async function generateSchoolHealthReport(data: {
   return callAI(
     'You are a school management consultant. Write concise weekly school health summaries for principals. Plain text only, no markdown, no bullet points.',
     `Generate a weekly school health summary.\n\n${lines}\n\nWrite 4-5 sentences covering: what went well, what needs attention, the top priority for next week, and end with one data-driven observation that would surprise most principals.`,
-    220
+    220,
+    false,
+    usage
   )
 }
-
-// ─── 12. Weekly MCQ Test ───────────────────────────────────────────────────
-
-export interface MCQQuestion {
-  question: string
-  options: string[]      // [correct, wrong1, wrong2, wrong3]
-  answer: string         // exact correct answer
-  subject: string
-  difficulty: 'easy' | 'medium' | 'hard'
-}
-
-export interface WeeklyTestContext {
-  taskSubjects: string[]    // subjects that had tasks assigned this week
-  doubtSubjects: string[]   // subjects where students raised doubts this week
-}
-
-export async function generateWeeklyTest(
-  grade: string,
-  topics: { subject: string; chapter: string; topic: string }[],
-  weekSeed = 0,   // used by cron to vary which topics are picked each week
-  weekContext?: WeeklyTestContext
-): Promise<MCQQuestion[]> {
-  if (topics.length === 0) throw new Error('No topics provided')
-
-  // Pick up to 10 topics; rotate starting point each week so different topics
-  // are tested each week across the full covered syllabus
-  const offset  = (weekSeed * 7) % Math.max(topics.length, 1)
-  const rotated = [...topics.slice(offset), ...topics.slice(0, offset)]
-  const selected = rotated.slice(0, 10)
-
-  const topicsList = selected
-    .map((t, i) => `${i + 1}. ${t.subject} — ${t.chapter}: ${t.topic}`)
-    .join('\n')
-
-  // Build context hints from this week's activity
-  const contextLines: string[] = []
-  if (weekContext?.taskSubjects?.length) {
-    contextLines.push(`Subjects with tasks assigned this week (increase question weight): ${[...new Set(weekContext.taskSubjects)].join(', ')}`)
-  }
-  if (weekContext?.doubtSubjects?.length) {
-    contextLines.push(`Subjects where students raised doubts this week (students struggled here — include clarifying questions): ${[...new Set(weekContext.doubtSubjects)].join(', ')}`)
-  }
-  const contextBlock = contextLines.length
-    ? `\nWeekly activity context:\n${contextLines.join('\n')}\n`
-    : ''
-
-  const raw = await callAI(
-    'You are an experienced school teacher creating multiple-choice exam questions. Always respond with a valid JSON array only, no markdown, no code fences.',
-    `Generate ${selected.length} multiple-choice questions for Grade ${grade} students based on these topics covered this week:
-
-${topicsList}
-${contextBlock}
-Return a JSON array where each element has:
-{
-  "question": "Question text?",
-  "options": ["correct answer", "wrong 1", "wrong 2", "wrong 3"],
-  "answer": "correct answer",
-  "subject": "Subject name",
-  "difficulty": "easy or medium or hard"
-}
-
-Rules:
-- One question per topic, directly testing that specific topic
-- options[0] must be the correct answer
-- Mix: 40% easy, 40% medium, 20% hard
-- Language appropriate for Grade ${grade}
-- For subjects where students had doubts, make questions that clarify common misconceptions`,
-    1500,
-    true  // json mode
-  )
-
-  const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim()
-  return JSON.parse(cleaned) as MCQQuestion[]
-}
-
 
 // ─── PDF Syllabus Extractor ───────────────────────────────────────────────────
 
@@ -407,7 +300,8 @@ export interface SyllabusChapter {
 export async function extractSyllabusFromPDF(
   pdfText: string,
   subject: string,
-  grade: string
+  grade: string,
+  usage?: AIUsage
 ): Promise<SyllabusChapter[]> {
   // Trim to fit in context while keeping enough to identify all chapters
   const text = pdfText.slice(0, 40000)
@@ -439,7 +333,8 @@ Rules:
 - Return all chapters found — do not truncate
 - If exact chapters cannot be identified, group related topics logically into chapters`,
     3000,
-    true
+    true,
+    usage
   )
 
   const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim()

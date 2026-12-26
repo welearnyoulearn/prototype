@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requireFeeAccess } from '@/lib/auth'
 import { gradeOrderSql } from '@/lib/grades'
+import { auditedSchool } from '@/lib/school/audit'
 
 // GET /api/students/promote?school_id=
 // Returns current grade distribution — preview of who will be promoted where.
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
 // Body: { school_id, promotions: [{ from_grade, from_section, to_grade, to_section }], graduate_grade? }
 // Promotes students in bulk: updates grade + section, optionally marks graduating students as 'graduated'.
 // Returns: { promoted: number, graduated: number, skipped: number }
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await req.json()
   const { school_id, promotions, graduate_grade } = body
 
@@ -86,3 +87,5 @@ export async function POST(req: NextRequest) {
     client.release()
   }
 }
+
+export const POST = auditedSchool(handlePOST)

@@ -1,0 +1,1363 @@
+/* Flip Pairs. Animate only transform and opacity (low-end WebViews): shadows, gradients and borders are static. */
+
+.wlyl-game .fp-root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  --card-back: var(--game-primary);
+  --card-lip: color-mix(in srgb, var(--game-primary) 85%, #000);
+  --face-lip: color-mix(in srgb, var(--game-text) 12%, var(--game-surface));
+  --slot-fill: color-mix(in srgb, var(--game-primary) 8%, var(--game-surface));
+  --slot-line: color-mix(in srgb, var(--game-primary) 28%, var(--game-surface));
+  --gold: #ffc53d;
+  --gold-edge: #e5a800;
+  --star-off: color-mix(in srgb, var(--game-text) 18%, var(--game-surface));
+  --back-hi: color-mix(in srgb, var(--game-primary) 78%, var(--game-surface));
+  --back-lo: color-mix(in srgb, var(--game-primary) 70%, #000);
+  --table-hi: color-mix(in srgb, var(--game-accent) 10%, var(--game-surface));
+  --table-lo: color-mix(in srgb, var(--game-accent) 22%, var(--game-bg));
+}
+
+.wlyl-game .fp-paused *,
+.wlyl-game .fp-paused *::before,
+.wlyl-game .fp-paused *::after {
+  animation-play-state: paused !important;
+}
+
+/* ------------------------------------------------------------ header row */
+
+.wlyl-game .fp-header {
+  flex: none;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wlyl-game .fp-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  background: var(--game-surface);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--game-text) 8%, transparent);
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--game-text);
+}
+
+.wlyl-game .fp-level {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wlyl-game .fp-moves b {
+  color: var(--primary-text);
+  font-variant-numeric: tabular-nums;
+  min-width: 1.2em;
+  text-align: center;
+}
+
+.wlyl-game .fp-moves-label {
+  font-size: 12px;
+  color: var(--game-text-muted);
+}
+
+.wlyl-game .fp-slot-centre {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.wlyl-game .fp-memorize {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--primary-text);
+  white-space: nowrap;
+}
+
+.wlyl-game .fp-drain {
+  display: block;
+  width: 72px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--game-primary);
+  transform-origin: left center;
+  animation: fp-drain var(--peek) linear 220ms both;
+}
+
+/* The bar drains toward the start of the line (the header mirrors in RTL). */
+
+@keyframes fp-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.wlyl-game .fp-chip {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--game-success) 16%, var(--game-surface));
+  color: var(--success-text);
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+  animation: fp-chip 1300ms ease both;
+}
+
+@keyframes fp-chip {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  25%,
+  85% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.wlyl-game .fp-stars {
+  flex: none;
+  display: inline-flex;
+  gap: 1px;
+}
+
+.wlyl-game .fp-stars svg,
+.wlyl-game .fp-ostars svg {
+  width: 18px;
+  height: 18px;
+  stroke-linejoin: round;
+}
+
+.wlyl-game .fp-stars svg.on,
+.wlyl-game .fp-ostars svg.on {
+  fill: var(--gold);
+  stroke: var(--gold-edge);
+  stroke-width: 1.4;
+}
+
+.wlyl-game .fp-stars svg.off,
+.wlyl-game .fp-ostars svg.off {
+  fill: none;
+  stroke: var(--star-off);
+  stroke-width: 2;
+}
+
+/* ------------------------------------------------------------ board */
+
+.wlyl-game .fp-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-block: 12px;
+}
+
+.wlyl-game .fp-board {
+  position: relative;
+  flex: none;
+  touch-action: none;
+  isolation: isolate; /* the table sits behind the cards, inside the board */
+}
+
+/* The table: a soft, raised felt under the cards. Static gradients and shadows; it fades in with each board. */
+.wlyl-game .fp-table {
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--game-surface) 75%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--table-hi), var(--table-lo));
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--game-surface) 80%, transparent),
+    inset 0 -3px 0 color-mix(in srgb, var(--game-accent) 14%, transparent),
+    0 10px 24px -12px color-mix(in srgb, var(--game-text) 35%, transparent);
+  pointer-events: none;
+  animation: fp-table-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes fp-table-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.wlyl-game .fp-grid {
+  display: grid;
+  justify-content: center;
+}
+
+.wlyl-game .fp-card {
+  position: relative;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  perspective: 600px;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: fp-deal 240ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--deal) both;
+}
+
+.wlyl-game .fp-card:focus-visible {
+  outline: 3px solid var(--game-text);
+  outline-offset: 3px;
+  border-radius: var(--game-radius);
+}
+
+@keyframes fp-deal {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) rotate(-8deg) scale(0.55);
+  }
+}
+
+.wlyl-game .fp-slot,
+.wlyl-game .fp-pop,
+.wlyl-game .fp-shake,
+.wlyl-game .fp-inner,
+.wlyl-game .fp-back,
+.wlyl-game .fp-face {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: var(--game-radius);
+}
+
+.wlyl-game .fp-slot {
+  background: var(--slot-fill);
+  border: 2px dashed var(--slot-line);
+  opacity: 0;
+}
+
+.wlyl-game .fp-card.matched .fp-slot {
+  opacity: 1;
+}
+
+.wlyl-game .fp-shake {
+  transition: transform 140ms ease-out;
+}
+
+.wlyl-game .fp-card:active .fp-shake {
+  transform: translateY(2px) scale(0.97);
+}
+
+/* The first card of a move lifts a little. */
+.wlyl-game .fp-card.sel .fp-shake {
+  transform: translateY(-4px) scale(1.04);
+}
+
+.wlyl-game .fp-inner {
+  transform-style: preserve-3d;
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.wlyl-game .fp-card.up .fp-inner,
+.wlyl-game .fp-card.matched .fp-inner {
+  transform: rotateY(180deg);
+  transition-duration: 220ms;
+}
+
+.wlyl-game .fp-over .fp-card.up .fp-inner {
+  transition-delay: var(--rev);
+}
+
+.wlyl-game .fp-back,
+.wlyl-game .fp-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Card back: a glossy coral tile. Rim, dots, centre diamond and gloss are static layers; only the idle sheen moves. */
+.wlyl-game .fp-back {
+  overflow: hidden;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--game-surface) 34%, transparent) 1.1px, transparent 1.5px) 3px 3px / 12px 12px,
+    linear-gradient(155deg, var(--back-hi) 0%, var(--card-back) 45%, var(--back-lo) 100%);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--game-surface) 28%, transparent),
+    inset 0 0 0 5px color-mix(in srgb, var(--back-lo) 55%, transparent),
+    0 var(--lip) 0 var(--card-lip),
+    0 calc(var(--lip) + 4px) 10px -4px color-mix(in srgb, var(--card-lip) 60%, transparent);
+}
+
+/* Centre emblem: a soft diamond. */
+.wlyl-game .fp-back::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34%;
+  aspect-ratio: 1;
+  border-radius: 22%;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--game-surface) 55%, transparent), color-mix(in srgb, var(--game-surface) 12%, transparent));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--game-surface) 35%, transparent);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+/* Gloss on the top half. */
+.wlyl-game .fp-back::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--game-surface) 32%, transparent) 0%, color-mix(in srgb, var(--game-surface) 6%, transparent) 46%, transparent 52%);
+}
+
+/* Idle sheen: a light band sweeps across a face-down card now and then (transform only; boards up to 20 cards,
+   staggered per card by --sheen so only one or two shine at a time). */
+.wlyl-game .fp-sheen {
+  position: absolute;
+  inset: -10% -60%;
+  background: linear-gradient(105deg, transparent 40%, color-mix(in srgb, var(--game-surface) 50%, transparent) 50%, transparent 60%);
+  transform: translateX(-70%);
+  opacity: 0;
+}
+
+.wlyl-game .fp-idle .fp-card.down .fp-sheen {
+  animation: fp-sheen 7s ease-in-out var(--sheen, 0ms) infinite;
+}
+
+@keyframes fp-sheen {
+  0%,
+  82% {
+    transform: translateX(-70%);
+    opacity: 0;
+  }
+  84% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(70%);
+    opacity: 0;
+  }
+}
+
+.wlyl-game .fp-face {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, var(--game-surface) 0%, color-mix(in srgb, var(--game-accent) 5%, var(--game-surface)) 100%);
+  box-shadow:
+    inset 0 -3px 0 color-mix(in srgb, var(--face-lip) 55%, transparent),
+    0 var(--lip) 0 var(--face-lip),
+    0 calc(var(--lip) + 4px) 10px -5px color-mix(in srgb, var(--game-text) 30%, transparent);
+  transform: rotateY(180deg);
+  border: 3px solid transparent;
+}
+
+.wlyl-game .fp-card.sel .fp-face {
+  border-color: var(--game-primary);
+  box-shadow:
+    0 var(--lip) 0 var(--face-lip),
+    0 0 0 5px color-mix(in srgb, var(--game-primary) 18%, transparent);
+}
+
+.wlyl-game .fp-card.slip .fp-face {
+  border-color: var(--game-danger);
+}
+
+.wlyl-game .fp-card.slip .fp-shake {
+  animation: fp-shake 260ms ease-out 220ms both;
+}
+
+@keyframes fp-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.wlyl-game .fp-card.matched .fp-face {
+  border-color: color-mix(in srgb, var(--game-success) 60%, transparent);
+}
+
+.wlyl-game .fp-card.matched {
+  pointer-events: none;
+}
+
+.wlyl-game .fp-card.matched .fp-pop {
+  animation: fp-match 620ms ease-out 220ms both;
+}
+
+@keyframes fp-match {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  22% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  45% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  65% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+
+.wlyl-game .fp-check {
+  position: absolute;
+  top: -8px;
+  inset-inline-end: -8px;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--game-success);
+  fill: none;
+  stroke: var(--game-surface);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wlyl-game .fp-glyph {
+  display: block;
+}
+
+/* Time up: the board dims under a scrim (opacity only; no filters). */
+.wlyl-game .fp-scrim {
+  position: absolute;
+  inset: -6px;
+  border-radius: 16px;
+  background: var(--game-bg);
+  pointer-events: none;
+  animation: fp-scrim 300ms ease-out 400ms both;
+}
+
+@keyframes fp-scrim {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* Low time: a danger-coloured frame pulses once per second. */
+.wlyl-game .fp-frame {
+  position: absolute;
+  inset: -8px;
+  border-radius: 18px;
+  border: 3px solid var(--game-danger);
+  pointer-events: none;
+  opacity: 0;
+  animation: fp-frame 600ms ease-out both;
+}
+
+@keyframes fp-frame {
+  0% {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.01);
+  }
+  100% {
+    opacity: 0.25;
+    transform: scale(1);
+  }
+}
+
+/* Points float. */
+.wlyl-game .fp-float {
+  position: absolute;
+  z-index: 3;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--primary-text);
+  white-space: nowrap;
+  text-shadow: 0 2px 0 var(--game-surface);
+  animation: fp-float 650ms ease-out 200ms both;
+}
+
+.wlyl-game .fp-float i {
+  font-style: normal;
+  font-size: 14px;
+  margin-inline-start: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--game-primary);
+  color: var(--game-on-primary);
+  text-shadow: none;
+}
+
+@keyframes fp-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -28px) scale(1);
+  }
+}
+
+.wlyl-game .fp-hint {
+  margin-top: 16px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--game-surface);
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 17px;
+  color: var(--primary-text);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--game-text) 8%, transparent);
+  animation: fp-hint 1400ms ease-in-out infinite;
+}
+
+@keyframes fp-hint {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+/* ------------------------------------------------------------ banners and overlays */
+
+.wlyl-game .fp-banners {
+  /* Over the header row (stars / moves) for ~1.7 s, never over cards. */
+  position: absolute;
+  top: -46px;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.wlyl-game .fp-banner {
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--game-text) 12%, transparent);
+  animation: fp-banner 1700ms ease both;
+}
+
+.wlyl-game .fp-banner.best {
+  background: var(--gold);
+  color: #5a3d00;
+  box-shadow: 0 4px 0 var(--gold-edge);
+  transform: rotate(-2deg);
+}
+
+.wlyl-game .fp-banner.medal {
+  background: var(--game-surface);
+  color: var(--game-text);
+}
+
+.wlyl-game .fp-banner.bonus {
+  background: var(--game-surface);
+  color: var(--primary-text);
+}
+
+@keyframes fp-banner {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  13%,
+  87% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.wlyl-game .fp-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.wlyl-game .fp-ocard {
+  min-width: min(220px, 92%);
+  max-width: 92%;
+  padding: 20px 24px;
+  border-radius: 24px;
+  background: var(--game-surface);
+  box-shadow: var(--game-shadow);
+  text-align: center;
+  animation: fp-ocard 200ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.wlyl-game .fp-overlay.out .fp-ocard {
+  animation: fp-ocard-out 150ms ease-in both;
+}
+
+@keyframes fp-ocard {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes fp-ocard-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.wlyl-game .fp-otitle {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.15;
+  color: var(--game-text);
+}
+
+.wlyl-game .fp-otitle.big {
+  font-size: 32px;
+}
+
+.wlyl-game .fp-ostars {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.wlyl-game .fp-ostars svg {
+  width: 40px;
+  height: 40px;
+  animation: fp-star 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.wlyl-game .fp-ostars svg:nth-child(2) {
+  width: 48px;
+  height: 48px;
+  margin-top: -6px;
+}
+
+@keyframes fp-star {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.wlyl-game .fp-operfect {
+  margin-top: 6px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--gold-edge);
+}
+
+.wlyl-game .fp-obonus {
+  margin-top: 4px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--primary-text);
+  animation: fp-ocard 200ms ease-out 450ms both;
+}
+
+.wlyl-game .fp-oline {
+  margin-top: 8px;
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--game-text-muted);
+}
+
+.wlyl-game .fp-omedal {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 17px;
+}
+
+.wlyl-game .fp-omedal.gold {
+  background: var(--gold);
+  color: #5a3d00;
+}
+
+.wlyl-game .fp-omedal.silver {
+  background: #c9d3dd;
+  color: #2d3640;
+}
+
+.wlyl-game .fp-omedal.bronze {
+  background: #e0a070;
+  color: #4a2a10;
+}
+
+.wlyl-game .fp-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Narrow phones: tighter header. */
+@media (max-width: 380px) {
+  .wlyl-game .fp-pill {
+    padding-inline: 9px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .wlyl-game .fp-stars svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+/* ------------------------------------------------------------ feedback (both boards) */
+
+/* Match: a ring and eight sparks burst from the card (one static dot pattern, scaled out: transform/opacity). */
+.wlyl-game .fp-sparks {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.wlyl-game .fp-sparks::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow:
+    0 -20px 0 var(--gold),
+    14px -14px 0 var(--game-accent),
+    20px 0 0 var(--gold),
+    14px 14px 0 var(--game-primary),
+    0 20px 0 var(--gold),
+    -14px 14px 0 var(--game-accent),
+    -20px 0 0 var(--gold),
+    -14px -14px 0 var(--game-primary);
+  opacity: 0;
+  animation: fp-sparks 460ms ease-out 230ms both;
+}
+
+.wlyl-game .fp-sparks::after {
+  content: '';
+  position: absolute;
+  left: -27px;
+  top: -27px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--game-success) 70%, transparent);
+  opacity: 0;
+  animation: fp-ring 480ms ease-out 220ms both;
+}
+
+@keyframes fp-sparks {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2);
+  }
+}
+
+@keyframes fp-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+/* Miss: a red wash over the face as the cards shake. */
+.wlyl-game .fp-face::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--game-danger) 22%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wlyl-game .fp-card.slip .fp-face::after {
+  animation: fp-wash 420ms ease-out 200ms both;
+}
+
+@keyframes fp-wash {
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Combo callout: "Great! ×3" pops in the header's centre slot (never over the cards). */
+.wlyl-game .fp-callout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fp-callout 900ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.wlyl-game .fp-callout b {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--game-surface);
+  -webkit-text-stroke: 1.5px var(--primary-text);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 color-mix(in srgb, var(--game-primary) 70%, transparent);
+  transform: rotate(-4deg);
+}
+
+.wlyl-game .fp-callout i {
+  font-style: normal;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #5a3d00;
+  box-shadow: 0 2px 0 var(--gold-edge);
+}
+
+@keyframes fp-callout {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  32%,
+  78% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9) translateY(-6px);
+  }
+}
+
+/* ------------------------------------------------------------ Levels board */
+
+/* Cards sit at their slot by transform, keyed by card id, so a swap is one transform transition. */
+.wlyl-game .fp-abs .fp-cell {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: transform var(--slide, 450ms) cubic-bezier(0.55, 0, 0.3, 1);
+}
+
+.wlyl-game .fp-abs .fp-cell.moving {
+  z-index: 3;
+}
+
+.wlyl-game .fp-card.ring .fp-back {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--game-surface) 28%, transparent),
+    0 0 0 3px var(--game-surface),
+    0 0 0 6px var(--game-accent),
+    0 var(--lip) 0 var(--card-lip);
+}
+
+.wlyl-game .fp-card.ring .fp-pop {
+  animation: fp-lift var(--slide, 450ms) ease-in-out both;
+}
+
+@keyframes fp-lift {
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+/* Keys: the padlock badge (40 % of the card), its drop when the locks open, and the "it's locked" wiggle. */
+.wlyl-game .fp-lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+}
+
+.wlyl-game .fp-lock.drop {
+  animation: fp-unlock 420ms ease-in both;
+}
+
+@keyframes fp-unlock {
+  30% {
+    transform: translateY(-6px) rotate(-8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(26px) rotate(18deg);
+    opacity: 0;
+  }
+}
+
+.wlyl-game .fp-card.locked .fp-back {
+  background:
+    repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.07) 0 6px, transparent 6px 12px),
+    linear-gradient(155deg, var(--back-hi) 0%, var(--card-back) 45%, var(--back-lo) 100%);
+}
+
+.wlyl-game .fp-shake[data-wiggle] {
+  animation: fp-wiggle 180ms ease-in-out both;
+}
+
+@keyframes fp-wiggle {
+  25% {
+    transform: translateX(-8px) rotate(-3deg);
+  }
+  75% {
+    transform: translateX(8px) rotate(3deg);
+  }
+}
+
+.wlyl-game .fp-card.face-key .fp-face {
+  background: linear-gradient(180deg, #fff9e6, #ffeec2);
+}
+
+.wlyl-game .fp-card.face-joker .fp-face {
+  background: linear-gradient(180deg, var(--game-surface), color-mix(in srgb, var(--game-accent) 12%, var(--game-surface)));
+}
+
+/* The demo's key cards glow during the peek. */
+.wlyl-game .fp-card.glow .fp-face {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--gold) 45%, transparent),
+    0 var(--lip) 0 var(--face-lip);
+}
+
+/* Header: twist tag, medal meter, moves left (danger tint when ≤ 3). */
+.wlyl-game .fp-tag {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.wlyl-game .fp-medalmeter {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+}
+
+.wlyl-game .fp-meter-coin {
+  display: inline-grid;
+  animation: fp-coin 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes fp-coin {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.6) rotate(-30deg);
+  }
+}
+
+.wlyl-game .fp-moves {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.wlyl-game .fp-moves.low {
+  background: var(--game-danger);
+  color: var(--on-danger);
+  animation: fp-pulse 600ms ease-out both;
+}
+
+@keyframes fp-pulse {
+  30% {
+    transform: scale(1.12);
+  }
+}
+
+/* The rule, under a demo board. */
+.wlyl-game .fp-caption {
+  max-width: 92%;
+  margin-top: 20px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--game-surface);
+  border: 2px solid color-mix(in srgb, var(--game-accent) 35%, transparent);
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--game-text);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--game-text) 8%, transparent);
+}
+
+/* Level clear: the medal with turning rays. */
+.wlyl-game .fp-ocard-medal {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.wlyl-game .fp-orays {
+  position: absolute;
+  left: 50%;
+  top: 62px;
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--gold) 28%, transparent) 0 10deg, transparent 10deg 30deg);
+  border-radius: 50%;
+  animation: fp-rays 6s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes fp-rays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wlyl-game .fp-omedal-coin {
+  position: relative;
+  animation: fp-star 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both;
+}
+
+.wlyl-game .fp-ocard-medal .fp-otitle,
+.wlyl-game .fp-ocard-medal .fp-oline {
+  position: relative;
+}
+
+/* ------------------------------------------------------------ twist demos (level intro card) */
+
+.wlyl-game .fpd {
+  --mw: 40px;
+  --mh: 54px;
+  --mg: 10px;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--mg);
+  height: 74px;
+}
+
+.wlyl-game .fpd-card {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--mw);
+  height: var(--mh);
+  perspective: 300px;
+}
+
+.wlyl-game .fpd-flip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 200ms ease;
+}
+
+.wlyl-game .fpd-card.up .fpd-flip {
+  transform: rotateY(180deg);
+}
+
+.wlyl-game .fpd-back,
+.wlyl-game .fpd-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.wlyl-game .fpd-back {
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--game-surface) 35%, transparent) 1px, transparent 1.4px) 2px 2px / 8px 8px,
+    linear-gradient(155deg, var(--back-hi), var(--game-primary) 50%, var(--back-lo));
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--game-primary) 60%, #000);
+}
+
+.wlyl-game .fpd-face {
+  display: grid;
+  place-items: center;
+  background: var(--game-surface);
+  box-shadow: 0 3px 0 var(--face-lip);
+  transform: rotateY(180deg);
+}
+
+/* Swap: the heart shows, turns down, trades places with the third card, and turns up again. */
+.wlyl-game .fpd-swap .fpd-a .fpd-flip {
+  animation: fpd-swap-flip 4.2s ease-in-out infinite;
+}
+
+.wlyl-game .fpd-swap .fpd-a {
+  z-index: 1;
+  animation: fpd-swap-a 4.2s ease-in-out infinite;
+}
+
+.wlyl-game .fpd-swap .fpd-b {
+  animation: fpd-swap-b 4.2s ease-in-out infinite;
+}
+
+@keyframes fpd-swap-flip {
+  0%,
+  22% {
+    transform: rotateY(180deg);
+  }
+  28%,
+  76% {
+    transform: rotateY(0deg);
+  }
+  82%,
+  100% {
+    transform: rotateY(180deg);
+  }
+}
+
+@keyframes fpd-swap-a {
+  0%,
+  36% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(calc(var(--mw) + var(--mg)), -12px) scale(1.1);
+  }
+  64%,
+  100% {
+    transform: translate(calc(2 * (var(--mw) + var(--mg))), 0);
+  }
+}
+
+@keyframes fpd-swap-b {
+  0%,
+  36% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(calc(-1 * (var(--mw) + var(--mg))), 12px) scale(0.95);
+  }
+  64%,
+  100% {
+    transform: translate(calc(-2 * (var(--mw) + var(--mg))), 0);
+  }
+}
+
+/* Keys: the key pair pops, the padlocks fall off. */
+.wlyl-game .fpd-lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation: fpd-unlock 3.6s ease-in infinite;
+}
+
+.wlyl-game .fpd-keys .fpd-key {
+  animation: fpd-pop 3.6s ease-out infinite;
+}
+
+@keyframes fpd-pop {
+  0%,
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  36% {
+    transform: scale(1.15);
+  }
+  46%,
+  88% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fpd-unlock {
+  0%,
+  42% {
+    opacity: 1;
+    transform: none;
+  }
+  58%,
+  88% {
+    opacity: 0;
+    transform: translateY(22px) rotate(18deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Joker: the far sun flips up, then joker + both suns pop together. */
+.wlyl-game .fpd-joker .fpd-mate .fpd-flip {
+  animation: fpd-mate-flip 3.6s ease-in-out infinite;
+}
+
+.wlyl-game .fpd-joker .fpd-j,
+.wlyl-game .fpd-joker .fpd-mate {
+  animation: fpd-joker-pop 3.6s ease-out infinite;
+}
+
+@keyframes fpd-mate-flip {
+  0%,
+  25% {
+    transform: rotateY(0deg);
+  }
+  33%,
+  100% {
+    transform: rotateY(180deg);
+  }
+}
+
+@keyframes fpd-joker-pop {
+  0%,
+  45% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  52% {
+    transform: scale(1.15);
+  }
+  62%,
+  90% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Shared colours: same colour ≠ pair, same picture = pair. */
+.wlyl-game .fpd-colours {
+  gap: 6px;
+}
+
+.wlyl-game .fpd-sign {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 26px;
+  margin-inline: 2px 10px;
+}
+
+.wlyl-game .fpd-sign.no {
+  color: var(--danger-text);
+}
+
+.wlyl-game .fpd-sign.yes {
+  color: var(--success-text);
+}
+
+.wlyl-game .fpd-colours .fpd-pair {
+  animation: fp-hint 1400ms ease-in-out infinite;
+}

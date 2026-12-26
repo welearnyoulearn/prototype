@@ -1,175 +1,240 @@
 # In Progress
 
-Tasks currently being worked on. Move to [completed.md](completed.md) when done.
+Move an entry to [completed.md](completed.md) when it ships. Add new entries at the top.
 
 ---
 
-<!-- Add new entries at the top -->
+### Daily Quiz: how to earn points note
+**Type:** Feature change
+**Portals:** Student
+**Branch:** `feature/daily-quiz-points-note`
+**Started:** 2026-12-26
+**Summary:** A short note in the Daily Quiz results on how reward points are earned. See [daily-quiz.md](../features/daily-quiz.md).
+**Progress:**
+- [x] Note, tests, docs
+- [ ] Review and merge
 
-### Student attendance across all portals + Academic Calendar (#153, follow-up to #135)
+### Weekly Test: own result at once, ranks on Wednesday
+**Type:** Feature change
+**Portals:** Student, Parent
+**Branch:** `feature/weekly-test-instant-results`
+**Started:** 2026-12-26
+**Summary:** Own score and right answers on finishing, class ranking on Wednesday 7 AM. See [weekly-test.md](../features/weekly-test.md).
+**Progress:**
+- [x] Server, screens, notices, tests, docs
+- [ ] Review and merge
+
+### Class Circle leaderboard
 **Type:** Feature
-**Portal:** School Admin, Teacher, Parent, Student
-**Assigned to:** Kowsik
-**Branch:** feature/135-attendance-dashboard
-**Started:** 2026-09-20
-**Summary:** Session locking (first teacher to submit locks a class's Morning/Afternoon; others see who marked), an admin-run Academic Calendar whose holidays close attendance, one shared rule for every percentage, own-child calendars for parents and students, and closing several open security holes. Detail: `docs/ATTENDANCE.md`.
+**Portals:** Student
+**Branch:** `feature/class-circle-leaderboard`
+**Started:** 2026-12-26
+**Summary:** In Class Circle, a student sees their own class ranked by all reward points earned in any feature. Reads the existing points ledger; no award changes. See [student-portal.md](../features/student-portal.md).
 **Progress:**
-- [x] Shared rules, migration (`attendance_sessions`, reports, calendar hardening, weekly off), backfill
-- [x] Attendance API rewrite: overview, sheet, claim/save/edit, reports, analytics, exports; parent/student endpoints
-- [x] Academic Calendar API + admin screen; read-only calendar for teacher/student/parent
-- [x] Teacher class picker + mark sheet (locked / holiday / review); admin Today panel; parent & student calendars
-- [x] Tests: rules (17) + end-to-end (27, incl. browser flows) pass on an isolated database
-- [ ] Review the PR, then run `workflow-attendance` once in your own dev/test database
-- [ ] Ask LEAP/CSE about an import/API (see KNOWN_ISSUES)
+- [x] Totals, API, screen, tests, docs
+- [ ] Review and merge
 
----
-
-### School staff login: per-person email login, server-side sessions, last-used account (#145)
+### Rewards Marketplace (pilot) (#486)
 **Type:** Feature
-**Portal:** School Admin / Auth
-**Assigned to:** Kowsik
-**Branch:** feature/145-staff-login-sessions
-**Started:** 2026-09-20
-**Summary:** Replaces the shared School ID login with one email login per person, revocable server-side sessions (20 min idle, 12 h max), invite-by-link for added staff, and a login page that shows the last-used account but always asks for the password. Detail: `wiki/features/auth.md`; decision in `docs/DECISIONS.md`.
+**Portals:** Student, Parent, School Admin, Platform Admin
+**Branch:** `feature/486-school-store` (the November branch moved onto dev)
+**Summary:** Students and parents spend points (one balance with the quiz and newspaper) on cheap stationery; WLYL ships one parcel per school per month; the school admin hands items out. OFF at every tier.
 **Progress:**
-- [x] `user_sessions` table, `getSession()` validation, revocation on logout, deactivation and password reset
-- [x] Email-only login, school creation requires an admin email, owner-email backfill migration
-- [x] Staff invite link (48 h) and resend; platform reset-password limited to the owner account
-- [x] Login page last-used account card; idle guard; `no-store` on school-admin pages
-- [x] Playwright spec `e2e/workflow-staff-sessions.spec.ts`; existing specs moved to email login
-- [ ] Run the e2e suite against a local/test database and a manual browser check
-- [ ] `/code-review`, then PR against `dev`
-- [ ] Follow-ups (separate issues): school audit log, login lockout/rate limiting
+- [x] Catalog, ordering, monthly run, Sent, Parcel arrived, Collected, Can't deliver, order alert email, four screens
+- [x] Tests: service, ledger and end to end (`e2e/newspaper-rewards.spec.ts`)
+- [ ] Review and merge
+- [ ] Real supplier prices; `REWARDS_ALERT_EMAIL` in production
 
----
-
-### Attendance Tracking — school-admin visualization dashboard (#135)
-**Type:** Feature + Bug Fix
-**Portal:** School Admin
-**Branch:** feature/135-attendance-dashboard
-**Started:** 2026-09-20
-**Summary:** Audited the existing Attendance Tracking feature end-to-end and rebuilt `AttendanceDashboard.tsx`'s reporting side with Day/Month/Year tabs — a school-wide snapshot, a class-wise sortable table, a calendar heatmap for the month, and a month-over-month trend chart for the year, all using consistent green/amber/red (≥85%/70-84%/<70%) color coding instead of raw numbers. Also fixed a real cross-tenant data leak: `GET /api/attendance/analytics` had no auth check at all (no `getAnySession`, no school-id ownership check), so any caller who knew a `school_id` could read another school's chronic-absentee list (student names included), weekly trend, and per-class %. Existing daily register (class cards, class-detail drilldown, substitute coverage, offline queue) kept as-is, now under a "Day" tab; the old flat "Analytics" panel kept as "Insights" (rolling 7/30/90-day trend + chronic absentees).
-**Progress:**
-- [x] Audit: read `AttendanceDashboard.tsx`, `app/api/attendance/route.ts`, `app/api/attendance/analytics/route.ts`, `lib/db.ts` attendance schema — data model is 2-session-per-day (morning/afternoon) per student, `attendance(school_id, class_id, student_id, date, session, status)`
-- [x] **Bug fixed:** added `getAnySession()` + tenant (`school_id`) check to `/api/attendance/analytics` — it previously had none
-- [x] `/api/attendance/analytics` extended with `view=month&month=YYYY-MM` and `view=year&year=YYYY`, in addition to the existing rolling-window default
-- [x] New Month tab: avg/best/worst-day stat tiles, day-by-day calendar heatmap, sortable class-wise table
-- [x] New Year tab: avg/best/worst-month stat tiles, 12-month trend chart, sortable class-wise table, best/worst 3 classes for the year
-- [x] `data-testid` added throughout (tabs, date/month/year pickers, class cards, sort buttons, stat tiles, heatmap cells) — the component had none before
-- [x] Playwright: un-skipped and extended `e2e/workflow-school-admin.spec.ts` test 7 to cover Day/Month/Year/Insights tab switching, sorting, and class drilldown
-- [x] `npm run lint` / `tsc --noEmit` clean on all changed files (2 pre-existing, unrelated issues confirmed via git-stash diff, left alone)
-- [ ] **Not run against a live database** — this worktree has no `DATABASE_URL`/Supabase credentials, so the new API branches and the Playwright spec are verified by code review + type-check only, not by an actual `npm run dev` + `test:e2e` pass. Needs a real run before merge.
-
-### Fee Management v2 rebuild — consolidated rollover, past-records archive, security/audit hardening (#119)
+### Student portal: Infi and celebrations (#642)
 **Type:** Feature
-**Portal:** School Admin
-**Assigned to:** Kowsik
-**Branch:** feature/119-fee-management-v2
-**Started:** 2026-09-14
-**Summary:** In-place rebuild of the fee system toward a modern, single tool covering structure setup, collection, year rollover, and past records — mirroring the Exam Schedule/Marks v2 rebuild (#104): same nav entry and feature flag, rewritten in place across sequential commits rather than a parallel build. Followed by several rounds of independent multi-angle audits (financial correctness, tenant isolation/security, concurrency, and a product-completeness pass) with every confirmed finding fixed. Full detail: `wiki/features/fee-management.md`.
+**Portals:** Student (website)
+**Branch:** `claude/funny-hopper-hyp1oe`
+**Started:** 2026-12-25
+**Summary:** Step 1 of making the student side more fun; it only adds. Infi, the app's owl, joins the home, sign-in, loading and empty screens, and real wins are celebrated. See [student-portal.md](../features/student-portal.md).
 **Progress:**
-- [x] Consolidated duplicated year-end/year-rollover logic into `lib/feeRollover.ts` (get-or-create system category, close-out-a-bill, carry-forward-a-bill, race-safe year-close claim, remaining-open-balance aggregate)
-- [x] Fixed a real concurrency gap: year-end's apply action had no claim lock (unlike year-rollover), so concurrent double-submits could double-apply carry-forward/write-off — now serialized per `(school_id, academic_year)` via `pg_advisory_xact_lock`
-- [x] New read-only `/api/fees/archive` endpoint — every academic year's headline + close status, reusing existing `student_fee_ledger`/`fee_year_close` data (no new tables)
-- [x] New "Past Records" tab in `FeeManagement.tsx` browsing archived years, linking into the existing Reports/Ledger tabs scoped to a chosen year
-- [x] Split `FeeManagement.tsx` (6,478 lines, 8 tabs, real cross-tab state coupling) into per-tab components under `app/school-admin/components/fee-management/`, one tab at a time with `tsc`/`eslint`/`/code-review` verification between each — **all 8 tabs done**. First real use of Zustand in this repo (`lib/stores/feeStore.ts`).
-- [x] **Critical security fix**: cross-tenant IDOR in the parent online-payment self-report endpoint (any logged-in parent/student/teacher could submit a fabricated payment against another school's ledger)
-- [x] Data-loss/integrity fixes: ledger-delete missing a row lock + waiver guard, category-assignments missing an ownership check + overpay guard, stale audit-log entries on a concurrently-modified structure amendment
-- [x] Idempotency-key protection for payments and waivers (`lib/idempotency.ts`) — a network retry could previously duplicate a real payment
-- [x] Financial correctness: year-end write-offs were inflating "Waived" totals (mislabeled with the same type as a genuine discretionary waiver) — now separated, with a backfill migration for existing data; carry-forward double-counting, Passout "Net Pending" double-subtraction, percentage-waiver upper bound, multi-hop carry-forward traceability, and an IST/UTC timezone mismatch all fixed; closed-year guards added to every route that was missing one
-- [x] Performance: dropped two dead per-row subqueries from the busiest fee query, added a missing index on `fee_payments.ledger_id`, fixed an `ensureDB()`/`pool.connect()` ordering bug that could deadlock on Vercel's `max: 1` pool, replaced 5 heavy requests with one lightweight endpoint for the setup-wizard banner
-- [x] Fee Audit Report overhaul: a Waiver Breakdown (discretionary / carried-forward / written-off shown separately for the first time), a plain-language methodology note, and grand-total rows for cross-checking
-- [x] UX fixes in Collect tab: a full payment could silently relocate a student's row out of view (root-caused to a ledger-refresh reorder bug), "Collected By" made required, future-dated payments now warn inline instead of failing silently at submit
-- [x] `tsc --noEmit` clean throughout; every touched file's `eslint` checked against its pre-existing baseline
-- [x] Opened PR #127 against `dev`
-- [ ] 7 new + 15 fixed e2e test cases added (`e2e/workflow-fee-management.spec.ts`) but **not yet run** — needs a live DB and `E2E_PLATFORM_ADMIN_EMAIL`/`PASSWORD` for a platform admin, unavailable in the sandboxed session that wrote them
-- [ ] `fmt()`/`fmtDate()`/`pct()`/`sanitizeMoney()`/`blockNonNumericKeys()` duplicated across all 8 extracted tab files instead of a shared `fee-management/format.ts` — flagged as a follow-up cleanup, not done
-- [ ] PR review and merge
+- [x] Infi, celebrations, tests, docs
+- [x] Step 2: home sky and daily hello, quiz reactions, streak flame, sticker album, podium
+- [x] Step 3: plainer pages, syllabus map, attendance stars, games, newspaper, library
+- [x] Step 5: festival days on the home page, outfits for Infi
+- [ ] Review, PR, merge
+- [ ] Next steps: the same ideas in the app; festival themes and outfits
 
-### Teacher Syllabus — add chapters in Telugu & Hindi without an extension (#116)
-**Type:** Feature + Bug Fix
-**Portal:** Teacher
-**Branch:** feature/116-syllabus-indic-translate
-**Started:** 2026-09-12
-**Summary:** A sparkle **Translate** button beside the Add Chapter, Add Subtopic and rename inputs converts what a teacher types in English letters ("amma prema") into Telugu or Hindi script (అమ్మ ప్రేమ), with alternative spellings as chips. Also fixes Enter submitting half-typed text while Google Input Tools / Gboard is composing, and the empty-subject "Or add chapters one at a time" link that showed nothing.
-**Progress:**
-- [x] `GET /api/transliterate` (staff-only, Zod-validated, proxies Google Input Tools)
-- [x] Translate control on add chapter / add subtopic / rename chapter / rename topic
-- [x] Enter ignored while an input method is composing (same four inputs)
-- [x] Add Chapter input shown for empty subjects
-- [x] Playwright spec `e2e/workflow-syllabus-translate.spec.ts`
-- [ ] PR review and merge
-- [ ] Swap to an official keyed service (Azure Translator Transliterate) before production — see KNOWN_ISSUES
-
-### Feedback Management — public form + admin dashboard (#TBD)
+### Weekly Test & Class Ranking
 **Type:** Feature
-**Portal:** School Admin (public-facing entry point outside all portals) / Platform Admin (feature toggle)
-**Assigned to:** Kowsik
-**Branch:** feature/feedback-management — ⚠️ needs renaming once an issue number exists
-**Started:** 2026-09-07
-**Summary:** No-login, QR-code-driven feedback form (role → category → emoji rating → follow-up/voice note) at `/feedback/[code]`, resolved by a code dedicated to this feature (not the admin login `school_code`). School-admin gets a "Feedback Management" tab: dashboard KPIs, submissions list, an issue pipeline auto-flagged from low ratings (department + priority + status), category CRUD, and a Settings/QR poster page. Gated by a new `feedback-management` entry in `lib/features.ts` — the platform-admin `/platform-admin/features` toggle needed no other plumbing since that screen is fully data-driven.
+**Portals:** Student, Parent
+**Branch:** `feature/weekly-test`
+**Started:** 2026-12-23
+**Summary:** One 30-question test per class per week with a Wednesday class ranking and history. See [weekly-test.md](../features/weekly-test.md).
 **Progress:**
-- [x] Schema: `feedback_settings`, `feedback_categories`, `feedback_submissions`, `feedback_submission_ratings` + backfill for existing schools
-- [x] Public API: resolve-by-code, submit (rate-limited, anonymity enforced server-side), voice presigned upload (R2)
-- [x] Public wizard UI at `app/feedback/[code]/`
-- [x] Admin API: submissions, issues, stats, categories CRUD, settings, QR (session-gated, tenant-checked via `requireFeeAccess`)
-- [x] Admin UI: `FeedbackManagement.tsx` (Dashboard/Submissions/Issue Pipeline/Categories/Settings & QR tabs)
-- [x] Nav + feature-flag wiring in `lib/features.ts` and `app/school-admin/page.tsx`
-- [x] Playwright e2e spec written (`e2e/workflow-feedback-management.spec.ts`) — not yet run against a live DB
-- [x] DB migrations verified live against the Supabase dev DB (found + fixed a real backfill SQL bug this way)
-- [x] `/code-review medium` run and all correctness/security findings fixed (missing active-state checks on public routes, no rate limit on voice upload, no dedup/cap on submitted ratings, unused `cn` dependency, missing `res.ok` checks in 3 admin tabs)
-- [ ] Full user-flow smoke test (blocked locally — no local Postgres available in this environment, and no test school was created against the shared Supabase dev DB)
-- [ ] Open a GitHub issue and rename the branch to `feature/{issue-number}-feedback-management`
+- [x] Questions, timetable, student screens, ranking, history, tests, docs
+- [x] Parent page, home card and notices
+- [ ] Review, PR, merge
+- [ ] Switch on for a pilot school
 
-### Performance & security audit — login latency, tenant isolation, pagination (#TBD)
-**Type:** Bug Fix / Enhancement
-**Portal:** All (School Admin, Teacher, Student, Parent, Platform Admin)
-**Assigned to:** Vamsi
-**Branch:** feature/perf-security-audit — ⚠️ needs renaming once an issue number exists
-**Started:** 2026-08-09
-**Summary:** Fixed a cross-tenant data leak that exposed password hashes, hardened committed secret fallbacks, cut cold-start DB round-trips ~115 → 2 (the real cause of slow login), and collapsed a 4-level N+1 from ~1,500 queries to 6. Full detail and the open-items list: [DOCS/PERF-SECURITY-AUDIT-2026-08.md](../../DOCS/PERF-SECURITY-AUDIT-2026-08.md).
-**Progress:**
-- [x] P0 cross-tenant leak + password-hash exposure (students, teachers)
-- [x] JWT / ingest secret fallbacks fail closed in production
-- [x] Cold-start migration version gate (~115 → 2 round-trips)
-- [x] 4-level N+1 in `/api/school/subjects` (~1,500 → 6 queries)
-- [x] Missing indexes; dashboard waterfall; teacher + student bundle splitting
-- [x] Opt-in pagination API on 6 endpoints + shared `Pagination` component
-- [ ] **P0: tenant guards on doubts, announcements, leave-requests, notifications**
-- [ ] `/api/fees/payments` unfiltered — ~36k rows to render 6 (2-line fix, biggest win)
-- [ ] Facets/search API so the roster screens can actually paginate
-- [ ] Open GitHub issues, rename branch, add Playwright tenant-isolation regression test
-
----
-
-## Format
-
-```
-### Title (#issue-number)
-**Type:** Feature / Bug Fix / Enhancement
-**Portal:** School Admin / Teacher / Student / Parent / Platform Admin
-**Assigned to:** Name
-**Branch:** feature/42-short-description or fix/87-short-description
-**Started:** YYYY-MM-DD
-**Summary:** What is being done in 1-2 sentences.
-**Progress:**
-- [x] Step completed
-- [ ] Step remaining
-```
-
----
-
-<!-- 
-### Example task (#42)
+### Sales portal (#597)
 **Type:** Feature
-**Portal:** Student
-**Assigned to:** Vamsi
-**Branch:** feature/42-student-login
-**Started:** 2026-06-18
-**Summary:** Building proper login form for student portal to replace demo dropdown.
+**Portals:** Platform Admin
+**Branch:** `feature/597-sales-portal` (on top of `feature/594-wlyl-teams`)
+**Started:** 2026-12-23
+**Summary:** Quotes, discount approval, onboarding from a won quote, sales kit and quote settings in Platform Admin; new sales manager role. Replaces wlyl-quotes. Doc: `wiki/features/sales-portal.md`.
 **Progress:**
-- [x] Design login form UI
-- [x] Create API endpoint
-- [ ] Add JWT session
-- [ ] Write Playwright tests
--->
+- [x] Roles, price rules, APIs, screens, tests, docs
+- [ ] Review, PR, merge after #595
+- [ ] Add the deck, leaflet, posters, playbook and videos to the kit
+- [ ] Move saved quotes from wlyl-quotes, then retire it
+
+### WLYL teams: roles and workspaces (#594)
+**Type:** Feature
+**Portals:** Platform Admin
+**Branch:** `feature/594-wlyl-teams`
+**Started:** 2026-12-22
+**Summary:** A role for every WLYL staff member, checked by every platform API; a workspace per team; Team screen; ticket teams, owners and pass-up. Plan and later phases: `DOCS/WLYL-TEAMS-PLAN.md`.
+**Progress:**
+- [x] Roles, permission checks, Team screen, ticket ownership, tests, docs
+- [ ] Review, PR, merge
+- [ ] Founders give each existing admin the right role
+
+### Help Centre (#590)
+**Type:** Feature
+**Portals:** Public (`/help`), School Admin, Teacher, Student, Parent, Platform Admin, three mobile apps
+**Branch:** `feature/590-help-centre`
+**Started:** 2026-12-19
+**Summary:** Public as-you-type search over step-by-step guides for every role and app, an AI Ask box answered only from the guides, "Was this helpful?", a top / no-result search report, and a Platform Admin editor. Per-screen ❓ button, tours and Telugu/Hindi come later.
+**Progress:**
+- [x] Tables, seed guides, search, public pages, admin editor, API docs, tests
+- [x] WLYL Help tab, help chat, support tickets, ticket desk, 109 guides
+- [ ] Help screens in the Parent, Teacher and Student apps (their own repos, `feature/wlyl-help`)
+- [ ] Review, PR, merge
+- [ ] Team adds screenshots and videos to the seed guides
+
+### Student memory games (#582)
+**Type:** Feature
+**Portals:** Student
+**Branch:** `feature/582-student-games`
+**Started:** 2026-12-10
+**Summary:** Five memory games with personal bests and a daily play. OFF at every tier.
+**Progress:**
+- [x] Backend: feature key, table, catalog, API, unit tests
+- [x] Game screens: list, game page (web + app skin, embed), five games, nav + dashboard tile, e2e
+- [ ] Review, PR, merge
+
+### Student Search (#538)
+**Type:** Feature
+**Portals:** Student, Parent
+**Branch:** `feature/538-wikipedia-languages` (first build: `feature/538-student-search`)
+**Started:** 2026-11-25
+**Summary:** One search box (Google results plus maths, word meaning and Wikipedia cards) with parent consent and a 30-day search history. OFF at every tier; not cleared for real students.
+**Progress:**
+- [x] Feature key (OFF), tables, safety checks, student screen, parent consent and history
+- [x] Unit and database tests; checked in both portals on a local database
+- [ ] Compliance blockers in `wiki/features/student-search.md`
+- [ ] Review and merge
+
+### Daily Newspaper (pilot) (#484)
+**Type:** Feature
+**Portals:** Student, Platform Admin
+**Branch:** `feature/484-newspaper-rewards-marketplace` (PR #485); the Rewards Marketplace is a separate PR
+**Summary:** A short, real, fact-checked newspaper every morning (all seven days) for grades 6-10, with one question; points go into the same balance as the Daily Quiz. OFF at every tier.
+**Progress:**
+- [x] Feature key (OFF), tables, points helper, grade bands
+- [x] Feed fetch, filter, writer, blind checker, fallback, 04:00 build and 07:00 reminder, student screen, Today dial task, Platform Admin Pull page
+- [x] Tests: unit, database and end to end (`e2e/newspaper.spec.ts`)
+- [x] One band for grades 6-10 instead of three; confirmed both jobs run every day
+- [ ] Review and merge
+- [ ] Live dry run with a working GROQ_API_KEY (the local key returned 401 on 2026-11-04) and the real feeds; set CRON_SECRET in production
+
+### Teacher–Student Chat (#556)
+**Type:** Feature
+**Portals:** School Admin, Teacher, Student, Parent
+**Branch:** `feature/558-teacher-chat`
+**Started:** 2026-11-28
+**Summary:** A student asks a teacher any doubt in a chat with delivery ticks; parents read along. Key `teacher-chat` (OFF).
+**Progress:**
+- [x] Phase 1 (#558): chat, parent view, school review, safety controls
+- [x] Browser tests (`e2e/teacher-chat.spec.ts`)
+- [ ] Review and merge
+- [x] Phase 2 (#559): hours, online status, parent alerts, saved replies, escalation, reply report
+- [x] Teacher list, separate sessions, mute, quiz hand-off (#575)
+- [ ] Reviews before real students (#557) · staging load test
+
+### Daily Quiz + Student Doubts (#430)
+**Type:** Feature (epic)
+**Portals:** School Admin, Teacher, Student, Parent
+**Branch:** `feature/431-learning-feature-keys` (P0)
+**Started:** 2026-10-27
+**Summary:** Daily MCQ quiz per class from covered topics (bank prepared once), class leaderboard, parent summaries; wrong answers become tracked doubts that only the student can mark clarified, escalated after 2 working days. Plan: issues #431–#438.
+**Progress:**
+- [x] Issues created (#430 epic, #431–#438)
+- [x] P0 #431: feature keys `daily-quiz` / `student-doubts` (OFF), Learning category, docs (PR #439)
+- [x] P1 #432 question bank: Platform Admin → Question Bank (Claude batch + Groq check, review, publish), teacher Quiz Questions view, student report endpoint (`feature/432-quiz-question-bank`)
+- [x] P2 #433 daily quiz: posting per class, student + parent quiz screens, answers after the close, late for 7 days, ready/reminder/results notices, Platform Admin → Daily Quiz settings (`feature/433-daily-quiz`)
+- [x] P3 #434 points ledger, working-day streak, badges, weekly leaderboard, parent view + weekly report, School Admin report (`feature/434-quiz-points-leaderboard`)
+- [x] P4 #435 doubts: Ask WLYL AI → Ask Teacher, teacher Doubts (misconceptions, covered in class, replies), proof question, points + WLYL Stars, parent timeline, School Admin report (`feature/435-student-doubts`)
+- [x] #444 questions made at syllabus import (8 per topic, auto-published), subject language, schools' own topics, daily topic = completed since the last quiz else revision (`feature/444-quiz-questions-at-import`)
+- [ ] Next: P5 #436 SLA · P6 #437 insights · P7 #438 AI hook
+
+### Student AI tutor — RAG over board textbooks (#407)
+**Type:** Feature
+**Branch:** `feature/407-student-rag-tutor`
+**Portals:** Student (AI Hub, AI Pro tier)
+**Summary:** Students ask questions in AI Hub and get answers (via OmniRoute: `ddgw/claude-haiku-4-5` → `ddgw/gpt-5.4-mini` fallback) grounded in their board + grade textbooks/handbooks (`master_subject_materials`, PDFs in R2), cited by book and page. Chats saved to `ai_chat_sessions` (parent-visible). 60 questions/student/IST day.
+**Progress:**
+- [x] pgvector + `material_chunks`; `scripts/index-materials.ts` (R2 → pages → chunks → embeddings); dry run on 2 PDFs OK
+- [x] Hybrid retrieval (vector + keyword, RRF) in `lib/rag/retrieve.ts`
+- [x] `/api/student/tutor` (NDJSON stream) and `StudentTutorChat` in the AI Pro branch of AI Hub
+- [x] Tutor LLM via OmniRoute with ordered key × model fallback (`lib/tutor.ts`); Anthropic SDK removed
+- [x] Embeddings optional — keyword-only retrieval and NULL-embedding indexing when `EMBEDDINGS_*` is unset (schema v58)
+- [x] Embeddings via Cloudflare Workers AI `@cf/baai/bge-m3` (1024 dims), superseding Gemini; fail-fast on the daily quota (`EmbeddingQuotaError`), resumable index script
+- [x] Garbled legacy-font text filtered in the chunker (`dropLegacyFontWords`, `wordShare`)
+- [x] Full index run and embeddings backfilled; `material_chunks` recreated and re-indexed after the 2026-10-24 drop
+- [x] OmniRoute gateway verified locally (`ddgw/claude-haiku-4-5` → `ddgw/gpt-5.4-mini`)
+- [ ] `OMNIROUTE_BASE_URL` / `OMNIROUTE_API_KEYS` (and `EMBEDDINGS_*`) in the deploy env
+- [ ] Run `e2e/student-tutor.spec.ts` against a non-production DB
+- [ ] Open the PR
+- [ ] Set `schools.board` for schools (231 of 234 are NULL → those schools get no retrieval unless they have subscribed subjects)
+
+### Push notifications via Firebase (FCM)
+**Type:** Feature
+**Branch:** `feature/fcm-push-backend` (no GitHub issue yet — branch to be renamed with the issue number)
+**Summary:** Push for the web app and the parent app. Backend done: `device_tokens`, `/api/devices`, `lib/push.ts` sender and dispatcher, `/api/cron/push-dispatch`.
+**Progress:**
+- [x] device_tokens table, push_sent_at outbox column, register/unregister endpoints
+- [x] FCM sender and dispatcher; wired into `POST /api/notifications`
+- [x] Call `dispatchPendingPushes()` / `drainPendingPushes()` from every notification-creating route and cron
+- [x] Web: `firebase-messaging-sw.js`, "Turn on" prompt in NotificationBell, token registered on enable/visit and removed on logout (all four portals). Needs a real Firebase project to test end to end.
+- [x] Parent mobile app (Expo, #133): `/api/parent/push/expo` on `device_tokens`, Expo sender in the same dispatcher
+- [x] Teacher mobile app (Expo): `/api/teacher/push/expo`, teacher deep links (`teacherAppLink`); devices removed when the school deactivates / removes / re-emails a teacher
+- [x] Student mobile app (Expo, #552): `/api/student/push/expo`, student deep links (`studentAppLink`); devices removed on deactivation, credential/password reset and Student Portal Access off; long-lived student mobile session
+- [ ] `FIREBASE_SERVICE_ACCOUNT` in Vercel; real-phone test of the mobile app on a development or Play build
+### Usage credits & real WhatsApp sending (#358, #359)
+**Type:** Feature
+**Portals:** Platform Admin, School Admin
+**Branch:** `feature/358-usage-credits-whatsapp`
+**Summary:** 1 credit = 1 WhatsApp message Meta accepts. Usage is metered per school per calendar month; extra messages beyond the plan are billed on a monthly bill the platform admin closes; sending pauses at a per-school monthly limit. `lib/whatsapp.ts` sends for real through the Meta Cloud API when the platform credentials are set, with a delivery-status webhook.
+**Progress:**
+- [x] Usage tracking for every school (`lib/usage.ts`): WhatsApp, AI tokens/requests, emails, exports; daily totals; no double counting
+- [x] Service prices per plan (apply from next month), per-school own prices, monthly limits, 80%/100% emails
+- [x] Real send + `/api/whatsapp/webhook`; login/password messages never blocked by the limit
+- [x] Platform Admin → Billing (Usage tab, school drawer) and Plans & Pricing → Service prices on real data; School Admin usage on real data
+- [x] Bills: automatic run on the 1st (06:00 IST cron, safe to repeat), part payments, adjustments on the next bill, overdue reminders every 7 days, GST 18%
+- [x] Plan prices (monthly/yearly), agreed price + reason per school, plan bills on term start/renewal, mid-term upgrade charged for remaining days, downgrades start at renewal
+- [x] File uploads (feedback voice, study materials, expense bills) and API requests counted; emails counted per school
+- [x] Traffic: busiest hours, Cloudflare Web Analytics on public pages, school admin's own traffic page
+- [ ] Not counted yet: school logo and platform curriculum uploads (their screens don't send the file size)
+- [ ] Hosting off Vercel Hobby before the first school is charged (needs an account decision, see the platform handoff)
+- [ ] Meta business verification + template approval (team, outside code)
+
+### Product documentation dossiers (this branch)
+**Type:** Docs
+**Summary:** One deep, code-verified dossier per feature (product brief, end-to-end flow, business rules, developer reference, pitch kit) plus platform architecture, roles/plans and a deck storyline, in `docs/product/features/`. Old, stale docs were removed; the factbook and wiki summaries were corrected against the code.
+**Progress:**
+- [x] 19 feature dossiers + Teacher and Platform Admin portal dossiers
+- [x] Architecture, roles/access/plans, deck storyline
+- [x] Stale docs removed; factbook, wiki, tasks refreshed
+- [ ] Founder fills the `[TBD – founder]` items (traction, pricing, funding, team)
+
+### UI overhaul — shared portal design layer
+**Type:** Feature (UI)
+**Portals:** all five
+**Status:** Uncommitted on `dev` (`app/portal.css`, `components/portal/`, restyled Overview/dashboards, `components/ui/*`).
+**Tracker:** [`UI_PROGRESS.md`](../../UI_PROGRESS.md)

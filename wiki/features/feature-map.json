@@ -1,0 +1,258 @@
+{
+  "_readme": "Maps every feature in lib/features.ts (the Platform Admin feature config) to its documentation and to the screens that implement it. scripts/product-docs.mjs reads the screens, finds the /api/... routes they call, and checks each route exists — that evidence is written into the feature doc and CATALOG.md. To add a feature: add it to lib/features.ts, add an entry here, create its doc (copy wiki/features/_template.md), run `node scripts/product-docs.mjs`.",
+  "overview": {
+    "doc": "wiki/features/overview.md",
+    "ui": [
+      "app/school-admin/components/Overview.tsx"
+    ]
+  },
+  "staff": {
+    "doc": "wiki/features/staff.md",
+    "ui": [
+      "app/school-admin/components/StaffOnboarding.tsx",
+      "app/school-admin/components/TeachersManagement.tsx"
+    ]
+  },
+  "students": {
+    "doc": "wiki/features/students.md",
+    "ui": [
+      "app/school-admin/components/StudentOnboarding.tsx",
+      "app/school-admin/components/StudentsManagement.tsx",
+      "app/school-admin/components/StudentProfile.tsx"
+    ]
+  },
+  "class-management": {
+    "doc": "wiki/features/class-management.md",
+    "ui": [
+      "app/school-admin/components/ClassManagement.tsx"
+    ]
+  },
+  "student-portal": {
+    "doc": "wiki/features/student-portal.md",
+    "ui": [
+      "app/student/page.tsx",
+      "app/student/components",
+      "components/dial"
+    ]
+  },
+  "parent-portal": {
+    "doc": "wiki/features/parent-portal.md",
+    "ui": [
+      "app/parent/page.tsx",
+      "app/parent/components"
+    ]
+  },
+  "library": {
+    "doc": "wiki/features/library.md",
+    "ui": [
+      "app/components/library",
+      "app/school-admin/components/TextbookLibrary.tsx",
+      "app/teacher/components/TeacherLibrary.tsx"
+    ]
+  },
+  "attendance": {
+    "doc": "wiki/features/attendance.md",
+    "ui": [
+      "app/school-admin/components/AttendanceDashboard.tsx",
+      "app/school-admin/components/AttendanceOverviewDashboard.tsx",
+      "app/school-admin/components/AttendanceTodayPanel.tsx",
+      "app/teacher/components/Attendance.tsx",
+      "app/teacher/components/attendance",
+      "app/components/AttendanceCalendar.tsx",
+      "app/components/attendance-dashboard"
+    ]
+  },
+  "curriculum": {
+    "doc": "wiki/features/curriculum.md",
+    "ui": [
+      "app/school-admin/components/CurriculumCustomizer.tsx",
+      "app/school-admin/components/SyllabusTracking.tsx",
+      "app/school-admin/components/AcademicAnalytics.tsx",
+      "app/teacher/components/TeacherSyllabus.tsx",
+      "app/student/components/StudentSyllabus.tsx",
+      "app/parent/components/ParentSyllabus.tsx"
+    ]
+  },
+  "exam-marks": {
+    "doc": "wiki/features/exam-marks.md",
+    "ui": [
+      "app/school-admin/components/ExamSchedule.tsx",
+      "app/teacher/components/ExamMarks.tsx",
+      "app/student/components/StudentMarks.tsx"
+    ]
+  },
+  "daily-quiz": {
+    "doc": "wiki/features/daily-quiz.md",
+    "ui": [
+      "app/platform-admin/question-bank",
+      "app/platform-admin/daily-quiz",
+      "app/teacher/components/TeacherQuizBank.tsx",
+      "components/dailyQuiz",
+      "app/student/components/StudentDailyQuiz.tsx",
+      "app/parent/components/ParentDailyReport.tsx",
+      "app/school-admin/components/SchoolDailyQuiz.tsx"
+    ]
+  },
+  "student-doubts": {
+    "doc": "wiki/features/student-doubts.md",
+    "ui": [
+      "components/dailyQuiz/Doubts.tsx",
+      "app/teacher/components/TeacherDoubts.tsx",
+      "app/school-admin/components/SchoolDoubts.tsx"
+    ]
+  },
+  "teacher-chat": {
+    "doc": "wiki/features/teacher-chat.md",
+    "ui": [
+      "components/teacherChat/TeacherChat.tsx",
+      "components/teacherChat/ChatThread.tsx",
+      "components/teacherChat/ChatSettings.tsx",
+      "components/teacherChat/QuizChatButton.tsx",
+      "app/school-admin/components/SchoolTeacherChat.tsx"
+    ]
+  },
+  "daily-newspaper": {
+    "doc": "wiki/features/daily-newspaper.md",
+    "ui": [
+      "app/student/components/StudentNewspaper.tsx",
+      "app/platform-admin/newspaper/page.tsx"
+    ]
+  },
+  "weekly-test": {
+    "doc": "wiki/features/weekly-test.md",
+    "ui": [
+      "app/student/components/StudentWeeklyTest.tsx",
+      "app/parent/components/ParentWeeklyTest.tsx"
+    ]
+  },
+  "student-search": {
+    "doc": "wiki/features/student-search.md",
+    "ui": [
+      "app/student/components/StudentSearch.tsx",
+      "app/parent/components/ParentSearch.tsx"
+    ]
+  },
+  "student-search-ai": {
+    "doc": "wiki/features/student-search-ai.md",
+    "ui": [
+      "app/student/components/StudentSearch.tsx",
+      "app/parent/components/ParentSearch.tsx"
+    ]
+  },
+  "student-games": {
+    "doc": "wiki/features/student-games.md",
+    "ui": [
+      "app/student/components/StudentGames.tsx",
+      "app/student/games",
+      "lib/games/GameShell.tsx"
+    ]
+  },
+  "screen-time": {
+    "doc": "wiki/features/screen-time.md",
+    "ui": [
+      "app/parent/components/ParentScreenTime.tsx",
+      "app/student/components/ScreenTimeGuard.tsx"
+    ]
+  },
+  "rewards-marketplace": {
+    "doc": "wiki/features/rewards-marketplace.md",
+    "ui": [
+      "app/components/rewards/RewardsShop.tsx",
+      "app/student/components/StudentRewards.tsx",
+      "app/school-admin/components/RewardsDelivery.tsx",
+      "app/platform-admin/rewards/page.tsx"
+    ]
+  },
+  "announcements": {
+    "doc": "wiki/features/announcements.md",
+    "ui": [
+      "app/school-admin/components/AnnouncementBoard.tsx"
+    ]
+  },
+  "feedback-management": {
+    "doc": "wiki/features/feedback-management.md",
+    "ui": [
+      "app/school-admin/components/FeedbackManagement.tsx",
+      "app/school-admin/components/feedback",
+      "app/feedback"
+    ]
+  },
+  "fee-management": {
+    "doc": "wiki/features/fee-management.md",
+    "ui": [
+      "app/school-admin/components/FeeManagement.tsx",
+      "app/school-admin/components/YearEndResponsibilities.tsx",
+      "app/school-admin/components/fee-management"
+    ]
+  },
+  "online-payments": {
+    "doc": "wiki/features/online-payments.md",
+    "ui": [
+      "app/school-admin/components/fee-management/FeeCollectTab.tsx"
+    ]
+  },
+  "expenses": {
+    "doc": "wiki/features/expenses.md",
+    "ui": [
+      "app/school-admin/components/ExpenseManagement.tsx"
+    ]
+  },
+  "calendar": {
+    "doc": "wiki/features/calendar.md",
+    "ui": [
+      "app/school-admin/components/AcademicCalendar.tsx",
+      "app/components/SchoolCalendarView.tsx"
+    ]
+  },
+  "export": {
+    "doc": "wiki/features/export.md",
+    "ui": [
+      "app/school-admin/components/ExportCenter.tsx",
+      "app/school-admin/components/ExportReportCards.tsx"
+    ]
+  },
+  "settings": {
+    "doc": "wiki/features/settings.md",
+    "ui": [
+      "app/school-admin/components/SchoolSettings.tsx",
+      "app/school-admin/components/StaffProfile.tsx"
+    ]
+  },
+  "year-rollover": {
+    "doc": "wiki/features/year-rollover.md",
+    "ui": [
+      "app/school-admin/components/YearRollover.tsx"
+    ]
+  },
+  "_unlisted": {
+    "_readme": "Shipped or half-shipped parts that are NOT a Platform-Admin feature key. They still belong in the factbook.",
+    "platform-admin": {
+      "doc": "wiki/features/platform-admin.md",
+      "ui": [
+        "app/platform-admin"
+      ]
+    },
+    "feedback-public-form": {
+      "doc": "wiki/features/feedback-management.md",
+      "ui": [
+        "app/feedback"
+      ]
+    },
+    "auth-and-sessions": {
+      "doc": "wiki/features/auth.md",
+      "ui": [
+        "app/login",
+        "app/school-admin/components/IdleSessionGuard.tsx"
+      ]
+    },
+    "help-centre": {
+      "doc": "wiki/features/help-centre.md",
+      "ui": [
+        "app/help",
+        "app/platform-admin/help",
+        "app/platform-admin/support",
+        "app/components/help"
+      ]
+    }
+  }
+}

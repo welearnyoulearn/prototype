@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { SESSION_LABEL, longDate, timeOf, type OverviewClass, type Session, type Sheet } from './types'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Glyph } from '@/components/ui/glyph'
 
 // Read-only look-back: pick a class and a past date, see Morning and Afternoon — who marked
 // each, and who was absent or late. Any teacher can look; nothing here can change a record.
@@ -48,18 +50,18 @@ export default function HistoryView({ classes, today }: { classes: OverviewClass
         </label>
       </div>
 
-      {classes.length === 0 && <p className="text-sm text-gray-400 text-center py-10">No classes yet.</p>}
+      {classes.length === 0 && <p className="text-sm text-muted-foreground text-center py-10">No classes yet.</p>}
       {loaded.error && !loading && (
         <div role="alert" className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3 text-sm text-red-700 flex items-center justify-between">
           <span>{loaded.error}</span>
           <button type="button" onClick={() => setReload(r => r + 1)} className="text-xs font-semibold border border-red-300 rounded-lg px-3 py-1.5">Try again</button>
         </div>
       )}
-      {loading && classId && <div className="h-40 bg-gray-100 rounded-2xl animate-pulse" aria-busy="true" />}
+      {loading && classId && <div role="status" aria-live="polite" aria-busy="true"><span className="sr-only">Loading attendance history</span><Skeleton className="h-40" /></div>}
 
       {!loading && nw && (
         <div data-testid="att-history-holiday" className="bg-red-50 border border-red-200 rounded-2xl px-4 py-4 text-sm text-red-800">
-          🎉 {longDate(date)} was {nw.kind === 'holiday' ? `a holiday — ${nw.title}` : 'a weekly off'}. No attendance was taken.
+          <Glyph name="party" /> {longDate(date)} was {nw.kind === 'holiday' ? `a holiday — ${nw.title}` : 'a weekly off'}. No attendance was taken.
         </div>
       )}
 
@@ -70,10 +72,10 @@ export default function HistoryView({ classes, today }: { classes: OverviewClass
         return (
           <div key={s} className="bg-white border border-gray-200 rounded-2xl p-4" data-testid={`att-history-${s}`}>
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <p className="text-sm font-bold text-gray-900">{s === 'morning' ? '🌅' : '🌆'} {SESSION_LABEL[s]}</p>
+              <p className="text-sm font-bold text-gray-900">{s === 'morning' ? <Glyph name="sunrise" /> : <Glyph name="sunset" />} {SESSION_LABEL[s]}</p>
               {sh.lock
-                ? <p className="text-xs text-gray-500">🔒 {sh.lock.byMe ? 'You' : sh.lock.markedBy} · {timeOf(sh.lock.markedAt)}{sh.lock.editedBy ? ` · corrected by ${sh.lock.editedBy}` : ''}</p>
-                : <p className="text-xs text-gray-400">Not marked</p>}
+                ? <p className="text-xs text-gray-500"><Glyph name="lock" /> {sh.lock.byMe ? 'You' : sh.lock.markedBy} · {timeOf(sh.lock.markedAt)}{sh.lock.editedBy ? ` · corrected by ${sh.lock.editedBy}` : ''}</p>
+                : <p className="text-xs text-muted-foreground">Not marked</p>}
             </div>
             {sh.lock && (
               <>
