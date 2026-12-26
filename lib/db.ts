@@ -105,7 +105,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 96  // 96: custom_quizzes, custom_quiz_answers; 95: reward_items, reward_runs, reward_orders (#486); 94: screen time tables (#647); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
+const SCHEMA_VERSION = 98  // 98: custom_quizzes, custom_quiz_answers; 97: weekly test ranking on Wednesday (its own branch, #654); 95: reward_items, reward_runs, reward_orders (#486); 94: screen time tables (#647); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
