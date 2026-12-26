@@ -4,6 +4,16 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Daily Quiz: how to earn points note
+**Type:** Feature change
+**Portals:** Student
+**Branch:** `feature/daily-quiz-points-note`
+**Started:** 2026-12-26
+**Summary:** A short note in the Daily Quiz results on how reward points are earned. See [daily-quiz.md](../features/daily-quiz.md).
+**Progress:**
+- [x] Note, tests, docs
+- [ ] Review and merge
+
 ### Rewards Marketplace (pilot) (#486)
 **Type:** Feature
 **Portals:** Student, Parent, School Admin, Platform Admin

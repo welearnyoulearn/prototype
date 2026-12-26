@@ -13,6 +13,7 @@ import PlaySticker from '@/app/student/components/PlaySticker'
 import type { StickerName } from '@/app/student/components/stickers'
 import QuizBuddy from '@/app/student/components/QuizBuddy'
 import { celebrate } from '@/app/student/components/celebrate'
+import EarnPointsNote from './EarnPointsNote'
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, Loader2, PartyPopper, RotateCcw, XCircle } from 'lucide-react'
 
 export type QuizExperience = 'student' | 'parent'
@@ -395,6 +396,7 @@ function Completed({ experience, attempt, onReview, onHome }: { experience: Quiz
         </button>
         <button type="button" onClick={onHome} className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-gray-900 bg-white px-5 font-bold" data-testid="daily-quiz-home-btn">Done</button>
       </div>
+      {experience === 'student' && <div className="mt-6"><EarnPointsNote /></div>}
     </div>
   )
 }
@@ -448,6 +450,7 @@ function Review({ experience, attempt, onHome, renderActions }: { experience: Qu
           </div>
         </article>
       ))}
+      {experience === 'student' && <EarnPointsNote />}
     </div>
   )
 }

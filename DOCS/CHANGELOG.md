@@ -2,6 +2,11 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Daily Quiz: how to earn points
+
+### Added
+- Daily Quiz results (the score screen and the answers page) show students a short "How to earn reward points" note. The numbers come from the point rules themselves. Points are awarded exactly as before.
+
 ## [Unreleased] - Rewards Marketplace (#486)
 
 ### Added

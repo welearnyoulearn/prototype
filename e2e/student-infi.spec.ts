@@ -140,7 +140,12 @@ test('the first hello of the day plays once, under a sky that matches the time',
 
 test('Infi reacts to progress in a quiz without hinting at the answer', async ({ page }) => {
   await takeQuiz(page, 2)
+  // How points are earned shows with the result, and again under the answers.
+  const note = page.getByTestId('quiz-earn-points')
+  await expect(note).toContainText('Finish the quiz on time+5')
+  await expect(note).toContainText('Each right answer+2, up to 10')
   await page.getByTestId('daily-quiz-see-answers').click()
+  await expect(note).toBeVisible()
   await expect(page.getByTestId('quiz-review-buddy')).toContainText('Every single one right')
   await page.getByTestId('daily-quiz-review-back').click()
   await page.getByTestId('daily-quiz-start').click()
