@@ -40259,6 +40259,125 @@
         "x-source-file": "app/api/student/class-circle/route.ts"
       }
     },
+    "/api/student/class-circle/leaderboard": {
+      "get": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "Class leaderboard by reward points",
+        "description": "Every active student of the caller's own grade and section, ranked by all the reward points they have earned in any feature. Store orders and refunds are not counted, so spending never lowers a rank. Equal points share a rank (1, 2, 2, 4). No student ids are returned.\n\n**Who can call:** Student. The class comes from the session's student, never from the request.",
+        "operationId": "getStudentClassLeaderboard",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranking",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "grade": {
+                      "type": "string"
+                    },
+                    "section": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "me": {
+                      "type": "object",
+                      "properties": {
+                        "rank": {
+                          "type": "integer"
+                        },
+                        "points": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rank": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "points": {
+                            "type": "integer"
+                          },
+                          "isMe": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No student session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Student not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/class-circle/leaderboard/route.ts"
+      }
+    },
     "/api/student/class-circle/wish": {
       "post": {
         "tags": [
@@ -58792,7 +58911,7 @@
           "Parent portal"
         ],
         "summary": "Weekly test of one child",
-        "description": "This week’s test (not started, in progress, completed, missed) and every past test with the child’s own score, class rank and subjects. Scores and ranks are null before the results are announced. Never a classmate’s name or score, and no questions.\n\n**Who can call:** Parent.\n\n**Checks:** Parent session; the student is the parent’s own child in the same school; school has weekly-test.",
+        "description": "This week’s test (not started, in progress, completed, missed) and every past test with the child’s own score, class rank and subjects. The score and subjects are there as soon as the student finishes; the class rank is null until Wednesday 7 AM. Never a classmate’s name or score, and no questions.\n\n**Who can call:** Parent.\n\n**Checks:** Parent session; the student is the parent’s own child in the same school; school has weekly-test.",
         "operationId": "getParentWeeklyTest",
         "security": [
           {
@@ -58873,7 +58992,7 @@
           "Student portal"
         ],
         "summary": "This week’s test and past tests",
-        "description": "State of the current week (open, marking, results, no_test…), opening, closing and results times, participants, the student’s own progress and their history. Scores and ranks are null before the results are announced.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "description": "State of the current week (open, marking, results, no_test…), opening, closing and results times, participants, the student’s own progress and their history. The score and subjects are there as soon as the student finishes; the class rank is null until Wednesday 7 AM.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
         "operationId": "getStudentWeeklyTest",
         "security": [
           {
@@ -59132,7 +59251,7 @@
           "Student portal"
         ],
         "summary": "Class ranking",
-        "description": "Every participant’s name, score and rank, participants and class size, highest and average score, and the student’s own answers with the key. From Thursday 7 AM IST.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
+        "description": "The student’s own score, marks per subject and answers with the key as soon as they have finished; every participant’s name, score and rank, highest and average from Wednesday 7 AM IST.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has weekly-test.",
         "operationId": "getStudentWeeklyTestResults",
         "security": [
           {
@@ -59195,7 +59314,7 @@
           "Daily quiz"
         ],
         "summary": "Prepare, close and announce weekly tests",
-        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM), tells parents completed or missed, and sends \"results are out\" (Thursday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
+        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM), tells parents completed or missed, and sends \"ranks are out\" (Wednesday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
         "operationId": "getCronWeeklyTest",
         "security": [
           {
@@ -59247,7 +59366,7 @@
           "Daily quiz"
         ],
         "summary": "Prepare, close and announce weekly tests",
-        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM), tells parents completed or missed, and sends \"results are out\" (Thursday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
+        "description": "Does whatever is due: makes each class’s 30 questions (Sunday 6 AM IST), sends \"open\" (Sunday 7 AM) and reminders to students who have not finished (7 AM, 4 PM and 8 PM until Tuesday), marks unfinished attempts (Tuesday 9 PM), tells parents completed or missed, and sends \"ranks are out\" (Wednesday). Safe to repeat.\n\n**Who can call:** Cron.\n\n**Checks:** Authorization: Bearer CRON_SECRET (503 when not configured).",
         "operationId": "postCronWeeklyTest",
         "security": [
           {

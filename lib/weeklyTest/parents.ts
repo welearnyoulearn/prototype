@@ -1,4 +1,5 @@
-// Weekly Test for parents, the way the Daily Quiz does it: whether their child took it, then the child's own result.
+// Weekly Test for parents, the way the Daily Quiz does it: whether their child took it, the child's own score as soon as
+// they finish, and their class rank from Wednesday.
 // Classmates' names and scores are never selected here; the class only appears as "rank 2 of 24".
 import type { Pool, PoolClient } from 'pg'
 import pool from '../db'
@@ -11,7 +12,7 @@ export type ParentTestRow = HistoryRow & { subjects: SubjectScore[] }
 export type ParentStatus = 'no_test' | 'not_started' | 'in_progress' | 'completed' | 'missed'
 export type ParentView = Pick<Overview, 'weekStart' | 'closesAt' | 'resultsAt' | 'nextOpensAt'> & {
   status: ParentStatus
-  /** True from Thursday: this week's result is then the first row of `tests`. */
+  /** True from Wednesday: the class rank is out. The child's own score is in `tests` as soon as they finish. */
   resultsOut: boolean
   tests: ParentTestRow[]
 }
@@ -36,8 +37,8 @@ async function subjectScores(db: Db, where: { studentId?: number; testIds: numbe
 
 export async function parentView(studentId: number, schoolId: number, now: Date = new Date()): Promise<ParentView> {
   const o = await overview(studentId, schoolId, now)
-  const out = o.history.filter(h => h.resultsOut && h.taken).map(h => h.testId)
-  const scores = out.length ? await subjectScores(pool, { studentId, testIds: out }) : []
+  const taken = o.history.filter(h => h.taken).map(h => h.testId)
+  const scores = taken.length ? await subjectScores(pool, { studentId, testIds: taken }) : []
   const status: ParentStatus = o.testId === null ? 'no_test'
     : o.attempt?.status === 'submitted' ? 'completed'
     : o.state !== 'open' ? 'missed'
@@ -48,7 +49,7 @@ export async function parentView(studentId: number, schoolId: number, now: Date 
   }
 }
 
-/** Between the deadline and the results: each parent hears once whether their child took the test. */
+/** Between the deadline and the ranking: each parent hears once whether their child took the test. */
 export async function notifyParentsOfCompletion(schoolId: number, now: Date): Promise<number> {
   const { rowCount } = await pool.query(`
     WITH due AS (
@@ -64,7 +65,7 @@ export async function notifyParentsOfCompletion(schoolId: number, now: Date): Pr
     INSERT INTO notifications (school_id, recipient_parent_id, type, title, message, data)
     SELECT $2, p.id, 'weekly_test_completion',
            CASE WHEN child.done THEN '✅ Weekly test completed' ELSE '⏳ Weekly test missed' END,
-           child.first || CASE WHEN child.done THEN ' took this week’s test. Results come out on Thursday at 7 AM.'
+           child.first || CASE WHEN child.done THEN ' took this week’s test. The class rank comes out on Wednesday at 7 AM.'
                                                ELSE ' didn’t take this week’s test. The next one opens on Sunday at 7 AM.' END,
            jsonb_build_object('test_id', child.test_id, 'student_id', child.id)
     FROM child JOIN student_parents sp ON sp.student_id = child.id JOIN parents p ON p.id = sp.parent_id AND p.school_id = $2
@@ -72,7 +73,7 @@ export async function notifyParentsOfCompletion(schoolId: number, now: Date): Pr
   return rowCount ?? 0
 }
 
-/** Thursday: the child's own score, rank and subjects, to the parents of every child who took the test. */
+/** Wednesday: the child's own score, rank and subjects, to the parents of every child who took the test. */
 export async function sendResultsToParents(db: Db, schoolId: number, testIds: number[]): Promise<number> {
   if (!testIds.length) return 0
   const { rows } = await db.query<{ parent_id: number; student_id: number; test_id: number; first: string; score: number; total: number; rank: number; participants: number }>(`
@@ -96,7 +97,7 @@ export async function sendResultsToParents(db: Db, schoolId: number, testIds: nu
   })
   await db.query(`
     INSERT INTO notifications (school_id, recipient_parent_id, type, title, message, data)
-    SELECT $1, r.parent_id, 'weekly_test_results', '🏆 Weekly test results are out', r.message, jsonb_build_object('test_id', r.test_id, 'student_id', r.student_id)
+    SELECT $1, r.parent_id, 'weekly_test_results', '🏆 Weekly test ranks are out', r.message, jsonb_build_object('test_id', r.test_id, 'student_id', r.student_id)
     FROM UNNEST($2::int[], $3::int[], $4::int[], $5::text[]) AS r(parent_id, student_id, test_id, message)
   `, [schoolId, rows.map(r => r.parent_id), rows.map(r => r.student_id), rows.map(r => r.test_id), messages])
   return rows.length

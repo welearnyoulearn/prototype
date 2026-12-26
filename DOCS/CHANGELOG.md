@@ -2,6 +2,27 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Daily Quiz: how to earn points
+
+### Added
+- Daily Quiz results (the score screen and the answers page) show students a short "How to earn reward points" note. The numbers come from the point rules themselves. Points are awarded exactly as before.
+
+## [Unreleased] - Weekly Test: own result at once, ranks on Wednesday
+
+### Changed
+- Weekly Test: a student sees their own score, marks per subject, and the right answers with explanations as soon as they finish.
+- Class ranking, classmates' scores, highest and average stay hidden until **Wednesday 7 AM** (was Thursday). The notice is now "Weekly test ranks are out", on Wednesday.
+- Parents see their own child's score and subjects as soon as the child finishes, and the class rank from Wednesday.
+- Opening and closing times, reminders, questions and reward points are unchanged.
+- Schema 97: tests already made move their ranking from Thursday to Wednesday.
+
+## [Unreleased] - Class Circle Leaderboard
+
+### Added
+- Student portal → Class circle → **Leaderboard**: every student of the same grade and section, ranked by all the reward points they have earned in any feature (daily quiz, doubts, newspaper, exams, older streaks). Equal points share a rank. Store orders and refunds are left out, so spending never lowers a rank.
+- It refreshes on opening or returning to the page, and every minute while it is on screen. `GET /api/student/class-circle/leaderboard`.
+- No change to how points are awarded, to the database, or to the Daily Quiz's weekly leaderboard.
+
 ## [Unreleased] - Rewards Marketplace (#486)
 
 ### Added

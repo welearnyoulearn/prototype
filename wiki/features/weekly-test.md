@@ -3,17 +3,17 @@
 **Platform Admin feature key:** `weekly-test`
 **Portal:** Student, Parent
 **Status:** Built. OFF at every tier until a platform admin switches it on for a school.
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-26
 
 ---
 
 ## What it does
 
-Every week each class gets one 30-question test on what it learned that week. Students take it between Sunday morning and Tuesday night. On Thursday every student sees their score and rank, their classmates' scores and ranks, and how many took part. Past tests stay in the student's history. Parents see whether their child took it and, from Thursday, their child's own result.
+Every week each class gets one 30-question test on what it learned that week. Students take it between Sunday morning and Tuesday night. A student sees their own score and the right answers as soon as they finish. On Wednesday every student sees the ranks, their classmates' scores, and how many took part. Past tests stay in the student's history. Parents see whether their child took it, their child's score and, from Wednesday, the class rank.
 
 ## How it works
 
-- **Timetable (IST):** opens Sunday 7:00 AM, closes Tuesday 9:00 PM, results Thursday 7:00 AM. It covers the Sunday to Saturday before the opening.
+- **Timetable (IST):** opens Sunday 7:00 AM, closes Tuesday 9:00 PM, class ranks Wednesday 7:00 AM. It covers the Sunday to Saturday before the opening.
 - **30 questions, the same for the whole class** (each student sees them in their own order):
   - **15 from the daily quizzes** the class was asked that week.
   - **15 new to the class**, taken from the question bank: only topics teachers marked completed that week, only questions the class has never had in a daily quiz or an earlier weekly test, spread evenly over subjects. Nothing is written by AI for this test.
@@ -26,23 +26,24 @@ Every week each class gets one 30-question test on what it learned that week. St
   Topics that were not taught are never used. If the class has fewer than 30 questions in the whole year, the test is shorter and marked out of its own total. Only a class with nothing taught and no daily quiz yet has no test; it is made as soon as there is something.
 - **Deadline:** checked on the server for every request. From Tuesday 9 PM starting, answering and finishing are refused. An unfinished test is marked with the answers saved before the deadline; one with no answers does not count as taking part.
 - **Taking it:** every answer is saved at once, and can be changed until "Finish". Once started, the test has to be finished: it covers the menus, there is no way to close it, Back stays in it and closing the tab asks first. After a refresh or a lost connection it opens again by itself where the student was. Unanswered questions count as wrong.
-- **Before Thursday** nobody receives a score, rank, or correct answer, not even their own.
+- **On finishing** a student goes straight to their own score, marks per subject, and the right answers with explanations. Nothing is shown before they finish. The whole class gets the same questions, so a finished student could pass answers on while the test is open; this was weighed and accepted (2026-12-26).
+- **Before Wednesday 7 AM** nobody receives a rank, a classmate's score, the highest score or the class average.
 - **Ranking:** by score. Equal scores share a rank and the next rank is skipped (1, 2, 2, 4).
-- **Who sees results:** students of that class (also those who missed the test) and anyone who took it with them. Never another class or school.
-- **History:** every closed test with score, rank and participants, plus the ones missed. Questions are copied into the test, so later changes to the bank don't alter it; it survives a change of class.
-- **Parents**, the same way as the Daily Quiz: a **Weekly Test** page and a small card on the home screen. This week's test (not started, started, completed or missed) and, from Thursday 7 AM, their child's own score, class rank ("2 of 24"), right answers per subject, strongest subject and the one needing practice, plus all past tests. Never a classmate's name or score, and no questions or answers.
+- **Who sees the class ranking:** students of that class (also those who missed the test) and anyone who took it with them. Never another class or school.
+- **History:** every finished or closed test with score, rank and participants, plus the ones missed. Questions are copied into the test, so later changes to the bank don't alter it; it survives a change of class.
+- **Parents**, the same way as the Daily Quiz: a **Weekly Test** page and a small card on the home screen. This week's test (not started, started, completed or missed) their child's own score, right answers per subject, strongest subject and the one needing practice as soon as the child finishes, and the class rank ("2 of 24") from Wednesday 7 AM, plus all past tests. Never a classmate's name or score, and no questions or answers.
 - **Grades:** the grades set for the Daily Quiz (Platform Admin → Daily Quiz).
 - **Notices to students** (bell, and a phone or browser alert where the student allowed them):
   - Sunday 7 AM: "Weekly test is open".
   - Reminders on Sunday 4 PM and 8 PM, and on Monday and Tuesday at 7 AM, 4 PM and 8 PM. Only students who haven't finished get them, so they stop once the test is handed in. Tuesday's say "last day" and, at 8 PM, "closes at 9 PM tonight".
-  - Thursday 7 AM: "Weekly test results are out", to the whole class.
+  - Wednesday 7 AM: "Weekly test ranks are out", to the whole class.
   - Each goes out once. If the job runs more than 2 hours late, that reminder is skipped.
 - **How exact the times are:** on Vercel's Pro plan notices go out within a minute. The Hobby plan starts a job at any moment of its UTC hour, so they can arrive up to 30 minutes before or after (the "open" and "results" ones never early, but up to 90 minutes late). The test's own opening, deadline and results time are always exact.
 - **Notices to parents**, each once:
   - Sunday 7 AM: the test is open.
   - Tuesday 8 PM: one reminder, only when their child hasn't finished.
   - Tuesday about 9:30 PM: "Weekly test completed" or "Weekly test missed".
-  - Thursday 7 AM: "Weekly test results are out" with their child's score, rank, strongest subject and the one needing practice. Not sent for a missed test.
+  - Wednesday 7 AM: "Weekly test ranks are out" with their child's score, rank, strongest subject and the one needing practice. Not sent for a missed test.
 
 ## Key files
 
@@ -65,9 +66,9 @@ Every week each class gets one 30-question test on what it learned that week. St
 | POST | `/api/student/weekly-test/{id}/start` | Start or carry on; the questions without the key |
 | PUT | `/api/student/weekly-test/{id}/answers` | Save or change one answer |
 | POST | `/api/student/weekly-test/{id}/submit` | Finish |
-| GET | `/api/student/weekly-test/{id}/results` | Class ranking and own answers, from Thursday 7 AM |
+| GET | `/api/student/weekly-test/{id}/results` | Own score and right answers on finishing, class ranking from Wednesday 7 AM |
 | GET | `/api/parent/weekly-test?student_id=` | One of the parent's own children: this week's status, own results and past tests |
-| GET/POST | `/api/cron/weekly-test` | Make the tests (Sunday 6:05 AM), open notice and reminders (Sunday to Tuesday 7 AM, 4 PM, 8 PM), mark at the deadline, tell parents completed or missed, results notice; needs `CRON_SECRET` |
+| GET/POST | `/api/cron/weekly-test` | Make the tests (Sunday 6:05 AM), open notice and reminders (Sunday to Tuesday 7 AM, 4 PM, 8 PM), mark at the deadline, tell parents completed or missed, ranks notice (Wednesday 7 AM); needs `CRON_SECRET` |
 
 The deadline and results time don't depend on the job. If the run was missed, the first student to open the page gets the test made.
 

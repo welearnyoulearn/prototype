@@ -19,7 +19,7 @@ Parents (own children only).
 
 - Child summary with a **Contact & Support** card — tap-to-call the class teacher and the school administration, plus the school's address (`GET /api/parent/subjects`, refetched whenever the selected child changes). Syllabus shows each subject's "Taught by …" from the same endpoint. **Attendance** (colour calendar, month/year %, days absent, full-days-in-a-row streak, trend, upcoming holidays), Fees (ledger, waivers, payment history, report a UPI payment), Exam calendar and Results (with acknowledgement), School Calendar, Digital Library.
 - **Daily Report** (when the school has the Daily Quiz, #450): how the child's day went in one place, for today or any of the last 30 days. Attendance, the daily quiz done or not (and the last few quiz days), doubts not clarified yet, topics taught in class. No points, streaks or ranks. A small card on the home screen shows today's quiz status and open doubts (`GET /api/parent/daily-report`).
-- **Weekly Test** (when the school has it): this week's test done or missed and, from Thursday, the child's own score, class rank and subjects, plus past tests; a small card on the home screen (`GET /api/parent/weekly-test`). See [weekly-test.md](weekly-test.md).
+- **Weekly Test** (when the school has it): this week's test done or missed and, the child's own score and subjects as soon as they finish, the class rank from Wednesday, plus past tests; a small card on the home screen (`GET /api/parent/weekly-test`). See [weekly-test.md](weekly-test.md).
 - Several children per parent; English and Telugu interface.
 - Sign-in by phone/email + password. Forgot-password by WhatsApp OTP is a **draft PR (#155)** and not part of dev.
 
