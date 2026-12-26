@@ -113,10 +113,10 @@ export async function listSchoolOverrides() {
 }
 
 // ── Who / which class ─────────────────────────────────────────────────────────
-type ClassRow = { id: number; school_id: number; grade: string; section: string }
+export type ClassRow = { id: number; school_id: number; grade: string; section: string }
 type StudentCtx = { id: number; name: string; schoolId: number; cls: ClassRow | null }
 
-async function studentContext(studentId: number, schoolId: number): Promise<StudentCtx> {
+export async function studentContext(studentId: number, schoolId: number): Promise<StudentCtx> {
   // One round trip: the student and their class.
   const { rows: [s] } = await pool.query<{ id: number; name: string; grade: string; section: string; class_id: number | null }>(`
     SELECT s.id, s.name, s.grade, s.section,
@@ -133,22 +133,20 @@ type PlannedItem = { schoolSubjectId: number; subjectName: string; source: Topic
 
 /**
  * The questions usable for a class topic `st`: the master topic's questions once its subject's bank is
- * published, plus the school's own questions for that topic (#444). Shared by planning and drawing.
+ * published, plus the school's own questions for that topic (#444). Shared by planning, drawing and
+ * customized quizzes (lib/customQuiz).
  */
-const TOPIC_QUESTION_MATCH = `q.status = 'active' AND (
+export const TOPIC_QUESTION_MATCH = `q.status = 'active' AND (
     q.school_topic_id = st.id
     OR (q.master_topic_id = st.master_topic_id
         AND EXISTS (SELECT 1 FROM quiz_bank_subjects b WHERE b.master_subject_id = q.master_subject_id AND b.published_at IS NOT NULL)))`
 
-/**
- * Today's items for a class: one per class subject (master-backed or the school's own) that has a completed
- * topic with questions. The topic is the one marked completed since the last quiz, else revision (#444).
- */
-export async function planItems(cls: ClassRow, date: string): Promise<PlannedItem[]> {
+/** The class's academic subjects that have a syllabus this year. */
+export async function classSyllabusSubjects(cls: ClassRow): Promise<{ school_subject_id: number; subject_name: string }[]> {
   let year: string
   try { year = await resolveAcademicYear(cls.school_id) } catch { return [] }
 
-  const { rows: subjects } = await pool.query<{ school_subject_id: number; subject_name: string }>(`
+  const { rows } = await pool.query<{ school_subject_id: number; subject_name: string }>(`
     SELECT DISTINCT ON (ss.id) ss.id AS school_subject_id, cs.subject_name
     FROM class_subjects cs
     JOIN school_subjects ss ON ss.school_id = $1 AND ss.grade = $2 AND ss.academic_year = $3
@@ -156,6 +154,15 @@ export async function planItems(cls: ClassRow, date: string): Promise<PlannedIte
     WHERE cs.class_id = $4
     ORDER BY ss.id, cs.id
   `, [cls.school_id, cls.grade, year, cls.id])
+  return rows
+}
+
+/**
+ * Today's items for a class: one per class subject (master-backed or the school's own) that has a completed
+ * topic with questions. The topic is the one marked completed since the last quiz, else revision (#444).
+ */
+export async function planItems(cls: ClassRow, date: string): Promise<PlannedItem[]> {
+  const subjects = await classSyllabusSubjects(cls)
   if (!subjects.length) return []
 
   // The class's completed, visible topics that have at least one usable question.

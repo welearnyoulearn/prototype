@@ -2,6 +2,14 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Customized Quiz
+
+### Added
+- Student portal → Daily quiz → **Create a customized quiz**: pick one or more subjects and chapters and get every question the question bank has for them (up to 200). Correct answers, wrong answers and explanations show as soon as the student finishes; past quizzes can be reviewed again.
+- Private to the student who made it: no parent, teacher or admin screen or API, no notices, points, levels or leaderboard. Part of the `daily-quiz` feature, no key of its own.
+- Questions of a weekly test before its results, and of the student's own unfinished daily quiz, are left out.
+- API: `/api/student/quiz/custom/**`. Schema 98: `custom_quizzes`, `custom_quiz_answers`.
+
 ## [Unreleased] - Rewards Marketplace (#486)
 
 ### Added
