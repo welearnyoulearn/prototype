@@ -154,6 +154,14 @@
       "app/student/components/ScreenTimeGuard.tsx"
     ]
   },
+  "bus-tracking": {
+    "doc": "wiki/features/bus-tracking.md",
+    "ui": [
+      "app/school-admin/components/BusTracking.tsx",
+      "app/teacher/components/MyBus.tsx",
+      "app/parent/components/ParentBus.tsx"
+    ]
+  },
   "rewards-marketplace": {
     "doc": "wiki/features/rewards-marketplace.md",
     "ui": [
