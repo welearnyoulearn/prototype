@@ -59,7 +59,7 @@ function seasonLabel(md?: string): string {
   return new Date(`2000-${md}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 }
 
-async function call<T>(url: string, init?: RequestInit): Promise<T> {
+export async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } })
   const data = await res.json().catch(() => null)
   if (!res.ok) throw new Error((data as { error?: string } | null)?.error ?? 'Something went wrong. Please try again.')
@@ -271,9 +271,12 @@ function TodayPanel({ experience, today, busy, onOpen }: { experience: QuizExper
 }
 
 // ── Taking it ─────────────────────────────────────────────────────────────────
-function Player({ experience, attempt: initial, url, onFinished, onExit }: {
-  experience: QuizExperience; attempt: AttemptView; url: (p: string) => string
-  onFinished: (a: AttemptView) => void; onExit: () => void
+type Playable = Pick<AttemptView, 'attemptId' | 'questions'> & { isLate?: boolean }
+
+/** One question at a time, saved as they go. Also used by customized quizzes, which can be finished with questions left. */
+export function Player<A extends Playable>({ experience, attempt: initial, url, onFinished, onExit, finishEarly = false }: {
+  experience: QuizExperience; attempt: A; url: (p: string) => string
+  onFinished: (a: A) => void; onExit: () => void; finishEarly?: boolean
 }) {
   const [attempt, setAttempt] = useState(initial)
   const firstOpen = Math.max(0, initial.questions.findIndex(q => q.chosenIndex === null))
@@ -281,6 +284,7 @@ function Player({ experience, attempt: initial, url, onFinished, onExit }: {
   const [saving, setSaving] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [finishing, setFinishing] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const q = attempt.questions[index]
   const answered = attempt.questions.filter(x => x.chosenIndex !== null).length
   const allAnswered = answered === attempt.questions.length
@@ -290,8 +294,8 @@ function Player({ experience, attempt: initial, url, onFinished, onExit }: {
     try {
       await call(url(`/attempts/${attempt.attemptId}/answers`), { method: 'PUT', body: JSON.stringify({ item_id: q.itemId, chosen_index: option }) })
       setAttempt(a => ({ ...a, questions: a.questions.map(x => x.itemId === q.itemId ? { ...x, chosenIndex: option } : x) }))
-      // Move on to the next question automatically, unless this was the last one.
-      if (index < attempt.questions.length - 1) setTimeout(() => setIndex(i => Math.min(i + 1, attempt.questions.length - 1)), 250)
+      // Move on to the next question automatically, unless this was the last one or they already went elsewhere.
+      if (index < attempt.questions.length - 1) setTimeout(() => setIndex(i => (i === index ? i + 1 : i)), 250)
     } catch (e) { setError((e as Error).message) }
     finally { setSaving(null) }
   }
@@ -301,7 +305,7 @@ function Player({ experience, attempt: initial, url, onFinished, onExit }: {
     try {
       await call<{ completed: boolean }>(url(`/attempts/${attempt.attemptId}/submit`), { method: 'POST', body: '{}' })
       // The finished attempt comes back with the score, the right answers and the explanations.
-      onFinished(await call<AttemptView>(url(`/attempts/${attempt.attemptId}`)))
+      onFinished(await call<A>(url(`/attempts/${attempt.attemptId}`)))
     } catch (e) { setError((e as Error).message) }
     finally { setFinishing(false) }
   }
@@ -356,13 +360,29 @@ function Player({ experience, attempt: initial, url, onFinished, onExit }: {
             Next <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
         ) : (
-          <button type="button" disabled={!allAnswered || finishing} onClick={finish} data-testid="daily-quiz-finish"
+          <button type="button" disabled={(!allAnswered && !finishEarly) || finishing} onClick={() => { if (allAnswered) void finish(); else setConfirming(true) }} data-testid="daily-quiz-finish"
             className="inline-flex min-h-12 items-center gap-2 rounded-full border-2 border-gray-900 bg-emerald-400 px-6 text-base font-extrabold shadow-[3px_3px_0_#111] disabled:bg-gray-200 disabled:shadow-none">
             {finishing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-5 w-5" aria-hidden="true" />} Finish quiz
           </button>
         )}
       </div>
-      {!allAnswered && index === attempt.questions.length - 1 && (
+      {finishEarly && index < attempt.questions.length - 1 && !confirming && (
+        <div className="text-right">
+          <button type="button" disabled={finishing} onClick={() => { if (allAnswered) void finish(); else setConfirming(true) }} className="min-h-11 text-sm font-bold text-gray-700 underline" data-testid="daily-quiz-finish-early">Finish quiz now</button>
+        </div>
+      )}
+      {confirming && !allAnswered && (
+        <div role="alertdialog" aria-label="Finish the quiz?" className="rounded-2xl border-2 border-gray-900 bg-yellow-50 p-4" data-testid="daily-quiz-confirm">
+          <p className="font-bold">{attempt.questions.length - answered} not answered yet. You’ll see the right answers and can’t change yours after finishing.</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <button type="button" disabled={finishing} onClick={finish} className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-gray-900 bg-emerald-400 px-5 font-extrabold disabled:opacity-60" data-testid="daily-quiz-confirm-finish">
+              {finishing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Yes, finish
+            </button>
+            <button type="button" disabled={finishing} onClick={() => setConfirming(false)} className="inline-flex min-h-11 items-center rounded-full border-2 border-gray-900 bg-white px-5 font-bold" data-testid="daily-quiz-confirm-cancel">Keep going</button>
+          </div>
+        </div>
+      )}
+      {!allAnswered && !finishEarly && index === attempt.questions.length - 1 && (
         <p className="text-right text-sm text-gray-600">Answer every question to finish ({attempt.questions.length - answered} left).</p>
       )}
       {experience === 'parent' && <p className="text-center text-xs text-gray-500">Hand the phone to your child — answers are saved as they go.</p>}
@@ -417,38 +437,45 @@ function Review({ experience, attempt, onHome, renderActions }: { experience: Qu
         </div>
       )}
       {attempt.questions.map((q, i) => (
-        <article key={q.itemId} className={`rounded-3xl border-2 bg-white p-5 ${q.isCorrect ? 'border-emerald-500' : 'border-red-400'}`} data-testid={`daily-quiz-review-q-${i + 1}`}>
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-gray-600">{i + 1}. {q.subject}{q.topic ? ` · ${q.topic}` : ''}</p>
-            {q.isCorrect
-              ? <span className="inline-flex items-center gap-1 text-sm font-extrabold text-emerald-700"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Correct</span>
-              : <span className="inline-flex items-center gap-1 text-sm font-extrabold text-red-700"><XCircle className="h-4 w-4" aria-hidden="true" /> {q.chosenIndex === null ? 'Not answered' : 'Not quite'}</span>}
-          </div>
-          <h3 className="mt-2 text-lg font-extrabold">{q.stem}</h3>
-          <ul className="mt-3 grid gap-2">
-            {q.options.map((opt, oi) => {
-              const right = oi === q.correctIndex, mine = oi === q.chosenIndex
-              return (
-                <li key={oi} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2 ${right ? 'border-emerald-500 bg-emerald-50' : mine ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}>
-                  <span className="font-extrabold">{LETTERS[oi]}</span><span className="flex-1">{opt}</span>
-                  {right && <span className="text-xs font-extrabold text-emerald-700">Right answer</span>}
-                  {mine && !right && <span className="text-xs font-extrabold text-red-700">{experience === 'parent' ? 'Chosen' : 'Your answer'}</span>}
-                </li>
-              )
-            })}
-          </ul>
-          {q.explanation && (
-            <div className="mt-3 rounded-xl bg-sky-50 px-4 py-3 text-sm leading-6" data-testid={`daily-quiz-explanation-${i + 1}`}>
-              <span className="font-extrabold">Why: </span>{q.explanation}
-            </div>
-          )}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {renderActions?.(q, attempt)}
-            {experience === 'student' && q.questionId && <ReportButton questionId={q.questionId} />}
-          </div>
-        </article>
+        <ReviewedQuestion key={q.itemId} experience={experience} q={q} n={i + 1} actions={renderActions?.(q, attempt)} />
       ))}
     </div>
+  )
+}
+
+/** One marked question: the student's answer, the right one and why. */
+export function ReviewedQuestion({ experience, q, n, actions }: { experience: QuizExperience; q: AttemptQuestion; n: number; actions?: ReactNode }) {
+  return (
+    <article className={`rounded-3xl border-2 bg-white p-5 ${q.isCorrect ? 'border-emerald-500' : 'border-red-400'}`} data-testid={`daily-quiz-review-q-${n}`}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-gray-600">{n}. {q.subject}{q.topic ? ` · ${q.topic}` : ''}</p>
+        {q.isCorrect
+          ? <span className="inline-flex items-center gap-1 text-sm font-extrabold text-emerald-700"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Correct</span>
+          : <span className="inline-flex items-center gap-1 text-sm font-extrabold text-red-700"><XCircle className="h-4 w-4" aria-hidden="true" /> {q.chosenIndex === null ? 'Not answered' : 'Not quite'}</span>}
+      </div>
+      <h3 className="mt-2 text-lg font-extrabold">{q.stem}</h3>
+      <ul className="mt-3 grid gap-2">
+        {q.options.map((opt, oi) => {
+          const right = oi === q.correctIndex, mine = oi === q.chosenIndex
+          return (
+            <li key={oi} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2 ${right ? 'border-emerald-500 bg-emerald-50' : mine ? 'border-red-400 bg-red-50' : 'border-gray-200'}`}>
+              <span className="font-extrabold">{LETTERS[oi]}</span><span className="flex-1">{opt}</span>
+              {right && <span className="text-xs font-extrabold text-emerald-700">Right answer</span>}
+              {mine && !right && <span className="text-xs font-extrabold text-red-700">{experience === 'parent' ? 'Chosen' : 'Your answer'}</span>}
+            </li>
+          )
+        })}
+      </ul>
+      {q.explanation && (
+        <div className="mt-3 rounded-xl bg-sky-50 px-4 py-3 text-sm leading-6" data-testid={`daily-quiz-explanation-${n}`}>
+          <span className="font-extrabold">Why: </span>{q.explanation}
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {actions}
+        {experience === 'student' && q.questionId && <ReportButton questionId={q.questionId} />}
+      </div>
+    </article>
   )
 }
 
