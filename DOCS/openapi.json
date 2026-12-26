@@ -40259,6 +40259,125 @@
         "x-source-file": "app/api/student/class-circle/route.ts"
       }
     },
+    "/api/student/class-circle/leaderboard": {
+      "get": {
+        "tags": [
+          "Student portal"
+        ],
+        "summary": "Class leaderboard by reward points",
+        "description": "Every active student of the caller's own grade and section, ranked by all the reward points they have earned in any feature. Store orders and refunds are not counted, so spending never lowers a rank. Equal points share a rank (1, 2, 2, 4). No student ids are returned.\n\n**Who can call:** Student. The class comes from the session's student, never from the request.",
+        "operationId": "getStudentClassLeaderboard",
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranking",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "grade": {
+                      "type": "string"
+                    },
+                    "section": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "me": {
+                      "type": "object",
+                      "properties": {
+                        "rank": {
+                          "type": "integer"
+                        },
+                        "points": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rank": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "points": {
+                            "type": "integer"
+                          },
+                          "isMe": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No student session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Student not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/class-circle/leaderboard/route.ts"
+      }
+    },
     "/api/student/class-circle/wish": {
       "post": {
         "tags": [

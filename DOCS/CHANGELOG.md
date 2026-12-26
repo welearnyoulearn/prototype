@@ -16,6 +16,13 @@ All notable changes to the WLYL School prototype are documented here.
 - Opening and closing times, reminders, questions and reward points are unchanged.
 - Schema 97: tests already made move their ranking from Thursday to Wednesday.
 
+## [Unreleased] - Class Circle Leaderboard
+
+### Added
+- Student portal → Class circle → **Leaderboard**: every student of the same grade and section, ranked by all the reward points they have earned in any feature (daily quiz, doubts, newspaper, exams, older streaks). Equal points share a rank. Store orders and refunds are left out, so spending never lowers a rank.
+- It refreshes on opening or returning to the page, and every minute while it is on screen. `GET /api/student/class-circle/leaderboard`.
+- No change to how points are awarded, to the database, or to the Daily Quiz's weekly leaderboard.
+
 ## [Unreleased] - Rewards Marketplace (#486)
 
 ### Added

@@ -24,6 +24,16 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 - [x] Server, screens, notices, tests, docs
 - [ ] Review and merge
 
+### Class Circle leaderboard
+**Type:** Feature
+**Portals:** Student
+**Branch:** `feature/class-circle-leaderboard`
+**Started:** 2026-12-26
+**Summary:** In Class Circle, a student sees their own class ranked by all reward points earned in any feature. Reads the existing points ledger; no award changes. See [student-portal.md](../features/student-portal.md).
+**Progress:**
+- [x] Totals, API, screen, tests, docs
+- [ ] Review and merge
+
 ### Rewards Marketplace (pilot) (#486)
 **Type:** Feature
 **Portals:** Student, Parent, School Admin, Platform Admin

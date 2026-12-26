@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { StudentEmptyState, StudentPageIntro, studentReveal } from './StudentExperience'
 import { Sticker, type Tone } from './stickers'
 import { celebrate } from './celebrate'
+import ClassLeaderboard from './ClassLeaderboard'
 
 type Wish = { wisherName: string; message: string; createdAt: string }
 type Post = {
@@ -21,7 +22,7 @@ type Post = {
 const CARD_TONES: Tone[] = ['pink', 'yellow', 'blue', 'mint', 'violet']
 const BUBBLE_TONES: Tone[] = ['paper', 'yellow', 'blue', 'mint', 'violet', 'pink']
 
-export default function StudentClassCircle() {
+export default function StudentClassCircle({ active }: { active: boolean }) {
   const [posts, setPosts]     = useState<Post[] | null>(null)
   const [expanded, setExpanded] = useState<number | null>(null)
   const [wishing, setWishing]   = useState<number | null>(null)
@@ -75,7 +76,7 @@ export default function StudentClassCircle() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <StudentPageIntro eyebrow="Your class community" title="Class Circle" sticker="party-popper" tone="pink"
-        description="Notice your classmates and send a birthday wish when someone is celebrating."
+        description="Send a birthday wish when someone is celebrating, and see how your class is doing on reward points."
         aside={<span className="sb-chip" data-size="lg" data-tone="yellow"><Sticker name="balloon" size="xs" />Today in your grade</span>} />
 
       <AnimatePresence initial={false}>{error && (
@@ -164,6 +165,8 @@ export default function StudentClassCircle() {
           })}
         </div>
       )}
+
+      <ClassLeaderboard active={active} />
     </div>
   )
 }
