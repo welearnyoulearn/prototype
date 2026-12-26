@@ -7,6 +7,15 @@ All notable changes to the WLYL School prototype are documented here.
 ### Added
 - Daily Quiz results (the score screen and the answers page) show students a short "How to earn reward points" note. The numbers come from the point rules themselves. Points are awarded exactly as before.
 
+## [Unreleased] - Weekly Test: own result at once, ranks on Wednesday
+
+### Changed
+- Weekly Test: a student sees their own score, marks per subject, and the right answers with explanations as soon as they finish.
+- Class ranking, classmates' scores, highest and average stay hidden until **Wednesday 7 AM** (was Thursday). The notice is now "Weekly test ranks are out", on Wednesday.
+- Parents see their own child's score and subjects as soon as the child finishes, and the class rank from Wednesday.
+- Opening and closing times, reminders, questions and reward points are unchanged.
+- Schema 97: tests already made move their ranking from Thursday to Wednesday.
+
 ## [Unreleased] - Rewards Marketplace (#486)
 
 ### Added

@@ -29,7 +29,7 @@ type Quest = { key: string; label: string; description: string; sticker: Sticker
 
 const QUESTS: Quest[] = [
   { key: 'daily-quiz', label: 'Daily quiz', description: 'One question per subject, every school day.', sticker: 'brain', tone: 'mint', tilt: 6 },
-  { key: 'weekly-test', label: 'Weekly test', description: '30 questions, Sunday to Tuesday. Class ranks on Thursday.', sticker: 'trophy', tone: 'yellow', tilt: -8 },
+  { key: 'weekly-test', label: 'Weekly test', description: '30 questions, Sunday to Tuesday. Class ranks on Wednesday.', sticker: 'trophy', tone: 'yellow', tilt: -8 },
   { key: 'newspaper', label: 'Today’s newspaper', description: 'Short new reads, one question, real points.', sticker: 'scroll', tone: 'yellow', tilt: -4 },
   { key: 'games', label: 'Games', description: 'Quick memory games and a new daily puzzle.', sticker: 'soccer-ball', tone: 'pink', tilt: 8 },
   { key: 'rewards', label: 'Rewards shop', description: 'Turn your points into pencils, pens and more.', sticker: 'wrapped-gift', tone: 'pink', tilt: 6 },

@@ -14,6 +14,16 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 - [x] Note, tests, docs
 - [ ] Review and merge
 
+### Weekly Test: own result at once, ranks on Wednesday
+**Type:** Feature change
+**Portals:** Student, Parent
+**Branch:** `feature/weekly-test-instant-results`
+**Started:** 2026-12-26
+**Summary:** Own score and right answers on finishing, class ranking on Wednesday 7 AM. See [weekly-test.md](../features/weekly-test.md).
+**Progress:**
+- [x] Server, screens, notices, tests, docs
+- [ ] Review and merge
+
 ### Rewards Marketplace (pilot) (#486)
 **Type:** Feature
 **Portals:** Student, Parent, School Admin, Platform Admin
@@ -44,7 +54,7 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 **Portals:** Student, Parent
 **Branch:** `feature/weekly-test`
 **Started:** 2026-12-23
-**Summary:** One 30-question test per class per week with a Thursday class ranking and history. See [weekly-test.md](../features/weekly-test.md).
+**Summary:** One 30-question test per class per week with a Wednesday class ranking and history. See [weekly-test.md](../features/weekly-test.md).
 **Progress:**
 - [x] Questions, timetable, student screens, ranking, history, tests, docs
 - [x] Parent page, home card and notices

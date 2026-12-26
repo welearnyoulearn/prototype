@@ -1,7 +1,9 @@
 // Weekly Test: taking it, the class results, a student's history, and the scheduled job.
 //
 // The deadline is enforced here, on the server: starting, answering and finishing are all refused from closes_at on.
-// Scores, ranks and correct answers are not sent to anyone before results_at (Thursday), not even the student's own.
+// What a student gets, and when:
+//   their own score, subjects and the right answers   as soon as they finish, never before
+//   ranks and classmates' scores                      from results_at (Wednesday), for everyone at once
 // Identity always comes from the session: every function takes the student id the route resolved.
 import pool from '../db'
 import { schoolHasFeature } from '../auth'
@@ -11,6 +13,7 @@ import { gradeNumber } from '../dailyQuizRules'
 import { notifyParentsOfCompletion, sendResultsToParents } from './parents'
 import { prepareClassTest, type ClassRow } from './prepare'
 import { TOTAL_QUESTIONS, currentRound, nextRound, noticeDue, phaseOf, rankByScore, roundToPrepare, studentOrder, type Notice } from './rules'
+import type { SubjectScore } from './subjects'
 
 export class WeeklyTestError extends Error {
   constructor(message: string, public status: number, public code?: string) { super(message) }
@@ -63,8 +66,9 @@ const SCORE = `
 // ── The student's page ────────────────────────────────────────────────────────
 export type HistoryRow = {
   testId: number; weekStart: string; taken: boolean
-  /** False until Thursday: the numbers below are then null. */
+  /** False until Wednesday: rank and participants are then null. */
   resultsOut: boolean; resultsAt: string
+  /** The student's own score, from the moment they finish. Null when they missed the test. */
   score: number | null; total: number; rank: number | null; participants: number | null
 }
 export type Overview = {
@@ -120,7 +124,7 @@ async function participation(testId: number, cls: Pick<ClassRow, 'school_id' | '
   return { participants: r.participants, classSize: Math.max(r.class_size, r.participants) }
 }
 
-/** Every closed test the student took (in any class), plus the ones their current class had and they missed. */
+/** Every test the student has finished (in any class), plus the closed ones their current class had and they missed. */
 async function history(studentId: number, schoolId: number, classId: number | null, now: Date): Promise<HistoryRow[]> {
   const { rows } = await pool.query<{ id: number; week_start: string; results_at: Date; taken: boolean; score: number | null; total: number; rank: number; participants: number }>(`
     SELECT t.id, TO_CHAR(t.week_start, 'YYYY-MM-DD') AS week_start, t.results_at, a.id IS NOT NULL AS taken, a.correct_count AS score,
@@ -129,14 +133,14 @@ async function history(studentId: number, schoolId: number, classId: number | nu
            (SELECT COUNT(*)::int FROM class_weekly_test_attempts b WHERE b.test_id = t.id AND b.status = 'submitted') AS participants
     FROM class_weekly_tests t
     LEFT JOIN class_weekly_test_attempts a ON a.test_id = t.id AND a.student_id = $1 AND a.status = 'submitted'
-    WHERE t.school_id = $2 AND t.closes_at <= $4 AND (a.id IS NOT NULL OR t.class_id = $3)
+    WHERE t.school_id = $2 AND (a.id IS NOT NULL OR (t.class_id = $3 AND t.closes_at <= $4))
     ORDER BY t.week_start DESC, t.id DESC
   `, [studentId, schoolId, classId, now])
   return rows.map(r => {
     const out = r.results_at <= now
     return {
       testId: r.id, weekStart: r.week_start, taken: r.taken, resultsOut: out, resultsAt: r.results_at.toISOString(), total: r.total,
-      score: out && r.taken ? r.score : null, rank: out && r.taken ? r.rank : null, participants: out ? r.participants : null,
+      score: r.taken ? r.score : null, rank: out && r.taken ? r.rank : null, participants: out ? r.participants : null,
     }
   })
 }
@@ -201,7 +205,7 @@ export async function saveAnswer(studentId: number, schoolId: number, testId: nu
   return { saved: true }
 }
 
-/** "Finish": marks the test. The score stays hidden until the results are announced. */
+/** "Finish": marks the test. The student can see their own score from here on. */
 export async function submitAttempt(studentId: number, schoolId: number, testId: number, now: Date = new Date()) {
   const client = await pool.connect()
   let claimed = false
@@ -236,25 +240,30 @@ export type ResultRow = { rank: number; name: string; score: number; isMe: boole
 export type ReviewQuestion = TestQuestion & { topic: string | null; correctIndex: number; explanation: string | null }
 export type ResultsView = {
   testId: number; weekStart: string; total: number; participants: number; classSize: number
+  /** False until Wednesday: the ranking is then empty, and the student's rank, highest and average are null. */
+  rankingOut: boolean; rankingAt: string
   highest: number | null; average: number | null
-  me: { rank: number; score: number } | null
+  me: { rank: number | null; score: number } | null
   ranking: ResultRow[]
+  /** The student's own right answers per subject. Empty when they did not take the test. */
+  subjects: SubjectScore[]
   /** The student's own answers with the key. Empty when they did not take the test. */
   review: ReviewQuestion[]
 }
 
-/** Everyone's score and rank, for the students of that class and anyone who took the test with them. */
+/** The student's own result once they have finished; from Wednesday also everyone's score and rank, for that class and anyone who took the test with them. */
 export async function results(studentId: number, schoolId: number, testId: number, now: Date = new Date()): Promise<ResultsView> {
   const cls = await studentClass(studentId, schoolId)
+  await closeOverdue(now, { testId })
   const { rows: [test] } = await pool.query<TestRow & { grade: string; section: string; attempt_id: number | null }>(`
     SELECT ${TEST_COLS}, c.grade, c.section, a.id AS attempt_id
     FROM class_weekly_tests t JOIN classes c ON c.id = t.class_id
-    LEFT JOIN class_weekly_test_attempts a ON a.test_id = t.id AND a.student_id = $2
+    LEFT JOIN class_weekly_test_attempts a ON a.test_id = t.id AND a.student_id = $2 AND a.status = 'submitted'
     WHERE t.id = $1 AND t.school_id = $3 AND (a.id IS NOT NULL OR t.class_id = $4)
   `, [testId, studentId, schoolId, cls?.id ?? 0])
   if (!test) throw new WeeklyTestError('Test not found', 404)
-  if (now < test.results_at) throw new WeeklyTestError('Results are announced on Thursday at 7 AM.', 409, 'RESULTS_NOT_OUT')
-  await closeOverdue(now, { testId })
+  const rankingOut = now >= test.results_at
+  if (!rankingOut && test.attempt_id === null) throw new WeeklyTestError('Your score shows as soon as you finish the test. The class ranking comes out on Wednesday at 7 AM.', 409, 'RESULTS_NOT_OUT')
 
   const { rows } = await pool.query<{ student_id: number; name: string; score: number; total: number }>(`
     SELECT a.student_id, s.name, a.correct_count AS score, a.total_count AS total
@@ -262,19 +271,26 @@ export async function results(studentId: number, schoolId: number, testId: numbe
   `, [testId])
   const ranked = rankByScore(rows)
   const mine = ranked.find(r => r.student_id === studentId)
-  const { rows: review } = mine ? await pool.query<{ id: number; subject_name: string; topic_name: string | null; stem: string; options: string[]; language: string; correct_index: number; explanation: string | null; chosen_index: number | null }>(`
+  const { rows: answered } = mine ? await pool.query<{ id: number; subject_name: string; topic_name: string | null; stem: string; options: string[]; language: string; correct_index: number; explanation: string | null; chosen_index: number | null }>(`
     SELECT q.id, q.subject_name, q.topic_name, q.stem, q.options, q.language, q.correct_index, q.explanation, x.chosen_index
     FROM class_weekly_test_questions q LEFT JOIN class_weekly_test_answers x ON x.question_id = q.id AND x.attempt_id = $2
     WHERE q.test_id = $1 ORDER BY q.position
   `, [testId, test.attempt_id]) : { rows: [] }
+  const subjects = new Map<string, SubjectScore>()
+  for (const q of answered) {
+    const s = subjects.get(q.subject_name) ?? { subject: q.subject_name, correct: 0, total: 0 }
+    subjects.set(q.subject_name, { ...s, correct: s.correct + Number(q.chosen_index === q.correct_index), total: s.total + 1 })
+  }
   return {
     testId, weekStart: test.week_start, total: rows[0]?.total ?? TOTAL_QUESTIONS,
+    rankingOut, rankingAt: test.results_at.toISOString(),
     ...await participation(testId, { school_id: schoolId, grade: test.grade, section: test.section }),
-    highest: ranked[0]?.score ?? null,
-    average: ranked.length ? Math.round(ranked.reduce((n, r) => n + r.score, 0) / ranked.length * 10) / 10 : null,
-    me: mine ? { rank: mine.rank, score: mine.score } : null,
-    ranking: ranked.map(r => ({ rank: r.rank, name: r.name, score: r.score, isMe: r.student_id === studentId })),
-    review: studentOrder(review, studentId).map(r => ({
+    highest: rankingOut ? ranked[0]?.score ?? null : null,
+    average: rankingOut && ranked.length ? Math.round(ranked.reduce((n, r) => n + r.score, 0) / ranked.length * 10) / 10 : null,
+    me: mine ? { rank: rankingOut ? mine.rank : null, score: mine.score } : null,
+    ranking: (rankingOut ? ranked : []).map(r => ({ rank: r.rank, name: r.name, score: r.score, isMe: r.student_id === studentId })),
+    subjects: [...subjects.values()].sort((x, y) => x.subject.localeCompare(y.subject)),
+    review: studentOrder(answered, studentId).map(r => ({
       id: r.id, subject: r.subject_name, topic: r.topic_name, stem: r.stem, options: r.options, language: r.language,
       chosenIndex: r.chosen_index, correctIndex: r.correct_index, explanation: r.explanation,
     })),
@@ -288,7 +304,7 @@ type NoticeText = {
   parentMessage: string | null
 }
 
-const RESULTS_NOTICE = { type: 'weekly_test_results', title: '🏆 Weekly test results are out', message: 'See your score, your rank and how your class did.' }
+const RESULTS_NOTICE = { type: 'weekly_test_results', title: '🏆 Weekly test ranks are out', message: 'See your rank and how your class did.' }
 
 /** Parents get "it is open" and, as with the Daily Quiz, one reminder close to the deadline. */
 function openNoticeText(n: Notice): NoticeText {
@@ -331,7 +347,7 @@ async function notifyOpen(schoolId: number, notice: Notice, now: Date): Promise<
   return sent
 }
 
-/** "Results are out", once per test: to the whole class, and to parents with their own child's result. Not for a week that ended long ago (the feature was off for a while). */
+/** "Ranks are out", once per test: to the whole class, and to parents with their own child's result. Not for a week that ended long ago (the feature was off for a while). */
 async function notifyResults(schoolId: number, now: Date): Promise<Sent> {
   const n = RESULTS_NOTICE
   const client = await pool.connect()
