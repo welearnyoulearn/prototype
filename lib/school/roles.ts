@@ -22,6 +22,7 @@ export const SCHOOL_PERMISSIONS = {
   setup: 'See the setup checklist',
   'children.chats': 'Read children’s chats with teachers',
   audit: 'See the activity log: who changed students, marks, attendance and staff logins',
+  wellbeing: 'See children’s wellbeing alerts, mark them handled and name who responds',
 } as const
 export type SchoolPermission = keyof typeof SCHOOL_PERMISSIONS
 export const ALL_SCHOOL_PERMISSIONS = Object.keys(SCHOOL_PERMISSIONS) as SchoolPermission[]
@@ -40,7 +41,7 @@ export const SCHOOL_ROLE_INFO: Record<SchoolRole, RoleInfo> = {
   school_admin: { label: 'School Admin', about: 'Everything, including settings and staff logins.', can: ALL_SCHOOL_PERMISSIONS },
   principal: {
     label: 'Principal', about: 'Everything except settings and staff logins.',
-    can: [...DAY_TO_DAY, 'plan', 'traffic', 'setup', 'children.chats', 'audit'],
+    can: [...DAY_TO_DAY, 'plan', 'traffic', 'setup', 'children.chats', 'audit', 'wellbeing'],
   },
   vice_principal: { label: 'Vice Principal', about: 'The day-to-day portal.', can: DAY_TO_DAY },
   // The three roles approved on 23 Dec 2026 (#626). They can look at most of the portal, but change only their own area.
@@ -90,6 +91,7 @@ export const SCHOOL_NAV_NEEDS: Record<string, readonly SchoolPermission[]> = {
   'year-rollover': ['portal'],
   traffic: ['traffic'],
   activity: ['audit'],
+  'mood-checkin': ['wellbeing'],
 }
 export function schoolNavAllowed(permissions: readonly string[], navKey: string): boolean {
   const need = SCHOOL_NAV_NEEDS[navKey]

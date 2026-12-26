@@ -16,6 +16,7 @@ import { celebrate } from './celebrate'
 import { isBirthday, useDailyHello } from './dailyHello'
 import { DailyQuizHomeCard } from '@/components/dailyQuiz/DailyQuiz'
 import { readJson } from '@/lib/network/readJson'
+import MoodCheckIn from './MoodCheckIn'
 
 type Student = {
   id: number; name: string; grade: string; section: string; roll_number: string; date_of_birth?: string | null
@@ -150,6 +151,8 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
           )}
         </div>
       </motion.section>
+
+      <MoodCheckIn />
 
       {festival && <FestivalCard festival={festival} />}
 
