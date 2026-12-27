@@ -14,6 +14,9 @@ import { ensureSalesSchema } from './sales/schema'
 import { ensureStressSchema } from './stress/schema'
 import { ensureExpertsSchema } from './experts/schema'
 import { ensureMarketplaceSchema } from './marketplace/schema'
+import { ensureMoodSchema } from './mood/schema'
+import { ensureCareersSchema } from './careers/schema'
+import { ensureBusSchema } from './bus/schema'
 
 // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date objects.
 // Without this, pg serialises dates as UTC midnight which JSON-stringifies to
@@ -4670,6 +4673,10 @@ async function runIncrementalMigrations() {
   await ensureScreenTimeSchema(pool)
   // Rewards Marketplace (#486): school store on reward points, catalog, delivery runs, feature seeded OFF.
   await ensureMarketplaceSchema(pool)
+  // Daily mood check-in (#656): answers, same-day alerts and the school's named responder, feature seeded OFF.
+  await ensureMoodSchema(pool)
+  await ensureCareersSchema(pool)
+  await ensureBusSchema(pool)
   // Stress helper (#665): a child's daily stress check, tool counts and the weekly parent alert, feature seeded OFF.
   await ensureStressSchema(pool)
   await ensureExpertsSchema(pool)

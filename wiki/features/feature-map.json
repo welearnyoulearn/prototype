@@ -279,5 +279,29 @@
         "app/components/help"
       ]
     }
+  },
+  "bus-tracking": {
+    "doc": "wiki/features/bus-tracking.md",
+    "ui": [
+      "app/school-admin/components/BusTracking.tsx",
+      "app/teacher/components/MyBus.tsx",
+      "app/parent/components/ParentBus.tsx"
+    ]
+  },
+  "careers": {
+    "doc": "wiki/features/careers.md",
+    "ui": [
+      "app/student/components/StudentCareers.tsx",
+      "app/parent/components/ParentCareers.tsx",
+      "app/school-admin/components/CareerInterests.tsx"
+    ]
+  },
+  "mood-checkin": {
+    "doc": "wiki/features/mood-checkin.md",
+    "ui": [
+      "app/student/components/MoodCheckIn.tsx",
+      "app/parent/components/ParentMood.tsx",
+      "app/school-admin/components/WellbeingAlerts.tsx"
+    ]
   }
 }

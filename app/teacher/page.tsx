@@ -15,7 +15,7 @@ import PortalSidebar from '@/components/portal/PortalSidebar'
 import FeatureLauncher, { type LauncherSection } from '@/components/portal/FeatureLauncher'
 import FeatureLauncherButton from '@/components/portal/FeatureLauncherButton'
 import { WlylTile } from '@/components/brand/WlylMark'
-import { CalendarDays, Eye, Home, LayoutGrid, LifeBuoy, ListChecks, LogOut, Megaphone, Menu, MessageCircleQuestion, MessagesSquare, School, UserRound } from 'lucide-react'
+import { Bus, CalendarDays, Eye, Home, LayoutGrid, LifeBuoy, ListChecks, LogOut, Megaphone, Menu, MessageCircleQuestion, MessagesSquare, School, UserRound } from 'lucide-react'
 import NoticeCenter from '@/components/announcements/NoticeCenter'
 import AnnouncementPopup from '@/components/announcements/AnnouncementPopup'
 import { useUnreadAnnouncements } from '@/components/announcements/useUnreadAnnouncements'
@@ -56,6 +56,7 @@ const TeacherExamSchedule = dynamic(() => import('./components/TeacherExamSchedu
 const TeacherQuizBank = dynamic(() => import('./components/TeacherQuizBank'), { loading: () => <ModuleSkeleton /> })
 const TeacherChat = dynamic(() => import('@/components/teacherChat/TeacherChat'), { loading: () => <ModuleSkeleton /> })
 const TeacherDoubts = dynamic(() => import('./components/TeacherDoubts'), { loading: () => <ModuleSkeleton /> })
+const MyBus = dynamic(() => import('./components/MyBus'), { loading: () => <ModuleSkeleton /> })
 
 type Teacher = {
   id: number
@@ -97,6 +98,7 @@ const NAV_KEY_TO_FEATURE: Record<string, string> = {
   doubts: 'student-doubts',
   'teacher-chat': 'teacher-chat',
   announcements: 'announcements',
+  bus: 'bus-tracking',
 }
 
 // Section icons for the "All features" window (the sidebar itself shows section labels only).
@@ -113,6 +115,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { key: 'snapshot', label: 'Overview', icon: <Home size={18} /> },
       { key: 'announcements', label: 'Announcements', icon: <Megaphone size={18} /> },
+      { key: 'bus', label: 'My bus', icon: <Bus size={18} /> },
     ],
   },
   {
@@ -426,6 +429,7 @@ function TeacherPortal() {
           {visitedNav.has('doubts')         && <div hidden={activeNav !== 'doubts'}><SectionBoundary><TeacherDoubts /></SectionBoundary></div>}
           {visitedNav.has('teacher-chat') && enabledFeatures?.has('teacher-chat') && <div hidden={activeNav !== 'teacher-chat'}><SectionBoundary><TeacherChat role="teacher" active={activeNav === 'teacher-chat'} /></SectionBoundary></div>}
           {visitedNav.has('library')        && <div hidden={activeNav !== 'library'}><SectionBoundary><TeacherLibrary teacher={{ id: teacher.id, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} schoolId={teacher.school_id} /></SectionBoundary></div>}
+          {visitedNav.has('bus') && enabledFeatures?.has('bus-tracking') && <div hidden={activeNav !== 'bus'}><SectionBoundary><MyBus /></SectionBoundary></div>}
           {visitedNav.has('help')           && <div hidden={activeNav !== 'help'}><SectionBoundary><PortalHelp role="teacher" /></SectionBoundary></div>}
           {visitedNav.has('exam-schedule')  && <div hidden={activeNav !== 'exam-schedule'}><SectionBoundary><TeacherExamSchedule teacherId={teacher.id} schoolId={teacher.school_id} /></SectionBoundary></div>}
           </div>
