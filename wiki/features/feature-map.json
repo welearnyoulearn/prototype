@@ -262,5 +262,13 @@
         "app/components/help"
       ]
     }
+  },
+  "mood-checkin": {
+    "doc": "wiki/features/mood-checkin.md",
+    "ui": [
+      "app/student/components/MoodCheckIn.tsx",
+      "app/parent/components/ParentMood.tsx",
+      "app/school-admin/components/WellbeingAlerts.tsx"
+    ]
   }
 }

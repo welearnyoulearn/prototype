@@ -50,6 +50,9 @@ export const SCHOOL_API_RULES: readonly Rule[] = [
 
   r('announcements', 'notices'),
 
+  // Children's wellbeing alerts: looking at them is sensitive too, so reads need the permission as well.
+  r('school/mood', 'wellbeing', false),
+
   // Downloads outside fees and academics.
   r(`(?:data-export|feedback/export|academic-years/${ID}/snapshot-export)`, 'export', false),
 ]

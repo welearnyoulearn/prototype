@@ -12,6 +12,7 @@ import { ensureStaffSchema } from './staff/schema'
 import { ensureSchoolSchema } from './school/schema'
 import { ensureSalesSchema } from './sales/schema'
 import { ensureMarketplaceSchema } from './marketplace/schema'
+import { ensureMoodSchema } from './mood/schema'
 import { ensureCareersSchema } from './careers/schema'
 
 // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date objects.
@@ -4669,5 +4670,7 @@ async function runIncrementalMigrations() {
   await ensureScreenTimeSchema(pool)
   // Rewards Marketplace (#486): school store on reward points, catalog, delivery runs, feature seeded OFF.
   await ensureMarketplaceSchema(pool)
+  // Daily mood check-in (#656): answers, same-day alerts and the school's named responder, feature seeded OFF.
+  await ensureMoodSchema(pool)
   await ensureCareersSchema(pool)
 }
