@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 
-// Expert portal (#666): a checked psychologist or tutor signs in, accepts the WLYL expert rules, and manages their
-// session times and bookings (psychologists) or tuition batches (tutors). Experts never see a child's surname,
-// school or contact details: only the first name, class and the parent's note.
+// Expert portal (#666, #671): a checked psychologist, tutor or career counsellor signs in, accepts the WLYL expert rules,
+// and manages their one-to-one session times and bookings. Tutors' times are one-hour doubt sessions, and tutors also
+// run tuition classes: group batches or one-to-one daily plans. Experts never see a child's surname, school or contact
+// details: only the first name, class and the parent's note.
 
 type Me = {
-  id: number; kind: 'psychologist' | 'tutor'; name: string; email: string; bio: string | null; languages: string[]; title: string
+  id: number; kind: 'psychologist' | 'tutor' | 'career_counsellor'; name: string; email: string; bio: string | null; languages: string[]; title: string
   rulesAccepted: boolean; sessionFeePaise: number | null; sessionMinutes: number; defaultMeetingLink: string | null; commissionPct: number
   status: string; blockers: string[]; policy: Record<string, string>
 }
@@ -16,7 +17,7 @@ type Slot = { id: number; startsAt: string; minutes: number; booked: string | nu
 type Booking = { id: number; status: string; startsAt: string; minutes: number; child: string; grade: string | null; note: string | null; meetingLink: string | null; amountPaise: number }
 type Batch = {
   id: number; title: string; subject: string; grades: string[]; days: string[]; startTime: string; minutes: number; monthlyFeePaise: number
-  seats: number; joinLink: string | null; description: string | null; status: 'open' | 'closed'
+  seats: number; joinLink: string | null; description: string | null; status: 'open' | 'closed'; planType: 'group' | 'personal'
   students: { child: string; grade: string | null; paidThrough: string | null; current: boolean; stopping: boolean }[]
 }
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
@@ -51,7 +52,7 @@ function Login({ onDone }: { onDone: () => void }) {
       <form className="w-full max-w-sm space-y-4 rounded-xl border border-gray-200 bg-white p-6" data-testid="expert-login-form"
         onSubmit={async e => { e.preventDefault(); setError(''); try { await api('/api/expert/auth/login', 'POST', { email, password }); onDone() } catch (err) { setError((err as Error).message) } }}>
         <h1 className="text-lg font-bold text-gray-900">WLYL expert sign-in</h1>
-        <p className="text-sm text-gray-500">For psychologists and tutors that WLYL has checked.</p>
+        <p className="text-sm text-gray-500">For psychologists, tutors and career counsellors that WLYL has checked.</p>
         <input className={input} type="email" autoComplete="username" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} data-testid="expert-login-email" />
         <input className={input} type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} data-testid="expert-login-password" />
         {error && <p role="alert" className="text-sm text-red-700" data-testid="expert-login-error">{error}</p>}
@@ -99,13 +100,14 @@ function Dashboard({ me, reload }: { me: Me; reload: () => void }) {
           <div className="grid gap-3">
             <textarea className={input} rows={3} placeholder="A few lines families will read about you" value={profile.bio} onChange={e => setProfile({ ...profile, bio: e.target.value })} data-testid="expert-bio" />
             <input className={input} placeholder="Languages, comma separated (e.g. English, Telugu)" value={profile.languages} onChange={e => setProfile({ ...profile, languages: e.target.value })} data-testid="expert-languages" />
-            {me.kind === 'psychologist' && <input className={input} placeholder="Your usual meeting link (https://…)" value={profile.link} onChange={e => setProfile({ ...profile, link: e.target.value })} data-testid="expert-default-link" />}
+            <input className={input} placeholder="Your usual meeting link (https://…)" value={profile.link} onChange={e => setProfile({ ...profile, link: e.target.value })} data-testid="expert-default-link" />
           </div>
           <Button size="sm" className="mt-3" data-testid="expert-save-profile" onClick={() => run(() => api('/api/expert/me', 'PATCH', {
             bio: profile.bio.trim() || null, languages: profile.languages.split(',').map(s => s.trim()).filter(Boolean), defaultMeetingLink: profile.link.trim() || null,
           }))}>Save profile</Button>
         </section>
-        {me.kind === 'psychologist' ? <Sessions me={me} setError={setError} /> : <Batches setError={setError} />}
+        <Sessions me={me} setError={setError} />
+        {me.kind === 'tutor' && <Batches setError={setError} />}
       </div>
     </main>
   )
@@ -115,7 +117,8 @@ function Sessions({ me, setError }: { me: Me; setError: (e: string) => void }) {
   const [slots, setSlots] = useState<Slot[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
   const [when, setWhen] = useState('')
-  const [minutes, setMinutes] = useState(String(me.sessionMinutes))
+  const doubt = me.kind === 'tutor'
+  const [minutes, setMinutes] = useState(String(doubt ? 60 : me.sessionMinutes))
   const [links, setLinks] = useState<Record<number, string>>({})
   const [now, setNow] = useState(0)
   const load = useCallback(() => {
@@ -128,13 +131,16 @@ function Sessions({ me, setError }: { me: Me; setError: (e: string) => void }) {
   return (
     <>
       <section className="rounded-lg border border-gray-200 bg-white p-4" data-testid="expert-slots">
-        <h2 className="font-semibold text-gray-900">Your free times</h2>
-        <p className="text-sm text-gray-500">Fee {me.sessionFeePaise ? rupees(me.sessionFeePaise) : 'not set by WLYL yet'}. Families can book up to 2 hours before.</p>
+        <h2 className="font-semibold text-gray-900">{doubt ? 'One-hour doubt sessions' : 'Your free times'}</h2>
+        <p className="text-sm text-gray-500">
+          {doubt ? 'A parent books one hour for their child to clear doubts in any subject you teach. ' : ''}
+          Fee {me.sessionFeePaise ? rupees(me.sessionFeePaise) : 'not set by WLYL yet'}. Families can book up to 2 hours before.
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <input type="datetime-local" className="rounded-md border border-gray-300 px-3 py-2 text-sm" value={when} onChange={e => setWhen(e.target.value)} data-testid="expert-slot-when" aria-label="Start time" />
-          <select className="rounded-md border border-gray-300 px-3 py-2 text-sm" value={minutes} onChange={e => setMinutes(e.target.value)} data-testid="expert-slot-minutes" aria-label="Length">
+          {!doubt && <select className="rounded-md border border-gray-300 px-3 py-2 text-sm" value={minutes} onChange={e => setMinutes(e.target.value)} data-testid="expert-slot-minutes" aria-label="Length">
             <option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option>
-          </select>
+          </select>}
           <Button size="sm" disabled={!when} data-testid="expert-slot-add" onClick={() => run(async () => {
             await api('/api/expert/slots', 'POST', { startsAt: [new Date(`${when}:00+05:30`).toISOString()], minutes: Number(minutes) }); setWhen('')
           })}>Add time</Button>
@@ -180,14 +186,24 @@ function Sessions({ me, setError }: { me: Me; setError: (e: string) => void }) {
 
 function Batches({ setError }: { setError: (e: string) => void }) {
   const [batches, setBatches] = useState<Batch[]>([])
-  const [d, setD] = useState({ title: '', subject: '', grades: '', days: [] as string[], startTime: '17:00', minutes: '60', fee: '', seats: '10', joinLink: '', description: '' })
+  const [d, setD] = useState({ planType: 'group' as 'group' | 'personal', title: '', subject: '', grades: '', days: [] as string[], startTime: '17:00', minutes: '60', fee: '', seats: '10', joinLink: '', description: '' })
+  const personal = d.planType === 'personal'
   const load = useCallback(() => { api('/api/expert/batches').then(j => setBatches(j.batches as Batch[])).catch(err => setError((err as Error).message)) }, [setError])
   useEffect(() => { load() }, [load])
   const run = async (fn: () => Promise<unknown>) => { setError(''); try { await fn(); load() } catch (err) { setError((err as Error).message) } }
   return (
     <>
       <section className="rounded-lg border border-gray-200 bg-white p-4" data-testid="expert-batch-add">
-        <h2 className="mb-3 font-semibold text-gray-900">Add a tuition batch</h2>
+        <h2 className="mb-3 font-semibold text-gray-900">Add a tuition class</h2>
+        <div className="mb-3 flex gap-2" role="group" aria-label="Kind of class">
+          <button type="button" aria-pressed={!personal} data-testid="expert-batch-type-group"
+            className={`rounded-md border px-3 py-1.5 text-sm ${!personal ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-gray-300'}`}
+            onClick={() => setD({ ...d, planType: 'group', seats: '10' })}>Group batch</button>
+          <button type="button" aria-pressed={personal} data-testid="expert-batch-type-personal"
+            className={`rounded-md border px-3 py-1.5 text-sm ${personal ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-gray-300'}`}
+            onClick={() => setD({ ...d, planType: 'personal', seats: '1', minutes: ['30', '45', '60'].includes(d.minutes) ? d.minutes : '60', days: d.days.length ? d.days : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'] })}>One-to-one daily plan</button>
+        </div>
+        {personal && <p className="mb-3 text-sm text-gray-600">One student, the same time every chosen day, for a monthly fee. Add one plan for each time you can give.</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <input className={input} placeholder="Title, e.g. Class 9 Maths – Algebra" value={d.title} onChange={e => setD({ ...d, title: e.target.value })} data-testid="expert-batch-title" />
           <input className={input} placeholder="Subject" value={d.subject} onChange={e => setD({ ...d, subject: e.target.value })} data-testid="expert-batch-subject" />
@@ -200,25 +216,30 @@ function Batches({ setError }: { setError: (e: string) => void }) {
             ))}
           </div>
           <input className={input} type="time" value={d.startTime} onChange={e => setD({ ...d, startTime: e.target.value })} data-testid="expert-batch-time" aria-label="Start time" />
-          <input className={input} inputMode="numeric" placeholder="Minutes per class" value={d.minutes} onChange={e => setD({ ...d, minutes: e.target.value })} data-testid="expert-batch-minutes" />
+          {personal
+            ? <select className={input} value={d.minutes} onChange={e => setD({ ...d, minutes: e.target.value })} data-testid="expert-batch-minutes" aria-label="Minutes a day">
+                <option value="30">30 minutes a day</option><option value="45">45 minutes a day</option><option value="60">1 hour a day</option>
+              </select>
+            : <input className={input} inputMode="numeric" placeholder="Minutes per class" value={d.minutes} onChange={e => setD({ ...d, minutes: e.target.value })} data-testid="expert-batch-minutes" />}
           <input className={input} inputMode="numeric" placeholder="Monthly fee (₹)" value={d.fee} onChange={e => setD({ ...d, fee: e.target.value })} data-testid="expert-batch-fee" />
-          <input className={input} inputMode="numeric" placeholder="Seats (up to 25)" value={d.seats} onChange={e => setD({ ...d, seats: e.target.value })} data-testid="expert-batch-seats" />
+          {!personal && <input className={input} inputMode="numeric" placeholder="Seats (up to 25)" value={d.seats} onChange={e => setD({ ...d, seats: e.target.value })} data-testid="expert-batch-seats" />}
           <input className={`${input} sm:col-span-2`} placeholder="Class link (https://…)" value={d.joinLink} onChange={e => setD({ ...d, joinLink: e.target.value })} data-testid="expert-batch-link" />
           <textarea className={`${input} sm:col-span-2`} rows={2} placeholder="What the class covers" value={d.description} onChange={e => setD({ ...d, description: e.target.value })} data-testid="expert-batch-description" />
         </div>
         <Button className="mt-3" data-testid="expert-batch-submit" onClick={() => run(async () => {
           await api('/api/expert/batches', 'POST', {
             title: d.title, subject: d.subject, grades: d.grades.split(',').map(s => s.trim()).filter(Boolean), days: d.days, startTime: d.startTime,
-            minutes: Number(d.minutes), monthlyFeeRupees: Number(d.fee), seats: Number(d.seats), joinLink: d.joinLink.trim() || null, description: d.description.trim() || null,
+            minutes: Number(d.minutes), monthlyFeeRupees: Number(d.fee), seats: personal ? 1 : Number(d.seats), joinLink: d.joinLink.trim() || null,
+            description: d.description.trim() || null, planType: d.planType,
           })
           setD({ ...d, title: '', description: '' })
-        })}>Add batch</Button>
+        })}>{personal ? 'Add plan' : 'Add batch'}</Button>
       </section>
       {batches.map(b => (
         <section key={b.id} className="rounded-lg border border-gray-200 bg-white p-4" data-testid={`expert-batch-${b.id}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-semibold text-gray-900">{b.title} {b.status === 'closed' && <span className="text-sm font-normal text-gray-500">· closed</span>}</h3>
+              <h3 className="font-semibold text-gray-900">{b.title} {b.planType === 'personal' && <span className="text-sm font-normal text-gray-500">· one-to-one</span>} {b.status === 'closed' && <span className="text-sm font-normal text-gray-500">· closed</span>}</h3>
               <p className="text-sm text-gray-500">Class {b.grades.join(', ')} · {b.days.join(', ')} at {b.startTime} · {b.minutes} min · {rupees(b.monthlyFeePaise)} a month · {b.students.length}/{b.seats} students</p>
             </div>
             {b.status === 'open' && <Button size="sm" variant="ghost" data-testid={`expert-batch-close-${b.id}`}

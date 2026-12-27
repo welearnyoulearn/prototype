@@ -1,7 +1,7 @@
 'use client'
 // Daily mood check-in on the student home (#656). Two taps, always skippable. "Very low" shows a kind message,
-// the free helpline and "Do you want to talk to someone at school?". The child's answer is never shown back as a
-// score, and nothing here says who else was told.
+// the free helpline and "Would you like to talk with someone at home?" (#671: a yes tells the parents). The child's
+// answer is never shown back as a score.
 import { useEffect, useState } from 'react'
 import { MOODS, MOOD_EMOJI, MOOD_LABEL, REASONS, REASON_LABEL, type Mood, type Reason } from '@/lib/mood/rules'
 
@@ -118,7 +118,7 @@ export default function MoodCheckIn() {
             You can call {help.name} on <a href={`tel:${help.number}`} className="font-extrabold underline" data-testid="student-mood-helpline">{help.number}</a>,
             free, any time of day or night.
           </p>
-          <p className="mt-4 text-base font-extrabold">Do you want to talk to someone at school?</p>
+          <p className="mt-4 text-base font-extrabold">Would you like to talk with someone at home about it?</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" disabled={saving} data-testid="student-mood-talk-yes"
               onClick={async () => { if (await save({ mood: 'very_low', wants_talk: true })) setStep('done') }}

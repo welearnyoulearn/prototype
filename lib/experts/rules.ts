@@ -10,8 +10,23 @@
 // Money: WLYL's Cashfree account collects; after payment Cashfree Easy Split sends the expert's share to the expert's
 // own Cashfree vendor account, so WLYL never holds the expert's money.
 
-export const EXPERT_KINDS = ['psychologist', 'tutor'] as const
+export const FEATURE_SESSIONS = 'expert-sessions'
+export const FEATURE_TUITIONS = 'tuitions'
+export const FEATURE_CAREERS = 'careers'
+
+// Career counsellors (#671) give one-to-one online career guidance sessions, booked from Careers.
+export const EXPERT_KINDS = ['psychologist', 'tutor', 'career_counsellor'] as const
 export type ExpertKind = (typeof EXPERT_KINDS)[number]
+/** The school feature that lets families book this kind of expert's one-to-one sessions. */
+export const KIND_FEATURE: Record<ExpertKind, string> = {
+  psychologist: FEATURE_SESSIONS, tutor: FEATURE_TUITIONS, career_counsellor: FEATURE_CAREERS,
+}
+export const KIND_LABEL: Record<ExpertKind, string> = { psychologist: 'Psychologist', tutor: 'Tutor', career_counsellor: 'Career counsellor' }
+/** Where the parent comes back to after paying for each kind of session. */
+export const KIND_TAB: Record<ExpertKind, string> = { psychologist: 'wellbeing', tutor: 'tuitions', career_counsellor: 'careers' }
+// A tutor's one-to-one "doubt session" (#671) is always one hour.
+export const DOUBT_SESSION_MINUTES = 60
+export const MAX_EXPERIENCE_YEARS = 50
 export const EXPERT_STATUSES = ['pending', 'approved', 'suspended'] as const
 export type ExpertStatus = (typeof EXPERT_STATUSES)[number]
 
@@ -52,7 +67,8 @@ export type ExpertCheck = {
 
 /** The public title. Only a verified RCI registration earns "Clinical psychologist". */
 export const expertTitle = (kind: ExpertKind, rciVerified: boolean) =>
-  kind === 'tutor' ? 'Tutor' : rciVerified ? 'Clinical psychologist (RCI registered)' : 'Counselling psychologist'
+  kind === 'tutor' ? 'Tutor' : kind === 'career_counsellor' ? 'Career counsellor'
+    : rciVerified ? 'Clinical psychologist (RCI registered)' : 'Counselling psychologist'
 
 /** What still stops this expert from taking paid bookings; empty means bookable. */
 export function bookingBlockers(e: ExpertCheck): string[] {
@@ -64,11 +80,21 @@ export function bookingBlockers(e: ExpertCheck): string[] {
   return out
 }
 
+/** The checks WLYL does on every expert before listing them (#671). Only that each was checked is kept, never the
+ * ID number or a copy of a document. */
+export type Verification = {
+  idChecked: boolean; qualificationChecked: boolean; experienceChecked: boolean; experienceYears: number | null
+}
+
 /** What must be true before a platform admin can approve. */
-export function approvalBlockers(e: Pick<ExpertCheck, 'kind' | 'policeVerified'> & { qualification: string | null }): string[] {
+export function approvalBlockers(e: Pick<ExpertCheck, 'kind' | 'policeVerified'> & { qualification: string | null } & Verification): string[] {
   const out: string[] = []
-  if (!e.policeVerified) out.push('Check the police verification certificate first')
+  if (!e.idChecked) out.push('Check a photo ID (Aadhaar, PAN, passport or driving licence) on a video call. Don’t write the number down')
   if (!e.qualification?.trim()) out.push(e.kind === 'psychologist' ? 'Add the psychology degree (MA/MSc or MPhil)' : 'Add the qualification')
+  else if (!e.qualificationChecked) out.push('Check the degree certificate against the qualification')
+  if (e.experienceYears === null) out.push('Add the years of experience')
+  else if (!e.experienceChecked) out.push('Check proof of experience (a letter from a school, clinic or past students)')
+  if (!e.policeVerified) out.push('Check the police verification certificate')
   return out
 }
 

@@ -1,14 +1,19 @@
 'use client'
 
-// Experts (#666), parent side: online tuition batches for the child's class, paid month by month on Cashfree.
-// There is no autopay: each month is paid by the parent, and stopping just means not paying the next month.
+// Experts (#666, #671), parent side: three ways to get a tutor, all with tutors WLYL has checked.
+//  - A one-hour doubt session: one-to-one, booked on a calendar and paid once.
+//  - A daily one-to-one plan: the same time each chosen day, 30, 45 or 60 minutes, a monthly fee.
+//  - A group class: up to 25 children, a monthly fee.
+// Monthly classes are paid month by month on Cashfree. There is no autopay: stopping just means not paying the next month.
 import { useCallback, useEffect, useState } from 'react'
 import { Loading } from '@/components/ui/loading'
 import { Button } from '@/components/ui/button'
+import ParentExperts from './ParentExperts'
 
 type Batch = {
   id: number; title: string; subject: string; grades: string[]; days: string[]; startTime: string; minutes: number; monthlyFeePaise: number
   seatsLeft: number; description: string | null; tutor: string; qualification: string | null
+  planType: 'group' | 'personal'; experienceYears: number | null
   enrolment: null | { id: number; status: string; paidThrough: string | null; paidThroughLabel: string | null; active: boolean; canPay: boolean; nextMonth: string; pendingPaymentId: number | null; payUrl: string | null }
 }
 type Data = { grade: string; batches: Batch[]; paymentsReady: boolean; policy: Record<string, string> }
@@ -16,7 +21,31 @@ const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { 
 const DAY: Record<string, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
 const time12 = (t: string) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
 
+type View = 'doubt' | 'personal' | 'group'
+const VIEWS: { key: View; label: string }[] = [
+  { key: 'doubt', label: 'One-hour doubt session' }, { key: 'personal', label: 'Daily one-to-one' }, { key: 'group', label: 'Group classes' },
+]
+
 export default function ParentTuitions({ studentId, studentName }: { studentId: number; studentName: string }) {
+  const [view, setView] = useState<View>('doubt')
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-5">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Kind of tuition">
+        {VIEWS.map(v => (
+          <button key={v.key} type="button" role="tab" aria-selected={view === v.key} onClick={() => setView(v.key)} data-testid={`parent-tuitions-view-${v.key}`}
+            className={`rounded-full border px-4 py-1.5 text-sm font-medium ${view === v.key ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+      {view === 'doubt'
+        ? <ParentExperts studentId={studentId} studentName={studentName} kind="tutor" />
+        : <MonthlyClasses key={view} studentId={studentId} studentName={studentName} plan={view} />}
+    </div>
+  )
+}
+
+function MonthlyClasses({ studentId, studentName, plan }: { studentId: number; studentName: string; plan: 'personal' | 'group' }) {
   const first = studentName.split(/\s+/)[0] || studentName
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
@@ -66,26 +95,32 @@ export default function ParentTuitions({ studentId, studentName }: { studentId: 
   }
 
   if (!data && !error) return <Loading />
+  const batches = data?.batches.filter(b => b.planType === plan) ?? []
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5" data-testid="parent-tuitions">
+    <div className="space-y-5" data-testid={plan === 'group' ? 'parent-tuitions' : 'parent-tuitions-personal'}>
       <div>
-        <h2 className="text-xl font-bold text-gray-900">Online tuitions for {first}</h2>
-        <p className="text-sm text-gray-600">Small online classes{data ? ` for class ${data.grade}` : ''} with tutors WLYL has checked. Pay one month at a time; there is no autopay.</p>
+        <h2 className="text-xl font-bold text-gray-900">{plan === 'personal' ? `Daily one-to-one classes for ${first}` : `Group classes for ${first}`}</h2>
+        <p className="text-sm text-gray-600">
+          {plan === 'personal'
+            ? `Just ${first} and the tutor, at the same time on each chosen day: 30 minutes, 45 minutes or 1 hour a day.`
+            : `Small online classes${data ? ` for class ${data.grade}` : ''}.`} Tutors are checked by WLYL. Pay one month at a time; there is no autopay.
+        </p>
       </div>
       {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" data-testid="parent-tuitions-error">{error}</p>}
       {info && <p className="rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900" data-testid="parent-tuitions-info">{info}</p>}
       {data && !data.paymentsReady && <p className="text-sm text-amber-800" data-testid="parent-tuitions-payments-off">Online payments are not set up yet, so joining is closed for now.</p>}
-      {data?.batches.length === 0 && <p className="text-sm text-gray-600" data-testid="parent-tuitions-none">No classes for class {data.grade} yet. Please look again soon.</p>}
+      {data && batches.length === 0 && <p className="text-sm text-gray-600" data-testid="parent-tuitions-none">
+        {plan === 'personal' ? `No one-to-one plans for class ${data.grade} yet.` : `No group classes for class ${data.grade} yet.`} Please look again soon.</p>}
       <div className="grid gap-4 md:grid-cols-2">
-        {data?.batches.map(b => {
+        {data && batches.map(b => {
           const en = b.enrolment
           return (
             <section key={b.id} className="rounded-xl border border-gray-200 bg-white p-4" data-testid={`parent-tuitions-batch-${b.id}`}>
               <h3 className="font-semibold text-gray-900">{b.title}</h3>
-              <p className="text-sm text-gray-600">{b.subject} · {b.tutor}{b.qualification ? ` (${b.qualification})` : ''}</p>
-              <p className="text-sm text-gray-600">{b.days.map(d => DAY[d] ?? d).join(', ')} at {time12(b.startTime)} · {b.minutes} min</p>
+              <p className="text-sm text-gray-600">{b.subject} · {b.tutor}{b.qualification ? ` (${b.qualification})` : ''}{b.experienceYears ? ` · ${b.experienceYears} years’ experience` : ''}</p>
+              <p className="text-sm text-gray-600">{b.days.length === 7 ? 'Every day' : b.days.map(d => DAY[d] ?? d).join(', ')} at {time12(b.startTime)} · {b.minutes === 60 ? '1 hour' : `${b.minutes} min`}{b.planType === 'personal' ? ' a day, one-to-one' : ''}</p>
               {b.description && <p className="mt-2 text-sm text-gray-700">{b.description}</p>}
-              <p className="mt-2 text-sm font-medium text-gray-900">{rupees(b.monthlyFeePaise)} a month · {b.seatsLeft} seat{b.seatsLeft === 1 ? '' : 's'} left</p>
+              <p className="mt-2 text-sm font-medium text-gray-900">{rupees(b.monthlyFeePaise)} a month · {b.planType === 'personal' ? (b.seatsLeft ? 'Available' : 'Taken') : `${b.seatsLeft} seat${b.seatsLeft === 1 ? '' : 's'} left`}</p>
               {en ? (
                 <div className="mt-3 space-y-2 text-sm">
                   <p data-testid={`parent-tuitions-status-${b.id}`}>
@@ -118,7 +153,7 @@ export default function ParentTuitions({ studentId, studentName }: { studentId: 
                 </div>
               ) : (
                 <Button size="sm" className="mt-3" disabled={!data.paymentsReady || b.seatsLeft === 0} onClick={() => { setConsentFor(b.id); setConsent(false) }} data-testid={`parent-tuitions-choose-${b.id}`}>
-                  {b.seatsLeft === 0 ? 'Full' : 'Join this class'}
+                  {b.seatsLeft === 0 ? (b.planType === 'personal' ? 'Taken' : 'Full') : b.planType === 'personal' ? 'Choose this plan' : 'Join this class'}
                 </Button>
               )}
             </section>

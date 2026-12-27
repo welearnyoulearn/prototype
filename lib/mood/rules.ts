@@ -21,9 +21,9 @@ export const HELPLINE = { name: 'Tele-MANAS', number: '14416', tollFree: '1-800-
 
 /** "Worried" this many days running sends an alert. */
 export const WORRIED_STREAK_DAYS = 3
-/** Check-ins are kept this long; alerts longer, so the school can look back. */
+/** Check-ins are kept this long; alerts a little longer, so parents can look back. */
 export const KEEP_CHECKIN_DAYS = 60
-export const KEEP_ALERT_DAYS = 365
+export const KEEP_ALERT_DAYS = 90
 
 export type AlertKind = 'very_low' | 'worried_streak'
 export const ALERT_LABEL: Record<AlertKind, string> = {
@@ -35,7 +35,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const prevDay = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10)
 
 /**
- * Whether today's answer should alert the parent and the school. `recent` is the child's earlier check-ins
+ * Whether today's answer should alert the parents. `recent` is the child's earlier check-ins
  * (any order); only the days just before today count towards a streak, and a skipped day breaks it.
  */
 export function alertFor(today: { day: string; mood: Mood }, recent: readonly { day: string; mood: Mood }[]): AlertKind | null {

@@ -2,10 +2,12 @@
 
 // Career guidance (#661), parent side: what the child's interests activity points to, the careers they saved, the
 // stream options in Class 9 and 10, and the talk-together guide. Read-only; the child's single answers aren't shown.
+// #671: and a paid one-to-one online session with a career counsellor WLYL has checked, booked on a calendar.
 import { useEffect, useState } from 'react'
 import { Loading } from '@/components/ui/loading'
 import type { CareerKey, InterestArea } from '@/lib/careers/content'
 import { CareerList, InterestChips, NmmsNote, StreamList, TalkTogether, type StreamView } from '@/app/components/careers/CareerParts'
+import ParentExperts from './ParentExperts'
 
 type Data = {
   enabled: boolean; inCareerClass?: boolean; grade?: string; completed?: boolean; topAreas?: InterestArea[]
@@ -69,6 +71,9 @@ export default function ParentCareers({ studentId, studentName }: { studentId: n
 
       {data.grade && /(^|\D)8$/.test(data.grade) && <NmmsNote />}
       <TalkTogether />
+      <section className="border-t pt-6" data-testid="parent-careers-sessions">
+        <ParentExperts studentId={studentId} studentName={studentName} kind="career_counsellor" />
+      </section>
     </div>
   )
 }

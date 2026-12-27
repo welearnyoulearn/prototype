@@ -9,7 +9,7 @@ export async function ensureExpertsSchema(db: Db): Promise<void> {
     -- Psychologists and tutors that WLYL has checked. Not tied to a school: they serve families of any school.
     CREATE TABLE IF NOT EXISTS experts (
       id SERIAL PRIMARY KEY,
-      kind VARCHAR(20) NOT NULL CHECK (kind IN ('psychologist', 'tutor')),
+      kind VARCHAR(20) NOT NULL CHECK (kind IN ('psychologist', 'tutor', 'career_counsellor')),
       name VARCHAR(120) NOT NULL,
       email VARCHAR(255) NOT NULL,
       phone VARCHAR(20),
@@ -50,7 +50,7 @@ export async function ensureExpertsSchema(db: Db): Promise<void> {
     );
     CREATE INDEX IF NOT EXISTS idx_expert_login_sessions_expert ON expert_login_sessions (expert_id);
 
-    -- A psychologist's free times.
+    -- An expert's free times for one-to-one sessions: psychologists, tutors' one-hour doubt sessions (#671) and career counsellors.
     CREATE TABLE IF NOT EXISTS expert_slots (
       id SERIAL PRIMARY KEY,
       expert_id INTEGER NOT NULL REFERENCES experts(id) ON DELETE CASCADE,
@@ -147,6 +147,20 @@ export async function ensureExpertsSchema(db: Db): Promise<void> {
     );
     CREATE UNIQUE INDEX IF NOT EXISTS idx_expert_payments_month ON expert_payments (enrolment_id, month) WHERE status = 'paid';
     CREATE INDEX IF NOT EXISTS idx_expert_payments_open ON expert_payments (status, created_at);
+
+    -- #671: career counsellors; WLYL's checks before listing (only that each was done, never an ID number or a copy);
+    -- and one-to-one daily tuition plans next to group batches.
+    ALTER TABLE experts DROP CONSTRAINT IF EXISTS experts_kind_check;
+    ALTER TABLE experts ADD CONSTRAINT experts_kind_check CHECK (kind IN ('psychologist', 'tutor', 'career_counsellor'));
+    ALTER TABLE experts ADD COLUMN IF NOT EXISTS experience_years SMALLINT CHECK (experience_years IS NULL OR experience_years BETWEEN 0 AND 50);
+    ALTER TABLE experts ADD COLUMN IF NOT EXISTS id_checked BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE experts ADD COLUMN IF NOT EXISTS qualification_checked BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE experts ADD COLUMN IF NOT EXISTS experience_checked BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE tuition_batches ADD COLUMN IF NOT EXISTS plan_type VARCHAR(10) NOT NULL DEFAULT 'group';
+    ALTER TABLE tuition_batches DROP CONSTRAINT IF EXISTS tuition_batches_plan_check;
+    ALTER TABLE tuition_batches ADD CONSTRAINT tuition_batches_plan_check
+      CHECK (plan_type = 'group' OR (plan_type = 'personal' AND seats = 1 AND minutes IN (30, 45, 60)));
+    CREATE INDEX IF NOT EXISTS idx_expert_bookings_school ON expert_bookings (school_id, status);
 
     -- OFF at every tier until a platform admin switches them on.
     INSERT INTO plan_features (feature_key, tier, enabled)

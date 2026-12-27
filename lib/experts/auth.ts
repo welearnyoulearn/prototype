@@ -6,11 +6,12 @@ import { hashPassword, verifyPasswordForLogin } from '@/lib/auth'
 
 type Db = Pick<Pool, 'query'>
 import { newToken, tokenHash } from './auth-tokens'
+import type { ExpertKind } from './rules'
 
 export const COOKIE_EXPERT = 'wlyl-expert'
 const SESSION_HOURS = 12
 
-export type ExpertSession = { expertId: number; kind: 'psychologist' | 'tutor'; name: string; status: string }
+export type ExpertSession = { expertId: number; kind: ExpertKind; name: string; status: string }
 
 /** Checks the email and password; returns the expert id, or null. Suspended experts can still sign in to see their bookings. */
 export async function checkLogin(db: Db, email: string, password: string): Promise<number | null> {
@@ -33,7 +34,7 @@ export async function startSession(db: Db, expertId: number): Promise<void> {
 export async function getExpertSession(db: Db): Promise<ExpertSession | null> {
   const token = (await cookies()).get(COOKIE_EXPERT)?.value
   if (!token) return null
-  const { rows: [row] } = await db.query<{ id: number; kind: 'psychologist' | 'tutor'; name: string; status: string }>(
+  const { rows: [row] } = await db.query<{ id: number; kind: ExpertKind; name: string; status: string }>(
     `SELECT e.id, e.kind, e.name, e.status FROM expert_login_sessions s JOIN experts e ON e.id = s.expert_id
      WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()`, [tokenHash(token)])
   return row ? { expertId: row.id, kind: row.kind, name: row.name, status: row.status } : null

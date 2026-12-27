@@ -8,8 +8,8 @@ const DAY = ['portal', 'students.edit', 'teachers.edit', 'academics', 'fees.coll
 test('the first three roles keep the whole day-to-day portal; admin and principal keep their extras', () => {
   const extras = (r: string) => schoolPermissionsFor(r).filter(p => !DAY.includes(p))
   for (const r of ['school_admin', 'principal', 'vice_principal']) assert.ok(DAY.every(p => schoolCan(r, p as never)), r)
-  assert.deepEqual(extras('school_admin'), ['settings', 'staff.manage', 'fees.year_end', 'plan', 'traffic', 'setup', 'children.chats', 'audit', 'wellbeing'])
-  assert.deepEqual(extras('principal'), ['plan', 'traffic', 'setup', 'children.chats', 'audit', 'wellbeing'])
+  assert.deepEqual(extras('school_admin'), ['settings', 'staff.manage', 'fees.year_end', 'plan', 'traffic', 'setup', 'children.chats', 'audit'])
+  assert.deepEqual(extras('principal'), ['plan', 'traffic', 'setup', 'children.chats', 'audit'])
   assert.deepEqual(extras('vice_principal'), [])
 })
 

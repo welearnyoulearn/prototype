@@ -7,7 +7,7 @@ import { addExpert, listExperts } from '@/lib/experts/admin'
 import { appUrl, fail, noStore, zodError } from '@/lib/experts/http'
 import { EXPERT_KINDS } from '@/lib/experts/rules'
 
-// GET /api/platform/experts — Experts (#666): every psychologist and tutor, with what still stops them taking bookings.
+// GET /api/platform/experts — Experts (#666): every psychologist, tutor and career counsellor (#671), with what still stops them taking bookings.
 // POST /api/platform/experts — add one; the answer holds their one-time invite link (7 days) to send them.
 // Who can call: WLYL staff with the experts permission.
 const body = z.object({

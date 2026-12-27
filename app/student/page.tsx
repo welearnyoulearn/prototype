@@ -79,6 +79,7 @@ const StudentGames      = dynamic(() => import('./components/StudentGames'),    
 const StudentRewards    = dynamic(() => import('./components/StudentRewards'),    { loading: () => <ModuleSkeleton /> })
 const StudentCareers    = dynamic(() => import('./components/StudentCareers'),    { loading: () => <ModuleSkeleton /> })
 const StressHelper      = dynamic(() => import('./components/StressHelper'),      { loading: () => <ModuleSkeleton /> })
+const MoodCheckIn       = dynamic(() => import('./components/MoodCheckIn'),       { loading: () => <ModuleSkeleton /> })
 const MySessions        = dynamic(() => import('./components/MySessions'),        { loading: () => <ModuleSkeleton /> })
 
 type Student = {
@@ -111,7 +112,7 @@ const NAV_SECTIONS: NavSection[] = [
       { key: 'games', label: 'Games', sticker: 'soccer-ball' },
       { key: 'rewards', label: 'Rewards shop', sticker: 'wrapped-gift' },
       { key: 'careers', label: 'My future', sticker: 'rocket' },
-      { key: 'stress-helper', label: 'Stress helper', sticker: 'seedling' },
+      { key: 'wellbeing', label: 'Wellbeing', sticker: 'seedling' },
       { key: 'my-sessions', label: 'Classes & sessions', sticker: 'laptop' },
       { key: 'class-circle', label: 'Class circle', sticker: 'party-popper' },
     ],
@@ -222,7 +223,8 @@ function StudentPortal() {
     if (key === 'rewards') return enabledFeatures?.has(PORTAL_NAV_KEY_ALIASES.rewards) ?? false
     // Class 8 to 10 only; the API checks the same.
     if (key === 'careers') return (enabledFeatures?.has('careers') ?? false) && isCareerGrade(student?.grade)
-    if (key === 'stress-helper') return enabledFeatures?.has('stress-helper') ?? false
+    // Wellbeing (#671): today's check-in and the stress helper in one place.
+    if (key === 'wellbeing') return (enabledFeatures?.has('mood-checkin') || enabledFeatures?.has('stress-helper')) ?? false
     if (key === 'my-sessions') return !!enabledFeatures && (enabledFeatures.has('expert-sessions') || enabledFeatures.has('tuitions'))
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
     // Fail closed: hidden until the school's plan confirms it, so a feature the plan leaves out never flashes.
@@ -437,7 +439,12 @@ function StudentPortal() {
             {visitedNav.has('games') && isNavItemVisible('games') && <div hidden={activeNav !== 'games'}><SectionBoundary><StudentGames /></SectionBoundary></div>}
             {visitedNav.has('rewards') && isNavItemVisible('rewards') && <div hidden={activeNav !== 'rewards'}><SectionBoundary><StudentRewards /></SectionBoundary></div>}
             {visitedNav.has('careers') && isNavItemVisible('careers') && <div hidden={activeNav !== 'careers'}><SectionBoundary><StudentCareers /></SectionBoundary></div>}
-            {visitedNav.has('stress-helper') && isNavItemVisible('stress-helper') && <div hidden={activeNav !== 'stress-helper'}><SectionBoundary><StressHelper /></SectionBoundary></div>}
+            {visitedNav.has('wellbeing') && isNavItemVisible('wellbeing') && (
+              <div hidden={activeNav !== 'wellbeing'} className="space-y-6">
+                {enabledFeatures?.has('mood-checkin') && <MoodCheckIn />}
+                {enabledFeatures?.has('stress-helper') && <SectionBoundary><StressHelper /></SectionBoundary>}
+              </div>
+            )}
             {visitedNav.has('my-sessions') && isNavItemVisible('my-sessions') && <div hidden={activeNav !== 'my-sessions'}><SectionBoundary><MySessions /></SectionBoundary></div>}
             {visitedNav.has('search') && isNavItemVisible('search') && <div hidden={activeNav !== 'search'}><SectionBoundary><StudentSearch schoolBooks={isNavItemVisible('library')} tutorQuestion={tutorQuestion} onBackToTutor={() => navigateTo('ai-hub')} /></SectionBoundary></div>}
             {visitedNav.has('class-circle') && <div hidden={activeNav !== 'class-circle'}><SectionBoundary><StudentClassCircle active={activeNav === 'class-circle'} /></SectionBoundary></div>}
