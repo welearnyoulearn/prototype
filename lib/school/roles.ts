@@ -74,6 +74,7 @@ export const schoolRoleLabel = (role: string | null | undefined): string =>
 // (lib/school/apiAccess.ts); hiding a menu item is only a convenience.
 export const SCHOOL_NAV_NEEDS: Record<string, readonly SchoolPermission[]> = {
   attendance: ['academics'],
+  timetable: ['portal'],
   'class-management': ['academics'],
   staff: ['teachers.edit', 'academics'],
   curriculum: ['academics'],

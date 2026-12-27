@@ -52,6 +52,8 @@ export function featureRequirementForApiPath(pathname: string, method = 'GET'): 
   if (pathname.startsWith('/api/school/library') || pathname.startsWith('/api/textbooks')) return one('library')
   if (pathname === '/api/materials/file') return null // checks library or AI Pro itself: tutor source chips need only AI Pro
   if (pathname.startsWith('/api/materials/')) return any('library', ['library', 'feedback-management'])
+  // '/api/timetable' also covers /api/timetable-modes and /api/timetable-versions.
+  if (['/api/class-timetable', '/api/timetable', '/api/parent/timetable', '/api/substitutes', '/api/schedule-templates', '/api/school-schedule', '/api/teacher-availability'].some(p => pathname.startsWith(p))) return one('class-timetable')
   if (pathname.startsWith('/api/school-calendar')) return one('calendar')
   if (pathname.startsWith('/api/data-export')) return one('export')
   if (pathname.startsWith('/api/feedback/') && !pathname.startsWith('/api/feedback/resolve') && !pathname.startsWith('/api/feedback/submit') && !pathname.startsWith('/api/feedback/voice-upload-url')) return one('feedback-management')
@@ -71,7 +73,7 @@ export function featureForApiPath(pathname: string): string | null {
 export const GATED_FEATURE_KEYS = [
   'staff', 'students', 'class-management', 'attendance', 'curriculum', 'exam-marks',
   'library', 'announcements', 'export', 'year-rollover', 'fee-management',
-  'expenses', 'calendar', 'feedback-management', 'daily-quiz', 'student-doubts', 'teacher-chat', 'weekly-test',
+  'expenses', 'calendar', 'feedback-management', 'daily-quiz', 'student-doubts', 'teacher-chat', 'weekly-test', 'class-timetable',
 ] as const
 
 // The plan feature a notification belongs to, from its type. A notification for a feature the school's
@@ -92,6 +94,7 @@ export function featureForNotificationType(type: string | null | undefined): str
   if (type.startsWith('feedback_')) return 'feedback-management'
   if (type.startsWith('announcement') || type === 'teacher_broadcast') return 'announcements'
   if (type.startsWith('calendar_') || type.startsWith('event_')) return 'calendar'
+  if (type.startsWith('timetable') || type.startsWith('substitute_') || type === 'period_delay') return 'class-timetable'
   if (type.startsWith('attendance') || type.includes('absent')) return 'attendance'
   return null
 }
