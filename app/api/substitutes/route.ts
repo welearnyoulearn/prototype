@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import { getAnySession } from '@/lib/auth'
-import { canViewClassTimetable, isStudentOrParent } from '@/lib/timetableAuth'
+import { canViewClassTimetable, isOwnTeacherId, isStudentOrParent } from '@/lib/timetableAuth'
 
 // GET /api/substitutes?school_id=X&leave_request_id=Y       → get all substitute assignments for a leave request
 // GET /api/substitutes?school_id=X&date=YYYY-MM-DD          → get substitutes active on a date (for visibility)
@@ -33,8 +33,12 @@ export async function GET(req: NextRequest) {
     const family = isStudentOrParent(authSession.role)
     // Students and parents: only the cover in their own (child's) class.
     if (family && (uncovered || !class_id || !(await canViewClassTimetable(authSession, class_id)))) return deny()
-    // Leave details stay with the school office.
-    if (authSession.role === 'teacher' && (uncovered || leave_request_id)) return deny()
+    // Teachers: their own cover duties, or the cover in a class they may see. Leave details, who is free and the
+    // whole school's cover stay with the school office.
+    if (authSession.role === 'teacher') {
+      if (uncovered || leave_request_id) return deny()
+      if (class_id ? !(await canViewClassTimetable(authSession, class_id)) : !isOwnTeacherId(authSession, substitute_teacher_id)) return deny()
+    }
 
     try {
       // Uncovered periods: approved leave days where teacher has timetable slots with no substitute assigned

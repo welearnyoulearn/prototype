@@ -51,7 +51,7 @@ The school builds its weekly timetable and publishes it to teachers, students an
 | School Admin, Principal, Vice Principal | Whole school | Yes | Yes |
 | Academic Coordinator | Whole school | Yes | No (still to be confirmed) |
 | Accountant, Receptionist | No | No | No |
-| Teacher | Whole school | No, not even their own lesson; only the times they can't teach | No |
+| Teacher | The classes they teach, the class they are class teacher of, and their own week | No, not even their own lesson; only the times they can't teach | No |
 | Student | Own class | No | No |
 | Parent | Their children's classes | No | No |
 

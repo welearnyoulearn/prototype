@@ -60199,7 +60199,7 @@
           "Timetable & substitutes"
         ],
         "summary": "List class timetable slots",
-        "description": "Returns timetable slots for the school, optionally filtered by class, teacher, day, period and template, with a has_conflict flag for teacher double-booking. With date, also joins that day's substitute assignment per slot. Unfiltered structural fetches are cached for 30s.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** school_id must equal the login's school. Staff and teachers: any class of the school (404 for a class elsewhere), or the whole school. Students: their own class only; parents: their children's classes only (403 otherwise).",
+        "description": "Returns timetable slots for the school, optionally filtered by class, teacher, day, period and template, with a has_conflict flag for teacher double-booking. With date, also joins that day's substitute assignment per slot. Unfiltered structural fetches are cached for 30s.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** school_id must equal the login's school. Staff: any class of the school (404 for a class elsewhere), or the whole school. Teachers: a class they teach or are class teacher of, or their own lessons with teacher_id (403 otherwise). Students: their own class only; parents: their children's classes only (403 otherwise).",
         "operationId": "getClassTimetable",
         "security": [
           {
@@ -60748,7 +60748,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Query substitute assignments or free teachers",
-        "description": "Multi-mode lookup, first match wins: uncovered=true&date lists periods of teachers on approved leave with no substitute; class_id or substitute_teacher_id lists assignments (optional date); day+period lists active teachers free in that slot and not on leave on date; leave_request_id lists its assignments; date alone lists that day's assignments.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** school_id must equal the login's school. Students and parents: only with class_id, for their own (child's) class, without the leave request id. Teachers: not the uncovered list or a leave request, so the reason for an absence stays with the school office (403).",
+        "description": "Multi-mode lookup, first match wins: uncovered=true&date lists periods of teachers on approved leave with no substitute; class_id or substitute_teacher_id lists assignments (optional date); day+period lists active teachers free in that slot and not on leave on date; leave_request_id lists its assignments; date alone lists that day's assignments.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** school_id must equal the login's school. Students and parents: only with class_id, for their own (child's) class, without the leave request id. Teachers: their own cover duties, or a class they teach or are class teacher of; never the uncovered list, a leave request, free teachers or the whole school (403).",
         "operationId": "getSubstitutes",
         "security": [
           {
@@ -60968,7 +60968,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Get a teacher's weekly timetable",
-        "description": "Returns a teacher's non-break class_timetable slots with class grade/section, optionally filtered by school and day, ordered Monday-Friday then period.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** Staff and teachers only (403 for students and parents). Results are always the caller's own school; a different school_id is 403.",
+        "description": "Returns a teacher's non-break class_timetable slots with class grade/section, optionally filtered by school and day, ordered Monday-Friday then period.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** School staff, and a teacher for their own week only (403 otherwise). Results are always the caller's own school; a different school_id is 403.",
         "operationId": "getTimetable",
         "security": [
           {
@@ -61109,7 +61109,7 @@
           "Parent portal"
         ],
         "summary": "Get class timetable for today and week",
-        "description": "Returns today's periods (by server weekday) and the full week's periods for a class from class_timetable (non-template rows).\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** school_id must equal the login's school. Students: their own class only; parents: their children's classes only (403 otherwise).",
+        "description": "Returns today's periods (by server weekday) and the full week's periods for a class from class_timetable (non-template rows).\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** school_id must equal the login's school. Teachers: classes they teach or are class teacher of; students: their own class only; parents: their children's classes only (403 otherwise).",
         "operationId": "getParentTimetable",
         "security": [
           {

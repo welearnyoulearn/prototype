@@ -93,12 +93,21 @@ export async function readTimetableBody<T extends z.ZodType>(req: NextRequest, s
 }
 
 /**
- * May this person open this class's timetable? Staff and teachers: any class in their school. Students: their own
- * class. Parents: their children's classes.
+ * May this person open this class's timetable? Staff: any class in their school. Teachers: the classes they teach
+ * and the class they are class teacher of. Students: their own class. Parents: their children's classes.
  */
 export async function canViewClassTimetable(session: SyllabusSession, classId: string | number): Promise<boolean> {
   if (!/^\d{1,9}$/.test(String(classId))) return false
-  if (session.role === 'teacher' || isSchoolRole(session.role)) return owned('class', classId, session.schoolId)
-  return canAccessSyllabusClass(session, classId)
+  if (isSchoolRole(session.role)) return owned('class', classId, session.schoolId)
+  if (await canAccessSyllabusClass(session, classId)) return true
+  if (session.role !== 'teacher' || !session.actorId) return false
+  // A lesson given to them by hand counts too, even when the class's subject list names someone else.
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM class_timetable ct JOIN classes c ON c.id = ct.class_id AND c.deleted_at IS NULL
+      WHERE ct.class_id = $1 AND ct.school_id = $2 AND ct.teacher_id = $3 LIMIT 1`, [classId, session.schoolId, session.actorId])
+  return (rowCount ?? 0) > 0
 }
 export const isStudentOrParent = (role: string) => role === 'student' || role === 'parent'
+/** Is this a teacher asking about themselves? Teachers do not open a colleague's week. */
+export const isOwnTeacherId = (session: SyllabusSession, teacherId: unknown) =>
+  session.role === 'teacher' && !!session.actorId && Number(teacherId) === Number(session.actorId)

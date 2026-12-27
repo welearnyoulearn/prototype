@@ -3,8 +3,8 @@ import pool, { ensureDB } from '@/lib/db'
 import { notifyTimetableChange } from '@/lib/notifyTimetable'
 import { getCache, setCache, invalidateCache } from '@/lib/responseCache'
 import { getAnySession } from '@/lib/auth'
-import { schoolCan } from '@/lib/school/roles'
-import { canViewClassTimetable, isStudentOrParent, owned, readTimetableBody } from '@/lib/timetableAuth'
+import { isSchoolRole, schoolCan } from '@/lib/school/roles'
+import { canViewClassTimetable, isOwnTeacherId, owned, readTimetableBody } from '@/lib/timetableAuth'
 import { lessonEditSchema, periodTimeSchema } from '@/lib/validation/timetable'
 
 const notFound = () => NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -33,11 +33,11 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    // One class: it must be theirs to see (staff and teachers: any class in the school). Without a class, the answer
-    // covers the whole school, which is for staff and teachers only. Checked before the cached copy is used.
-    const family = isStudentOrParent(authSession.role)
-    if (class_id ? !(await canViewClassTimetable(authSession, class_id)) : family) {
-      return family ? NextResponse.json({ error: 'Forbidden' }, { status: 403 }) : notFound()
+    // One class: it must be theirs to see. Without a class, the answer covers the whole school, which is for school
+    // staff only; a teacher may ask for their own lessons. Checked before the cached copy is used.
+    const staff = isSchoolRole(authSession.role)
+    if (class_id ? !(await canViewClassTimetable(authSession, class_id)) : !(staff || isOwnTeacherId(authSession, teacher_id))) {
+      return staff ? notFound() : NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     // Only serve from cache for full structural fetches (no slot-level or date filters)

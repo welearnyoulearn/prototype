@@ -6,7 +6,7 @@ All notable changes to the WLYL School prototype are documented here.
 
 ### Changed
 - The Academic Coordinator can open and edit the timetable, but not publish it. The Accountant and Receptionist have no access to it.
-- Teachers no longer change lessons, not even their own. They can still mark the times they can't teach.
+- Teachers no longer change lessons, not even their own. They can still mark the times they can't teach. They see only the classes they teach, the class they are class teacher of, and their own week.
 
 ### Fixed
 - Swapping two lessons from the admin screen works; the server refused the values the screen sends.

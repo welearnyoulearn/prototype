@@ -30,12 +30,16 @@ async function makeSchool(tag: string) {
   const mkClass = (grade: string) => one(
     `INSERT INTO classes (school_id, grade, section, timetable_generated_at) VALUES ($1, $2, 'A', NOW()) RETURNING id`, [schoolId, grade])
   const own = await mkClass('8'), other = await mkClass('9')
+  // The Maths teacher teaches 8-A and is class teacher of 10-A, where someone else teaches. 9-A is nothing to them.
+  const classTeacherOf = await mkClass('10')
+  await pool.query('UPDATE classes SET class_teacher_id = $1 WHERE id = $2', [maths, classTeacherOf])
   const lesson = (classId: number, period: number, subject: string, teacherId: number) => one(
     `INSERT INTO class_timetable (class_id, school_id, day_of_week, period_number, time_from, time_to, subject_name, teacher_id, room)
      VALUES ($1, $2, 'Monday', $3, '08:30', '09:15', $4, $5, 'Room 1') RETURNING id`, [classId, schoolId, period, subject, teacherId])
   const mathsLesson = await lesson(own, 1, 'Maths', maths)
   const scienceLesson = await lesson(own, 2, 'Science', science)
   await lesson(other, 1, 'Science', science)
+  await lesson(classTeacherOf, 4, 'Science', science)
   const template = await one(`INSERT INTO schedule_templates (school_id, name, settings) VALUES ($1, 'Half day', '{}') RETURNING id`, [schoolId])
 
   const studentId = await base.addStudent('Asha', { password_changed: true })                   // 8-A
@@ -64,7 +68,7 @@ async function makeSchool(tag: string) {
     await add(kind, cookie, { [`${kind}Id`]: id, schoolId, role: kind, passwordChanged: true, sid })
   }
   return {
-    schoolId, maths, science, own, other, mathsLesson, scienceLesson, template, clients, cookies,
+    schoolId, maths, science, own, other, classTeacherOf, mathsLesson, scienceLesson, template, clients, cookies,
     cleanup: async () => { await Promise.all(Object.values(clients).map(c => c.dispose())); await base.cleanup() },
   }
 }
@@ -148,6 +152,25 @@ test.describe('Timetable: who can see and change it', () => {
     expect.soft(await status(teacher, 'get', `/api/timetable?teacher_id=${a.maths}&school_id=${a.schoolId}`)).toBe(200)
     expect.soft(await status(teacher, 'post', '/api/teacher-availability', { teacher_id: a.maths, school_id: a.schoolId, day_of_week: 'Friday', period_number: 2 })).toBe(201)
     expect.soft(await status(teacher, 'post', '/api/teacher-availability', { teacher_id: a.science, school_id: a.schoolId, day_of_week: 'Friday', period_number: 2 })).toBe(403)
+  })
+
+  test('teachers see only the classes they teach, their own class and their own week', async () => {
+    const get = (url: string) => status(a.clients.teacher, 'get', url)
+    const cls = (id: number) => `/api/class-timetable?school_id=${a.schoolId}&class_id=${id}`
+    expect.soft(await get(cls(a.own)), 'a class they teach').toBe(200)
+    expect.soft(await get(cls(a.classTeacherOf)), 'the class they are class teacher of').toBe(200)
+    expect.soft(await get(`/api/class-timetable?school_id=${a.schoolId}&teacher_id=${a.maths}`), 'their own lessons').toBe(200)
+    expect.soft(await get(cls(a.other)), 'a class they do not teach').toBe(403)
+    expect.soft(await get(cls(b.own)), 'a class in another school').toBe(403)
+    expect.soft(await get(`/api/parent/timetable?school_id=${a.schoolId}&class_id=${a.other}`), 'the same class, another way').toBe(403)
+    expect.soft(await get(`/api/class-timetable?school_id=${a.schoolId}`), 'the whole school').toBe(403)
+    expect.soft(await get(`/api/class-timetable?school_id=${a.schoolId}&teacher_id=${a.science}`), 'a colleague’s lessons').toBe(403)
+    expect.soft(await get(`/api/timetable?teacher_id=${a.science}`), 'a colleague’s week').toBe(403)
+    const q = `/api/substitutes?school_id=${a.schoolId}`
+    expect.soft(await get(`${q}&substitute_teacher_id=${a.maths}`), 'own cover duties').toBe(200)
+    expect.soft(await get(`${q}&class_id=${a.own}`), 'cover in a class they teach').toBe(200)
+    for (const [name, extra] of [['a colleague’s duties', `substitute_teacher_id=${a.science}`], ['cover elsewhere', `class_id=${a.other}`],
+      ['cover in the whole school', `date=${DATE}`], ['who is free', 'day=Monday&period=1']]) expect.soft(await get(`${q}&${extra}`), name).toBe(403)
   })
 
   test('students see only their own class and parents only their children’s', async () => {
