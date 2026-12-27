@@ -147,6 +147,15 @@
       "lib/games/GameShell.tsx"
     ]
   },
+  "class-timetable": {
+    "doc": "wiki/features/timetable-workflow.md",
+    "ui": [
+      "app/school-admin/components/TimetableManagement.tsx",
+      "app/teacher/components/FullTimetable.tsx",
+      "app/student/components/StudentTimetable.tsx",
+      "app/parent/components/ParentTodaySchedule.tsx"
+    ]
+  },
   "screen-time": {
     "doc": "wiki/features/screen-time.md",
     "ui": [
