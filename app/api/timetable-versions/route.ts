@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardTimetable } from '@/lib/timetableAuth'
+import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
+import { versionCreateSchema } from '@/lib/validation/timetable'
 import pool, { ensureDB } from '@/lib/db'
 
 // GET /api/timetable-versions?school_id=X  — list all versions for a school
@@ -28,9 +29,10 @@ export async function POST(req: NextRequest) {
   if (guard instanceof NextResponse) return guard
 
   try {
-    const { school_id, name } = await req.json()
-    if (!school_id) return NextResponse.json({ error: 'school_id required' }, { status: 400 })
-    const versionName = (name || 'Draft').trim() || 'Draft'
+    const body = await readTimetableBody(req, versionCreateSchema)
+    if (body instanceof NextResponse) return body
+    const { school_id, name } = body
+    const versionName = name || 'Draft'
     const { rows } = await pool.query(
       `INSERT INTO timetable_versions (school_id, name, status, is_active)
        VALUES ($1, $2, 'draft', FALSE) RETURNING *`,

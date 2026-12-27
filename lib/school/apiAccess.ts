@@ -41,6 +41,11 @@ export const SCHOOL_API_RULES: readonly Rule[] = [
   r('school-admin/students', 'students.edit'),
   r('teachers', 'teachers.edit'),
 
+  // Timetable (#669): looking and editing is `academics`; sending it to everyone (publishing) needs `portal`.
+  r('class-timetable/circulate', 'portal'),
+  r(`timetable-versions/${ID}/circulate`, 'portal'),
+  r('(?:class-timetable|timetable|timetable-modes|timetable-versions|substitutes|teacher-availability|school-schedule|schedule-templates)', 'academics', false),
+
   // Academics.
   r('export/(?:attendance|marks)', 'academics', false),
   r('(?:classes|attendance|exams|exam-notification-settings|syllabus|school/syllabus|school/subjects|school/custom|textbooks|school-calendar)', 'academics'),

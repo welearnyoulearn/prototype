@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardTimetable } from '@/lib/timetableAuth'
+import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
+import { generateSchema } from '@/lib/validation/timetable'
 import pool, { ensureDB } from '@/lib/db'
 import {
   DAYS, isCore, getRoom,
@@ -78,7 +79,8 @@ export async function POST(req: NextRequest) {
   if (guard instanceof NextResponse) return guard
   try {
 
-    const body = await req.json()
+    const body = await readTimetableBody(req, generateSchema)
+    if (body instanceof NextResponse) return body
     const { school_id, class_id, force_replace = false, schedule_settings: bodySettings, template_id = null, custom_mode = false } = body
     // template_id: null = school default, number = specific template
     // custom_mode: true = create blank empty slots (no subject/teacher assignment)

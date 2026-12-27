@@ -60199,7 +60199,7 @@
           "Timetable & substitutes"
         ],
         "summary": "List class timetable slots",
-        "description": "Returns timetable slots for the school, optionally filtered by class, teacher, day, period and template, with a has_conflict flag for teacher double-booking. With date, also joins that day's substitute assignment per slot. Unfiltered structural fetches are cached for 30s.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** getAnySession(); school_id must equal the session's school.",
+        "description": "Returns timetable slots for the school, optionally filtered by class, teacher, day, period and template, with a has_conflict flag for teacher double-booking. With date, also joins that day's substitute assignment per slot. Unfiltered structural fetches are cached for 30s.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** school_id must equal the login's school. Staff and teachers: any class of the school (404 for a class elsewhere), or the whole school. Students: their own class only; parents: their children's classes only (403 otherwise).",
         "operationId": "getClassTimetable",
         "security": [
           {
@@ -60436,7 +60436,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Upsert, clear, or bulk-reassign timetable slot",
-        "description": "Finds a slot by id or by class/day/period/template and upserts it as a manual slot; an empty/'free'/'—' subject deletes it. With apply_to_subject, sets teacher_id on every slot of that subject in the class. If the class timetable was generated, inserts timetable notifications for affected teachers and class students; invalidates timetable caches.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (403 for teachers, students and parents — before #175 any signed-in user of the school could change the timetable). The school must match the login.",
+        "description": "Finds a slot by id or by class/day/period/template and upserts it as a manual slot; an empty/'free'/'—' subject deletes it. With apply_to_subject, sets teacher_id on every slot of that subject in the class. If the class timetable was generated, inserts timetable notifications for affected teachers and class students; invalidates timetable caches.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (403 for teachers, even on their own lessons, and for students and parents — before #175 any signed-in user of the school could change the timetable). The school must match the login.",
         "operationId": "putClassTimetable",
         "security": [
           {
@@ -60503,6 +60503,9 @@
           },
           "403": {
             "description": "Forbidden (school mismatch)"
+          },
+          "404": {
+            "description": "A class, teacher, lesson or template of another school"
           },
           "500": {
             "description": "Failed to update slot"
@@ -60574,7 +60577,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Update period timing school-wide",
-        "description": "Sets time_from/time_to on every timetable slot in the school with the given period_number.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (403 for teachers, students and parents — before #175 any signed-in user of the school could change the timetable). The school must match the login.",
+        "description": "Sets time_from/time_to on every timetable slot in the school with the given period_number.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (403 for teachers, even on their own lessons, and for students and parents — before #175 any signed-in user of the school could change the timetable). The school must match the login.",
         "operationId": "patchClassTimetable",
         "security": [
           {
@@ -60662,7 +60665,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Delete class or school timetable",
-        "description": "Deletes timetable slots for one class or the whole school, scoped to a template (default = school default). Deleting the default timetable also clears timetable_generated_at/circulated_at on the affected classes; invalidates caches.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (403 for teachers, students and parents — before #175 any signed-in user of the school could change the timetable). The school must match the login.",
+        "description": "Deletes timetable slots for one class or the whole school, scoped to a template (default = school default). Deleting the default timetable also clears timetable_generated_at/circulated_at on the affected classes; invalidates caches.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (403 for teachers, even on their own lessons, and for students and parents — before #175 any signed-in user of the school could change the timetable). The school must match the login.",
         "operationId": "deleteClassTimetable",
         "security": [
           {
@@ -60693,6 +60696,9 @@
           },
           "403": {
             "description": "Forbidden (school mismatch)"
+          },
+          "404": {
+            "description": "A class, teacher, lesson or template of another school"
           },
           "500": {
             "description": "Failed to delete timetable / Internal server error"
@@ -60742,7 +60748,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Query substitute assignments or free teachers",
-        "description": "Multi-mode lookup, first match wins: uncovered=true&date lists periods of teachers on approved leave with no substitute; class_id or substitute_teacher_id lists assignments (optional date); day+period lists active teachers free in that slot and not on leave on date; leave_request_id lists its assignments; date alone lists that day's assignments.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** getAnySession(); school_id must equal the session's school.",
+        "description": "Multi-mode lookup, first match wins: uncovered=true&date lists periods of teachers on approved leave with no substitute; class_id or substitute_teacher_id lists assignments (optional date); day+period lists active teachers free in that slot and not on leave on date; leave_request_id lists its assignments; date alone lists that day's assignments.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** school_id must equal the login's school. Students and parents: only with class_id, for their own (child's) class, without the leave request id. Teachers: not the uncovered list or a leave request, so the reason for an absence stays with the school office (403).",
         "operationId": "getSubstitutes",
         "security": [
           {
@@ -60962,7 +60968,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Get a teacher's weekly timetable",
-        "description": "Returns a teacher's non-break class_timetable slots with class grade/section, optionally filtered by school and day, ordered Monday-Friday then period.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** getAnySession(). school_id, if given, must equal the session's school; if omitted, results are not scoped to the caller's school.",
+        "description": "Returns a teacher's non-break class_timetable slots with class grade/section, optionally filtered by school and day, ordered Monday-Friday then period.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** Staff and teachers only (403 for students and parents). Results are always the caller's own school; a different school_id is 403.",
         "operationId": "getTimetable",
         "security": [
           {
@@ -61103,7 +61109,7 @@
           "Parent portal"
         ],
         "summary": "Get class timetable for today and week",
-        "description": "Returns today's periods (by server weekday) and the full week's periods for a class from class_timetable (non-template rows).\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** getAnySession; school_id must equal session schoolId. No check that the caller belongs to class_id.",
+        "description": "Returns today's periods (by server weekday) and the full week's periods for a class from class_timetable (non-template rows).\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** school_id must equal the login's school. Students: their own class only; parents: their children's classes only (403 otherwise).",
         "operationId": "getParentTimetable",
         "security": [
           {
@@ -61274,7 +61280,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Generate class timetables",
-        "description": "Builds the weekly timetable for one class (class_id) or every class of the school from each class's subjects, periods per week and assigned teachers, using the school's schedule settings (or a named template). Respects teacher availability and never puts a teacher in two classes in the same period. force_replace clears earlier generated slots first; custom_mode creates blank slots to fill in by hand.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Builds the weekly timetable for one class (class_id) or every class of the school from each class's subjects, periods per week and assigned teachers, using the school's schedule settings (or a named template). Respects teacher availability and never puts a teacher in two classes in the same period. force_replace clears earlier generated slots first; custom_mode creates blank slots to fill in by hand.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postClassTimetableGenerate",
         "security": [
           {
@@ -61359,7 +61365,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Publish (circulate) a timetable",
-        "description": "Marks a class's timetable as published (classes.timetable_circulated_at) and notifies the teachers who teach in it.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Marks a class's timetable as published (classes.timetable_circulated_at) and notifies the teachers who teach in it.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only; the academic coordinator edits but does not publish. The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postClassTimetableCirculate",
         "security": [
           {
@@ -61435,7 +61441,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Swap two periods",
-        "description": "Swaps two slots of a class. A swap that would put a teacher in two places at once is refused with the reason and changes nothing.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Swaps two slots of a class. A swap that would put a teacher in two places at once is refused with the reason and changes nothing.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postClassTimetableSwap",
         "security": [
           {
@@ -61519,7 +61525,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Sync timetable teachers with class subjects",
-        "description": "Re-applies the teachers assigned in Class Management to the existing timetable slots.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Re-applies the teachers assigned in Class Management to the existing timetable slots.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postClassTimetableSync",
         "security": [
           {
@@ -61587,7 +61593,7 @@
           "Timetable & substitutes"
         ],
         "summary": "List timetable conflicts",
-        "description": "Teachers double-booked, or booked when unavailable, across the whole school.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Teachers double-booked, or booked when unavailable, across the whole school.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "getClassTimetableConflicts",
         "security": [
           {
@@ -61655,7 +61661,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Fix a conflict by reassigning a slot's teacher",
-        "description": "Gives one slot to another teacher (or clears it).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Gives one slot to another teacher (or clears it).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postClassTimetableConflicts",
         "security": [
           {
@@ -61731,7 +61737,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Timetable health per class",
-        "description": "How complete each class's timetable is (generated, missing teachers, published).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "How complete each class's timetable is (generated, missing teachers, published).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "getClassTimetableHealth",
         "security": [
           {
@@ -61792,7 +61798,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Teacher load analysis",
-        "description": "Periods per week each teacher is asked to teach against the slots available — run before generating to catch over-committed teachers.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Periods per week each teacher is asked to teach against the slots available — run before generating to catch over-committed teachers.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "getClassTimetableTeacherLoad",
         "security": [
           {
@@ -61853,7 +61859,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Validate the timetable set-up",
-        "description": "Checks that every class has subjects with teachers and that the numbers can fit into the week.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Checks that every class has subjects with teachers and that the numbers can fit into the week.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "getClassTimetableValidate",
         "security": [
           {
@@ -61914,7 +61920,7 @@
           "Timetable & substitutes"
         ],
         "summary": "One class's timetable health",
-        "description": "The same health check for a single class.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "The same health check for a single class.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "getClassHealth",
         "security": [
           {
@@ -61984,7 +61990,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Sync classes from student data",
-        "description": "Creates classes for every grade + section that students belong to and removes empty ones with nothing attached.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Creates classes for every grade + section that students belong to and removes empty ones with nothing attached.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postClassesSync",
         "security": [
           {
@@ -62052,7 +62058,7 @@
           "Timetable & substitutes"
         ],
         "summary": "List schedule templates",
-        "description": "Named school-day shapes (periods, breaks) a school can generate timetables from.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Named school-day shapes (periods, breaks) a school can generate timetables from.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "getScheduleTemplates",
         "security": [
           {
@@ -62111,7 +62117,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Save a schedule template",
-        "description": "Saves the given settings as a named template.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Saves the given settings as a named template.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postScheduleTemplates",
         "security": [
           {
@@ -62186,7 +62192,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Rename or change a schedule template",
-        "description": "Updates a template (id in the query string).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Updates a template (id in the query string).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "putScheduleTemplates",
         "security": [
           {
@@ -62264,7 +62270,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Delete a schedule template",
-        "description": "Deletes a template.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Deletes a template.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "deleteScheduleTemplates",
         "security": [
           {
@@ -62334,7 +62340,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Read the school day shape",
-        "description": "Periods per day, start/end time, breaks and lunch (defaults if never set).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Periods per day, start/end time, breaks and lunch (defaults if never set).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "getSchoolSchedule",
         "security": [
           {
@@ -62393,7 +62399,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Save the school day shape",
-        "description": "Sets the default schedule used when generating timetables.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Sets the default schedule used when generating timetables.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postSchoolSchedule",
         "security": [
           {
@@ -62488,7 +62494,7 @@
           "Timetable & substitutes"
         ],
         "summary": "List a teacher's blocked periods",
-        "description": "Periods a teacher is unavailable, which the generator avoids. A teacher may call this only about themselves (teacher_id must be their own, otherwise 403); the school admin may manage any teacher.\n\n**Who can call:** School admin, Teacher (own availability only).\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Periods a teacher is unavailable, which the generator avoids. A teacher may call this only about themselves (teacher_id must be their own, otherwise 403); the school admin may manage any teacher.\n\n**Who can call:** School admin, Teacher (own availability only).\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "getTeacherAvailability",
         "security": [
           {
@@ -62563,7 +62569,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Block a period for a teacher",
-        "description": "Marks a day + period as unavailable. A teacher may call this only about themselves (teacher_id must be their own, otherwise 403); the school admin may manage any teacher.\n\n**Who can call:** School admin, Teacher (own availability only).\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Marks a day + period as unavailable. A teacher may call this only about themselves (teacher_id must be their own, otherwise 403); the school admin may manage any teacher.\n\n**Who can call:** School admin, Teacher (own availability only).\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postTeacherAvailability",
         "security": [
           {
@@ -62651,7 +62657,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Unblock a period",
-        "description": "Removes a block. A teacher may call this only about themselves (teacher_id must be their own, otherwise 403); the school admin may manage any teacher.\n\n**Who can call:** School admin, Teacher (own availability only).\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Removes a block. A teacher may call this only about themselves (teacher_id must be their own, otherwise 403); the school admin may manage any teacher.\n\n**Who can call:** School admin, Teacher (own availability only).\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "deleteTeacherAvailability",
         "security": [
           {
@@ -62746,7 +62752,7 @@
           "Timetable & substitutes"
         ],
         "summary": "List timetable modes per class",
-        "description": "Whether each class follows the master timetable or a custom one.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Whether each class follows the master timetable or a custom one.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "getTimetableModes",
         "security": [
           {
@@ -62805,7 +62811,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Set a class's timetable mode",
-        "description": "Sets master / custom mode (and the master class to follow).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Sets master / custom mode (and the master class to follow).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postTimetableModes",
         "security": [
           {
@@ -62885,7 +62891,7 @@
           "Timetable & substitutes"
         ],
         "summary": "List timetable versions",
-        "description": "Draft / published versions of the school's timetable, newest first.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Draft / published versions of the school's timetable, newest first.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "getTimetableVersions",
         "security": [
           {
@@ -62944,7 +62950,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Create a timetable version",
-        "description": "Creates a new named version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Creates a new named version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postTimetableVersions",
         "security": [
           {
@@ -63016,7 +63022,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Update a timetable version",
-        "description": "Renames or changes the status of a version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Renames or changes the status of a version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "patchTimetableVersion",
         "security": [
           {
@@ -63093,7 +63099,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Delete a timetable version",
-        "description": "Deletes a version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Deletes a version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "deleteTimetableVersion",
         "security": [
           {
@@ -63154,7 +63160,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Publish a timetable version",
-        "description": "Publishes the version and notifies the affected teachers.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Publishes the version and notifies the affected teachers.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only; the academic coordinator edits but does not publish. The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postTimetableVersionCirculate",
         "security": [
           {
@@ -63230,7 +63236,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Conflicts in a timetable version",
-        "description": "Teacher clashes within one version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Teacher clashes within one version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "getTimetableVersionConflicts",
         "security": [
           {

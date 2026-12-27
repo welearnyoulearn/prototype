@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardTimetable } from '@/lib/timetableAuth'
+import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
+import { templateCreateSchema, templateUpdateSchema } from '@/lib/validation/timetable'
 import pool, { ensureDB } from '@/lib/db'
 
 // GET  /api/schedule-templates?school_id=X   — list all templates
@@ -33,16 +34,15 @@ export async function POST(req: NextRequest) {
   if (guard instanceof NextResponse) return guard
 
   try {
-    const { school_id, name, settings } = await req.json()
-    if (!school_id || !name?.trim() || !settings) {
-      return NextResponse.json({ error: 'school_id, name, settings required' }, { status: 400 })
-    }
+    const body = await readTimetableBody(req, templateCreateSchema)
+    if (body instanceof NextResponse) return body
+    const { school_id, name, settings } = body
     const { rows: [row] } = await pool.query(
       `INSERT INTO schedule_templates (school_id, name, settings)
        VALUES ($1, $2, $3)
        ON CONFLICT (school_id, name) DO UPDATE SET settings = $3
        RETURNING id, name, settings, created_at`,
-      [school_id, name.trim(), JSON.stringify(settings)]
+      [school_id, name, JSON.stringify(settings)]
     )
     return NextResponse.json(row, { status: 201 })
   } catch (e) {
@@ -58,10 +58,11 @@ export async function PUT(req: NextRequest) {
   const id = req.nextUrl.searchParams.get('id')
   if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
   try {
-    const body = await req.json()
+    const body = await readTimetableBody(req, templateUpdateSchema)
+    if (body instanceof NextResponse) return body
     const fields: string[] = []
     const vals: unknown[] = []
-    if (body.name)     { vals.push(body.name.trim()); fields.push(`name = $${vals.length}`) }
+    if (body.name)     { vals.push(body.name); fields.push(`name = $${vals.length}`) }
     if (body.settings) { vals.push(JSON.stringify(body.settings)); fields.push(`settings = $${vals.length}`) }
     if (fields.length === 0) return NextResponse.json({ error: 'Nothing to update' }, { status: 400 })
     vals.push(id)

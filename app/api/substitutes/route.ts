@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import { getAnySession } from '@/lib/auth'
+import { canViewClassTimetable, isStudentOrParent } from '@/lib/timetableAuth'
 
 // GET /api/substitutes?school_id=X&leave_request_id=Y       → get all substitute assignments for a leave request
 // GET /api/substitutes?school_id=X&date=YYYY-MM-DD          → get substitutes active on a date (for visibility)
@@ -27,6 +28,13 @@ export async function GET(req: NextRequest) {
     if (Number(school_id) !== Number(authSession.schoolId)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+
+    const deny = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    const family = isStudentOrParent(authSession.role)
+    // Students and parents: only the cover in their own (child's) class.
+    if (family && (uncovered || !class_id || !(await canViewClassTimetable(authSession, class_id)))) return deny()
+    // Leave details stay with the school office.
+    if (authSession.role === 'teacher' && (uncovered || leave_request_id)) return deny()
 
     try {
       // Uncovered periods: approved leave days where teacher has timetable slots with no substitute assigned
@@ -81,8 +89,9 @@ export async function GET(req: NextRequest) {
                  WHERE sa.school_id = $1 AND sa.class_id = $2`
         if (date) { q += ` AND sa.date = $3`; vals.push(date) }
         q += ` ORDER BY sa.date, sa.period_number`
-        const result = await pool.query(q, vals)
-        return NextResponse.json(result.rows)
+        const { rows } = await pool.query(q, vals)
+        if (family) for (const row of rows) delete row.leave_request_id
+        return NextResponse.json(rows)
       }
 
       // Substitute duties for a specific teacher (optionally filtered by date)
