@@ -161,6 +161,24 @@
       "app/parent/components/ParentStress.tsx"
     ]
   },
+  "expert-sessions": {
+    "doc": "wiki/features/expert-sessions.md",
+    "ui": [
+      "app/parent/components/ParentExperts.tsx",
+      "app/student/components/MySessions.tsx",
+      "app/expert/page.tsx",
+      "app/expert/set-password/page.tsx",
+      "app/platform-admin/experts/page.tsx"
+    ]
+  },
+  "tuitions": {
+    "doc": "wiki/features/tuitions.md",
+    "ui": [
+      "app/parent/components/ParentTuitions.tsx",
+      "app/student/components/MySessions.tsx",
+      "app/expert/page.tsx"
+    ]
+  },
   "rewards-marketplace": {
     "doc": "wiki/features/rewards-marketplace.md",
     "ui": [

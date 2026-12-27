@@ -77,6 +77,7 @@ const PortalHelp        = dynamic(() => import('@/app/components/help/PortalHelp
 const StudentGames      = dynamic(() => import('./components/StudentGames'),      { loading: () => <ModuleSkeleton /> })
 const StudentRewards    = dynamic(() => import('./components/StudentRewards'),    { loading: () => <ModuleSkeleton /> })
 const StressHelper      = dynamic(() => import('./components/StressHelper'),      { loading: () => <ModuleSkeleton /> })
+const MySessions        = dynamic(() => import('./components/MySessions'),        { loading: () => <ModuleSkeleton /> })
 
 type Student = {
   id: number; name: string; grade: string; section: string; roll_number: string
@@ -108,6 +109,7 @@ const NAV_SECTIONS: NavSection[] = [
       { key: 'games', label: 'Games', sticker: 'soccer-ball' },
       { key: 'rewards', label: 'Rewards shop', sticker: 'wrapped-gift' },
       { key: 'stress-helper', label: 'Stress helper', sticker: 'seedling' },
+      { key: 'my-sessions', label: 'Classes & sessions', sticker: 'laptop' },
       { key: 'class-circle', label: 'Class circle', sticker: 'party-popper' },
     ],
   },
@@ -216,6 +218,7 @@ function StudentPortal() {
     if (key === 'search') return searchEnabled && searchAllowed
     if (key === 'rewards') return enabledFeatures?.has(PORTAL_NAV_KEY_ALIASES.rewards) ?? false
     if (key === 'stress-helper') return enabledFeatures?.has('stress-helper') ?? false
+    if (key === 'my-sessions') return !!enabledFeatures && (enabledFeatures.has('expert-sessions') || enabledFeatures.has('tuitions'))
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
     // Fail closed: hidden until the school's plan confirms it, so a feature the plan leaves out never flashes.
     return enabledFeatures?.has(PORTAL_NAV_KEY_ALIASES[key] ?? key) ?? false
@@ -429,6 +432,7 @@ function StudentPortal() {
             {visitedNav.has('games') && isNavItemVisible('games') && <div hidden={activeNav !== 'games'}><SectionBoundary><StudentGames /></SectionBoundary></div>}
             {visitedNav.has('rewards') && isNavItemVisible('rewards') && <div hidden={activeNav !== 'rewards'}><SectionBoundary><StudentRewards /></SectionBoundary></div>}
             {visitedNav.has('stress-helper') && isNavItemVisible('stress-helper') && <div hidden={activeNav !== 'stress-helper'}><SectionBoundary><StressHelper /></SectionBoundary></div>}
+            {visitedNav.has('my-sessions') && isNavItemVisible('my-sessions') && <div hidden={activeNav !== 'my-sessions'}><SectionBoundary><MySessions /></SectionBoundary></div>}
             {visitedNav.has('search') && isNavItemVisible('search') && <div hidden={activeNav !== 'search'}><SectionBoundary><StudentSearch schoolBooks={isNavItemVisible('library')} tutorQuestion={tutorQuestion} onBackToTutor={() => navigateTo('ai-hub')} /></SectionBoundary></div>}
             {visitedNav.has('class-circle') && <div hidden={activeNav !== 'class-circle'}><SectionBoundary><StudentClassCircle active={activeNav === 'class-circle'} /></SectionBoundary></div>}
             {visitedNav.has('attendance') && isNavItemVisible('attendance') && (

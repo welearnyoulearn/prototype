@@ -42,6 +42,10 @@ export function featureRequirementForApiPath(pathname: string, method = 'GET'): 
   if (pathname.startsWith('/api/student/search')) return one('student-search')
   if (pathname.startsWith('/api/student/games')) return one('student-games')
   if (pathname.startsWith('/api/student/stress') || pathname.startsWith('/api/parent/stress')) return one('stress-helper')
+  // Experts (#666): only finding and paying are gated. A family keeps its bookings, cancels, payment checks and class
+  // links even if the school later switches a feature off, because they paid for them.
+  if (pathname === '/api/parent/experts') return one('expert-sessions')
+  if (pathname === '/api/parent/tuitions' || pathname === '/api/parent/tuitions/pay') return one('tuitions')
   if (pathname.startsWith('/api/student/rewards') || pathname.startsWith('/api/parent/rewards') || pathname.startsWith('/api/school/rewards')) return one('rewards-marketplace')
   if (pathname.startsWith('/api/attendance') || pathname.startsWith('/api/parent/attendance') || pathname.startsWith('/api/student/attendance')) return one('attendance')
   if (pathname.startsWith('/api/exams') || pathname.startsWith('/api/exam-notification-settings') || pathname.startsWith('/api/export/marks')) return one('exam-marks')
@@ -88,6 +92,8 @@ export function featureForNotificationType(type: string | null | undefined): str
   if (type.startsWith('syllabus_')) return 'curriculum'
   if (type.startsWith('game')) return 'student-games'
   if (type.startsWith('stress_')) return 'stress-helper'
+  if (type.startsWith('expert_tuition_')) return 'tuitions'
+  if (type.startsWith('expert_')) return 'expert-sessions'
   if (type.startsWith('feedback_')) return 'feedback-management'
   if (type.startsWith('announcement') || type === 'teacher_broadcast') return 'announcements'
   if (type.startsWith('calendar_') || type.startsWith('event_')) return 'calendar'
