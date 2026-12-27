@@ -53,6 +53,8 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   { key: 'student-games',       label: 'Student Games',                   category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
   // Screen Time and eye protection (#647): a parent's daily limit and a warm evening screen. Seeded OFF in lib/screenTime/schema.ts.
   { key: 'screen-time',         label: 'Screen Time & Eye Protection',    category: 'Learning', portals: ['student', 'parent'] },
+  // Stress helper (#665): a private 5-question check and calming tools; parents see a level per day. Seeded OFF in lib/stress/schema.ts.
+  { key: 'stress-helper',       label: 'Stress Helper',                   category: 'Learning', portals: ['student', 'parent'] },
 
   // ── Analytics & Intelligence ─────────────────────────────────────────────────
 

@@ -154,6 +154,13 @@
       "app/student/components/ScreenTimeGuard.tsx"
     ]
   },
+  "stress-helper": {
+    "doc": "wiki/features/stress-helper.md",
+    "ui": [
+      "app/student/components/StressHelper.tsx",
+      "app/parent/components/ParentStress.tsx"
+    ]
+  },
   "rewards-marketplace": {
     "doc": "wiki/features/rewards-marketplace.md",
     "ui": [
