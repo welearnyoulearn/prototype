@@ -152,11 +152,11 @@ export async function PUT(req: NextRequest) {
     let dayOfWeek = body.day_of_week
     let periodNumber = body.period_number
     let templateId = body.template_id
-    let subjectName = body.subject_name
-    let teacherId = body.teacher_id
-    let room = body.room
-    let timeFrom = body.time_from
-    let timeTo = body.time_to
+    const subjectName = body.subject_name
+    const teacherId = body.teacher_id
+    const room = body.room
+    const timeFrom = body.time_from
+    const timeTo = body.time_to
 
     let existingSlot = null
     const client = await pool.connect()

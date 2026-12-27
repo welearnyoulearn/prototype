@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, expect, request as pwRequest, APIRequestContext, Browser } from '@playwright/test'
+import pool from '../lib/db'
 import { BASE, platformAdminCookie, createSchool, setSubscription } from './fixtures/platform-admin'
 
 // Timetable, end to end (issue #175): schedule settings → teacher availability → generate → conflicts / health →
@@ -17,6 +18,10 @@ async function call(ctx: APIRequestContext, method: 'get' | 'post' | 'put' | 'pa
   try { body = JSON.parse(text) } catch { /* not JSON */ }
   return { status: res.status(), body }
 }
+// The timetable is off on every plan (#175), so each test school switches it on for itself.
+const switchOn = (schoolId: number, keys = ['class-timetable', 'student-portal', 'parent-portal']) => pool.query(
+  `INSERT INTO school_feature_overrides (school_id, feature_key, enabled) SELECT $1, k, TRUE FROM unnest($2::text[]) k
+   ON CONFLICT (school_id, feature_key) DO UPDATE SET enabled = TRUE`, [schoolId, keys])
 async function browserAs(browser: Browser, ctx: APIRequestContext) {
   const context = await browser.newContext({ baseURL: BASE, viewport: { width: 1440, height: 900 } })
   await context.addCookies((await ctx.storageState()).cookies)
@@ -44,10 +49,21 @@ test.describe.serial('Timetable — full workflow', () => {
     const school = await createSchool(platformCookie, { name: `Timetable E2E ${ts}`, email: `tt${ts}@e2etest.com`, phone: `98${String(ts).slice(-8)}` })
     schoolId = school.id
     await setSubscription(platformCookie, schoolId, 'premium')
+    await switchOn(schoolId)
     owner = await newCtx()
     expect((await call(owner, 'post', '/api/auth/login', { email: school.email, password: school.temp_password })).status).toBe(200)
-    expect((await call(owner, 'post', '/api/auth/change-password', { newPassword: OWNER_PASS })).status).toBe(200)
+    expect((await call(owner, 'post', '/api/auth/change-password', { currentPassword: school.temp_password, newPassword: OWNER_PASS })).status).toBe(200)
     expect((await call(owner, 'put', '/api/auth/profile', { full_name: `Owner ${ts}`, phone: '9000000051' })).status).toBe(200)
+
+    // Classes and teachers may only use subjects the school has set up.
+    const { rows: [year] } = await pool.query<{ label: string }>(
+      `INSERT INTO academic_years (school_id, label, start_date, end_date, is_current)
+       SELECT $1, '2026-27', '2026-06-01', '2027-05-31', TRUE WHERE NOT EXISTS (SELECT 1 FROM academic_years WHERE school_id = $1)
+       RETURNING label`, [schoolId]).then(r => r.rows.length ? r : pool.query(
+      'SELECT label FROM academic_years WHERE school_id = $1 ORDER BY is_current DESC, start_date DESC LIMIT 1', [schoolId]))
+    await pool.query(
+      `INSERT INTO school_subjects (school_id, subject_name, grade, academic_year)
+       SELECT $1, s, g, $2 FROM unnest($3::text[]) s, unnest(ARRAY['9', '10']) g`, [schoolId, year.label, SUBJECTS.map(([name]) => name)])
 
     const mk = async (grade: string, section: string) => (await call(owner, 'post', '/api/classes', { school_id: schoolId, grade, section })).body.id as number
     classA = await mk('10', 'A'); classB = await mk('9', 'B')
@@ -98,10 +114,13 @@ test.describe.serial('Timetable — full workflow', () => {
 
     const b = await createSchool(platformCookie, { name: `Timetable E2E B ${ts}`, email: `ttb${ts}@e2etest.com`, phone: `97${String(ts).slice(-8)}` })
     schoolBId = b.id
+    await setSubscription(platformCookie, schoolBId, 'premium')
+    await switchOn(schoolBId)
     ownerB = await newCtx()
     expect((await call(ownerB, 'post', '/api/auth/login', { email: b.email, password: b.temp_password })).status).toBe(200)
-    expect((await call(ownerB, 'post', '/api/auth/change-password', { newPassword: OWNER_PASS })).status).toBe(200)
+    expect((await call(ownerB, 'post', '/api/auth/change-password', { currentPassword: b.temp_password, newPassword: OWNER_PASS })).status).toBe(200)
     classOther = (await call(ownerB, 'post', '/api/classes', { school_id: schoolBId, grade: '5', section: 'A' })).body.id
+    expect(classOther).toBeGreaterThan(0)
     anon = await newCtx()
   })
 
@@ -304,5 +323,62 @@ test.describe.serial('Timetable — full workflow', () => {
     await page.goto('/teacher?tab=timetable')
     await expect(page.getByText('Maths').first()).toBeVisible({ timeout: 60000 })
     await context.close()
+  })
+
+  test('11b. STUDENT and PARENT (browser): both can open the class timetable', async ({ browser }) => {
+    test.setTimeout(120000)
+    const s = await browserAs(browser, student)
+    const sp = await s.newPage()
+    await sp.goto('/student?tab=timetable')
+    await expect(sp.getByText('Maths').first()).toBeVisible({ timeout: 60000 })
+    await s.close()
+    const p = await browserAs(browser, parent)
+    const pp = await p.newPage()
+    await pp.goto('/parent?tab=today')
+    await expect(pp.getByTestId('parent-today-schedule')).toBeVisible({ timeout: 60000 })
+    // Sunday has no lessons; any other day lists the periods.
+    await expect(pp.getByTestId('parent-period-1').or(pp.getByTestId('parent-today-empty'))).toBeVisible({ timeout: 30000 })
+    await p.close()
+  })
+
+  test('12. Changes elsewhere reach the timetable: a removed subject or teacher leaves no lessons behind', async () => {
+    const subjects = (await call(owner, 'get', `/api/classes/${classA}/subjects`)).body as { id: number; subject_name: string }[]
+    const english = subjects.find(s => s.subject_name === 'English')!
+    expect((await rows(owner, classA)).some(r => r.subject_name === 'English')).toBe(true)
+    expect((await call(owner, 'delete', `/api/classes/${classA}/subjects?subject_id=${english.id}`)).status).toBe(200)
+    expect((await rows(owner, classA)).some(r => r.subject_name === 'English')).toBe(false)
+
+    const maths = (await rows(owner, classA)).filter(r => r.subject_name === 'Maths').length
+    expect(maths).toBeGreaterThan(0)
+    expect((await call(owner, 'delete', `/api/teachers/${tid.Rao}`)).status).toBe(200)
+    const after = (await rows(owner, classA)).filter(r => r.subject_name === 'Maths')
+    expect(after.length).toBe(maths)                                            // the lessons stay…
+    expect(after.every(r => r.teacher_id === null)).toBe(true)                  // …without the teacher
+  })
+
+  test('13. Switched off (the default on every plan): no menu item, and the server refuses', async ({ browser }) => {
+    test.setTimeout(120000)
+    const c = await createSchool(platformCookie, { name: `Timetable off ${ts}`, email: `ttoff${ts}@e2etest.com`, phone: `96${String(ts).slice(-8)}` })
+    const ownerC = await newCtx()
+    try {
+      await setSubscription(platformCookie, c.id, 'premium')
+      expect((await call(ownerC, 'post', '/api/auth/login', { email: c.email, password: c.temp_password })).status).toBe(200)
+      for (const url of ['/api/class-timetable', '/api/timetable', '/api/school-schedule', '/api/timetable-versions', '/api/parent/timetable', '/api/substitutes']) {
+        const r = await call(ownerC, 'get', `${url}?school_id=${c.id}`)
+        expect(r.status, url).toBe(403)
+        expect(r.body.code, url).toBe('FEATURE_DISABLED')
+      }
+      const context = await browserAs(browser, ownerC)
+      const page = await context.newPage()
+      await page.goto('/school-admin?tab=timetable')
+      await expect(page.getByText('Attendance', { exact: true }).first()).toBeVisible({ timeout: 60000 })
+      await expect(page.getByText('Teacher Load Analysis')).toHaveCount(0)
+      await context.close()
+    } finally {
+      await call(ownerC, 'post', '/api/auth/logout').catch(() => {})
+      const ctx = await newCtx()
+      await ctx.delete(`/api/schools/${c.id}`, { headers: { Cookie: platformCookie } }).catch(() => {})
+      await ctx.dispose(); await ownerC.dispose()
+    }
   })
 })

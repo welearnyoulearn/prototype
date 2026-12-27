@@ -2,6 +2,16 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Class Timetable, brought up to date (#175)
+
+### Added
+- The September timetable workflow now runs on today's `dev`: School Admin → Timetable, Teacher → Timetable, Student → My timetable, Parent → Today's Schedule. **Off on every plan** under a new switch, "Class Timetable" (`class-timetable`). While it is off nothing shows and the server refuses every timetable route.
+- Changing or removing a subject, teacher or class keeps saved lessons in step.
+- Schema 98: adds the switch, off at every tier. No tables change.
+
+### Security
+- `GET /api/timetable` always reads the signed-in person's own school. Before, leaving out `school_id` returned a teacher's lessons at any school.
+
 ## [Unreleased] - Daily Quiz: how to earn points
 
 ### Added

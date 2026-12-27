@@ -37,6 +37,7 @@ const en = {
     library:      'Digital Library',
     rewards:      'Rewards',
     attendance:   'Attendance',
+    today:        "Today's Schedule",
     calendar:     'School Calendar',
     fees:         'Fees',
     exams:        'Exam Calendar',
@@ -88,6 +89,9 @@ const en = {
 
   // Today's schedule
   refresh: 'Refresh',
+  noTimetableToday: 'No timetable for today',
+  noTimetableHint: 'It may be a holiday or timetable is not set up yet',
+  timetableFailed: 'This couldn’t be loaded. Press Refresh to try again.',
   freePeriod: 'Free Period',
   now: 'NOW',
 
@@ -203,6 +207,7 @@ const te: typeof en = {
     library:      'డిజిటల్ లైబ్రరీ',
     rewards:      'బహుమతులు',
     attendance:   'హాజరు',
+    today:        'నేటి వేళాపట్టిక',
     calendar:     'పాఠశాల క్యాలెండర్',
     fees:         'రుసుములు',
     exams:        'పరీక్షల పంచాంగం',
@@ -253,6 +258,9 @@ const te: typeof en = {
 
   // Today's schedule
   refresh: 'తాజాచేయి',
+  noTimetableToday: 'నేటికి వేళాపట్టిక లేదు',
+  noTimetableHint: 'సెలవు రోజు కావచ్చు లేదా వేళాపట్టిక ఏర్పాటు కాలేదు',
+  timetableFailed: 'దీన్ని లోడ్ చేయలేకపోయాం. మళ్ళీ ప్రయత్నించడానికి తాజాచేయి నొక్కండి.',
   freePeriod: 'విరామ వ్యవధి',
   now: 'ఇప్పుడు',
 
