@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { invalidateCache } from '@/lib/responseCache'
+import { releaseClassLessons } from '@/lib/timetableSync'
 import { getTeacherSession, requireFeeAccess } from '@/lib/auth'
 import { ClassWorkflowError, validateTeacherForClass } from '@/lib/classManagement'
 import { parseOptionalTeacherId } from '@/lib/classValidation'
@@ -218,6 +219,7 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
     }
 
     await client.query('UPDATE class_subjects SET teacher_id = NULL WHERE class_id = $1', [id])
+    await releaseClassLessons(client, id, cls.school_id)
     await client.query('UPDATE classes SET class_teacher_id = NULL, deleted_at = NOW() WHERE id = $1', [id])
     await client.query('COMMIT')
 

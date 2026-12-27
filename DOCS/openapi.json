@@ -217,6 +217,10 @@
       "description": "WLYL controls for the Daily Newspaper and the Rewards Marketplace."
     },
     {
+      "name": "Timetable & substitutes",
+      "description": "Class timetables and substitute cover."
+    },
+    {
       "name": "Stress helper",
       "description": "A private five-question stress check and calming tools for students; parents see a level per day (#665)."
     },
@@ -60190,6 +60194,3107 @@
             "name": "run_id",
             "in": "query",
             "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/class-timetable": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "List class timetable slots",
+        "description": "Returns timetable slots for the school, optionally filtered by class, teacher, day, period and template, with a has_conflict flag for teacher double-booking. With date, also joins that day's substitute assignment per slot. Unfiltered structural fetches are cached for 30s.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** getAnySession(); school_id must equal the session's school.",
+        "operationId": "getClassTimetable",
+        "security": [
+          {
+            "teacher": []
+          },
+          {
+            "student": []
+          },
+          {
+            "parent": []
+          },
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Timetable slots",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "class_id": {
+                        "type": "integer"
+                      },
+                      "school_id": {
+                        "type": "integer"
+                      },
+                      "day_of_week": {
+                        "type": "string"
+                      },
+                      "period_number": {
+                        "type": "integer"
+                      },
+                      "time_from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "time_to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "subject_name": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "teacher_id": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "room": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "is_break": {
+                        "type": "boolean"
+                      },
+                      "break_label": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "is_manual": {
+                        "type": "boolean"
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "is_locked": {
+                        "type": "boolean"
+                      },
+                      "template_id": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "teacher_name": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "employee_id": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "grade": {
+                        "type": "string"
+                      },
+                      "section": {
+                        "type": "string"
+                      },
+                      "has_conflict": {
+                        "type": "boolean"
+                      },
+                      "substitute_teacher_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "Only when date given"
+                      },
+                      "substitute_teacher_name": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Only when date given"
+                      },
+                      "substitute_assignment_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "Only when date given"
+                      },
+                      "substitute_teacher_subject": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Only when date given"
+                      },
+                      "substitute_teacher_department": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Only when date given"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "school_id required"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden (school mismatch)"
+          },
+          "500": {
+            "description": "Failed to fetch class timetable / Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Teacher",
+            "color": "#b45309"
+          },
+          {
+            "name": "Student",
+            "color": "#047857"
+          },
+          {
+            "name": "Parent",
+            "color": "#be185d"
+          },
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "School id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "class_id",
+            "in": "query",
+            "required": false,
+            "description": "Filter by class",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "teacher_id",
+            "in": "query",
+            "required": false,
+            "description": "Filter by teacher",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "description": "Join substitute assignments for this date",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "day_of_week",
+            "in": "query",
+            "required": false,
+            "description": "Filter by day name, e.g. Monday",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period_number",
+            "in": "query",
+            "required": false,
+            "description": "Filter by period",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "template_id",
+            "in": "query",
+            "required": false,
+            "description": "'default' = school default (template_id IS NULL), numeric = that template, absent = all",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Upsert, clear, or bulk-reassign timetable slot",
+        "description": "Finds a slot by id or by class/day/period/template and upserts it as a manual slot; an empty/'free'/'—' subject deletes it. With apply_to_subject, sets teacher_id on every slot of that subject in the class. If the class timetable was generated, inserts timetable notifications for affected teachers and class students; invalidates timetable caches.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (403 for teachers, students and parents — before #175 any signed-in user of the school could change the timetable). The school must match the login.",
+        "operationId": "putClassTimetable",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resulting slot row (or placeholder with id 0 when cleared), or {updated, subject_name} for apply_to_subject",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "class_id": {
+                          "type": "integer"
+                        },
+                        "school_id": {
+                          "type": "integer"
+                        },
+                        "day_of_week": {
+                          "type": "string"
+                        },
+                        "period_number": {
+                          "type": "integer"
+                        },
+                        "subject_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "teacher_id": {
+                          "type": "integer",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "updated": {
+                          "type": "integer"
+                        },
+                        "subject_name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "class_id, school_id required / day_of_week and period_number required"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden (school mismatch)"
+          },
+          "500": {
+            "description": "Failed to update slot"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "description": "Existing slot id; when found, its class/school/day/period/template override the body values"
+                  },
+                  "class_id": {
+                    "type": "integer"
+                  },
+                  "school_id": {
+                    "type": "integer"
+                  },
+                  "day_of_week": {
+                    "type": "string"
+                  },
+                  "period_number": {
+                    "type": "integer"
+                  },
+                  "template_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "subject_name": {
+                    "type": "string",
+                    "description": "Empty, 'free' or '—' deletes the slot"
+                  },
+                  "teacher_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "room": {
+                    "type": "string"
+                  },
+                  "time_from": {
+                    "type": "string"
+                  },
+                  "time_to": {
+                    "type": "string"
+                  },
+                  "apply_to_subject": {
+                    "type": "boolean",
+                    "description": "Set teacher_id on every slot of subject_name in the class/template"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Update period timing school-wide",
+        "description": "Sets time_from/time_to on every timetable slot in the school with the given period_number.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (403 for teachers, students and parents — before #175 any signed-in user of the school could change the timetable). The school must match the login.",
+        "operationId": "patchClassTimetable",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "updated": {
+                      "type": "boolean"
+                    },
+                    "period_number": {
+                      "type": "integer"
+                    },
+                    "time_from": {
+                      "type": "string"
+                    },
+                    "time_to": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing fields"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden (school mismatch)"
+          },
+          "500": {
+            "description": "Failed to update timing"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "school_id",
+                  "period_number",
+                  "time_from",
+                  "time_to"
+                ],
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  },
+                  "period_number": {
+                    "type": "integer"
+                  },
+                  "time_from": {
+                    "type": "string"
+                  },
+                  "time_to": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Delete class or school timetable",
+        "description": "Deletes timetable slots for one class or the whole school, scoped to a template (default = school default). Deleting the default timetable also clears timetable_generated_at/circulated_at on the affected classes; invalidates caches.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (403 for teachers, students and parents — before #175 any signed-in user of the school could change the timetable). The school must match the login.",
+        "operationId": "deleteClassTimetable",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "school_id required"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden (school mismatch)"
+          },
+          "500": {
+            "description": "Failed to delete timetable / Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "School id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "class_id",
+            "in": "query",
+            "required": false,
+            "description": "Limit to this class; omitted = whole school",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "template_id",
+            "in": "query",
+            "required": false,
+            "description": "'default' or omitted = school default; numeric = that template",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/substitutes": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Query substitute assignments or free teachers",
+        "description": "Multi-mode lookup, first match wins: uncovered=true&date lists periods of teachers on approved leave with no substitute; class_id or substitute_teacher_id lists assignments (optional date); day+period lists active teachers free in that slot and not on leave on date; leave_request_id lists its assignments; date alone lists that day's assignments.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** getAnySession(); school_id must equal the session's school.",
+        "operationId": "getSubstitutes",
+        "security": [
+          {
+            "teacher": []
+          },
+          {
+            "student": []
+          },
+          {
+            "parent": []
+          },
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array whose row shape depends on mode: substitute_assignments rows plus teacher names/departments and grade/section; uncovered periods (class_id, grade, section, period_number, subject_name, time_from, time_to, teacher_id, teacher_name, department, leave_request_id, leave_type); or free teachers (id, name, employee_id, department, subject)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "school_id": {
+                        "type": "integer"
+                      },
+                      "leave_request_id": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "original_teacher_id": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "substitute_teacher_id": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "class_id": {
+                        "type": "integer"
+                      },
+                      "date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "day_of_week": {
+                        "type": "string"
+                      },
+                      "period_number": {
+                        "type": "integer"
+                      },
+                      "subject_name": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "time_from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "time_to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "original_teacher_name": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "original_teacher_department": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "substitute_teacher_name": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "grade": {
+                        "type": "string"
+                      },
+                      "section": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "school_id required, or no recognised filter combination"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Failed to fetch substitutes / Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Teacher",
+            "color": "#b45309"
+          },
+          {
+            "name": "Student",
+            "color": "#047857"
+          },
+          {
+            "name": "Parent",
+            "color": "#be185d"
+          },
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/substitutes/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "School id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "uncovered",
+            "in": "query",
+            "required": false,
+            "description": "With date: list uncovered periods",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "description": "Date filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "class_id",
+            "in": "query",
+            "required": false,
+            "description": "Assignments for a class",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "substitute_teacher_id",
+            "in": "query",
+            "required": false,
+            "description": "Duties for a substitute teacher",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "description": "Day name for free-teacher lookup",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "description": "Period number for free-teacher lookup",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "exclude_teacher",
+            "in": "query",
+            "required": false,
+            "description": "Teacher to exclude from free-teacher lookup",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "leave_request_id",
+            "in": "query",
+            "required": false,
+            "description": "Assignments for a leave request",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/timetable": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Get a teacher's weekly timetable",
+        "description": "Returns a teacher's non-break class_timetable slots with class grade/section, optionally filtered by school and day, ordered Monday-Friday then period.\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** getAnySession(). school_id, if given, must equal the session's school; if omitted, results are not scoped to the caller's school.",
+        "operationId": "getTimetable",
+        "security": [
+          {
+            "teacher": []
+          },
+          {
+            "student": []
+          },
+          {
+            "parent": []
+          },
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Slots",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "day_of_week": {
+                        "type": "string"
+                      },
+                      "period_number": {
+                        "type": "integer"
+                      },
+                      "time_from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "time_to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "subject": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "grade": {
+                        "type": "string"
+                      },
+                      "section": {
+                        "type": "string"
+                      },
+                      "room": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "is_manual": {
+                        "type": "boolean"
+                      },
+                      "teacher_id": {
+                        "type": "integer"
+                      },
+                      "school_id": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "teacher_id required"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Failed to fetch timetable / Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Teacher",
+            "color": "#b45309"
+          },
+          {
+            "name": "Student",
+            "color": "#047857"
+          },
+          {
+            "name": "Parent",
+            "color": "#be185d"
+          },
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/timetable/route.ts",
+        "parameters": [
+          {
+            "name": "teacher_id",
+            "in": "query",
+            "required": true,
+            "description": "Teacher id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": false,
+            "description": "School id (must match session)",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "description": "Day name, e.g. Monday",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/parent/timetable": {
+      "get": {
+        "tags": [
+          "Parent portal"
+        ],
+        "summary": "Get class timetable for today and week",
+        "description": "Returns today's periods (by server weekday) and the full week's periods for a class from class_timetable (non-template rows).\n\n**Who can call:** Teacher, Student, Parent, School admin.\n\n**Checks:** getAnySession; school_id must equal session schoolId. No check that the caller belongs to class_id.",
+        "operationId": "getParentTimetable",
+        "security": [
+          {
+            "teacher": []
+          },
+          {
+            "student": []
+          },
+          {
+            "parent": []
+          },
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Timetable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "periods": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "period_number": {
+                            "type": "integer"
+                          },
+                          "day_of_week": {
+                            "type": "string"
+                          },
+                          "time_from": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "time_to": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "subject_name": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "teacher_name": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "is_break": {
+                            "type": "boolean"
+                          },
+                          "break_label": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "department": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "week_periods": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "period_number": {
+                            "type": "integer"
+                          },
+                          "day_of_week": {
+                            "type": "string"
+                          },
+                          "time_from": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "time_to": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "subject_name": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "teacher_name": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "is_break": {
+                            "type": "boolean"
+                          },
+                          "break_label": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "day": {
+                      "type": "string",
+                      "description": "Weekday name"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "school_id, class_id required"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "school_id does not match session"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Teacher",
+            "color": "#b45309"
+          },
+          {
+            "name": "Student",
+            "color": "#047857"
+          },
+          {
+            "name": "Parent",
+            "color": "#be185d"
+          },
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/parent/timetable/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must match session school",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "class_id",
+            "in": "query",
+            "required": true,
+            "description": "Class id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/class-timetable/generate": {
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Generate class timetables",
+        "description": "Builds the weekly timetable for one class (class_id) or every class of the school from each class's subjects, periods per week and assigned teachers, using the school's schedule settings (or a named template). Respects teacher availability and never puts a teacher in two classes in the same period. force_replace clears earlier generated slots first; custom_mode creates blank slots to fill in by hand.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postClassTimetableGenerate",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/generate/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  },
+                  "class_id": {
+                    "type": "integer"
+                  },
+                  "force_replace": {
+                    "type": "boolean"
+                  },
+                  "template_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "custom_mode": {
+                    "type": "boolean"
+                  },
+                  "schedule_settings": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "school_id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/class-timetable/circulate": {
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Publish (circulate) a timetable",
+        "description": "Marks a class's timetable as published (classes.timetable_circulated_at) and notifies the teachers who teach in it.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postClassTimetableCirculate",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/circulate/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  },
+                  "class_id": {
+                    "type": "integer"
+                  },
+                  "template_id": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "school_id",
+                  "class_id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/class-timetable/swap": {
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Swap two periods",
+        "description": "Swaps two slots of a class. A swap that would put a teacher in two places at once is refused with the reason and changes nothing.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postClassTimetableSwap",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/swap/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  },
+                  "class_id": {
+                    "type": "integer"
+                  },
+                  "slot_a": {
+                    "type": "integer"
+                  },
+                  "slot_b": {
+                    "type": "integer"
+                  },
+                  "template_id": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "school_id",
+                  "class_id",
+                  "slot_a",
+                  "slot_b"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/class-timetable/sync": {
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Sync timetable teachers with class subjects",
+        "description": "Re-applies the teachers assigned in Class Management to the existing timetable slots.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postClassTimetableSync",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/sync/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "school_id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/class-timetable/conflicts": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "List timetable conflicts",
+        "description": "Teachers double-booked, or booked when unavailable, across the whole school.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "getClassTimetableConflicts",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/conflicts/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "template_id",
+            "in": "query",
+            "required": false,
+            "description": "A schedule template id, or \"default\"",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Fix a conflict by reassigning a slot's teacher",
+        "description": "Gives one slot to another teacher (or clears it).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postClassTimetableConflicts",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/conflicts/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  },
+                  "slot_id": {
+                    "type": "integer"
+                  },
+                  "new_teacher_id": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "school_id",
+                  "slot_id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/class-timetable/health": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Timetable health per class",
+        "description": "How complete each class's timetable is (generated, missing teachers, published).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "getClassTimetableHealth",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/health/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/class-timetable/teacher-load": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Teacher load analysis",
+        "description": "Periods per week each teacher is asked to teach against the slots available — run before generating to catch over-committed teachers.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "getClassTimetableTeacherLoad",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/teacher-load/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/class-timetable/validate": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Validate the timetable set-up",
+        "description": "Checks that every class has subjects with teachers and that the numbers can fit into the week.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "getClassTimetableValidate",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/class-timetable/validate/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/classes/{id}/health": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "One class's timetable health",
+        "description": "The same health check for a single class.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "getClassHealth",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/classes/[id]/health/route.ts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Class id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/classes/sync": {
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Sync classes from student data",
+        "description": "Creates classes for every grade + section that students belong to and removes empty ones with nothing attached.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postClassesSync",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/classes/sync/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "school_id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/schedule-templates": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "List schedule templates",
+        "description": "Named school-day shapes (periods, breaks) a school can generate timetables from.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "getScheduleTemplates",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/schedule-templates/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Save a schedule template",
+        "description": "Saves the given settings as a named template.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postScheduleTemplates",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/schedule-templates/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "school_id",
+                  "name",
+                  "settings"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Rename or change a schedule template",
+        "description": "Updates a template (id in the query string).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "putScheduleTemplates",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/schedule-templates/route.ts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "Template id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Delete a schedule template",
+        "description": "Deletes a template.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "deleteScheduleTemplates",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/schedule-templates/route.ts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "Template id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/school-schedule": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Read the school day shape",
+        "description": "Periods per day, start/end time, breaks and lunch (defaults if never set).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "getSchoolSchedule",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/school-schedule/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Save the school day shape",
+        "description": "Sets the default schedule used when generating timetables.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postSchoolSchedule",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/school-schedule/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  },
+                  "periods_per_day": {
+                    "type": "integer"
+                  },
+                  "start_time": {
+                    "type": "string"
+                  },
+                  "end_time": {
+                    "type": "string"
+                  },
+                  "morning_break_after_period": {
+                    "type": "integer"
+                  },
+                  "morning_break_duration": {
+                    "type": "integer"
+                  },
+                  "lunch_after_period": {
+                    "type": "integer"
+                  },
+                  "lunch_duration": {
+                    "type": "integer"
+                  },
+                  "afternoon_break_after_period": {
+                    "type": "integer"
+                  },
+                  "afternoon_break_duration": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "school_id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/teacher-availability": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "List a teacher's blocked periods",
+        "description": "Periods a teacher is unavailable, which the generator avoids. A teacher may call this only about themselves (teacher_id must be their own, otherwise 403); the school admin may manage any teacher.\n\n**Who can call:** School admin, Teacher (own availability only).\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "getTeacherAvailability",
+        "security": [
+          {
+            "schoolAdmin": []
+          },
+          {
+            "teacher": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          },
+          {
+            "name": "Teacher",
+            "color": "#b45309"
+          }
+        ],
+        "x-source-file": "app/api/teacher-availability/route.ts",
+        "parameters": [
+          {
+            "name": "teacher_id",
+            "in": "query",
+            "required": true,
+            "description": "Teacher id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Block a period for a teacher",
+        "description": "Marks a day + period as unavailable. A teacher may call this only about themselves (teacher_id must be their own, otherwise 403); the school admin may manage any teacher.\n\n**Who can call:** School admin, Teacher (own availability only).\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postTeacherAvailability",
+        "security": [
+          {
+            "schoolAdmin": []
+          },
+          {
+            "teacher": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          },
+          {
+            "name": "Teacher",
+            "color": "#b45309"
+          }
+        ],
+        "x-source-file": "app/api/teacher-availability/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "teacher_id": {
+                    "type": "integer"
+                  },
+                  "school_id": {
+                    "type": "integer"
+                  },
+                  "day_of_week": {
+                    "type": "string"
+                  },
+                  "period_number": {
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "teacher_id",
+                  "school_id",
+                  "day_of_week",
+                  "period_number"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Unblock a period",
+        "description": "Removes a block. A teacher may call this only about themselves (teacher_id must be their own, otherwise 403); the school admin may manage any teacher.\n\n**Who can call:** School admin, Teacher (own availability only).\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "deleteTeacherAvailability",
+        "security": [
+          {
+            "schoolAdmin": []
+          },
+          {
+            "teacher": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          },
+          {
+            "name": "Teacher",
+            "color": "#b45309"
+          }
+        ],
+        "x-source-file": "app/api/teacher-availability/route.ts",
+        "parameters": [
+          {
+            "name": "teacher_id",
+            "in": "query",
+            "required": true,
+            "description": "Teacher id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "day_of_week",
+            "in": "query",
+            "required": true,
+            "description": "Day",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period_number",
+            "in": "query",
+            "required": true,
+            "description": "Period",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/timetable-modes": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "List timetable modes per class",
+        "description": "Whether each class follows the master timetable or a custom one.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "getTimetableModes",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/timetable-modes/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Set a class's timetable mode",
+        "description": "Sets master / custom mode (and the master class to follow).\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postTimetableModes",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/timetable-modes/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  },
+                  "class_id": {
+                    "type": "integer"
+                  },
+                  "mode": {
+                    "type": "string"
+                  },
+                  "master_source_id": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "school_id",
+                  "class_id",
+                  "mode"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/timetable-versions": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "List timetable versions",
+        "description": "Draft / published versions of the school's timetable, newest first.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "getTimetableVersions",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/timetable-versions/route.ts",
+        "parameters": [
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Create a timetable version",
+        "description": "Creates a new named version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postTimetableVersions",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/timetable-versions/route.ts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "school_id",
+                  "name"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/timetable-versions/{id}": {
+      "patch": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Update a timetable version",
+        "description": "Renames or changes the status of a version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "patchTimetableVersion",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/timetable-versions/[id]/route.ts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Timetable version id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Delete a timetable version",
+        "description": "Deletes a version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "deleteTimetableVersion",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/timetable-versions/[id]/route.ts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Timetable version id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/timetable-versions/{id}/circulate": {
+      "post": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Publish a timetable version",
+        "description": "Publishes the version and notifies the affected teachers.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "postTimetableVersionCirculate",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/timetable-versions/[id]/circulate/route.ts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Timetable version id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "school_id": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/timetable-versions/{id}/conflicts": {
+      "get": {
+        "tags": [
+          "Timetable & substitutes"
+        ],
+        "summary": "Conflicts in a timetable version",
+        "description": "Teacher clashes within one version.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal or vice principal only (401 otherwise). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "operationId": "getTimetableVersionConflicts",
+        "security": [
+          {
+            "schoolAdmin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in as a school admin"
+          },
+          "403": {
+            "description": "school_id is not the signed-in school"
+          },
+          "404": {
+            "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "School admin",
+            "color": "#1d4ed8"
+          }
+        ],
+        "x-source-file": "app/api/timetable-versions/[id]/conflicts/route.ts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Timetable version id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": true,
+            "description": "Must equal the signed-in school",
             "schema": {
               "type": "integer"
             }
