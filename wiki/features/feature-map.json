@@ -168,7 +168,9 @@
       "app/student/components/MySessions.tsx",
       "app/expert/page.tsx",
       "app/expert/set-password/page.tsx",
-      "app/platform-admin/experts/page.tsx"
+      "app/platform-admin/experts/page.tsx",
+      "app/parent/components/SlotCalendar.tsx",
+      "app/school-admin/components/StudentSessions.tsx"
     ]
   },
   "tuitions": {
@@ -285,23 +287,22 @@
     "ui": [
       "app/school-admin/components/BusTracking.tsx",
       "app/teacher/components/MyBus.tsx",
-      "app/parent/components/ParentBus.tsx"
+      "app/parent/components/ParentBus.tsx",
+      "components/maps/MapPicker.tsx"
     ]
   },
   "careers": {
     "doc": "wiki/features/careers.md",
     "ui": [
       "app/student/components/StudentCareers.tsx",
-      "app/parent/components/ParentCareers.tsx",
-      "app/school-admin/components/CareerInterests.tsx"
+      "app/parent/components/ParentCareers.tsx"
     ]
   },
   "mood-checkin": {
     "doc": "wiki/features/mood-checkin.md",
     "ui": [
       "app/student/components/MoodCheckIn.tsx",
-      "app/parent/components/ParentMood.tsx",
-      "app/school-admin/components/WellbeingAlerts.tsx"
+      "app/parent/components/ParentMood.tsx"
     ]
   }
 }

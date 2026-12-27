@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { Pool } from 'pg'
 import { QUESTIONS } from './content'
 import { ensureCareersSchema } from './schema'
-import { saveInterests, schoolSummary, setSaved, view } from './service'
+import { saveInterests, setSaved, view } from './service'
 
 const url = process.env.TEST_DATABASE_URL
 if (url && !['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) throw new Error('TEST_DATABASE_URL must be a local database')
@@ -91,18 +91,4 @@ test('one school cannot touch another school’s student, and left students are 
   assert.equal(await view(pool, { studentId, schoolId: b }, now), null)
   const gone = await kid(a, '9', 'passout')
   assert.equal(await view(pool, { studentId: gone, schoolId: a }, now), null)
-})
-
-test('the school sees counts by class for Class 8 to 10 only', opts, async () => {
-  const schoolId = await school()
-  const all2 = (area: string) => Object.fromEntries(QUESTIONS.map(q => [q.id, q.area === area ? 2 : 0]))
-  for (const [grade, area] of [['9', 'build'], ['9', 'build'], ['9', 'help'], ['7', 'build']] as const) {
-    await saveInterests(pool, { studentId: await kid(schoolId, grade), schoolId }, all2(area))
-  }
-  await kid(schoolId, '9') // not done yet
-  await saveInterests(pool, { studentId: await kid(schoolId, '10'), schoolId }, { q1: 2 }) // started, not finished
-  const s = await schoolSummary(pool, schoolId)
-  assert.deepEqual(s.map(g => g.grade), ['9', '10'])
-  assert.equal(s[0].students, 4); assert.equal(s[0].done, 3); assert.equal(s[0].areas.build, 2); assert.equal(s[0].areas.help, 1)
-  assert.equal(s[1].done, 0); assert.equal(s[1].areas.build, 0)
 })

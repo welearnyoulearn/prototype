@@ -88,10 +88,10 @@ export const GET = route(async (req: NextRequest) => {
     ws.getCell(`H${r}`).dataValidation = {
       type: 'list',
       allowBlank: false,
-      formulae: ['"teaching,non_teaching"'],
+      formulae: ['"teaching,non_teaching,bus_driver"'],
       showErrorMessage: true,
       errorTitle: 'Invalid staff type',
-      error: 'Pick either teaching or non_teaching.',
+      error: 'Pick teaching, non_teaching or bus_driver.',
     }
   }
 
@@ -119,7 +119,7 @@ export const GET = route(async (req: NextRequest) => {
   const noteCell = ws.getCell(`A${noteRow.number}`)
   const customCount = subjectOptions.filter(option => option.source === 'custom').length
   const subjectNote = `Subject contains the full master syllabus${customCount ? ` plus ${customCount} custom subject${customCount === 1 ? '' : 's'} from this school` : ''} — click the cell and use the dropdown.`
-  noteCell.value = `★ Yellow columns are MANDATORY. ${subjectNote} Non-teaching staff can leave Subject blank. Staff Type: pick teaching or non_teaching from the dropdown. Teaches Grades: for one grade, use the dropdown — for several, type them comma-separated with no spaces, e.g. 8,9,10 (leave blank to teach all grades).`
+  noteCell.value = `★ Yellow columns are MANDATORY. ${subjectNote} Non-teaching staff and bus drivers can leave Subject blank. Staff Type: pick teaching, non_teaching or bus_driver from the dropdown. Teaches Grades: for one grade, use the dropdown — for several, type them comma-separated with no spaces, e.g. 8,9,10 (leave blank to teach all grades).`
   noteCell.font = { italic: true, color: { argb: 'FFB45309' }, size: 9 }
   noteCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF9E6' } }
   noteCell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true }

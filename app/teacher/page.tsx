@@ -147,6 +147,13 @@ const NAV_SECTIONS: NavSection[] = [
   },
 ]
 
+// A bus driver's login (#671) shows only their bus, their profile and help. They are never given classes, so the
+// class screens and their data stay closed to them.
+const DRIVER_NAV = new Set(['bus', 'profile', 'help'])
+const DRIVER_SECTIONS: NavSection[] = NAV_SECTIONS
+  .map(section => ({ ...section, items: section.items.filter(item => DRIVER_NAV.has(item.key)) }))
+  .filter(section => section.items.length > 0)
+
 function TeacherPortal() {
   const router = useRouter()
   const [teacher, setTeacher]     = useState<Teacher | null>(null)
@@ -155,7 +162,7 @@ function TeacherPortal() {
   const [startError, setStartError] = useState<unknown>(null)
   // Sidebar section nav lives in the URL's `tab` param — real navigation, so
   // the browser/phone Back button moves through the portal's own screens.
-  const { current: activeNav, navigate: navigateSection } = useSectionNav<string>('snapshot')
+  const { current: activeNav, navigate: navigateSection, reset: resetSection } = useSectionNav<string>('snapshot')
   const [visitedNav, setVisitedNav] = useState<Set<string>>(new Set([activeNav]))
   useEffect(() => {
     const update = window.setTimeout(() => {
@@ -163,6 +170,8 @@ function TeacherPortal() {
     }, 0)
     return () => window.clearTimeout(update)
   }, [activeNav])
+  const isDriver = teacher?.staff_type === 'bus_driver'
+  useEffect(() => { if (isDriver && !DRIVER_NAV.has(activeNav)) resetSection('bus') }, [isDriver, activeNav, resetSection])
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const { counts: baseNavCounts, latest: navLatest } = useNavNotifications('teacher')
   const unreadAnnouncements = useUnreadAnnouncements(teacher?.school_id)
@@ -298,7 +307,8 @@ function TeacherPortal() {
   if (!teacher) return null
 
   // Same plan gating as the sidebar below, flattened for the "All features" window.
-  const launcherSections: LauncherSection[] = NAV_SECTIONS
+  const navSections = isDriver ? DRIVER_SECTIONS : NAV_SECTIONS
+  const launcherSections: LauncherSection[] = navSections
     .map(section => ({
       label: section.label,
       icon: SECTION_ICONS[section.label] ?? <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />,
@@ -328,7 +338,7 @@ function TeacherPortal() {
               </>
             ) : (
               <span className="truncate font-display text-[17px] font-semibold tracking-tight text-foreground">
-                {NAV_SECTIONS.flatMap(s => s.items).find(i => i.key === activeNav)?.label || 'Overview'}
+                {navSections.flatMap(s => s.items).find(i => i.key === activeNav)?.label || (isDriver ? 'My bus' : 'Overview')}
               </span>
             )}
           </nav>
@@ -376,7 +386,7 @@ function TeacherPortal() {
                 onSelect={navigateTo}
               />
             </div>
-            {NAV_SECTIONS.map(section => {
+            {navSections.map(section => {
               const visibleItems = section.items.filter(item => {
                 const featureKey = NAV_KEY_TO_FEATURE[item.key]
                 // Fail closed: a plan-gated item stays hidden until the school's plan confirms it.
@@ -415,6 +425,13 @@ function TeacherPortal() {
 
         <main id="teacher-content" tabIndex={-1} className="portal-main">
           <div className="mx-auto w-full max-w-7xl">
+          {isDriver ? (<>
+          {enabledFeatures?.has('bus-tracking')
+            ? <div hidden={activeNav !== 'bus'} data-testid="driver-bus"><SectionBoundary><MyBus /></SectionBoundary></div>
+            : activeNav === 'bus' && enabledFeatures && <p className="rounded-xl border bg-white p-4 text-sm text-gray-600" data-testid="driver-bus-off">Bus tracking isn’t switched on for your school yet. Please ask the school office.</p>}
+          {visitedNav.has('profile')        && <div hidden={activeNav !== 'profile'}><SectionBoundary><TeacherProfile teacher={teacher} onUpdate={setTeacher as (t: unknown) => void} availableYears={availableYears} selectedAcademicYear={selectedAcademicYear} schoolCurrentYear={schoolCurrentYear} onSelectYear={setSelectedAcademicYear} /></SectionBoundary></div>}
+          {visitedNav.has('help')           && <div hidden={activeNav !== 'help'}><SectionBoundary><PortalHelp role="teacher" /></SectionBoundary></div>}
+          </>) : (<>
           {visitedNav.has('snapshot')       && <div hidden={activeNav !== 'snapshot'}><SectionBoundary><SmartSnapshot teacher={teacher} schoolId={teacher.school_id} onNavigate={navigateTo} onViewClass={cls => { setSelectedClass(cls); navigateTo('class-view') }} /></SectionBoundary></div>}
           {visitedNav.has('class-view') && selectedClass && <div hidden={activeNav !== 'class-view'}><SectionBoundary><ClassView key={selectedClass.id} classId={selectedClass.id} grade={selectedClass.grade} section={selectedClass.section} schoolId={teacher.school_id} teacherName={teacher.name} teacherId={teacher.id} isClassTeacher={selectedClass.class_teacher_id === teacher.id || teacher.class_teacher_assignments?.some(c => c.id === selectedClass.id)} teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} onBack={() => navigateTo('snapshot')} initialTab={classViewInitialTab} openExamId={classViewOpenExamId} /></SectionBoundary></div>}
           {visitedNav.has('attendance')     && <div hidden={activeNav !== 'attendance'}><SectionBoundary><Attendance teacherId={teacher.id} schoolId={teacher.school_id} /></SectionBoundary></div>}
@@ -432,6 +449,7 @@ function TeacherPortal() {
           {visitedNav.has('bus') && enabledFeatures?.has('bus-tracking') && <div hidden={activeNav !== 'bus'}><SectionBoundary><MyBus /></SectionBoundary></div>}
           {visitedNav.has('help')           && <div hidden={activeNav !== 'help'}><SectionBoundary><PortalHelp role="teacher" /></SectionBoundary></div>}
           {visitedNav.has('exam-schedule')  && <div hidden={activeNav !== 'exam-schedule'}><SectionBoundary><TeacherExamSchedule teacherId={teacher.id} schoolId={teacher.school_id} /></SectionBoundary></div>}
+          </>)}
           </div>
         </main>
       </div>

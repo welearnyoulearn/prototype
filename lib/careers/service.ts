@@ -1,12 +1,11 @@
-// Career guidance data (#661): the interests activity, saved careers, released marks by stream subject, and the
-// school's counts of interests by class. Callers check the session and the feature; this file only reads and writes.
+// Career guidance data (#661): the interests activity, saved careers and released marks by stream subject. Since #671
+// the school sees none of it. Callers check the session and the feature; this file only reads and writes.
 import type { Pool, PoolClient } from 'pg'
 import { CAREERS, INTEREST_AREAS, type CareerKey, type InterestArea, type StreamKey, type SubjectGroup } from './content'
 import {
-  CAREER_GRADES, MARKS_LOOKBACK_DAYS, cleanAnswers, isCareerGrade, isComplete, showsStreams, streamOptions,
+  MARKS_LOOKBACK_DAYS, cleanAnswers, isCareerGrade, isComplete, showsStreams, streamOptions,
   subjectAverages, topAreas, type Answers, type SubjectAverage,
 } from './rules'
-import { gradeNumber } from '@/lib/dailyQuizRules'
 
 type Db = Pick<Pool | PoolClient, 'query'>
 export type Child = { studentId: number; schoolId: number }
@@ -101,41 +100,6 @@ export async function setSaved(db: Db, c: Child, key: CareerKey, saved: boolean)
       DELETE FROM student_career_saved s USING students st
       WHERE s.student_id = $1 AND s.career_key = $2 AND st.id = s.student_id AND st.school_id = $3`, [c.studentId, key, c.schoolId])
   }
-}
-
-export type GradeSummary = { grade: string; students: number; done: number; areas: Record<InterestArea, number> }
-
-/**
- * Counts only, per class (all sections together), for Class 8 to 10: how many students finished the activity and
- * how many have each area among their top interests. No names.
- */
-export async function schoolSummary(db: Db, schoolId: number): Promise<GradeSummary[]> {
-  const [{ rows: totals }, { rows: areaRows }] = await Promise.all([
-    db.query<{ grade: string; students: number; done: number }>(`
-      SELECT s.grade, COUNT(*)::int AS students, COUNT(i.student_id) FILTER (WHERE i.completed)::int AS done
-      FROM students s
-      LEFT JOIN student_career_interests i ON i.student_id = s.id AND i.school_id = s.school_id
-      WHERE s.school_id = $1 AND s.status = 'active'
-      GROUP BY s.grade`, [schoolId]),
-    db.query<{ grade: string; area: string; n: number }>(`
-      SELECT s.grade, a.area, COUNT(*)::int AS n
-      FROM students s
-      JOIN student_career_interests i ON i.student_id = s.id AND i.school_id = s.school_id AND i.completed
-      CROSS JOIN LATERAL unnest(i.top_areas) AS a(area)
-      WHERE s.school_id = $1 AND s.status = 'active'
-      GROUP BY s.grade, a.area`, [schoolId]),
-  ])
-  const inRange = (grade: string) => { const n = gradeNumber(grade); return n !== null && (CAREER_GRADES as readonly number[]).includes(n) }
-  const byGrade = new Map<string, GradeSummary>()
-  for (const t of totals) {
-    if (!inRange(t.grade)) continue
-    byGrade.set(t.grade, { grade: t.grade, students: t.students, done: t.done, areas: Object.fromEntries(INTEREST_AREAS.map(a => [a, 0])) as Record<InterestArea, number> })
-  }
-  for (const r of areaRows) {
-    const g = byGrade.get(r.grade)
-    if (g && (INTEREST_AREAS as readonly string[]).includes(r.area)) g.areas[r.area as InterestArea] = r.n
-  }
-  return [...byGrade.values()].sort((a, b) => (gradeNumber(a.grade) ?? 0) - (gradeNumber(b.grade) ?? 0))
 }
 
 export type { SubjectGroup }

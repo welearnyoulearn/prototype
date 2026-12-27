@@ -33,6 +33,7 @@ const hasAnyValue = (row: TeacherRow) => Object.values(row).some(value => value.
 function normalizeStaffType(raw: string): string {
   const v = raw.toLowerCase().replace(/[\s\-]/g, '_')
   if (v === 'nonteaching' || v === 'non_teaching') return 'non_teaching'
+  if (v === 'bus_driver' || v === 'busdriver' || v === 'driver') return 'bus_driver'
   return v || 'teaching'
 }
 
@@ -365,12 +366,13 @@ export default function StaffOnboarding({ schoolId, onRefresh }: Props) {
                         <select aria-label={`Row ${i + 1} staff type`} value={row.staff_type} onChange={e => {
                           const staffType = e.target.value
                           setRows(prev => prev.map((item, index) => index === i
-                            ? { ...item, staff_type: staffType, ...(staffType === 'non_teaching' ? { subject: '', teaches_grades: '' } : {}) }
+                            ? { ...item, staff_type: staffType, ...(staffType !== 'teaching' ? { subject: '', teaches_grades: '' } : {}) }
                             : item))
                         }}
                           className="w-full border border-gray-200 rounded px-1.5 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-primary/25">
                           <option value="teaching">Teaching</option>
                           <option value="non_teaching">Non-Teaching</option>
+                          <option value="bus_driver">Bus driver</option>
                         </select>
                       </td>
                       <td className="px-3 py-2">

@@ -161,8 +161,9 @@ test('WLYL staff add a psychologist and a tutor, who set a password and get read
   expect((await psych.patch('/api/expert/me', { data: { bio: 'Exam stress and sleep.', languages: ['English', 'Telugu'], defaultMeetingLink: 'http://insecure.test.invalid' } })).status()).toBe(400)
   expect((await psych.patch('/api/expert/me', { data: { bio: 'Exam stress and sleep.', languages: ['English', 'Telugu'], defaultMeetingLink: 'https://meet.test.invalid/meera' } })).status()).toBe(200)
 
-  // A psychologist can't make batches and a tutor can't offer sessions.
-  expect((await tutor.post('/api/expert/slots', { data: { startsAt: [inMinutes(3 * 24 * 60)], minutes: 45 } })).status()).toBe(403)
+  // A psychologist can't make batches; a tutor's doubt session is always one hour (#671).
+  expect((await tutor.post('/api/expert/slots', { data: { startsAt: [inMinutes(3 * 24 * 60)], minutes: 45 } })).status()).toBe(400)
+  expect((await tutor.post('/api/expert/slots', { data: { startsAt: [inMinutes(3 * 24 * 60)], minutes: 60 } })).status()).toBe(200)
   const slots = await psych.post('/api/expert/slots', { data: { startsAt: [inMinutes(3 * 24 * 60), inMinutes(4 * 24 * 60), inMinutes(5 * 60), inMinutes(6 * 24 * 60)], minutes: 45 } })
   expect(slots.status(), await slots.text()).toBe(200)
   expect((await psych.post('/api/expert/slots', { data: { startsAt: [inMinutes(3 * 24 * 60 + 15)], minutes: 45 } })).status()).toBe(400)
@@ -182,7 +183,11 @@ test('nobody shows to parents until every check is done', async ({ baseURL }) =>
   const listed = async () => (await (await parent.get('/api/parent/experts')).json()).psychologists as { id: number }[]
   expect((await listed()).some(e => e.id === ids.psych)).toBe(false)
 
-  expect((await admin.patch(`/api/platform/experts/${ids.psych}`, { data: { policeVerified: true, rciVerified: true, sessionFeeRupees: 800, status: 'approved' } })).status()).toBe(200)
+  // #671: approval also needs the photo ID, the degree and the years of experience checked. No ID number is stored.
+  expect((await admin.patch(`/api/platform/experts/${ids.psych}`, { data: { policeVerified: true, rciVerified: true, sessionFeeRupees: 800, status: 'approved' } })).status()).toBe(400)
+  expect((await admin.patch(`/api/platform/experts/${ids.psych}`, { data: { idNumber: '1234 5678 9012' } })).status()).toBe(400)
+  const checks = { idChecked: true, qualificationChecked: true, experienceYears: 8, experienceChecked: true }
+  expect((await admin.patch(`/api/platform/experts/${ids.psych}`, { data: { policeVerified: true, rciVerified: true, sessionFeeRupees: 800, ...checks, status: 'approved' } })).status()).toBe(200)
   expect((await listed()).some(e => e.id === ids.psych)).toBe(false) // still no vendor account for the payout
   expect((await admin.patch(`/api/platform/experts/${ids.psych}`, { data: { vendorId: 'meera_vendor' } })).status()).toBe(200)
   const shown = (await listed()).find(e => e.id === ids.psych) as unknown as { title: string; slots: { id: number; startsAt: string }[] }
@@ -190,11 +195,29 @@ test('nobody shows to parents until every check is done', async ({ baseURL }) =>
   expect(shown.slots).toHaveLength(4)
 
   // The tutor teaches at this school, so their batch is hidden from its families and refused.
-  expect((await admin.patch(`/api/platform/experts/${ids.tutor}`, { data: { policeVerified: true, vendorId: 'ravi_vendor', teachesAtSchoolId: ids.school, status: 'approved' } })).status()).toBe(200)
+  expect((await admin.patch(`/api/platform/experts/${ids.tutor}`, { data: { policeVerified: true, vendorId: 'ravi_vendor', teachesAtSchoolId: ids.school, sessionFeeRupees: 500, ...checks, status: 'approved' } })).status()).toBe(200)
   const tuitions = await (await parent.get(`/api/parent/tuitions?student_id=${ids.student}`)).json()
   expect(tuitions.batches.some((b: { id: number }) => b.id === ids.batch)).toBe(false)
   expect((await parent.post('/api/parent/tuitions/pay', { data: { studentId: ids.student, batchId: ids.batch, consent: true } })).status()).toBe(409)
+  const hiddenTutors = await (await parent.get(`/api/parent/experts?kind=tutor&student_id=${ids.student}`)).json()
+  expect(hiddenTutors.experts.some((e: { id: number }) => e.id === ids.tutor)).toBe(false)
   expect((await admin.patch(`/api/platform/experts/${ids.tutor}`, { data: { teachesAtSchoolId: null } })).status()).toBe(200)
+
+  // #671: the tutor's one-hour doubt session now shows under Tuitions, with their years of experience.
+  const tutors = await (await parent.get(`/api/parent/experts?kind=tutor&student_id=${ids.student}`)).json()
+  const t = tutors.experts.find((e: { id: number }) => e.id === ids.tutor)
+  expect(t).toMatchObject({ experienceYears: 8 })
+  expect(t.slots).toHaveLength(1)
+  expect(t.slots[0].minutes).toBe(60)
+
+  // #671: a one-to-one daily plan is for one student, 30, 45 or 60 minutes.
+  const plan = { title: 'Daily maths, one to one', subject: 'Maths', grades: ['9'], days: ['mon', 'tue', 'wed', 'thu', 'fri'], startTime: '18:00', monthlyFeeRupees: 3000, joinLink: null, description: null, planType: 'personal' }
+  expect((await tutor.post('/api/expert/batches', { data: { ...plan, minutes: 90, seats: 1 } })).status()).toBe(400)
+  expect((await tutor.post('/api/expert/batches', { data: { ...plan, minutes: 45, seats: 2 } })).status()).toBe(400)
+  const one = await tutor.post('/api/expert/batches', { data: { ...plan, minutes: 45, seats: 1 } })
+  expect(one.status(), await one.text()).toBe(201)
+  const listedPlan = (await (await parent.get(`/api/parent/tuitions?student_id=${ids.student}`)).json()).batches.find((b: { title: string }) => b.title === plan.title)
+  expect(listedPlan).toMatchObject({ planType: 'personal', seatsLeft: 1, minutes: 45 })
 })
 
 let firstSlot = 0, soonSlot = 0, bookingId = 0

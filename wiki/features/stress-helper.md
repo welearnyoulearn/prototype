@@ -2,7 +2,7 @@
 
 **Platform Admin feature key:** `stress-helper`
 **Portal:** Student (check and calming tools) and Parent (weekly picture and alert)
-**Status:** Built (#665) on the web student and parent portals; OFF at every tier.
+**Status:** Built (#665) on the web student and parent portals; OFF at every tier. Since #671 it sits inside Wellbeing with the mood check-in, and the parent can book a psychologist right below it.
 **Last updated:** 2026-12-27
 
 ---
@@ -39,8 +39,8 @@ A student answers five quick questions about the last few days and gets a result
 
 ## Screens
 
-- **Student portal → Learning → Stress helper** (hidden when `stress-helper` is off): a privacy note, the five questions, the causes, the result, the tools, the week as coloured day chips and the helpline.
-- **Parent portal → Stress Helper** (Learning group): the days the child checked in with a level each, tips when the child felt very stressed on 3 or more days, a "Talk to a psychologist" button when `expert-sessions` is on, and Tele-MANAS and 112.
+- **Student portal → Wellbeing → Stress check** (#671; Wellbeing shows when `mood-checkin` or `stress-helper` is on): below the daily mood check-in. A privacy note, the five questions, the causes, the result, the tools, the week as coloured day chips and the helpline.
+- **Parent portal → Wellbeing** (#671): after the mood picture, the days the child checked in with a level each, tips when the child felt very stressed on 3 or more days, a "Talk to a psychologist" button that scrolls to the psychologist calendar just below when `expert-sessions` is on, and Tele-MANAS and 112.
 
 ## Privacy and alerts
 
@@ -79,4 +79,4 @@ A student answers five quick questions about the last few days and gets a result
 ## Limits
 
 - Not a clinical screening tool; the wording and thresholds are our own and should be reviewed by a psychologist before launch.
-- The school is not alerted. Schools that want wellbeing alerts use the Daily Mood Check-in (#656).
+- The school is not alerted. Since #671 the mood check-in doesn't alert the school either.

@@ -83,9 +83,13 @@ export async function listRoutes(db: Db, schoolId: number, now: Date): Promise<R
   }))
 }
 
-export async function staffList(db: Db, schoolId: number): Promise<{ id: number; name: string }[]> {
-  const { rows } = await db.query<{ id: number; name: string }>(
-    `SELECT id, name FROM teachers WHERE school_id = $1 AND removed_at IS NULL AND COALESCE(status, 'active') = 'active' ORDER BY name`, [schoolId])
+/** Staff who can run a route: bus drivers first (#671), then everyone else. */
+export async function staffList(db: Db, schoolId: number): Promise<{ id: number; name: string; driver: boolean }[]> {
+  const { rows } = await db.query<{ id: number; name: string; driver: boolean }>(`
+    SELECT id, name, COALESCE(staff_type, 'teaching') = 'bus_driver' AS driver FROM teachers
+    WHERE school_id = $1 AND removed_at IS NULL AND COALESCE(status, 'active') = 'active'
+    ORDER BY (COALESCE(staff_type, 'teaching') = 'bus_driver') DESC, name
+  `, [schoolId])
   return rows
 }
 
@@ -316,6 +320,8 @@ export async function endTrip(db: Db, schoolId: number, teacherId: number, tripI
 
 export type ParentBus = {
   route: { name: string; vehicleNo: string | null } | null
+  /** Who is on the bus (#671). The phone is shown only for a bus driver, not for a teacher who rides along. */
+  driver: { name: string; phone: string | null } | null
   stop: { name: string; hasPosition: boolean } | null
   trip: (RunningTrip & { stale: boolean; meters: number | null; minutes: number | null }) | null
   today: { kind: 'near' | 'boarded' | 'dropped'; at: string }[]
@@ -323,14 +329,17 @@ export type ParentBus = {
 
 /** One child's bus for their parent. The caller has already checked that the parent owns the child. */
 export async function parentView(db: Db, child: { studentId: number; schoolId: number }, now: Date): Promise<ParentBus> {
-  const { rows: [r] } = await db.query<{ route_id: number; name: string; vehicle_no: string | null; stop_name: string | null; lat: number | null; lng: number | null }>(`
-    SELECT r.id AS route_id, r.name, r.vehicle_no, st.name AS stop_name, st.lat, st.lng
+  const { rows: [r] } = await db.query<{ route_id: number; name: string; vehicle_no: string | null; stop_name: string | null; lat: number | null; lng: number | null
+    driver_name: string | null; driver_phone: string | null; driver_type: string | null }>(`
+    SELECT r.id AS route_id, r.name, r.vehicle_no, st.name AS stop_name, st.lat, st.lng,
+           t.name AS driver_name, t.phone AS driver_phone, COALESCE(t.staff_type, 'teaching') AS driver_type
     FROM bus_riders br JOIN students s ON s.id = br.student_id AND s.school_id = $2 AND s.status = 'active'
     JOIN bus_routes r ON r.id = br.route_id AND r.school_id = $2
     LEFT JOIN bus_stops st ON st.id = br.stop_id
+    LEFT JOIN teachers t ON t.id = r.attendant_teacher_id AND t.school_id = $2 AND t.removed_at IS NULL AND COALESCE(t.status, 'active') = 'active'
     WHERE br.student_id = $1
   `, [child.studentId, child.schoolId])
-  if (!r) return { route: null, stop: null, trip: null, today: [] }
+  if (!r) return { route: null, driver: null, stop: null, trip: null, today: [] }
   const trips = await runningTrips(db, [r.route_id], now)
   const t = trips.get(r.route_id)
   const stopPos = r.lat !== null && r.lng !== null ? { lat: r.lat, lng: r.lng } : null
@@ -342,6 +351,7 @@ export async function parentView(db: Db, child: { studentId: number; schoolId: n
   `, [child.studentId, r.route_id, now])
   return {
     route: { name: r.name, vehicleNo: r.vehicle_no },
+    driver: r.driver_name ? { name: r.driver_name, phone: r.driver_type === 'bus_driver' ? (r.driver_phone || null) : null } : null,
     stop: r.stop_name ? { name: r.stop_name, hasPosition: !!stopPos } : null,
     trip: t ? { ...tripOut(t), stale: isStale(t.last_at, now), meters, minutes: meters === null ? null : etaMinutes(meters) } : null,
     today: events.map(e => ({ kind: e.kind, at: e.at.toISOString() })),
