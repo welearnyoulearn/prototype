@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { WlylTile } from '@/components/brand/WlylMark'
 
 // Always-loaded (small, needed immediately)
-import { Brain, BookOpen, Building2, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, Home, LayoutDashboard, Library, GripVertical, LayoutGrid, LifeBuoy, History, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench, Gift, Bus, HeartHandshake } from 'lucide-react'
+import { Brain, BookOpen, Building2, CalendarClock, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, Home, LayoutDashboard, Library, GripVertical, LayoutGrid, LifeBuoy, History, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench, Gift, Bus, HeartHandshake } from 'lucide-react'
 import Overview from './components/Overview'
 import StaffProfile from './components/StaffProfile'
 import { unregisterPushDevice } from '@/lib/pushClient'
@@ -47,6 +47,7 @@ function ModuleSkeleton() {
 }
 // Turbopack requires inline object literals for next/dynamic options
 const AttendanceDashboard   = dynamic(() => import('./components/AttendanceDashboard'),   { loading: () => <ModuleSkeleton /> })
+const TimetableManagement   = dynamic(() => import('./components/TimetableManagement'),    { loading: () => <ModuleSkeleton /> })
 const AcademicCalendar      = dynamic(() => import('./components/AcademicCalendar'),      { loading: () => <ModuleSkeleton /> })
 const StaffOnboarding       = dynamic(() => import('./components/StaffOnboarding'),        { loading: () => <ModuleSkeleton /> })
 const StudentOnboarding     = dynamic(() => import('./components/StudentOnboarding'),      { loading: () => <ModuleSkeleton /> })
@@ -103,7 +104,7 @@ const NAV_SECTIONS: { label: string; shortLabel?: string; keys: string[]; icon: 
   { label: 'OVERVIEW',      keys: ['overview'], icon: <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'PEOPLE',        keys: ['students', 'staff', 'class-management'], icon: <Users className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'MONEY MANAGEMENT', shortLabel: 'MONEY', keys: ['fee-management', 'expenses'], icon: <Wallet className="w-3.5 h-3.5" aria-hidden="true" /> },
-  { label: 'SCHEDULING',    keys: ['attendance', 'academic-calendar', 'exam-schedule'], icon: <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { label: 'SCHEDULING',    keys: ['attendance', 'timetable', 'academic-calendar', 'exam-schedule'], icon: <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'ACADEMICS',     keys: ['curriculum', 'syllabus-tracking', 'daily-quiz', 'library'], icon: <BookOpen className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'COMMUNICATION', keys: ['announcements', 'teacher-chat', 'feedback-management'], icon: <Megaphone className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'TOOLS',         keys: ['settings', 'export', 'traffic', 'activity', 'year-rollover'], icon: <Wrench className="w-3.5 h-3.5" aria-hidden="true" /> },
@@ -165,6 +166,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Attendance',
     tier: ['basic', 'standard', 'premium'],
     icon: (<ClipboardCheck className="w-4 h-4" aria-hidden="true" />),
+  },
+  {
+    key: 'timetable',
+    label: 'Timetable',
+    tier: ['basic', 'standard', 'premium'],
+    icon: (<CalendarClock className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'academic-calendar',
@@ -1047,6 +1054,7 @@ function SchoolAdmin() {
                 {visited.has('library')          && <div hidden={activeNav !== 'library'}><SectionBoundary><DigitalLibrary apiUrl={`/api/school/library?school_id=${selectedSchool.id}`} /></SectionBoundary></div>}
                 {visited.has('syllabus-tracking') && <div hidden={activeNav !== 'syllabus-tracking'}><SectionBoundary><AcademicAnalytics schoolId={selectedSchool.id} /></SectionBoundary></div>}
                 {visited.has('daily-quiz') && navEnabled('daily-quiz') && <div hidden={activeNav !== 'daily-quiz'}><SectionBoundary><SchoolDailyQuiz extra={navEnabled('student-doubts') ? <SchoolDoubts /> : null} /></SectionBoundary></div>}
+                {visited.has('timetable') && navEnabled('timetable') && <div hidden={activeNav !== 'timetable'}><SectionBoundary><TimetableManagement schoolId={selectedSchool.id} /></SectionBoundary></div>}
                 {visited.has('exam-schedule')    && <div hidden={activeNav !== 'exam-schedule'}><SectionBoundary><ExamSchedule schoolId={selectedSchool.id} /></SectionBoundary></div>}
                 {visited.has('teacher-chat') && navEnabled('teacher-chat') && mayDo('children.chats') && <div hidden={activeNav !== 'teacher-chat'}><SectionBoundary><SchoolTeacherChat active={activeNav === 'teacher-chat'} /></SectionBoundary></div>}
                 {visited.has('announcements')    && <div hidden={activeNav !== 'announcements'}><SectionBoundary><AnnouncementBoard schoolId={selectedSchool.id} schoolName={selectedSchool.name} /></SectionBoundary></div>}
