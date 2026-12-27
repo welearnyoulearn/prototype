@@ -2,6 +2,18 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Class Timetable: reliable swap and undo (#670)
+
+### Changed
+- Swapping two lessons is refused when it puts a teacher in a period they can't teach, and the message names the teacher and the period.
+
+### Fixed
+- The timetable screen shows a swap or an undo only once it is saved. A refused swap no longer ends up in the undo list.
+- "Swap this slot to fix" now appears when the lesson's own teacher is busy, and says why a swap was refused. Before, it could almost never appear.
+- A teacher's lessons are up to date straight after a swap, and every timetable after a change of period times. Before, they could be up to 30 seconds old.
+
+The feature is still off on every plan.
+
 ## [Unreleased] - Class Timetable: school isolation and who can edit (#669)
 
 ### Changed

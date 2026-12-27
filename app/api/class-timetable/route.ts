@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import { notifyTimetableChange } from '@/lib/notifyTimetable'
-import { getCache, setCache, invalidateCache } from '@/lib/responseCache'
+import { getCache, setCache, invalidateCache, clearTimetableCache } from '@/lib/responseCache'
 import { getAnySession } from '@/lib/auth'
 import { isSchoolRole, schoolCan } from '@/lib/school/roles'
 import { canViewClassTimetable, isOwnTeacherId, owned, readTimetableBody } from '@/lib/timetableAuth'
@@ -312,6 +312,7 @@ export async function PATCH(req: NextRequest) {
       'UPDATE class_timetable SET time_from=$1, time_to=$2 WHERE school_id=$3 AND period_number=$4',
       [time_from, time_to, school_id, period_number]
     )
+    clearTimetableCache(school_id)
     return NextResponse.json({ updated: true, period_number, time_from, time_to })
   } catch (error) {
     console.error(error)

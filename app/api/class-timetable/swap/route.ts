@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
 import { swapSchema } from '@/lib/validation/timetable'
 import pool, { ensureDB } from '@/lib/db'
-import { invalidateCache } from '@/lib/responseCache'
+import { clearTimetableCache } from '@/lib/responseCache'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/class-timetable/swap
 //
 // Swaps two academic period slots within a class timetable.
-// Validates no teacher conflict arises after the swap.
+// Refused (409, with the reason) when a teacher would be in two classes at once, or in a period they cannot teach.
 //
 // Body: {
 //   school_id:   number,
@@ -56,49 +56,39 @@ export async function POST(req: NextRequest) {
 
     if (!rowA || !rowB) {
       await client.query('ROLLBACK')
-      return NextResponse.json({ error: 'One or both slots not found' }, { status: 404 })
+      return NextResponse.json({ error: 'An empty period cannot be swapped. Choose two lessons.' }, { status: 404 })
     }
     if (rowA.is_break || rowB.is_break) {
       await client.query('ROLLBACK')
       return NextResponse.json({ error: 'Cannot swap break slots' }, { status: 400 })
     }
 
-    // ── Conflict check — scoped to same template ───────────────────────────
+    // ── Can each teacher take the other period? ───────────────────────────
     const conflicts: string[] = []
-
-    if (rowA.teacher_id) {
-      const { rows: conflict } = await client.query(
-        `SELECT ct.id FROM class_timetable ct
-         WHERE ct.school_id=$1 AND ct.teacher_id=$2
-           AND ct.day_of_week=$3 AND ct.period_number=$4
-           AND ct.class_id != $5
-           AND ct.template_id IS NOT DISTINCT FROM $6`,
-        [school_id, rowA.teacher_id, slot_b.day, slot_b.period_number, class_id, tmplVal]
+    const check = async (teacherId: number | null, to: { day: string; period_number: number }) => {
+      if (!teacherId) return
+      const { rows: [found] } = await client.query<{ name: string; busy: boolean; blocked: boolean }>(
+        `SELECT t.name,
+                EXISTS (SELECT 1 FROM class_timetable ct
+                         WHERE ct.school_id = $1 AND ct.teacher_id = t.id AND ct.day_of_week = $3 AND ct.period_number = $4
+                           AND ct.class_id != $5 AND ct.template_id IS NOT DISTINCT FROM $6) AS busy,
+                EXISTS (SELECT 1 FROM teacher_unavailability u
+                         WHERE u.school_id = $1 AND u.teacher_id = t.id AND u.day_of_week = $3 AND u.period_number = $4) AS blocked
+           FROM teachers t WHERE t.id = $2`,
+        [school_id, teacherId, to.day, to.period_number, class_id, tmplVal]
       )
-      if (conflict.length > 0) {
-        const { rows: [t] } = await client.query('SELECT name FROM teachers WHERE id=$1', [rowA.teacher_id])
-        conflicts.push(`${t?.name ?? 'Teacher A'} is already teaching another class at ${slot_b.day} P${slot_b.period_number}`)
-      }
+      if (found?.busy) conflicts.push(`${found.name} is already teaching another class on ${to.day} P${to.period_number}`)
+      else if (found?.blocked) conflicts.push(`${found.name} can't teach on ${to.day} P${to.period_number} (marked as unavailable)`)
     }
-
-    if (rowB.teacher_id) {
-      const { rows: conflict } = await client.query(
-        `SELECT ct.id FROM class_timetable ct
-         WHERE ct.school_id=$1 AND ct.teacher_id=$2
-           AND ct.day_of_week=$3 AND ct.period_number=$4
-           AND ct.class_id != $5
-           AND ct.template_id IS NOT DISTINCT FROM $6`,
-        [school_id, rowB.teacher_id, slot_a.day, slot_a.period_number, class_id, tmplVal]
-      )
-      if (conflict.length > 0) {
-        const { rows: [t] } = await client.query('SELECT name FROM teachers WHERE id=$1', [rowB.teacher_id])
-        conflicts.push(`${t?.name ?? 'Teacher B'} is already teaching another class at ${slot_a.day} P${slot_a.period_number}`)
-      }
+    // Two lessons of the same teacher: they teach in both periods before and after.
+    if (rowA.teacher_id !== rowB.teacher_id) {
+      await check(rowA.teacher_id, slot_b)
+      await check(rowB.teacher_id, slot_a)
     }
 
     if (conflicts.length > 0) {
       await client.query('ROLLBACK')
-      return NextResponse.json({ error: 'Swap blocked: teacher conflict', conflicts }, { status: 409 })
+      return NextResponse.json({ error: `Cannot swap: ${conflicts.join('. ')}`, conflicts }, { status: 409 })
     }
 
     // ── Perform swap — swap subject_name, teacher_id, room only ───────────
@@ -125,9 +115,7 @@ export async function POST(req: NextRequest) {
     )
 
     await client.query('COMMIT')
-    invalidateCache(`timetable:class:${class_id}`)
-    invalidateCache(`timetable:school:${school_id}`)
-    invalidateCache(`health:${school_id}`)
+    clearTimetableCache(school_id)
 
     return NextResponse.json({ success: true, message: 'Slots swapped successfully' })
 
