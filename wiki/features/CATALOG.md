@@ -4,7 +4,7 @@
 
 Every feature a school can be switched on for has exactly one doc below. "Code evidence" is computed: the feature's screens are read and every `/api/...` route they call is looked up on disk. ⚠ means a screen calls a route that does not exist on `dev` (that call returns 404), so the feature cannot be shown as fully working.
 
-## Platform Admin features (32)
+## Platform Admin features (33)
 
 | Feature (Platform Admin → features) | Category | Portals | Doc | Code evidence |
 |---|---|---|---|---|
@@ -18,6 +18,7 @@ Every feature a school can be switched on for has exactly one doc below. "Code e
 | **Attendance Tracking** (`attendance`) | Scheduling | school-admin, student, parent, teacher | [attendance.md](attendance.md) | ✅ all routes exist |
 | **Syllabus Customizer** (`curriculum`) | Scheduling | school-admin, student, parent, teacher | [curriculum.md](curriculum.md) | ✅ all routes exist |
 | **Exam Schedule & Marks** (`exam-marks`) | Scheduling | school-admin, student, parent, teacher | [exam-marks.md](exam-marks.md) | ✅ all routes exist |
+| **Class Timetable** (`class-timetable`) | Scheduling | school-admin, teacher, student, parent | [timetable-workflow.md](timetable-workflow.md) | ✅ all routes exist |
 | **Daily Quiz & Leaderboard** (`daily-quiz`) | Learning | school-admin, teacher, student, parent | [daily-quiz.md](daily-quiz.md) | ✅ all routes exist |
 | **Weekly Test & Class Ranking** (`weekly-test`) | Learning | student, parent | [weekly-test.md](weekly-test.md) | ✅ all routes exist |
 | **Student Doubts** (`student-doubts`) | Learning | school-admin, teacher, student, parent | [student-doubts.md](student-doubts.md) | ✅ all routes exist |

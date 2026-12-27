@@ -65,6 +65,7 @@ function StudentBootLoader() {
 // Turbopack requires inline object literals for next/dynamic options
 const StudentMarks     = dynamic(() => import('./components/StudentMarks'),     { loading: () => <ModuleSkeleton /> })
 const StudentSyllabus  = dynamic(() => import('./components/StudentSyllabus'),  { loading: () => <ModuleSkeleton /> })
+const StudentTimetable  = dynamic(() => import('./components/StudentTimetable'), { loading: () => <ModuleSkeleton /> })
 const DigitalLibrary    = dynamic(() => import('../components/library/DigitalLibrary'), { loading: () => <ModuleSkeleton /> })
 const TutorSearchSwitch = dynamic(() => import('./components/TutorSearchSwitch'))
 const StudentAiHub      = dynamic(() => import('./components/StudentAiHub'),     { loading: () => <ModuleSkeleton /> })
@@ -117,6 +118,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { key: 'my-marks', label: 'My marks', sticker: 'trophy' },
       { key: 'attendance', label: 'My attendance', sticker: 'clipboard' },
+      { key: 'timetable', label: 'My timetable', sticker: 'spiral-calendar' },
       { key: 'calendar', label: 'School calendar', sticker: 'calendar' },
     ],
   },
@@ -152,7 +154,7 @@ const SECTION_STICKERS: Record<string, StickerName> = {
 // 'attendance' has no dedicated nav item — it only gates the Dashboard's
 // engagement-score ring, so isNavItemVisible('attendance') is read directly
 // by StudentDashboard, not used for a sidebar entry.
-const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'my-marks', 'attendance', 'calendar', 'newspaper', 'announcements', 'rewards'])
+const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'my-marks', 'attendance', 'calendar', 'timetable', 'newspaper', 'announcements', 'rewards'])
 
 const BOTTOM_NAV: { key: string; label: string; sticker: StickerName }[] = [
   { key: 'dashboard', label: 'Home', sticker: 'house' },
@@ -433,6 +435,7 @@ function StudentPortal() {
             {visitedNav.has('careers') && isNavItemVisible('careers') && <div hidden={activeNav !== 'careers'}><SectionBoundary><StudentCareers /></SectionBoundary></div>}
             {visitedNav.has('search') && isNavItemVisible('search') && <div hidden={activeNav !== 'search'}><SectionBoundary><StudentSearch schoolBooks={isNavItemVisible('library')} tutorQuestion={tutorQuestion} onBackToTutor={() => navigateTo('ai-hub')} /></SectionBoundary></div>}
             {visitedNav.has('class-circle') && <div hidden={activeNav !== 'class-circle'}><SectionBoundary><StudentClassCircle active={activeNav === 'class-circle'} /></SectionBoundary></div>}
+            {visitedNav.has('timetable') && isNavItemVisible('timetable') && <div hidden={activeNav !== 'timetable'}><SectionBoundary><StudentTimetable classId={classId} schoolId={student.school_id} grade={student.grade} section={student.section} /></SectionBoundary></div>}
             {visitedNav.has('attendance') && isNavItemVisible('attendance') && (
               <div hidden={activeNav !== 'attendance'}>
                 <AttendanceCalendar endpoint="/api/student/attendance" who="student" />
