@@ -15,6 +15,7 @@ import { invalidateCache } from '@/lib/responseCache'
 import { syncOpenExamSubjectTeachers } from '@/lib/classManagement'
 import { canonicalStaffSubject, getStaffSubjectOptions } from '@/lib/staffSubjectOptions'
 import { auditedSchool } from '@/lib/school/audit'
+import { assignTeacherToLessons, releaseTeacherLessons, unlinkTeacherFromCover } from '@/lib/timetableSync'
 
 const EDITABLE_FIELDS = new Set([
   'name', 'email', 'subject', 'phone', 'department', 'qualification',
@@ -197,6 +198,7 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
 
     if (becomingInactive) {
       await client.query('UPDATE class_subjects SET teacher_id=NULL WHERE teacher_id=$1', [id])
+      await releaseTeacherLessons(client, id, teacher.school_id)
       await client.query('UPDATE classes SET class_teacher_id=NULL WHERE class_teacher_id=$1', [id])
     }
     if (becomingInactive || becomingActive) await revokePortalSessions('teacher', id, undefined, client)
@@ -236,6 +238,7 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
       const matches = findAutoAssignableSubjects({ subject: teacher.subject, teaches_grades: teacher.teaches_grades }, unfilled)
       for (const match of matches) {
         await client.query('UPDATE class_subjects SET teacher_id=$1 WHERE id=$2 AND teacher_id IS NULL', [id, match.id])
+        await assignTeacherToLessons(client, { classId: match.class_id, subjectName: match.subject_name, teacherId: id, schoolId: teacher.school_id })
         invalidateCache(`subjects:class:${match.class_id}`)
       }
       if (matches.length) {
@@ -307,6 +310,8 @@ async function handleDELETE(req: NextRequest, { params }: { params: Promise<{ id
 
       // Null out all FK references (keep records for audit but unlink teacher)
       await client.query('UPDATE class_subjects SET teacher_id = NULL WHERE teacher_id = $1', [id])
+      await releaseTeacherLessons(client, id, ownerRes.rows[0].school_id)
+      await unlinkTeacherFromCover(client, id)
       await client.query('UPDATE classes SET class_teacher_id = NULL WHERE class_teacher_id = $1', [id])
       await client.query('UPDATE attendance SET marked_by_teacher_id = NULL WHERE marked_by_teacher_id = $1', [id])
       await client.query('UPDATE tasks SET teacher_id = NULL WHERE teacher_id = $1', [id])
