@@ -11,6 +11,16 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-27 — The timetable returns under a new switch, `class-timetable` (#175)
+
+**Context:** The timetable was removed from `dev` in #176, but databases kept the old `timetable` plan rows, which are ON for Standard and Premium.
+
+**Decision:** Bring it back under a new key, `class-timetable`, seeded OFF at every tier and enforced by the server. Restore only what the workflow needs, not the shortcuts on other screens.
+
+**Alternatives considered:** Reusing `timetable` and forcing its rows to OFF (a school's own override could still switch it on); keeping the work on its branch until it is finished (it fell 197 commits behind in three months).
+
+**Consequences:** The work can merge in small steps without any school seeing it. The old `timetable` rows stay unused. This replaces the 2026-09-21 decision to keep the timetable on its own branch.
+
 ## 2026-12-24 — Network failures are handled once, around fetch (#628)
 
 **Context:** About 240 saves and many more loads each handled failures their own way, or not at all: endless spinners, empty screens, database text, people sent to the login page.
