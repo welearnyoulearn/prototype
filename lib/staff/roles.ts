@@ -29,6 +29,7 @@ export const PERMISSIONS = {
   'sales.kit': 'Open the sales kit (deck, leaflet, posters, videos)',
   'sales.kit.edit': 'Add and change sales kit items',
   'sales.settings': 'Change quote settings: GST, term discounts, discount limits, add-on prices',
+  rewards: 'Run the rewards store: item list, monthly orders, parcels to schools',
 } as const
 export type Permission = keyof typeof PERMISSIONS
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[]
@@ -46,7 +47,7 @@ export const ROLES: Record<StaffRole, RoleInfo> = {
   },
   manager: {
     label: 'Manager', about: 'Runs the onboarding and support teams day to day.', rank: 2, home: '/platform-admin/home',
-    can: ['overview', 'schools.view', 'schools.add', 'schools.onboard', 'schools.reset', 'schools.data', 'renewals', 'demo', 'demo.edit', 'tickets', 'tickets.all', 'help', 'usage', 'team'],
+    can: ['overview', 'schools.view', 'schools.add', 'schools.onboard', 'schools.reset', 'schools.data', 'renewals', 'demo', 'demo.edit', 'tickets', 'tickets.all', 'help', 'usage', 'team', 'rewards'],
   },
   // The Sales section (#597) is only for the sales team and its manager; founders and senior managers see it too.
   sales_manager: {
@@ -89,7 +90,7 @@ const PAGES: [path: string, need: Need][] = [
   ['/platform-admin/library', 'content'], ['/platform-admin/question-bank', 'content'], ['/platform-admin/newspaper', 'content'],
   ['/platform-admin/daily-quiz', 'content'], ['/platform-admin/help', 'help'], ['/platform-admin/plans', 'pricing'],
   ['/platform-admin/features', 'pricing'], ['/platform-admin/usage-analytics', 'usage'], ['/platform-admin/logs', 'logs'],
-  ['/platform-admin/audit', 'audit'], ['/platform-admin/team', 'team'],
+  ['/platform-admin/audit', 'audit'], ['/platform-admin/team', 'team'], ['/platform-admin/rewards', 'rewards'],
   ['/platform-admin/sales', ['sales.quotes', 'sales.quotes.all']], ['/platform-admin/sales/quotes/new', 'sales.quotes'],
   ['/platform-admin/sales/kit', ['sales.kit', 'sales.kit.edit']], ['/platform-admin/sales/settings', 'sales.settings'],
 ]

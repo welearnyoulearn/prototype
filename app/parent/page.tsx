@@ -9,6 +9,7 @@ import { FullPageLoader } from '@/components/loaders'
 import Link from 'next/link'
 import { TRANSLATIONS, type Lang } from './translations'
 import ParentSyllabus from './components/ParentSyllabus'
+import RewardsShop from '@/app/components/rewards/RewardsShop'
 import DigitalLibrary from '../components/library/DigitalLibrary'
 import ParentProfile from './components/ParentProfile'
 import { useUsageHeartbeat } from '@/lib/useUsageHeartbeat'
@@ -33,6 +34,8 @@ import { unregisterPushDevice } from '@/lib/pushClient'
 import ParentDailyReport, { ParentDailyReportCard } from './components/ParentDailyReport'
 import ParentWeeklyTest, { ParentWeeklyTestCard } from './components/ParentWeeklyTest'
 import ParentSearch from './components/ParentSearch'
+import ParentTodaySchedule from './components/ParentTodaySchedule'
+import ParentScreenTime from './components/ParentScreenTime'
 import PortalHelp from '@/app/components/help/PortalHelp'
 import TeacherChat from '@/components/teacherChat/TeacherChat'
 import { Glyph } from '@/components/ui/glyph'
@@ -142,6 +145,7 @@ const NAV = [
   { key: 'weekly-test', label: 'Weekly Test',      icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z' },
   { key: 'teacher-chat', label: 'Teacher Chats',     icon: 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.9 9.9 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z' },
   { key: 'attendance', label: 'Attendance',         icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
+  { key: 'today',      label: "Today's Schedule",  icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
   { key: 'calendar',   label: 'School Calendar',    icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
   { key: 'fees',       label: 'Fees',               icon: 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z' },
   { key: 'exams',      label: 'Exam Calendar',      icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
@@ -149,6 +153,8 @@ const NAV = [
   { key: 'syllabus',   label: 'Syllabus',           icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253' },
   { key: 'library',    label: 'Digital Library',    icon: 'M12 6.253C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253m0-13v13' },
   { key: 'search',     label: 'Search',             icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z' },
+  { key: 'screen-time', label: 'Screen Time',       icon: 'M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z' },
+  { key: 'rewards',    label: 'Rewards',            icon: 'M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7' },
   { key: 'profile',    label: 'Profile',            icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
   { key: 'help',       label: 'WLYL Help',          icon: 'M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z' },
 ]
@@ -156,7 +162,7 @@ const NAV = [
 // Only nav keys that map to a plan-gated ALL_FEATURES entry get checked
 // against enabledFeatures — everything else (overview, profile) has always
 // been unconditionally available and stays that way. 'syllabus' resolves through PORTAL_NAV_KEY_ALIASES to 'curriculum'.
-const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'attendance', 'fees', 'exams', 'results', 'calendar', 'announcements'])
+const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'attendance', 'fees', 'exams', 'results', 'calendar', 'today', 'announcements', 'rewards'])
 
 function fmt(n: number | string) { return `₹${Number(n).toLocaleString('en-IN')}` }
 function timeStr(t: string) { return t ? t.slice(0, 5) : '' }
@@ -206,6 +212,7 @@ function ParentDashboard() {
     if (key === 'daily-quiz') return enabledFeatures?.has('daily-quiz') ?? false
     if (key === 'weekly-test') return enabledFeatures?.has('weekly-test') ?? false
     if (key === 'search') return enabledFeatures?.has('student-search') ?? false
+    if (key === 'screen-time') return enabledFeatures?.has('screen-time') ?? false
     if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
     // Fail closed: hidden until the school's plan confirms it, so a feature the plan leaves out never flashes.
@@ -666,8 +673,8 @@ function ParentDashboard() {
   }
   const launcherSections: LauncherSection[] = ([
     { id: 'home', label: T.navGroups.home, icon: <Home className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['overview'] },
-    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search'] },
-    { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['calendar', 'fees'] },
+    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search', 'screen-time', 'rewards'] },
+    { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['today', 'calendar', 'fees'] },
     { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile', 'help'] },
   ] as const)
     .map(section => ({ id: section.id, label: section.label, icon: section.icon, items: section.keys.flatMap(launcherItem) }))
@@ -1013,6 +1020,20 @@ function ParentDashboard() {
           </div>
           )}
 
+          {/* ── REWARDS (order for this child from the child's own points) ──── */}
+          {visited.has('rewards') && isNavItemVisible('rewards') && (
+          <div hidden={activeNav !== 'rewards'}>
+            <RewardsShop
+              key={student.id}
+              viewUrl={`/api/parent/rewards?student_id=${student.id}`}
+              orderUrl="/api/parent/rewards"
+              cancelUrl={id => `/api/parent/rewards/orders/${id}/cancel`}
+              extraBody={{ student_id: student.id }}
+              childName={student.name.split(' ')[0]}
+            />
+          </div>
+          )}
+
           {/* ── DIGITAL LIBRARY ───────────────────────────────────────────── */}
           {visited.has('library') && isNavItemVisible('library') && (
           <div hidden={activeNav !== 'library'}>
@@ -1024,6 +1045,13 @@ function ParentDashboard() {
           {visited.has('search') && isNavItemVisible('search') && (
           <div hidden={activeNav !== 'search'}>
             <ParentSearch key={student.id} studentId={student.id} studentName={student.name} />
+          </div>
+          )}
+
+          {/* ── SCREEN TIME: daily limit and eye protection for this child ──── */}
+          {visited.has('screen-time') && isNavItemVisible('screen-time') && (
+          <div hidden={activeNav !== 'screen-time'}>
+            <ParentScreenTime key={student.id} studentId={student.id} studentName={student.name} />
           </div>
           )}
 
@@ -1047,6 +1075,13 @@ function ParentDashboard() {
           <div hidden={activeNav !== 'attendance'} className="mx-auto w-full max-w-5xl space-y-5">
             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">{T.nav.attendance} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="attendance" />}</h2>
             <AttendanceCalendar key={student.id} endpoint={`/api/parent/attendance?student_id=${student.id}`} who="parent" />
+          </div>
+          )}
+
+          {/* ── TODAY'S SCHEDULE ── */}
+          {visited.has('today') && isNavItemVisible('today') && (
+          <div hidden={activeNav !== 'today'}>
+            <ParentTodaySchedule key={student.id} schoolId={student.school_id} classId={student.class_id} grade={student.grade} section={student.section} lang={lang} />
           </div>
           )}
 

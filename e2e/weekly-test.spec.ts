@@ -15,7 +15,7 @@ import { test, expect as baseExpect, type Page } from '@playwright/test'
 import { Pool } from 'pg'
 import bcrypt from 'bcryptjs'
 import { currentRound } from '../lib/weeklyTest/rules'
-import type { Overview } from '../lib/weeklyTest/service'
+import type { Overview, ResultsView } from '../lib/weeklyTest/service'
 
 const expect = baseExpect.configure({ timeout: 30_000 }) // dev mode compiles each route on its first request
 const DB_URL = process.env.E2E_LOCAL_DATABASE_URL
@@ -84,7 +84,7 @@ test('refused without a login, for a school without the feature, and for the job
   expect((await off.json()).code).toBe('FEATURE_DISABLED')
 })
 
-test('a started test has to be finished: no way out, and it reopens after a refresh; no score is shown', async ({ page }) => {
+test('a started test has to be finished: no way out, and it reopens after a refresh; then the own score and answers show, no ranks', async ({ page }) => {
   await signIn(page, 0)
   await openPage(page)
   await page.getByTestId('weekly-test-action').click()
@@ -111,10 +111,24 @@ test('a started test has to be finished: no way out, and it reopens after a refr
   await page.getByTestId('weekly-test-finish').click()
   await expect(page.getByTestId('weekly-test-confirm')).toContainText('27 questions are not answered')
   await page.getByTestId('weekly-test-confirm-finish').click()
-  await expect(page.getByTestId('weekly-test-notice')).toContainText('Thursday')
+  // Straight to their own result with the right answers: no rank and no classmates yet.
+  await expect(page.getByTestId('weekly-test-my-result')).toHaveText('3 / 30')
+  await expect(page.getByTestId('weekly-test-subjects')).toHaveText('Maths 3/30')
+  await expect(page.getByTestId('weekly-test-ranking-pending')).toBeVisible()
+  await expect(page.getByTestId('weekly-test-ranking-table')).toHaveCount(0)
+  await page.getByTestId('weekly-test-review').locator('summary').click()
+  await expect(page.getByTestId('weekly-test-review').locator('li')).toHaveCount(30)
+  await expect(page.getByTestId('weekly-test-review').locator('li').first()).toContainText('Right answer:')
   await page.getByTestId('student-nav-dashboard').click() // the menu works again
   await page.getByTestId('student-nav-weekly-test').click()
-  await expect(page.getByTestId('weekly-test-participants')).toContainText('1 of 3')
+  await page.getByTestId('weekly-test-results-back').click()
+  await expect(page.getByTestId('weekly-test-current')).toContainText('You scored 3 out of 30')
+  await expect(page.getByTestId(`weekly-test-history-${testId}`)).toContainText('Score 3/30 · Class rank on')
+  const own = await (await page.request.get(`${API}/${testId}/results`)).json() as ResultsView
+  expect([own.me, own.ranking, own.review.length, own.highest, own.average]).toEqual([{ rank: null, score: 3 }, [], 30, null, null])
+
+  // A classmate who hasn't finished gets nothing.
+  await signIn(page, 2)
   const early = await page.request.get(`${API}/${testId}/results`)
   expect(early.status()).toBe(409)
   expect((await early.json()).code).toBe('RESULTS_NOT_OUT')
@@ -138,6 +152,19 @@ test('after the deadline an answer is refused on the screen and by the API; save
     expect((await res.json()).code).toBe('DEADLINE_PASSED')
   }
   expect((await page.request.put(`${API}/${testId}/answers`, { data: { question_id: q.id, chosen_index: 9 } })).status()).toBe(400)
+})
+
+test('after the deadline the ranking still waits; parents see the score without a rank', async ({ page }) => {
+  await signIn(page, 0)
+  await openPage(page)
+  await page.getByTestId(`weekly-test-history-open-${testId}`).click()
+  await expect(page.getByTestId('weekly-test-ranking-pending')).toBeVisible()
+  await page.getByTestId('weekly-test-review').locator('summary').click()
+  await expect(page.getByTestId('weekly-test-review').locator('li')).toHaveCount(30)
+  await expect(page.getByTestId('weekly-test-ranking-table')).toHaveCount(0)
+  await parentSignIn(page, 0)
+  await page.goto('/parent?tab=weekly-test')
+  await expect(page.getByTestId(`parent-weekly-test-row-${testId}`)).toContainText('3 / 30 · Class rank on')
 })
 
 test('results: every classmate sees all scores and ranks, participants and their history', async ({ page }) => {

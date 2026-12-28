@@ -9,6 +9,7 @@ import { syncOpenExamSubjectTeachers } from '@/lib/classManagement'
 import { MAX_STAFF_BATCH, normalizeStaffInput, type NormalizedStaffInput } from '@/lib/staffValidation'
 import { canonicalStaffSubject, getStaffSubjectOptions } from '@/lib/staffSubjectOptions'
 import { auditedSchool } from '@/lib/school/audit'
+import { assignTeacherToLessons } from '@/lib/timetableSync'
 
 const UNIQUE_VIOLATION = '23505'
 
@@ -151,6 +152,7 @@ async function handlePOST(req: NextRequest) {
         const matches = findAutoAssignableSubjects({ subject: t.subject, teaches_grades: t.teaches_grades }, unfilled)
         for (const match of matches) {
           await client.query('UPDATE class_subjects SET teacher_id = $1 WHERE id = $2 AND teacher_id IS NULL', [teacher.id, match.id])
+          await assignTeacherToLessons(client, { classId: match.class_id, subjectName: match.subject_name, teacherId: Number(teacher.id), schoolId: Number(schoolId) })
           invalidateCache(`subjects:class:${match.class_id}`)
         }
         if (matches.length) {

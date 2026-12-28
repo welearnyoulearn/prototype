@@ -17,6 +17,67 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 - [ ] Set ENCRYPTION_KEY; later CASHFREE_SCHOOL_LIVE=true for schools' live keys
 - [ ] Step 3: sales quotes
 
+### Customized quiz
+**Type:** Feature
+**Portals:** Student
+**Branch:** `feature/custom-quiz`
+**Started:** 2026-12-26
+**Summary:** Under the Daily quiz a student picks subjects and chapters and practises every question the bank has for them, with answers and explanations on finishing. Private to that student. See [daily-quiz.md](../features/daily-quiz.md).
+**Progress:**
+- [x] Tables, API, student screens, tests, docs
+- [ ] Review and merge
+
+### Class Timetable: brought up to date with dev
+**Type:** Feature
+**Portals:** School Admin, Teacher, Student, Parent
+**Branch:** `feature/175-timetable-full-workflow`
+**Started:** 2026-12-26
+**Summary:** The September timetable on today's `dev`, off on every plan. No new behaviour. See [timetable-workflow.md](../features/timetable-workflow.md).
+**Progress:**
+- [x] Merge dev, restore screens and routes, new switch, tests, docs
+- [ ] Review and merge
+
+### Daily Quiz: how to earn points note
+**Type:** Feature change
+**Portals:** Student
+**Branch:** `feature/daily-quiz-points-note`
+**Started:** 2026-12-26
+**Summary:** A short note in the Daily Quiz results on how reward points are earned. See [daily-quiz.md](../features/daily-quiz.md).
+**Progress:**
+- [x] Note, tests, docs
+- [ ] Review and merge
+
+### Weekly Test: own result at once, ranks on Wednesday
+**Type:** Feature change
+**Portals:** Student, Parent
+**Branch:** `feature/weekly-test-instant-results`
+**Started:** 2026-12-26
+**Summary:** Own score and right answers on finishing, class ranking on Wednesday 7 AM. See [weekly-test.md](../features/weekly-test.md).
+**Progress:**
+- [x] Server, screens, notices, tests, docs
+- [ ] Review and merge
+
+### Class Circle leaderboard
+**Type:** Feature
+**Portals:** Student
+**Branch:** `feature/class-circle-leaderboard`
+**Started:** 2026-12-26
+**Summary:** In Class Circle, a student sees their own class ranked by all reward points earned in any feature. Reads the existing points ledger; no award changes. See [student-portal.md](../features/student-portal.md).
+**Progress:**
+- [x] Totals, API, screen, tests, docs
+- [ ] Review and merge
+
+### Rewards Marketplace (pilot) (#486)
+**Type:** Feature
+**Portals:** Student, Parent, School Admin, Platform Admin
+**Branch:** `feature/486-school-store` (the November branch moved onto dev)
+**Summary:** Students and parents spend points (one balance with the quiz and newspaper) on cheap stationery; WLYL ships one parcel per school per month; the school admin hands items out. OFF at every tier.
+**Progress:**
+- [x] Catalog, ordering, monthly run, Sent, Parcel arrived, Collected, Can't deliver, order alert email, four screens
+- [x] Tests: service, ledger and end to end (`e2e/newspaper-rewards.spec.ts`)
+- [ ] Review and merge
+- [ ] Real supplier prices; `REWARDS_ALERT_EMAIL` in production
+
 ### Student portal: Infi and celebrations (#642)
 **Type:** Feature
 **Portals:** Student (website)
@@ -36,7 +97,7 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 **Portals:** Student, Parent
 **Branch:** `feature/weekly-test`
 **Started:** 2026-12-23
-**Summary:** One 30-question test per class per week with a Thursday class ranking and history. See [weekly-test.md](../features/weekly-test.md).
+**Summary:** One 30-question test per class per week with a Wednesday class ranking and history. See [weekly-test.md](../features/weekly-test.md).
 **Progress:**
 - [x] Questions, timetable, student screens, ranking, history, tests, docs
 - [x] Parent page, home card and notices
