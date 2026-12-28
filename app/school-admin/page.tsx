@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { WlylTile } from '@/components/brand/WlylMark'
 
 // Always-loaded (small, needed immediately)
-import { Brain, BookOpen, Building2, CalendarClock, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, Home, LayoutDashboard, Library, GripVertical, LayoutGrid, LifeBuoy, History, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench, Gift } from 'lucide-react'
+import { BookOpen, Brain, Building2, CalendarClock, CalendarDays, ChevronDown, ClipboardCheck, Download, Gift, GraduationCap, GripVertical, HeartHandshake, History, Home, LayoutDashboard, LayoutGrid, Library, LifeBuoy, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench } from 'lucide-react'
 import Overview from './components/Overview'
 import StaffProfile from './components/StaffProfile'
 import { unregisterPushDevice } from '@/lib/pushClient'
@@ -63,6 +63,7 @@ const TeachersManagement    = dynamic(() => import('./components/TeachersManagem
 const StudentsManagement    = dynamic(() => import('./components/StudentsManagement'),     { loading: () => <ModuleSkeleton /> })
 const AnnouncementBoard     = dynamic(() => import('./components/AnnouncementBoard'),      { loading: () => <ModuleSkeleton /> })
 const RewardsDelivery       = dynamic(() => import('./components/RewardsDelivery'),        { loading: () => <ModuleSkeleton /> })
+const WellbeingAlerts       = dynamic(() => import('./components/WellbeingAlerts'),        { loading: () => <ModuleSkeleton /> })
 const FeedbackManagement    = dynamic(() => import('./components/FeedbackManagement'),      { loading: () => <ModuleSkeleton /> })
 const ExportCenter          = dynamic(() => import('./components/ExportCenter'),           { loading: () => <ModuleSkeleton /> })
 const SchoolSettings        = dynamic(() => import('./components/SchoolSettings'),         { loading: () => <ModuleSkeleton /> })
@@ -242,6 +243,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Rewards delivery',
     tier: ['basic', 'standard', 'premium'],
     icon: (<Gift className="w-4 h-4" aria-hidden="true" />),
+  },
+  {
+    key: 'mood-checkin',
+    label: 'Wellbeing',
+    tier: ['basic', 'standard', 'premium'],
+    icon: (<HeartHandshake className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'feedback-management',
@@ -1045,6 +1052,7 @@ function SchoolAdmin() {
                 {visited.has('teacher-chat') && navEnabled('teacher-chat') && mayDo('children.chats') && <div hidden={activeNav !== 'teacher-chat'}><SectionBoundary><SchoolTeacherChat active={activeNav === 'teacher-chat'} /></SectionBoundary></div>}
                 {visited.has('announcements')    && <div hidden={activeNav !== 'announcements'}><SectionBoundary><AnnouncementBoard schoolId={selectedSchool.id} schoolName={selectedSchool.name} /></SectionBoundary></div>}
                 {visited.has('rewards')          && <div hidden={activeNav !== 'rewards'}><SectionBoundary><RewardsDelivery /></SectionBoundary></div>}
+                {visited.has('mood-checkin')     && <div hidden={activeNav !== 'mood-checkin'}><SectionBoundary><WellbeingAlerts /></SectionBoundary></div>}
                 {visited.has('feedback-management') && <div hidden={activeNav !== 'feedback-management'}><SectionBoundary><FeedbackManagement schoolId={selectedSchool.id} /></SectionBoundary></div>}
                 {visited.has('export')           && <div hidden={activeNav !== 'export'}><SectionBoundary><ExportCenter schoolId={selectedSchool.id} /></SectionBoundary></div>}
                 {visited.has('settings')         && <div hidden={activeNav !== 'settings'}><SectionBoundary><SchoolSettings schoolId={selectedSchool.id} /></SectionBoundary></div>}
