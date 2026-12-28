@@ -8,6 +8,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { normalizeStaffInput } from '@/lib/staffValidation'
 import { Loading } from '@/components/ui/loading'
 
+const STAFF_TYPE_LABEL = { teaching: 'Teaching Staff', non_teaching: 'Non-Teaching Staff', bus_driver: 'Bus Drivers' } as const
+const staffTypeLabel = (t: string | null | undefined) => t === 'non_teaching' ? 'Non-Teaching' : t === 'bus_driver' ? 'Bus driver' : 'Teaching'
+
 type Props = { schoolId: number; refreshKey?: number }
 type SubjectOption = { name: string; source: 'master' | 'custom' }
 
@@ -45,7 +48,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [tab, setTab] = useState<'teaching' | 'non_teaching'>('teaching')
+  const [tab, setTab] = useState<'teaching' | 'non_teaching' | 'bus_driver'>('teaching')
   const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | 'removed' | 'all'>('active')
   const [deptFilter, setDeptFilter] = useState('all')
   const [search, setSearch] = useState('')
@@ -287,11 +290,11 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
 
       {/* Staff type tabs */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-lg w-fit mb-4">
-        {(['teaching', 'non_teaching'] as const).map(t => (
+        {(['teaching', 'non_teaching', 'bus_driver'] as const).map(t => (
           <button key={t} onClick={() => { setTab(t); setDeptFilter('all'); setStatusFilter('active') }}
             data-testid={`staff-type-tab-${t}`}
             className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${tab === t ? 'bg-white text-gray-900 ' : 'text-gray-500 hover:text-gray-700'}`}>
-            {t === 'teaching' ? 'Teaching Staff' : 'Non-Teaching Staff'}
+            {STAFF_TYPE_LABEL[t]}
             <span className="ml-1.5 text-xs text-muted-foreground">({teachers.filter(x => (x.staff_type || 'teaching') === t).length})</span>
           </button>
         ))}
@@ -331,7 +334,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
       {filtered.length === 0 ? (
         <EmptyState
           icon={Users}
-          title={`No ${statusFilter !== 'all' ? statusFilter + ' ' : ''}${tab === 'teaching' ? 'teaching' : 'non-teaching'} staff found`}
+          title={`No ${statusFilter !== 'all' ? statusFilter + ' ' : ''}${STAFF_TYPE_LABEL[tab].toLowerCase()} found`}
           className="bg-white"
           action={
             (statusFilter === 'inactive' || statusFilter === 'removed') && (
@@ -415,7 +418,7 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                       {[
                         { label: 'Subject', value: selected.subject },
                         { label: 'Department', value: selected.department },
-                        { label: 'Staff Type', value: selected.staff_type === 'non_teaching' ? 'Non-Teaching' : 'Teaching' },
+                        { label: 'Staff Type', value: staffTypeLabel(selected.staff_type) },
                         { label: 'Qualification', value: selected.qualification },
                         { label: 'Date of Joining', value: selected.date_of_joining ? new Date(selected.date_of_joining).toLocaleDateString() : null },
                         { label: 'Email', value: selected.email },
@@ -481,11 +484,12 @@ export default function TeachersManagement({ schoolId, refreshKey }: Props) {
                         <select value={editForm.staff_type ?? selected.staff_type ?? 'teaching'}
                           onChange={e => {
                             const staffType = e.target.value
-                            setEditForm(f => ({ ...f, staff_type: staffType, ...(staffType === 'non_teaching' ? { subject: '', teaches_grades: '' } : {}) }))
+                            setEditForm(f => ({ ...f, staff_type: staffType, ...(staffType !== 'teaching' ? { subject: '', teaches_grades: '' } : {}) }))
                           }}
                           className={inputCls}>
                           <option value="teaching">Teaching</option>
                           <option value="non_teaching">Non-Teaching</option>
+                          <option value="bus_driver">Bus driver</option>
                         </select>
                       </div>
                       <div>
@@ -716,9 +720,9 @@ function TeacherCard({ teacher, onClick, onToggle }:
           {teacher.subject && <span className="text-xs text-gray-500">· {teacher.subject}</span>}
           {/* Show staff type label */}
           <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${
-            teacher.staff_type === 'non_teaching' ? 'bg-gray-100 text-gray-500' : 'bg-blue-50 text-blue-500'
+            (teacher.staff_type || 'teaching') === 'teaching' ? 'bg-blue-50 text-blue-500' : 'bg-gray-100 text-gray-500'
           }`}>
-            {teacher.staff_type === 'non_teaching' ? 'Non-Teaching' : 'Teaching'}
+            {staffTypeLabel(teacher.staff_type)}
           </span>
         </div>
       </div>

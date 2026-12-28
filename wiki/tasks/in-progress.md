@@ -7,12 +7,25 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 ### Class Timetable: reliable swap and undo
 **Type:** Bug fix
 **Portals:** School Admin
-**Branch:** `feature/670-timetable-swap-undo` (builds on #669)
+**Branch:** `feature/670-timetable-swap-undo`
 **Started:** 2026-12-27
 **Summary:** What the timetable screen shows after a swap or an undo is always what is saved (#670). See [timetable-workflow.md](../features/timetable-workflow.md).
 **Progress:**
 - [x] Swap and undo, blocked periods, tests, docs
-- [ ] Review and merge (after #669)
+- [ ] Review and merge
+
+### Cashfree payments, one place at a time (#650, #652)
+**Type:** Feature
+**Portals:** Platform Admin, School Admin, Parent
+**Branch:** `feature/650-cashfree-bill-pay-links`, then `feature/652-cashfree-school-fees` (built on it)
+**Started:** 2026-12-25
+**Summary:** Connect WLYL's Cashfree account: first WLYL's bills to schools (pay link + QR, bill marks itself paid), then school fees, then sales quotes. See [platform-admin.md](../features/platform-admin.md).
+**Progress:**
+- [x] Step 1: pay links and QR on school bills, sandbox only
+- [ ] Review, PR, merge; set the Cashfree keys; switch on live payments
+- [x] Step 2: school fees into each school's own Cashfree account, guided setup in Fee Plan, test mode (#652, see [online-payments.md](../features/online-payments.md))
+- [ ] Set ENCRYPTION_KEY; later CASHFREE_SCHOOL_LIVE=true for schools' live keys
+- [ ] Step 3: sales quotes
 
 ### Customized quiz
 **Type:** Feature

@@ -30,6 +30,39 @@ The feature is still off on every plan.
 
 The feature is still off on every plan.
 
+## [Unreleased] - Parents pay school fees through the school's own Cashfree account (#652)
+
+### Added
+- Fees → Fee Plan → **Online fee payments with Cashfree**: a five-step guide from opening the school's Cashfree account to the first test payment. The school admin pastes the App ID and Secret key and confirms with their password; WLYL checks the keys with Cashfree before saving, stores the secret encrypted (`lib/encryption.ts`, `ENCRYPTION_KEY`) and never shows it again. Switch on / off, **Check keys**, and the latest online payments with any refund due.
+- Test mode (Cashfree sandbox) by default. Live mode for schools only once `CASHFREE_SCHOOL_LIVE=true`.
+- Parent portal → Fees: **Pay ₹X online (UPI)** opens Cashfree's page for the chosen bills and amount (`POST /api/parent/fees/pay-online`). The UPI QR stays as a second choice.
+- A paid link is recorded by itself as completed fee payments: one receipt, split oldest bill first, ledger updated, "Payment Confirmed" email. Triggered by Cashfree's webhook (checked with that school's secret), the return page `/pay/done` and the daily billing cron; what is paid always comes from Cashfree's API, and each Cashfree order is recorded once (`fee_pay_orders`).
+- Money a bill can no longer take is kept as a refund due and shown to the school.
+- `GET/PUT/POST /api/fees/cashfree` (changes need the `settings` permission); `GET /api/parent/fees` gains `pay_online`; `GET /api/payments/cashfree/link-status` answers fee links too.
+- Activity log: `fees.online_keys` when the keys or on/off change (never the keys themselves).
+- Env vars: `ENCRYPTION_KEY` (64 hex characters), `CASHFREE_SCHOOL_LIVE`, optional `CASHFREE_FEE_PAYMENT_METHODS`.
+- Schema 107: columns on `payment_transactions` and `school_payment_config`, new `fee_pay_orders`.
+
+### Tests
+- `lib/encryption.test.ts`, `lib/feePayAllocate.test.ts`, `lib/cashfreeWebhook.test.ts` (fee link ids), `lib/school/apiAccess.test.ts` (only the school admin changes the keys).
+
+## [Unreleased] - Cashfree pay links on school bills (#650)
+
+### Added
+- Every unpaid WLYL bill to a school can be paid by UPI through Cashfree: one link and QR code per bill, for the amount left to pay. Opening the link on a phone goes straight to the UPI app.
+- Platform Admin → Billing → a bill: **Get pay link and QR** (Copy, WhatsApp, Email, Download QR) and **Check Cashfree for payment**. Sales → a won quote, after **Set plan**: **Get pay link and QR for the plan bill**.
+- School admin → Settings → Plan → Bills → a bill: **Pay ₹X online**. Allowed for school administrators and principals (permission `plan`), also after the plan has ended.
+- The bill email and overdue reminders carry a **Pay now by UPI** button.
+- A payment marks the bill paid by itself: from Cashfree's webhook (`/api/payments/cashfree/webhook`, signature checked), from the payer's return page `/pay/done`, and from the daily billing cron as a fallback. Each Cashfree order is recorded once; what is paid always comes from Cashfree's API, never from the webhook body.
+- Paying more than is left becomes a credit on the next bill. A payment recorded by hand closes the bill's open link.
+- Records: `saas_payments` (method `cashfree`, reference = Cashfree order id), `platform_audit_log` (`cashfree_bill_payment`, `bill_pay_link`), `payment_webhook_log` for every Cashfree notice.
+- Env vars `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV` (sandbox unless `production`), optional `CASHFREE_BILL_PAYMENT_METHODS`. Unset = bills work exactly as before.
+- API: `POST /api/plan/bills/{id}/pay`, `POST /api/platform/sales/quotes/{id}/pay-link`, `GET /api/payments/cashfree/link-status`, `POST /api/payments/cashfree/webhook`; `POST /api/platform/billing/{id}` gains `pay_link` and `check_payment`.
+- Schema 106: `saas_bill_pay_links`, `saas_bill_pay_orders`.
+
+### Tests
+- `lib/cashfreeWebhook.test.ts`, `lib/school/apiAccess.test.ts`.
+
 ## [Unreleased] - Customized Quiz
 
 ### Added

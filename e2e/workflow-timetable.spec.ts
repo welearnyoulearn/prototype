@@ -19,7 +19,7 @@ async function call(ctx: APIRequestContext, method: 'get' | 'post' | 'put' | 'pa
   return { status: res.status(), body }
 }
 // The timetable is off on every plan (#175), so each test school switches it on for itself.
-const switchOn = (schoolId: number, keys = ['class-timetable', 'student-portal', 'parent-portal']) => pool.query(
+const switchOn = (schoolId: number, keys = ['class-timetable', 'student-portal', 'parent-portal', 'staff', 'class-management', 'students']) => pool.query(
   `INSERT INTO school_feature_overrides (school_id, feature_key, enabled) SELECT $1, k, TRUE FROM unnest($2::text[]) k
    ON CONFLICT (school_id, feature_key) DO UPDATE SET enabled = TRUE`, [schoolId, keys])
 async function browserAs(browser: Browser, ctx: APIRequestContext) {
