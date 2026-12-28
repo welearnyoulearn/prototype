@@ -49,7 +49,7 @@ export function quizErrorResponse(err: unknown, where: string): NextResponse {
   return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })
 }
 
-const NO_STORE = { headers: { 'Cache-Control': 'private, no-store' } }
+export const NO_STORE = { headers: { 'Cache-Control': 'private, no-store' } }
 
 // ── Handlers shared by /api/student/quiz/** and /api/parent/quiz/** ──────────
 export async function handleToday(req: NextRequest, portal: QuizPortal) {
@@ -81,7 +81,7 @@ export async function handleAttempt(req: NextRequest, portal: QuizPortal, rawId:
   } catch (err) { return quizErrorResponse(err, 'attempt') }
 }
 
-const answerBody = z.object({ item_id: z.number().int().positive(), chosen_index: z.number().int().min(0).max(3) }).strict()
+export const answerBody = z.object({ item_id: z.number().int().positive(), chosen_index: z.number().int().min(0).max(3) }).strict()
 export async function handleAnswer(req: NextRequest, portal: QuizPortal, rawId: string) {
   const actor = await quizActor(req, portal)
   if (actor instanceof NextResponse) return actor
