@@ -18,6 +18,7 @@ export default function ScreenTimeGuard({ enabled, onSignOut }: { enabled: boole
   const lastReport = useRef(0)
   const activeRun = useRef(0) // seconds of use since the last eye rest
   const warned = useRef(false)
+  const signOutRef = useRef<HTMLButtonElement>(null)
 
   // Any touch, key or scroll counts as use.
   useEffect(() => {
@@ -47,17 +48,23 @@ export default function ScreenTimeGuard({ enabled, onSignOut }: { enabled: boole
       .then((s: ScreenTimeStatus | null) => { if (s && !stopped) apply(s) })
       .catch(() => {})
 
-    const tick = () => {
-      const now = Date.now()
+    // Seconds of use since the last report, or 0 when the tab was hidden or left alone. When the page is being
+    // hidden or closed it already counts as hidden, so that check is skipped then; time away is never counted.
+    const takeUnreported = (now: number, leaving = false) => {
       const elapsed = Math.round((now - lastReport.current) / 1000)
       lastReport.current = now
-      const inUse = document.visibilityState === 'visible' && now - lastActive.current < IDLE_AFTER_MS
+      const inUse = (leaving || document.visibilityState === 'visible') && now - lastActive.current < IDLE_AFTER_MS
       if (!inUse) {
         // A long pause counts as an eye rest too.
         if (now - lastActive.current > 5 * 60_000) activeRun.current = 0
-        return
+        return 0
       }
-      const seconds = Math.min(Math.max(elapsed, 0), MAX_TICK_SECONDS)
+      return Math.min(Math.max(elapsed, 0), MAX_TICK_SECONDS)
+    }
+
+    const tick = () => {
+      const seconds = takeUnreported(Date.now())
+      if (!seconds) return
       activeRun.current += seconds
       fetch('/api/student/screen-time/tick', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seconds }),
@@ -73,8 +80,33 @@ export default function ScreenTimeGuard({ enabled, onSignOut }: { enabled: boole
         })
         .catch(() => {})
     }
+
+    // Hiding, leaving or refreshing the page reports the time used since the last report, so a refresh before the
+    // minute is up still counts. sendBeacon survives the page closing; fetch with keepalive is the fallback.
+    const flush = () => {
+      const seconds = takeUnreported(Date.now(), true)
+      if (!seconds) return
+      activeRun.current += seconds
+      const payload = JSON.stringify({ seconds })
+      const sent = typeof navigator.sendBeacon === 'function'
+        && navigator.sendBeacon('/api/student/screen-time/tick', new Blob([payload], { type: 'application/json' }))
+      if (!sent) {
+        fetch('/api/student/screen-time/tick', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {})
+      }
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush()
+      else lastReport.current = Date.now()
+    }
     const interval = setInterval(tick, 60_000)
-    return () => { stopped = true; clearInterval(interval) }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      stopped = true
+      clearInterval(interval)
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [enabled, apply])
 
   // The rest countdown.
@@ -97,6 +129,27 @@ export default function ScreenTimeGuard({ enabled, onSignOut }: { enabled: boole
     }, wait)
     return () => clearTimeout(t)
   }, [enabled, status, apply])
+
+  // The break screen keeps keyboard focus: it starts on Sign out, and Tab can't move to the page behind it.
+  const locked = enabled && !!status?.enabled && !!status?.locked
+  useEffect(() => {
+    if (!locked) return
+    signOutRef.current?.focus()
+    const keep = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      e.preventDefault()
+      signOutRef.current?.focus()
+    }
+    const pull = (e: FocusEvent) => {
+      if (signOutRef.current && e.target !== signOutRef.current) signOutRef.current.focus()
+    }
+    document.addEventListener('keydown', keep, true)
+    document.addEventListener('focusin', pull, true)
+    return () => {
+      document.removeEventListener('keydown', keep, true)
+      document.removeEventListener('focusin', pull, true)
+    }
+  }, [locked])
 
   if (!enabled || !status?.enabled) return null
 
@@ -138,7 +191,7 @@ export default function ScreenTimeGuard({ enabled, onSignOut }: { enabled: boole
               WLYL opens again after midnight. Time to read a book, play outside or rest your eyes.
             </p>
             <p className="mt-2 text-sm text-[#6b604f]">Your parent set this limit. Ask them if you need more time for homework.</p>
-            <button type="button" onClick={onSignOut} className="mt-6 min-h-11 rounded-xl border-2 border-[#2b2118] bg-white px-5 font-bold" data-testid="screen-time-sign-out">
+            <button ref={signOutRef} type="button" onClick={onSignOut} className="mt-6 min-h-11 rounded-xl border-2 border-[#2b2118] bg-white px-5 font-bold" data-testid="screen-time-sign-out">
               Sign out
             </button>
           </div>
