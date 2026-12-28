@@ -15,6 +15,14 @@ export function verifyCashfreeSignature(rawBody: string, timestamp: string | nul
 
 // Our payment link ids: wlyl-bill-<bill id>-<random>. Letters, digits and hyphens only, at most 50 characters.
 export const BILL_LINK_ID = /^wlyl-bill-(\d+)-[a-z0-9]{6,12}$/
+// Parents' fee links, paid into the school's own Cashfree account (#652): wlyl-fee-<school id>-<transaction id>-<random>.
+export const FEE_LINK_ID = /^wlyl-fee-(\d+)-(\d+)-[a-z0-9]{6,12}$/
+
+// Which school a fee link belongs to, read from its id: tells the webhook whose secret checks the signature.
+export function feeLinkSchoolId(linkId: string | null): number | null {
+  const m = linkId ? FEE_LINK_ID.exec(linkId) : null
+  return m ? Number(m[1]) : null
+}
 
 function asRecord(v: unknown): Record<string, unknown> | null {
   return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null

@@ -32,6 +32,8 @@ export const SCHOOL_API_RULES: readonly Rule[] = [
   r('fees/waivers', 'fees.waive'),
   r('fees/year-end/writeoff-requests', 'fees.waive'),
   r('fees/(?:payments|day-close|upi-id/verify)', 'fees.collect'),
+  // The school's own Cashfree keys decide where parents' money goes (#652).
+  r('fees/cashfree', 'settings'),
   r('fees', 'fees.manage'),
   r('expenses', 'expenses', false),
 

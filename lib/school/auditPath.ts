@@ -23,6 +23,7 @@ export const SCHOOL_AUDIT_ACTIONS = {
   'staff.reactivate': 'Switched a staff login back on',
   'staff.switch_off': 'Switched off a staff login',
   'staff.reinvite': 'Re-sent a staff invite',
+  'fees.online_keys': 'Changed the Cashfree keys for online fee payments',
 } as const
 export type SchoolAuditAction = keyof typeof SCHOOL_AUDIT_ACTIONS
 

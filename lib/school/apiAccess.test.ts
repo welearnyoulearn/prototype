@@ -69,3 +69,12 @@ test('paying a WLYL bill online needs the plan permission (#650)', () => {
   for (const role of ['school_admin', 'principal']) assert.ok(may(role, '/api/plan/bills/7/pay', 'POST'), role)
   for (const role of ['vice_principal', 'accountant', 'receptionist']) assert.ok(!may(role, '/api/plan/bills/7/pay', 'POST'), role)
 })
+
+test('only the school admin can change the school’s Cashfree keys (#652)', () => {
+  assert.ok(may('school_admin', '/api/fees/cashfree', 'PUT'))
+  assert.ok(may('school_admin', '/api/fees/cashfree', 'POST'))
+  for (const role of ['principal', 'vice_principal', 'accountant', 'receptionist', 'academic_coordinator']) {
+    assert.ok(!may(role, '/api/fees/cashfree', 'PUT'), role)
+  }
+  assert.ok(may('vice_principal', '/api/fees/structures', 'POST'), 'the rest of fees is unchanged')
+})
