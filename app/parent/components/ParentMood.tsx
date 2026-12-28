@@ -84,7 +84,7 @@ export default function ParentMood({ studentId, studentName }: { studentId: numb
             )}
             <p className="mt-3 text-xs text-gray-500">
               {first} checked in on {data.week.answered} of {data.week.days} days. You see the week as a whole, not each day’s answer,
-              so {first} can keep answering honestly. You and the school are told the same day if {first} says they feel very low.
+              so {first} can keep answering honestly. You are told the same day if {first} says they feel very low. The school is not told.
             </p>
           </section>
         </>

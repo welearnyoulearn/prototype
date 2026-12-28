@@ -4,13 +4,16 @@
 // the buses running now, and a message to every parent on a route. The staff member starts each trip from their
 // own portal (My bus), and their phone's position is what parents see.
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Bus, Pencil, Plus, Send, Trash2, X } from 'lucide-react'
+import dynamic from 'next/dynamic'
+import { ArrowDown, ArrowUp, Bus, MapPin, Pencil, Plus, Send, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/use-confirm'
 import { agoLabel, DIRECTION_LABEL, isStale, mapLinkUrl, parseLatLng } from '@/lib/bus/rules'
 import type { ClassRider, RouteSummary } from '@/lib/bus/service'
 
-type View = { routes: RouteSummary[]; staff: { id: number; name: string }[]; classes: { id: number; grade: string; section: string }[] }
+const MapPicker = dynamic(() => import('@/components/maps/MapPicker'), { ssr: false })
+
+type View = { routes: RouteSummary[]; staff: { id: number; name: string; driver: boolean }[]; classes: { id: number; grade: string; section: string }[] }
 type StopDraft = { id?: number; name: string; position: string }
 type RouteDraft = { id?: number; name: string; vehicleNo: string; attendantId: string; stops: StopDraft[] }
 
@@ -36,6 +39,7 @@ export default function BusTracking() {
   const [message, setMessage] = useState('')
   const [classId, setClassId] = useState('')
   const [riders, setRiders] = useState<ClassRider[] | null>(null)
+  const [mapFor, setMapFor] = useState<number | null>(null)
   const reload = () => setReloadKey(k => k + 1)
 
   useEffect(() => {
@@ -65,6 +69,7 @@ export default function BusTracking() {
   }
 
   function edit(r: RouteSummary) {
+    setMapFor(null)
     setDraft({
       id: r.id, name: r.name, vehicleNo: r.vehicleNo ?? '', attendantId: r.attendant ? String(r.attendant.id) : '',
       stops: r.stops.map(s => ({ id: s.id, name: s.name, position: s.lat !== null && s.lng !== null ? `${s.lat}, ${s.lng}` : '' })),
@@ -110,13 +115,13 @@ export default function BusTracking() {
     })
   }
 
-  const moveStop = (i: number, d: -1 | 1) => setDraft(prev => {
+  const moveStop = (i: number, d: -1 | 1) => { setMapFor(null); setDraft(prev => {
     if (!prev) return prev
     const stops = [...prev.stops]; const j = i + d
     if (j < 0 || j >= stops.length) return prev
     ;[stops[i], stops[j]] = [stops[j], stops[i]]
     return { ...prev, stops }
-  })
+  }) }
   const setStop = (i: number, patch: Partial<StopDraft>) => setDraft(prev => prev && { ...prev, stops: prev.stops.map((s, k) => k === i ? { ...s, ...patch } : s) })
   const now = new Date()
 
@@ -126,8 +131,9 @@ export default function BusTracking() {
       <div>
         <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900"><Bus className="h-5 w-5" aria-hidden="true" />Bus tracking</h2>
         <p className="mt-1 text-sm text-gray-500">
-          Add each route with its stops in order and the staff member who rides the bus. They start each trip from <b>My bus</b> in their
-          own portal and keep that screen open; parents of children on the route then see the bus on a map and get alerts.
+          Add each route with its stops in order and the driver (or staff member) on the bus. Add drivers under Staff with the staff
+          type <b>Bus driver</b>: their login opens only <b>My bus</b>, where they start each trip and keep the screen open. Parents of
+          children on the route then see the bus on a map, the driver’s name and phone, and get alerts.
         </p>
       </div>
 
@@ -152,15 +158,16 @@ export default function BusTracking() {
             <label className="text-sm">Staff member on the bus
               <select className={input} value={draft.attendantId} onChange={e => setDraft({ ...draft, attendantId: e.target.value })} data-testid="school-bus-route-staff">
                 <option value="">Not set yet</option>
-                {view.staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {view.staff.map(s => <option key={s.id} value={s.id}>{s.name}{s.driver ? ' (bus driver)' : ''}</option>)}
               </select>
             </label>
           </div>
           <div className="space-y-2">
             <p className="text-sm font-medium text-gray-700">Stops, in the order the bus reaches them in the morning</p>
             <p className="text-xs text-gray-500">
-              Position is optional: paste it from a map app as “17.38504, 78.48667”, or leave it empty and the staff member can save it
-              while standing at the stop. Without a position, parents at that stop get no “bus is near” alert or time estimate.
+              Tap <b>Map</b> to place a stop on the map, or paste a position from a map app as “17.38504, 78.48667”. You can also leave it
+              empty and the driver can save it while standing at the stop. Without a position, parents at that stop get no “bus is near”
+              alert or time estimate.
             </p>
             {draft.stops.map((s, i) => (
               <div key={s.id ?? `new-${i}`} className="flex flex-wrap items-center gap-2" data-testid={`school-bus-stop-${i}`}>
@@ -169,9 +176,22 @@ export default function BusTracking() {
                   onChange={e => setStop(i, { name: e.target.value })} data-testid={`school-bus-stop-${i}-name`} />
                 <input className={`${input} max-w-xs`} placeholder="Position (optional)" aria-label={`Stop ${i + 1} position`} value={s.position}
                   onChange={e => setStop(i, { position: e.target.value })} data-testid={`school-bus-stop-${i}-position`} />
+                <Button variant={mapFor === i ? 'default' : 'outline'} size="sm" aria-expanded={mapFor === i} onClick={() => setMapFor(mapFor === i ? null : i)} data-testid={`school-bus-stop-${i}-map`}>
+                  <MapPin className="mr-1 h-4 w-4" aria-hidden="true" />Map
+                </Button>
                 <Button variant="ghost" size="sm" aria-label="Move up" onClick={() => moveStop(i, -1)} disabled={i === 0} data-testid={`school-bus-stop-${i}-up`}><ArrowUp className="h-4 w-4" /></Button>
                 <Button variant="ghost" size="sm" aria-label="Move down" onClick={() => moveStop(i, 1)} disabled={i === draft.stops.length - 1} data-testid={`school-bus-stop-${i}-down`}><ArrowDown className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="sm" aria-label="Remove stop" onClick={() => setDraft({ ...draft, stops: draft.stops.filter((_, k) => k !== i) })} data-testid={`school-bus-stop-${i}-remove`}><X className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="sm" aria-label="Remove stop" onClick={() => { setMapFor(null); setDraft({ ...draft, stops: draft.stops.filter((_, k) => k !== i) }) }} data-testid={`school-bus-stop-${i}-remove`}><X className="h-4 w-4" /></Button>
+                {mapFor === i && (
+                  <div className="basis-full pl-8">
+                    <MapPicker
+                      label={`Map for stop ${i + 1}${s.name ? `, ${s.name}` : ''}`} testId={`school-bus-stop-${i}-picker`}
+                      value={parseLatLng(s.position)}
+                      near={draft.stops.slice(0, i).map(x => parseLatLng(x.position)).filter(Boolean).pop() ?? null}
+                      onChange={p => setStop(i, { position: `${p.lat}, ${p.lng}` })}
+                    />
+                  </div>
+                )}
               </div>
             ))}
             <Button variant="outline" size="sm" onClick={() => setDraft({ ...draft, stops: [...draft.stops, { name: '', position: '' }] })} data-testid="school-bus-add-stop">

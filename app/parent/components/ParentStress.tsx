@@ -50,7 +50,7 @@ export default function ParentStress({ studentId, studentName, onBook }: { stude
         <>
           <section className="rounded-2xl border bg-white p-4 shadow-xs" data-testid="parent-stress-week">
             {data.checks === 0
-              ? <p className="text-sm text-gray-700">{first} hasn’t used the stress check this week. You can suggest it: it’s under Stress helper in their portal and takes two minutes.</p>
+              ? <p className="text-sm text-gray-700">{first} hasn’t used the stress check this week. You can suggest it: it’s under Wellbeing in their portal and takes two minutes.</p>
               : (
                 <>
                   <p className="text-sm text-gray-700">{first} checked in on {data.checks} of the last 7 days.</p>

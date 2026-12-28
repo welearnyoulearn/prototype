@@ -161,11 +161,9 @@ const NAV = [
   { key: 'library',    label: 'Digital Library',    icon: 'M12 6.253C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253m0-13v13' },
   { key: 'search',     label: 'Search',             icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z' },
   { key: 'screen-time', label: 'Screen Time',       icon: 'M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z' },
-  { key: 'mood-checkin', label: 'Wellbeing',        icon: 'M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z' },
+  { key: 'wellbeing',  label: 'Wellbeing',           icon: 'M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z' },
   { key: 'careers',    label: 'Careers',            icon: 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.42a12.08 12.08 0 01.84 4.42c0 .7-.06 1.39-.17 2.06A11.95 11.95 0 0012 20.06a11.95 11.95 0 00-6.83-3.04A12.08 12.08 0 015 14.99c0-1.53.29-3 .84-4.42L12 14z' },
   { key: 'bus',         label: 'Bus',               icon: 'M8 7h8M6 17h12M6 5a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H8a2 2 0 01-2-2V5zM6 11h12M8 19v2M16 19v2' },
-  { key: 'stress-helper', label: 'Stress Helper',   icon: 'M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
-  { key: 'expert-sessions', label: 'Psychologist',  icon: 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z' },
   { key: 'tuitions',   label: 'Tuitions',           icon: 'M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z' },
   { key: 'rewards',    label: 'Rewards',            icon: 'M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7' },
   { key: 'profile',    label: 'Profile',            icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
@@ -212,6 +210,8 @@ function ParentDashboard() {
   // previous child's data).
   const { current: activeNav, navigate: navigateSection, reset: resetNav } = useSectionNav<string>('overview')
   const [visited, setVisited] = useState<Set<string>>(new Set([activeNav]))
+  // #671: the psychologist booking moved into Wellbeing; old links and payment returns to ?tab=expert-sessions still land there.
+  useEffect(() => { if (activeNav === 'expert-sessions') resetNav('wellbeing') }, [activeNav]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setVisited(prev => (prev.has(activeNav) ? prev : new Set([...prev, activeNav])))
   }, [activeNav])
@@ -226,12 +226,12 @@ function ParentDashboard() {
     if (key === 'weekly-test') return enabledFeatures?.has('weekly-test') ?? false
     if (key === 'search') return enabledFeatures?.has('student-search') ?? false
     if (key === 'screen-time') return enabledFeatures?.has('screen-time') ?? false
-    if (key === 'mood-checkin') return enabledFeatures?.has('mood-checkin') ?? false
+    // Wellbeing (#671) holds the daily check-in and the stress helper: shown when the school has either one.
+    // Wellbeing (#671): the check-in, the stress helper and booking a psychologist, in one place.
+    if (key === 'wellbeing') return (enabledFeatures?.has('mood-checkin') || enabledFeatures?.has('stress-helper') || enabledFeatures?.has('expert-sessions')) ?? false
     // Class 8 to 10 only, for the child being looked at; the API checks the same.
     if (key === 'careers') return (enabledFeatures?.has('careers') ?? false) && isCareerGrade(student?.grade)
     if (key === 'bus') return enabledFeatures?.has('bus-tracking') ?? false
-    if (key === 'stress-helper') return enabledFeatures?.has('stress-helper') ?? false
-    if (key === 'expert-sessions') return enabledFeatures?.has('expert-sessions') ?? false
     if (key === 'tuitions') return enabledFeatures?.has('tuitions') ?? false
     if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
@@ -669,7 +669,7 @@ function ParentDashboard() {
   }
   const launcherSections: LauncherSection[] = ([
     { id: 'home', label: T.navGroups.home, icon: <Home className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['overview'] },
-    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search', 'screen-time', 'mood-checkin', 'careers', 'stress-helper', 'expert-sessions', 'tuitions', 'rewards'] },
+    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search', 'screen-time', 'wellbeing', 'careers', 'tuitions', 'rewards'] },
     { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['today', 'calendar', 'bus', 'fees'] },
     { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile', 'help'] },
   ] as const)
@@ -1051,10 +1051,19 @@ function ParentDashboard() {
           </div>
           )}
 
-          {/* ── WELLBEING: the week's mood check-ins as counts, and any alerts ── */}
-          {visited.has('mood-checkin') && isNavItemVisible('mood-checkin') && (
-          <div hidden={activeNav !== 'mood-checkin'}>
-            <ParentMood key={student.id} studentId={student.id} studentName={student.name} />
+          {/* ── WELLBEING (#671): the daily check-in and the stress helper in one place, and a way to book a psychologist ── */}
+          {visited.has('wellbeing') && isNavItemVisible('wellbeing') && (
+          <div hidden={activeNav !== 'wellbeing'} className="space-y-6">
+            {enabledFeatures?.has('mood-checkin') && <ParentMood key={`m${student.id}`} studentId={student.id} studentName={student.name} />}
+            {enabledFeatures?.has('stress-helper') && (
+              <ParentStress key={`s${student.id}`} studentId={student.id} studentName={student.name}
+                onBook={enabledFeatures?.has('expert-sessions') ? () => document.getElementById('parent-wellbeing-book')?.scrollIntoView({ behavior: 'smooth' }) : undefined} />
+            )}
+            {enabledFeatures?.has('expert-sessions') && (
+              <div id="parent-wellbeing-book" className="scroll-mt-20">
+                <ParentExperts key={`e${student.id}`} studentId={student.id} studentName={student.name} kind="psychologist" />
+              </div>
+            )}
           </div>
           )}
 
@@ -1072,20 +1081,7 @@ function ParentDashboard() {
           </div>
           )}
 
-          {/* ── STRESS HELPER: how stressed this child felt each day this week ── */}
-          {visited.has('stress-helper') && isNavItemVisible('stress-helper') && (
-          <div hidden={activeNav !== 'stress-helper'}>
-            <ParentStress key={student.id} studentId={student.id} studentName={student.name}
-              onBook={isNavItemVisible('expert-sessions') ? () => navigateTo('expert-sessions') : undefined} />
-          </div>
-          )}
-
-          {/* ── EXPERTS (#666): book a psychologist, and online tuitions, paid through Cashfree ── */}
-          {visited.has('expert-sessions') && isNavItemVisible('expert-sessions') && (
-          <div hidden={activeNav !== 'expert-sessions'}>
-            <ParentExperts key={student.id} studentId={student.id} studentName={student.name} />
-          </div>
-          )}
+          {/* ── TUITIONS (#666, #671): a one-hour doubt session, daily one-to-one plans and group classes, paid through Cashfree ── */}
           {visited.has('tuitions') && isNavItemVisible('tuitions') && (
           <div hidden={activeNav !== 'tuitions'}>
             <ParentTuitions key={student.id} studentId={student.id} studentName={student.name} />

@@ -6,7 +6,7 @@ type Db = Pick<Pool, 'query'>
 
 export async function ensureMoodSchema(db: Db): Promise<void> {
   await db.query(`
-    -- One answer per child per India-time day. Kept 60 days. Parents see only weekly counts, never this row.
+    -- One answer per child per India-time day. Kept 60 days. Parents see only weekly counts, never this row; the school sees nothing.
     CREATE TABLE IF NOT EXISTS student_mood_checkins (
       student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
       school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
@@ -20,7 +20,7 @@ export async function ensureMoodSchema(db: Db): Promise<void> {
     );
     CREATE INDEX IF NOT EXISTS idx_mood_checkins_day ON student_mood_checkins (day);
 
-    -- A same-day alert to the parent and the school. At most one of each kind per child per day. Kept a year.
+    -- A same-day alert to the parents (#671: not the school). At most one of each kind per child per day. Kept 90 days.
     CREATE TABLE IF NOT EXISTS student_mood_alerts (
       id SERIAL PRIMARY KEY,
       student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
@@ -29,22 +29,15 @@ export async function ensureMoodSchema(db: Db): Promise<void> {
       kind VARCHAR(20) NOT NULL CHECK (kind IN ('very_low', 'worried_streak')),
       wants_talk BOOLEAN NOT NULL DEFAULT FALSE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      handled_at TIMESTAMPTZ,
-      handled_by_user_id INTEGER,
-      handled_note VARCHAR(300),
       UNIQUE (student_id, day, kind)
     );
-    CREATE INDEX IF NOT EXISTS idx_mood_alerts_school ON student_mood_alerts (school_id, handled_at, created_at DESC);
-
-    -- Who at the school answers an alert. The check-in stays hidden from students until this is set.
-    CREATE TABLE IF NOT EXISTS school_mood_settings (
-      school_id INTEGER PRIMARY KEY REFERENCES schools(id) ON DELETE CASCADE,
-      responder_name VARCHAR(120) NOT NULL,
-      responder_email VARCHAR(255),
-      responder_phone VARCHAR(20),
-      updated_by_user_id INTEGER,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
+    CREATE INDEX IF NOT EXISTS idx_mood_alerts_student ON student_mood_alerts (student_id, day DESC);
+    -- #671: the school no longer sees alerts, so it keeps no handling notes and no named responder.
+    ALTER TABLE student_mood_alerts DROP COLUMN IF EXISTS handled_at;
+    ALTER TABLE student_mood_alerts DROP COLUMN IF EXISTS handled_by_user_id;
+    ALTER TABLE student_mood_alerts DROP COLUMN IF EXISTS handled_note;
+    DROP INDEX IF EXISTS idx_mood_alerts_open;
+    DROP TABLE IF EXISTS school_mood_settings;
 
     -- OFF at every tier until a platform admin switches it on.
     INSERT INTO plan_features (feature_key, tier, enabled)

@@ -149,7 +149,7 @@ export default function StressHelper() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6" data-testid="student-stress-helper">
-      <StudentPageIntro eyebrow="Feel calmer" title="Stress helper" sticker="seedling" tone="mint"
+      <StudentPageIntro eyebrow="Feel calmer" title="Stress check" sticker="seedling" tone="mint"
         description="Answer five quick questions about the last few days, then try a tool that helps you calm down. It takes two minutes." />
 
       <section className="rounded-[22px] border-2 border-slate-900/10 bg-white/90 p-5 shadow-sm sm:p-6">

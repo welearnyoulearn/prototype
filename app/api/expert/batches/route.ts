@@ -6,8 +6,9 @@ import { createBatch, listBatches } from '@/lib/experts/expert'
 import { fail, noStore, zodError } from '@/lib/experts/http'
 import { GRADES, MAX_MONTHLY_FEE_RUPEES, MIN_FEE_RUPEES, TUITION_DAYS, toPaise } from '@/lib/experts/rules'
 
-// GET /api/expert/batches — Experts (#666): a tutor's batches with who has paid for this month.
-// POST /api/expert/batches — add a batch. Who can call: a signed-in tutor.
+// GET /api/expert/batches — Experts (#666): a tutor's classes with who has paid for this month.
+// POST /api/expert/batches — add a group batch, or a one-to-one daily plan (#671: one student, 30, 45 or 60 minutes).
+// Who can call: a signed-in tutor.
 const body = z.object({
   title: z.string().trim().min(3).max(120),
   subject: z.string().trim().min(2).max(40),
@@ -19,6 +20,7 @@ const body = z.object({
   seats: z.number().int().min(1).max(25),
   joinLink: z.string().trim().max(300).nullable(),
   description: z.string().max(1000).nullable(),
+  planType: z.enum(['group', 'personal']).default('group'),
 })
 
 export async function GET() {

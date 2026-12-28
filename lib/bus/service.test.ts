@@ -6,7 +6,7 @@ import { Pool } from 'pg'
 import { ensureBusSchema } from './schema'
 import {
   classRiders, deleteRoute, endTrip, listRoutes, markRider, parentView, recordPosition, saveRoute, sendRouteMessage,
-  setRider, setStopPosition, staffView, startTrip,
+  setRider, setStopPosition, staffList, staffView, startTrip,
 } from './service'
 
 const url = process.env.TEST_DATABASE_URL
@@ -47,7 +47,7 @@ before(async () => {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS schools (id SERIAL PRIMARY KEY, name VARCHAR(255));
     CREATE TABLE IF NOT EXISTS teachers (id SERIAL PRIMARY KEY, school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE, name VARCHAR(255),
-      status VARCHAR(20) DEFAULT 'active', removed_at TIMESTAMPTZ);
+      status VARCHAR(20) DEFAULT 'active', removed_at TIMESTAMPTZ, phone VARCHAR(50), staff_type VARCHAR(20) DEFAULT 'teaching');
     CREATE TABLE IF NOT EXISTS classes (id SERIAL PRIMARY KEY, school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE, grade VARCHAR(20), section VARCHAR(10),
       deleted_at TIMESTAMPTZ);
     CREATE TABLE IF NOT EXISTS students (id SERIAL PRIMARY KEY, school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE, name VARCHAR(255),
@@ -186,4 +186,23 @@ test('old positions are deleted when a new trip starts', opts, async () => {
   await startTrip(pool, schoolId, attendant, routeId, 'to_school', at('07:00'))
   const { rowCount } = await pool.query(`SELECT 1 FROM bus_positions WHERE trip_id = $1`, [old])
   assert.equal(rowCount, 0)
+})
+
+test('#671: drivers are listed first; parents see the driver\'s name and phone, but only the name of a teacher who rides along', opts, async () => {
+  const { schoolId, routeId, stops } = await setup()
+  const driver = await insert(`INSERT INTO teachers (school_id, name, phone, staff_type) VALUES ($1, 'Venkat', '98480 22334', 'bus_driver')`, [schoolId])
+  await pool.query(`UPDATE teachers SET phone = '90000 11111' WHERE school_id = $1 AND name = 'Ramesh'`, [schoolId])
+  const list = await staffList(pool, schoolId)
+  assert.deepEqual(list.map(x => [x.name, x.driver]), [['Venkat', true], ['Ramesh', false]])
+  const child = await kid(schoolId, 'Asha')
+  assert.equal(await setRider(pool, schoolId, child, routeId, stops[0].id), true)
+  // A teacher rides along: name only.
+  assert.deepEqual((await parentView(pool, { studentId: child, schoolId }, at('07:00'))).driver, { name: 'Ramesh', phone: null })
+  // The bus driver runs the route: name and phone.
+  const [r] = await listRoutes(pool, schoolId, at('07:00'))
+  await saveRoute(pool, schoolId, { id: routeId, name: r.name, vehicleNo: r.vehicleNo, attendantId: driver, stops: r.stops })
+  assert.deepEqual((await parentView(pool, { studentId: child, schoolId }, at('07:00'))).driver, { name: 'Venkat', phone: '98480 22334' })
+  // A removed driver is not shown.
+  await pool.query(`UPDATE teachers SET removed_at = NOW() WHERE id = $1`, [driver])
+  assert.equal((await parentView(pool, { studentId: child, schoolId }, at('07:00'))).driver, null)
 })

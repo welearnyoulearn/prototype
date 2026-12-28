@@ -63,7 +63,7 @@ export async function saveCheck(pool: Pick<Pool, 'connect'>, child: Child, answe
           `INSERT INTO notifications (school_id, recipient_parent_id, type, title, message, data)
            SELECT $1, sp.parent_id, 'stress_alert', $2, $3, $4::jsonb FROM student_parents sp WHERE sp.student_id = $5`,
           [child.schoolId, `${first} has felt very stressed this week`,
-            `${first} said they felt very stressed on ${highDays} of the last ${ALERT_WINDOW_DAYS} days. A calm talk at home can help. You can see the week in Stress helper.`,
+            `${first} said they felt very stressed on ${highDays} of the last ${ALERT_WINDOW_DAYS} days. A calm talk at home can help. You can see the week in Wellbeing, and book a psychologist there if the school offers it.`,
             JSON.stringify({ student_id: child.studentId, high_days: highDays }), child.studentId])
         parentAlerted = true
       }

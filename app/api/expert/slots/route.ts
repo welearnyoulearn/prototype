@@ -5,8 +5,9 @@ import { getExpertSession } from '@/lib/experts/auth'
 import { addSlots, listSlots } from '@/lib/experts/expert'
 import { fail, noStore, zodError } from '@/lib/experts/http'
 
-// GET /api/expert/slots — Experts (#666): a psychologist's session times and whether each is booked.
-// POST /api/expert/slots — add up to 20 times, up to 30 days ahead, none overlapping. Who can call: a signed-in psychologist.
+// GET /api/expert/slots — Experts (#666): an expert's one-to-one session times and whether each is booked.
+// POST /api/expert/slots — add up to 20 times, up to 30 days ahead, none overlapping. A tutor's times are one-hour doubt
+// sessions (#671). Who can call: a signed-in psychologist, tutor or career counsellor.
 const body = z.object({
   startsAt: z.array(z.string().datetime({ offset: true })).min(1).max(20),
   minutes: z.union([z.literal(30), z.literal(45), z.literal(60)]),

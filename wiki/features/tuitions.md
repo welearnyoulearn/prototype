@@ -2,7 +2,7 @@
 
 **Platform Admin feature key:** `tuitions`
 **Portal:** Parent (find, join and pay), Student (class link), Expert portal `/expert` (tutors), Platform Admin → Experts
-**Status:** Built (#666) on the web; OFF at every tier. Uses the same expert checks and Cashfree payments as Psychologist Sessions.
+**Status:** Built (#666) on the web; OFF at every tier. Uses the same expert checks and Cashfree payments as Psychologist Sessions. Since #671 there are three kinds: a one-hour doubt session, daily one-to-one monthly plans, and group classes.
 **Last updated:** 2026-12-27
 
 ---
@@ -33,18 +33,25 @@ API routes these screens call (all exist):
 
 ## What it does
 
-Tutors WLYL has checked run small online batches (up to 25 students) for given classes, days and times. A parent sees the batches for their child's class, pays for a month on Cashfree, and the child gets the class link on their WLYL page. Each month is paid by the parent; there is no autopay.
+Parent portal → Tuitions has three tabs (#671):
+
+- **One-hour doubt session:** a single one-to-one hour with a WLYL-checked tutor, booked on the same day-then-time calendar as psychologist sessions and paid once.
+- **Daily one-to-one:** a monthly plan with one tutor, 30, 45 or 60 minutes a day on the days the tutor set, for one child only.
+- **Group classes:** small online batches (up to 25 students).
+
+The parent sees plans for their child's class, pays for a month on Cashfree, and the child gets the class link on their WLYL page. Each month is paid by the parent; there is no autopay.
 
 ## Rules
 
 - **A teacher never tutors their own school's students for money** (in the spirit of RTE Act s28). WLYL records the school a tutor teaches at; their batches are hidden from, and refused to, that school's families.
-- Tutors go through the same checks as psychologists (police verification, rules accepted, Cashfree vendor id, approval). See `expert-sessions.md`.
-- Batches: 1 to 25 seats, 30 to 120 minutes, ₹100 to ₹10,000 a month. Fees, days and classes are fixed when a batch is made; the tutor can change the link, description and seats.
+- Tutors go through the same checks as psychologists (photo ID seen on a video call with no number stored, qualification and experience checked, police verification, rules accepted, Cashfree vendor id, approval). See `expert-sessions.md`.
+- A doubt session is always 60 minutes, at the tutor's session fee.
+- Daily one-to-one plans: exactly 1 seat and 30, 45 or 60 minutes. Group batches: 1 to 25 seats, 30 to 120 minutes. Both ₹100 to ₹10,000 a month. Fees, days and classes are fixed when a batch is made; the tutor can change the link, description and seats.
 
 ## The flow
 
-1. The tutor adds a batch in the expert portal: title, subject, classes, days, start time, minutes, monthly fee, seats, class link.
-2. The parent opens Parent portal → Tuitions, chooses a batch for the child's class, ticks their consent, and pays this month. The seat is held for 20 minutes.
+1. The tutor adds one-hour free times for doubt sessions, and plans in the expert portal: one-to-one or group, title, subject, classes, days, start time, minutes, monthly fee, seats, class link.
+2. The parent opens Parent portal → Tuitions, picks a tab, chooses a time or a plan for the child's class, ticks their consent, and pays this month. The seat is held for 20 minutes.
 3. Payment is confirmed the same way as sessions (webhook or "I've paid", read back from Cashfree). If the last seat went to someone else first, the payment is marked for refund.
 4. From the 25th the parent can pay for next month. The link stays on the child's page while a month is paid.
 5. **Stop**: the child keeps the class to the end of the paid month; nothing more is charged. An unpaid enrolment is simply cancelled.
@@ -54,7 +61,8 @@ Tutors WLYL has checked run small online batches (up to 25 students) for given c
 
 | Method | Endpoint | Who | Purpose |
 |--------|----------|-----|---------|
-| GET | `/api/parent/tuitions?student_id=` | Parent | Batches for the child's class, seats left, the child's enrolments |
+| GET | `/api/parent/tuitions?student_id=` | Parent | Plans for the child's class (with `planType`), seats left, the child's enrolments |
+| GET | `/api/parent/experts?kind=tutor` | Parent | Tutors with free hours for a doubt session (booked like psychologist sessions) |
 | POST | `/api/parent/tuitions/pay` | Parent | Join (this month) or pay next month; returns the payment page |
 | POST | `/api/parent/tuitions/[id]/stop` | Parent | Stop at the end of the paid month |
 | GET/POST | `/api/expert/batches`, PATCH `/api/expert/batches/[id]` | Tutor | Batches and who has paid; change or close |
@@ -66,7 +74,7 @@ Tutors WLYL has checked run small online batches (up to 25 students) for given c
 
 | Table | Role |
 |-------|------|
-| `tuition_batches` | A tutor's batch |
+| `tuition_batches` | A tutor's plan; `plan_type` is `group` or `personal` (one-to-one) |
 | `tuition_enrolments` | A child in a batch; `paid_through` is the last month paid (YYYY-MM); one live enrolment per child per batch |
 | `expert_payments` | Shared with sessions; `month` is the month paid for |
 

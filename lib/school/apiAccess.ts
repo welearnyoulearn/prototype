@@ -45,16 +45,14 @@ export const SCHOOL_API_RULES: readonly Rule[] = [
   r('export/(?:attendance|marks)', 'academics', false),
   r('(?:classes|attendance|exams|exam-notification-settings|syllabus|school/syllabus|school/subjects|school/custom|textbooks|school-calendar)', 'academics'),
   r('notifications/nudge-teacher', 'academics'),
-  // Career guidance counts by class: read-only for whoever runs academics (#661).
-  r('school/careers', 'academics', false),
+  // How many psychologist sessions the school's students had: counts only, no names (#671).
+  r('school/expert-sessions', 'portal', false),
 
   // Bus routes, stops and riders, and delay messages to a route's parents (#663).
   r('school/bus', 'portal', false),
 
   r('announcements', 'notices'),
 
-  // Children's wellbeing alerts: looking at them is sensitive too, so reads need the permission as well.
-  r('school/mood', 'wellbeing', false),
 
   // Downloads outside fees and academics.
   r(`(?:data-export|feedback/export|academic-years/${ID}/snapshot-export)`, 'export', false),

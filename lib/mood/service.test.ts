@@ -4,7 +4,7 @@ import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { Pool } from 'pg'
 import { ensureMoodSchema } from './schema'
-import { getResponder, markHandled, parentView, purgeOld, responderEmail, saveCheckin, saveResponder, schoolAlerts, today } from './service'
+import { parentView, purgeOld, saveCheckin, today } from './service'
 
 const url = process.env.TEST_DATABASE_URL
 if (url && !['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) throw new Error('TEST_DATABASE_URL must be a local database')
@@ -64,30 +64,39 @@ test('an ordinary answer is saved once a day and raises no alert', opts, async (
   assert.equal((await notices(child.schoolId)).length, 0)
 })
 
-test('very low alerts the parent, the class teacher and the school once; asking to talk tells the school again', opts, async () => {
-  const { parentId, teacherId, child } = await family()
+test('very low tells the parents only, once; asking to talk tells them once more; the school hears nothing', opts, async () => {
+  const { parentId, child } = await family()
   const first = await saveCheckin(pool, child, { mood: 'very_low', reason: 'home', wantsTalk: null }, at('2026-12-21'))
   assert.equal(first.alert, 'very_low')
   assert.equal(first.alertIsNew, true)
   let n = await notices(child.schoolId)
-  assert.equal(n.length, 3)
+  assert.equal(n.length, 1)
   assert.equal(n[0].recipient_parent_id, parentId)
   assert.match(n[0].message, /14416/)
   assert.doesNotMatch(n[0].message, /home/) // the reason stays with the child
-  assert.equal(n[1].recipient_teacher_id, teacherId)
-  assert.match(n[1].message, /Class 7-A/)
-  assert.equal(n[2].recipient_school_id, child.schoolId)
+  assert.doesNotMatch(n[0].message, /psychologist/) // no booking line unless the school has sessions on
 
-  const again = await saveCheckin(pool, child, { mood: 'very_low', reason: 'home', wantsTalk: true }, at('2026-12-21', '11'))
+  const again = await saveCheckin(pool, child, { mood: 'very_low', reason: 'home', wantsTalk: true }, at('2026-12-21', '11'), { canBook: true })
   assert.equal(again.alertIsNew, false)
   assert.equal(again.talkIsNew, true)
   n = await notices(child.schoolId)
-  assert.equal(n.length, 5) // teacher and school only, not the parent again
-  assert.match(n[4].title, /asked to talk/)
+  assert.equal(n.length, 2)
+  assert.equal(n[1].recipient_parent_id, parentId)
+  assert.match(n[1].title, /would like to talk/)
+  assert.match(n[1].message, /book a session with a WLYL psychologist in Wellbeing/)
 
   const repeat = await saveCheckin(pool, child, { mood: 'very_low', reason: 'home', wantsTalk: true }, at('2026-12-21', '12'))
   assert.equal(repeat.talkIsNew, false)
-  assert.equal((await notices(child.schoolId)).length, 5)
+  n = await notices(child.schoolId)
+  assert.equal(n.length, 2)
+  assert.ok(n.every(x => x.recipient_teacher_id === null && x.recipient_school_id === null))
+})
+
+test('#671: the school has no responder table or handled columns', opts, async () => {
+  const { rows: t } = await pool.query(`SELECT 1 FROM information_schema.tables WHERE table_name = 'school_mood_settings'`)
+  assert.equal(t.length, 0)
+  const { rows: c } = await pool.query(`SELECT column_name FROM information_schema.columns WHERE table_name = 'student_mood_alerts' AND column_name LIKE 'handled%'`)
+  assert.deepEqual(c, [])
 })
 
 test('worried three days running alerts; the parent sees counts, not days', opts, async () => {
@@ -102,24 +111,6 @@ test('worried three days running alerts; the parent sees counts, not days', opts
   assert.equal(view.week.counts.worried, 3)
   assert.equal(view.alerts.length, 1)
   assert.equal(JSON.stringify(view).includes('2026-12-22'), false) // no daily answers
-})
-
-test('the school names a responder, sees alerts, and marks them handled', opts, async () => {
-  const { child } = await family()
-  assert.equal(await getResponder(pool, child.schoolId), null)
-  await saveResponder(pool, child.schoolId, 7, { name: 'Ms Latha (counsellor)', email: 'latha@example.test', phone: null })
-  assert.equal((await getResponder(pool, child.schoolId))?.name, 'Ms Latha (counsellor)')
-  await saveCheckin(pool, child, { mood: 'very_low', reason: null, wantsTalk: true }, at('2026-12-26'))
-  const mail = await responderEmail(pool, child, 'very_low', true)
-  assert.equal(mail?.to, 'latha@example.test')
-  assert.match(mail!.text, /Asha Rao \(Class 7-A\)/)
-  const [a] = await schoolAlerts(pool, child.schoolId, at('2026-12-26'))
-  assert.equal(a.wantsTalk, true)
-  assert.equal(a.handledAt, null)
-  assert.equal(await markHandled(pool, child.schoolId + 999, a.id, 7, null), false) // never another school's
-  assert.equal(await markHandled(pool, child.schoolId, a.id, 7, 'Spoke with her at lunch'), true)
-  assert.equal(await markHandled(pool, child.schoolId, a.id, 7, null), false)
-  assert.equal((await schoolAlerts(pool, child.schoolId, at('2026-12-26')))[0].handledNote, 'Spoke with her at lunch')
 })
 
 test('old check-ins and alerts are removed', opts, async () => {

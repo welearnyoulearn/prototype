@@ -2,7 +2,8 @@ import { isValidName, NAME_INVALID_MESSAGE } from '@/lib/nameValidation'
 
 export const STAFF_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const STAFF_PHONE_RE = /^\+?[\d\s\-()[\]]+$/
-export const STAFF_TYPES = ['teaching', 'non_teaching'] as const
+// bus_driver (#671): a login that shows only My bus in the teacher portal; never assigned to classes.
+export const STAFF_TYPES = ['teaching', 'non_teaching', 'bus_driver'] as const
 export const STAFF_STATUSES = ['active', 'inactive'] as const
 export const MAX_STAFF_BATCH = 500
 
@@ -26,7 +27,7 @@ export type NormalizedStaffInput = {
   department: string | null
   qualification: string | null
   date_of_joining: string | null
-  staff_type: 'teaching' | 'non_teaching'
+  staff_type: typeof STAFF_TYPES[number]
   teaches_grades: string | null
 }
 
@@ -81,7 +82,7 @@ export function normalizeStaffInput(input: StaffInput): { data?: NormalizedStaff
   if (!email) errors.push('Email is required for teacher login')
   else if (!STAFF_EMAIL_RE.test(email)) errors.push('Enter a valid email address')
   if (phoneError) errors.push(phoneError)
-  if (!STAFF_TYPES.includes(staffTypeRaw as typeof STAFF_TYPES[number])) errors.push('Staff Type must be teaching or non_teaching')
+  if (!STAFF_TYPES.includes(staffTypeRaw as typeof STAFF_TYPES[number])) errors.push('Staff Type must be teaching, non_teaching or bus_driver')
   if (staffTypeRaw === 'teaching' && !subjectRaw) errors.push('Subject is required for teaching staff')
   if (joiningDate && !validIsoDate(joiningDate)) errors.push('Date of Joining must be a real date in YYYY-MM-DD format')
 

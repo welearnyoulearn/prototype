@@ -45,6 +45,12 @@ export default function ParentBus({ studentId, studentName }: { studentId: numbe
           {data.route.name}{data.route.vehicleNo && ` · ${data.route.vehicleNo}`}{data.stop ? ` · stop: ${data.stop.name}` : ' · no stop set yet'}
         </p>
       </div>
+      {data.driver && (
+        <p className="rounded-2xl border bg-white p-4 text-sm text-gray-700" data-testid="parent-bus-driver">
+          On the bus: <b>{data.driver.name}</b>
+          {data.driver.phone && <> · <a className="text-indigo-700 underline" href={`tel:${data.driver.phone.replace(/[^\d+]/g, '')}`} data-testid="parent-bus-driver-phone">{data.driver.phone}</a></>}
+        </p>
+      )}
       {problem && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm" role="alert">{problem}</p>}
 
       {!trip && <p className="rounded-2xl border bg-white p-4 text-sm text-gray-600" data-testid="parent-bus-not-running">The bus isn’t running now. You’ll see it here, and get alerts, as soon as the next trip starts.</p>}

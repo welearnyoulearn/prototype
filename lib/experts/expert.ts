@@ -1,6 +1,10 @@
-// Experts (#666), expert side: profile, accepting the rules, slots, bookings and tuition batches.
+// Experts (#666, #671), expert side: profile, accepting the rules, slots (psychologists, career counsellors, and tutors'
+// one-hour doubt sessions), bookings and tuition classes (group batches and one-to-one daily plans).
 import type { Pool } from 'pg'
-import { MAX_BATCH_SEATS, SLOTS_AHEAD_DAYS, bookingBlockers, expertTitle, isMeetingLink, monthKey, type BookingStatus, type ExpertKind } from './rules'
+import {
+  DOUBT_SESSION_MINUTES, MAX_BATCH_SEATS, SESSION_MINUTES, SLOTS_AHEAD_DAYS, bookingBlockers, expertTitle, isMeetingLink, monthKey,
+  type BookingStatus, type ExpertKind,
+} from './rules'
 
 type Db = Pick<Pool, 'query'>
 type Tx = Pick<Pool, 'connect' | 'query'>
@@ -13,14 +17,14 @@ export async function profile(db: Db, expertId: number) {
     id: number; kind: ExpertKind; name: string; email: string; phone: string | null; bio: string | null; qualification: string | null
     languages: string[]; subjects: string[]; rci_number: string | null; rci_verified: boolean; police_verified: boolean
     rules_accepted_at: Date | null; session_fee_paise: number | null; session_minutes: number; default_meeting_link: string | null
-    cashfree_vendor_id: string | null; commission_pct: string; status: 'pending' | 'approved' | 'suspended'
+    cashfree_vendor_id: string | null; commission_pct: string; status: 'pending' | 'approved' | 'suspended'; experience_years: number | null
   }>(`SELECT * FROM experts WHERE id = $1`, [expertId])
   if (!e) throw new ExpertError('Not found', 404)
   return {
     id: e.id, kind: e.kind, name: e.name, email: e.email, phone: e.phone, bio: e.bio, qualification: e.qualification,
     languages: e.languages, subjects: e.subjects, title: expertTitle(e.kind, e.rci_verified), rciNumber: e.rci_number,
     rulesAccepted: !!e.rules_accepted_at, sessionFeePaise: e.session_fee_paise, sessionMinutes: e.session_minutes,
-    defaultMeetingLink: e.default_meeting_link, commissionPct: Number(e.commission_pct), status: e.status,
+    defaultMeetingLink: e.default_meeting_link, commissionPct: Number(e.commission_pct), status: e.status, experienceYears: e.experience_years,
     blockers: bookingBlockers({ kind: e.kind, status: e.status, rciVerified: e.rci_verified, policeVerified: e.police_verified,
       declaredRules: !!e.rules_accepted_at, vendorId: e.cashfree_vendor_id }),
   }
@@ -47,7 +51,8 @@ export async function listSlots(db: Db, expertId: number, now: Date = new Date()
 }
 
 export async function addSlots(db: Db, expertId: number, kind: ExpertKind, starts: Date[], minutes: number, now: Date = new Date()) {
-  if (kind !== 'psychologist') throw new ExpertError('Only psychologists add session times.', 403)
+  if (kind === 'tutor' && minutes !== DOUBT_SESSION_MINUTES) throw new ExpertError(`A doubt session is ${DOUBT_SESSION_MINUTES} minutes.`)
+  if (!(SESSION_MINUTES as readonly number[]).includes(minutes)) throw new ExpertError('A session is 30, 45 or 60 minutes.')
   for (const s of starts) {
     if (s.getTime() < now.getTime() + 3_600_000) throw new ExpertError('Session times must be at least an hour from now.')
     if (s.getTime() > now.getTime() + SLOTS_AHEAD_DAYS * 86_400_000) throw new ExpertError(`Add times up to ${SLOTS_AHEAD_DAYS} days ahead.`)
@@ -123,13 +128,15 @@ export async function actOnBooking(pool: Tx, expertId: number, bookingId: number
 export type BatchInput = {
   title: string; subject: string; grades: string[]; days: string[]; startTime: string; minutes: number
   monthlyFeePaise: number; seats: number; joinLink: string | null; description: string | null
+  /** group: a batch of up to 25. personal (#671): one child, 30, 45 or 60 minutes on each chosen day, a monthly fee. */
+  planType: 'group' | 'personal'
 }
 
 export async function listBatches(db: Db, expertId: number, now: Date = new Date()) {
   const { rows } = await db.query<{
     id: number; title: string; subject: string; grades: string[]; days: string[]; start_time: string; minutes: number
-    monthly_fee_paise: number; seats: number; join_link: string | null; description: string | null; status: 'open' | 'closed'
-  }>(`SELECT id, title, subject, grades, days, to_char(start_time, 'HH24:MI') AS start_time, minutes, monthly_fee_paise, seats, join_link, description, status
+    monthly_fee_paise: number; seats: number; join_link: string | null; description: string | null; status: 'open' | 'closed'; plan_type: 'group' | 'personal'
+  }>(`SELECT id, title, subject, grades, days, to_char(start_time, 'HH24:MI') AS start_time, minutes, monthly_fee_paise, seats, join_link, description, status, plan_type
       FROM tuition_batches WHERE expert_id = $1 ORDER BY status, created_at DESC`, [expertId])
   const { rows: roster } = await db.query<{ batch_id: number; child: string; grade: string | null; status: string; paid_through: string | null }>(
     `SELECT en.batch_id, split_part(st.name, ' ', 1) AS child, st.grade, en.status, en.paid_through FROM tuition_enrolments en
@@ -138,13 +145,17 @@ export async function listBatches(db: Db, expertId: number, now: Date = new Date
   const current = monthKey(now)
   return rows.map(r => ({
     id: r.id, title: r.title, subject: r.subject, grades: r.grades, days: r.days, startTime: r.start_time, minutes: r.minutes,
-    monthlyFeePaise: r.monthly_fee_paise, seats: r.seats, joinLink: r.join_link, description: r.description, status: r.status,
+    monthlyFeePaise: r.monthly_fee_paise, seats: r.seats, joinLink: r.join_link, description: r.description, status: r.status, planType: r.plan_type,
     students: roster.filter(s => s.batch_id === r.id).map(s => ({ child: s.child, grade: s.grade, paidThrough: s.paid_through,
       current: !!s.paid_through && s.paid_through >= current, stopping: s.status === 'stopped' })),
   }))
 }
 
 function checkBatch(b: BatchInput) {
+  if (b.planType === 'personal') {
+    if (b.seats !== 1) throw new ExpertError('A one-to-one plan is for one student.')
+    if (!(SESSION_MINUTES as readonly number[]).includes(b.minutes)) throw new ExpertError('A one-to-one plan is 30, 45 or 60 minutes a day.')
+  }
   if (b.seats < 1 || b.seats > MAX_BATCH_SEATS) throw new ExpertError(`A batch can have 1 to ${MAX_BATCH_SEATS} students.`)
   if (b.joinLink && !isMeetingLink(b.joinLink)) throw new ExpertError('The class link must start with https://')
 }
@@ -153,9 +164,9 @@ export async function createBatch(db: Db, expertId: number, kind: ExpertKind, b:
   if (kind !== 'tutor') throw new ExpertError('Only tutors add tuition batches.', 403)
   checkBatch(b)
   const { rows: [row] } = await db.query<{ id: number }>(
-    `INSERT INTO tuition_batches (expert_id, title, subject, grades, days, start_time, minutes, monthly_fee_paise, seats, join_link, description)
-     VALUES ($1, $2, $3, $4, $5, $6::time, $7, $8, $9, $10, $11) RETURNING id`,
-    [expertId, b.title.trim(), b.subject.trim(), b.grades, b.days, b.startTime, b.minutes, b.monthlyFeePaise, b.seats, b.joinLink?.trim() || null, b.description?.trim() || null])
+    `INSERT INTO tuition_batches (expert_id, title, subject, grades, days, start_time, minutes, monthly_fee_paise, seats, join_link, description, plan_type)
+     VALUES ($1, $2, $3, $4, $5, $6::time, $7, $8, $9, $10, $11, $12) RETURNING id`,
+    [expertId, b.title.trim(), b.subject.trim(), b.grades, b.days, b.startTime, b.minutes, b.monthlyFeePaise, b.seats, b.joinLink?.trim() || null, b.description?.trim() || null, b.planType])
   return row.id
 }
 
@@ -164,10 +175,11 @@ export async function updateBatch(pool: Tx, expertId: number, batchId: number, u
   const c = await pool.connect()
   try {
     await c.query('BEGIN')
-    const { rows: [tb] } = await c.query<{ status: string; title: string; name: string }>(
-      `SELECT tb.status, tb.title, e.name FROM tuition_batches tb JOIN experts e ON e.id = tb.expert_id WHERE tb.id = $1 AND tb.expert_id = $2 FOR UPDATE OF tb`, [batchId, expertId])
+    const { rows: [tb] } = await c.query<{ status: string; title: string; name: string; plan_type: string }>(
+      `SELECT tb.status, tb.title, tb.plan_type, e.name FROM tuition_batches tb JOIN experts e ON e.id = tb.expert_id WHERE tb.id = $1 AND tb.expert_id = $2 FOR UPDATE OF tb`, [batchId, expertId])
     if (!tb) throw new ExpertError('Not found', 404)
     if (u.joinLink !== undefined && u.joinLink && !isMeetingLink(u.joinLink)) throw new ExpertError('The class link must start with https://')
+    if (u.seats !== undefined && tb.plan_type === 'personal' && u.seats !== 1) throw new ExpertError('A one-to-one plan is for one student.')
     if (u.seats !== undefined) {
       const { rows: [{ n }] } = await c.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM tuition_enrolments WHERE batch_id = $1 AND status IN ('pending_payment', 'active')`, [batchId])
       if (u.seats < n || u.seats > MAX_BATCH_SEATS) throw new ExpertError(`Seats must be between ${Math.max(1, n)} and ${MAX_BATCH_SEATS}.`)

@@ -17,6 +17,7 @@ export async function listExperts(db: Db) {
     rci_number: string | null; rci_verified: boolean; police_verified: boolean; rules_accepted_at: Date | null; session_fee_paise: number | null
     cashfree_vendor_id: string | null; commission_pct: string; status: ExpertStatus; teaches_at_school_id: number | null; school_name: string | null
     admin_note: string | null; has_password: boolean; invite_open: boolean
+    experience_years: number | null; id_checked: boolean; qualification_checked: boolean; experience_checked: boolean
   }>(
     `SELECT e.*, s.name AS school_name, e.password_hash IS NOT NULL AS has_password, COALESCE(e.invite_expires_at > NOW(), FALSE) AS invite_open
      FROM experts e LEFT JOIN schools s ON s.id = e.teaches_at_school_id ORDER BY e.status, e.created_at DESC`)
@@ -26,6 +27,9 @@ export async function listExperts(db: Db) {
     sessionFeePaise: e.session_fee_paise, vendorId: e.cashfree_vendor_id, commissionPct: Number(e.commission_pct), status: e.status,
     teachesAtSchoolId: e.teaches_at_school_id, teachesAtSchool: e.school_name, note: e.admin_note, title: expertTitle(e.kind, e.rci_verified),
     signedUp: e.has_password, inviteOpen: e.invite_open,
+    experienceYears: e.experience_years, idChecked: e.id_checked, qualificationChecked: e.qualification_checked, experienceChecked: e.experience_checked,
+    approvalBlockers: approvalBlockers({ kind: e.kind, policeVerified: e.police_verified, qualification: e.qualification, idChecked: e.id_checked,
+      qualificationChecked: e.qualification_checked, experienceChecked: e.experience_checked, experienceYears: e.experience_years }),
     blockers: bookingBlockers({ kind: e.kind, status: e.status, rciVerified: e.rci_verified, policeVerified: e.police_verified, declaredRules: !!e.rules_accepted_at, vendorId: e.cashfree_vendor_id }),
   }))
 }
@@ -58,16 +62,25 @@ export type ExpertUpdate = {
   qualification?: string | null; subjects?: string[]; rciNumber?: string | null; rciVerified?: boolean; policeVerified?: boolean
   sessionFeePaise?: number | null; vendorId?: string | null; commissionPct?: number; teachesAtSchoolId?: number | null; note?: string | null
   status?: ExpertStatus
+  experienceYears?: number | null; idChecked?: boolean; qualificationChecked?: boolean; experienceChecked?: boolean
 }
 
 export async function updateExpert(db: Db, expertId: number, adminId: number, u: ExpertUpdate) {
-  const { rows: [e] } = await db.query<{ kind: ExpertKind; police_verified: boolean; qualification: string | null; rci_number: string | null }>(
-    `SELECT kind, police_verified, qualification, rci_number FROM experts WHERE id = $1`, [expertId])
+  const { rows: [e] } = await db.query<{
+    kind: ExpertKind; police_verified: boolean; qualification: string | null; rci_number: string | null
+    experience_years: number | null; id_checked: boolean; qualification_checked: boolean; experience_checked: boolean
+  }>(`SELECT kind, police_verified, qualification, rci_number, experience_years, id_checked, qualification_checked, experience_checked
+      FROM experts WHERE id = $1`, [expertId])
   if (!e) throw new AdminError('Not found', 404)
   const next = {
     kind: e.kind, policeVerified: u.policeVerified ?? e.police_verified,
     qualification: u.qualification !== undefined ? u.qualification : e.qualification,
     rciNumber: u.rciNumber !== undefined ? u.rciNumber : e.rci_number,
+    idChecked: u.idChecked ?? e.id_checked,
+    // A changed qualification or experience has to be checked again.
+    qualificationChecked: u.qualification !== undefined && (u.qualification?.trim() || null) !== e.qualification ? !!u.qualificationChecked : u.qualificationChecked ?? e.qualification_checked,
+    experienceYears: u.experienceYears !== undefined ? u.experienceYears : e.experience_years,
+    experienceChecked: u.experienceYears !== undefined && u.experienceYears !== e.experience_years ? !!u.experienceChecked : u.experienceChecked ?? e.experience_checked,
   }
   if (u.rciVerified && !next.rciNumber?.trim()) throw new AdminError('Add the RCI registration number before marking it checked.')
   if (u.status === 'approved') {
@@ -78,6 +91,10 @@ export async function updateExpert(db: Db, expertId: number, adminId: number, u:
   const args: unknown[] = [expertId]
   const put = (col: string, v: unknown) => { args.push(v); set.push(`${col} = $${args.length}`) }
   if (u.qualification !== undefined) put('qualification', u.qualification?.trim() || null)
+  if (next.qualificationChecked !== e.qualification_checked) put('qualification_checked', next.qualificationChecked)
+  if (u.experienceYears !== undefined) put('experience_years', u.experienceYears)
+  if (next.experienceChecked !== e.experience_checked) put('experience_checked', next.experienceChecked)
+  if (u.idChecked !== undefined) put('id_checked', u.idChecked)
   if (u.subjects !== undefined) put('subjects', u.subjects)
   if (u.rciNumber !== undefined) { put('rci_number', u.rciNumber?.trim() || null); if (!u.rciNumber?.trim()) put('rci_verified', false) }
   if (u.rciVerified !== undefined && (u.rciNumber === undefined || u.rciNumber?.trim())) put('rci_verified', u.rciVerified)

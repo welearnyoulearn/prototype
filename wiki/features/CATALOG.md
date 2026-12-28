@@ -29,11 +29,11 @@ Every feature a school can be switched on for has exactly one doc below. "Code e
 | **Student Search: Google AI button** (`student-search-ai`) | Learning | student, parent | [student-search-ai.md](student-search-ai.md) | ✅ all routes exist |
 | **Student Games** (`student-games`) | Learning | school-admin, student, parent | [student-games.md](student-games.md) | ✅ all routes exist |
 | **Screen Time & Eye Protection** (`screen-time`) | Learning | student, parent | [screen-time.md](screen-time.md) | ✅ all routes exist |
-| **Daily Mood Check-in** (`mood-checkin`) | Learning | school-admin, student, parent | [mood-checkin.md](mood-checkin.md) | ✅ all routes exist |
-| **Career Guidance (Class 8 to 10)** (`careers`) | Learning | school-admin, student, parent | [careers.md](careers.md) | ✅ all routes exist |
+| **Daily Mood Check-in** (`mood-checkin`) | Learning | student, parent | [mood-checkin.md](mood-checkin.md) | ✅ all routes exist |
+| **Career Guidance (Class 8 to 10)** (`careers`) | Learning | student, parent | [careers.md](careers.md) | ✅ all routes exist |
 | **Bus Tracking** (`bus-tracking`) | Communication | school-admin, teacher, parent | [bus-tracking.md](bus-tracking.md) | ✅ all routes exist |
 | **Stress Helper** (`stress-helper`) | Learning | student, parent | [stress-helper.md](stress-helper.md) | ✅ all routes exist |
-| **Psychologist Sessions** (`expert-sessions`) | Learning | student, parent | [expert-sessions.md](expert-sessions.md) | ✅ all routes exist |
+| **Psychologist Sessions** (`expert-sessions`) | Learning | school-admin, student, parent | [expert-sessions.md](expert-sessions.md) | ✅ all routes exist |
 | **Online Tuitions** (`tuitions`) | Learning | student, parent | [tuitions.md](tuitions.md) | ✅ all routes exist |
 | **Announcement Board** (`announcements`) | Communication | school-admin, teacher, student, parent | [announcements.md](announcements.md) | ✅ all routes exist |
 | **Feedback Management** (`feedback-management`) | Communication | school-admin | [feedback-management.md](feedback-management.md) | ✅ all routes exist |
