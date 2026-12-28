@@ -75,7 +75,7 @@ Kit files are uploaded to Cloudinary through `/api/upload/sign` with folder `sal
 | `sales_quote_pay_links` | Cashfree links made for a quote's first payment (#657) |
 | `sales_quote_pay_orders` | Each paid Cashfree order, recorded once; where it went (plan bill payment, credit) (#657) |
 
-Schema 92 (`lib/sales/schema.ts`); schema 98 adds the two quote payment tables (`lib/quotePayLinksSchema.ts`).
+Schema 92 (`lib/sales/schema.ts`); schema 107 adds the two quote payment tables (`lib/quotePayLinksSchema.ts`).
 
 ## Status history
 

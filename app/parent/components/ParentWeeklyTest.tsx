@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * Parent portal → Weekly Test: whether the selected child took this week's test, and from Thursday their own score,
- * class rank and subjects, with every past test. No classmate's name or score is shown or sent here.
+ * Parent portal → Weekly Test: whether the selected child took this week's test, their own score and subjects as
+ * soon as they finish, and their class rank from Wednesday, with every past test. No classmate's name or score is shown or sent here.
  */
 
 import { useCallback, useEffect, useState } from 'react'
@@ -27,7 +27,7 @@ function nextStep(v: ParentView): string {
   if (v.status === 'no_test') return `The next test opens on ${when(v.nextOpensAt)}.`
   if (v.status === 'not_started' || v.status === 'in_progress') return `It closes on ${when(v.closesAt)}.`
   if (v.status === 'missed') return `It can no longer be taken. The next test opens on ${when(v.nextOpensAt)}.`
-  return v.resultsOut ? 'The results are out.' : `Results come out on ${when(v.resultsAt)}.`
+  return v.resultsOut ? 'The class rank is out.' : `The class rank comes out on ${when(v.resultsAt)}.`
 }
 
 async function fetchView(studentId: number): Promise<ParentView> {
@@ -55,7 +55,7 @@ export default function ParentWeeklyTest({ studentId, studentName }: { studentId
     <div className="max-w-3xl space-y-5" data-testid="parent-weekly-test">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Weekly Test</h1>
-        <p className="mt-1 text-sm text-muted-foreground">30 questions on what the class learned that week. {first} can take it from Sunday 7 AM to Tuesday 9 PM; results come out on Thursday.</p>
+        <p className="mt-1 text-sm text-muted-foreground">30 questions on what the class learned that week. {first} can take it from Sunday 7 AM to Tuesday 9 PM; the score shows as soon as they finish, and the class rank on Wednesday 7 AM.</p>
       </div>
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-red-50 px-4 py-2 text-sm text-red-700" data-testid="parent-weekly-test-error">
@@ -85,14 +85,14 @@ export default function ParentWeeklyTest({ studentId, studentName }: { studentId
 
 function TestRow({ t }: { t: ParentTestRow }) {
   const { strongest, weakest } = strongestAndWeakest(t.subjects)
-  const outcome = !t.taken ? 'Missed' : t.resultsOut ? `${t.score} / ${t.total}` : 'Completed'
+  const outcome = t.taken ? `${t.score} / ${t.total}` : 'Missed'
   return (
     <li className="py-3" data-testid={`parent-weekly-test-row-${t.testId}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="text-sm font-medium">{day(t.weekStart)}</span>
         <span className="text-sm">
           <span className={`font-semibold ${t.taken ? '' : 'text-red-700'}`}>{outcome}</span>
-          {t.taken && (t.resultsOut ? <span className="text-muted-foreground"> · Class rank {t.rank} of {t.participants}</span> : <span className="text-muted-foreground"> · Results on {when(t.resultsAt)}</span>)}
+          {t.taken && (t.resultsOut ? <span className="text-muted-foreground"> · Class rank {t.rank} of {t.participants}</span> : <span className="text-muted-foreground"> · Class rank on {when(t.resultsAt)}</span>)}
         </span>
       </div>
       {t.subjects.length > 0 && (
@@ -105,7 +105,7 @@ function TestRow({ t }: { t: ParentTestRow }) {
   )
 }
 
-/** A small card for the parent home: this week's test done or not, or the result once it is out. */
+/** A small card for the parent home: this week's test done or not, or the score once they have finished. */
 export function ParentWeeklyTestCard({ studentId, studentName, onOpen }: { studentId: number; studentName: string; onOpen: () => void }) {
   const [view, setView] = useState<ParentView | null>(null)
   useEffect(() => {
@@ -114,14 +114,14 @@ export function ParentWeeklyTestCard({ studentId, studentName, onOpen }: { stude
     return () => { cancelled = true }
   }, [studentId])
   if (!view || view.status === 'no_test') return null
-  const result = view.resultsOut && view.status === 'completed' ? view.tests.find(t => t.weekStart === view.weekStart) : undefined
+  const result = view.status === 'completed' ? view.tests.find(t => t.weekStart === view.weekStart) : undefined
   return (
     <button type="button" onClick={onOpen} data-testid="parent-weekly-test-card"
       className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition hover:shadow-sm ${STATUS_TONE[view.status]}`}>
       <ClipboardCheck className="h-6 w-6 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block text-xs font-semibold uppercase tracking-wide opacity-80">{studentName.split(' ')[0]}’s weekly test</span>
-        <span className="mt-0.5 block font-semibold">{result ? `${result.score} / ${result.total} · Class rank ${result.rank} of ${result.participants}` : STATUS_TEXT[view.status]}</span>
+        <span className="mt-0.5 block font-semibold">{result ? `${result.score} / ${result.total}${result.resultsOut ? ` · Class rank ${result.rank} of ${result.participants}` : ''}` : STATUS_TEXT[view.status]}</span>
       </span>
       <span className="shrink-0 text-sm font-semibold underline">Weekly Test</span>
     </button>

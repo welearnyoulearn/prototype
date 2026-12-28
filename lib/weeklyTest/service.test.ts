@@ -1,4 +1,4 @@
-// Weekly Test against a real Postgres: a class's whole week, from choosing the questions to Thursday's ranking.
+// Weekly Test against a real Postgres: a class's whole week, from choosing the questions to Wednesday's ranking.
 // Runs only when TEST_DATABASE_URL is a throwaway LOCAL database that already has the app's schema:
 //   DATABASE_URL=<url> npx tsx scripts/run-migrations.ts
 //   TEST_DATABASE_URL=<url> npx tsx --test lib/weeklyTest/service.test.ts
@@ -11,7 +11,7 @@ import { roundFor } from './rules'
 
 const ist = (s: string) => new Date(`${s}:00+05:30`)
 const round = roundFor('2026-12-20')
-const OPEN = ist('2026-12-20T09:00'), LAST_MINUTE = ist('2026-12-22T20:59'), CLOSED = ist('2026-12-22T21:00'), RESULTS = ist('2026-12-24T07:00')
+const OPEN = ist('2026-12-20T09:00'), LAST_MINUTE = ist('2026-12-22T20:59'), CLOSED = ist('2026-12-22T21:00'), RESULTS = ist('2026-12-23T07:00'), BEFORE_RESULTS = ist('2026-12-23T06:59')
 type Cls = { id: number; school_id: number; grade: string; section: string }
 
 let pool: Pool
@@ -199,10 +199,21 @@ test('a whole week: deadline, hidden scores, ranking, participants and history',
   await service.saveAnswer(a, school, testId, q1.id, (q1.correct_index + 1) % 4, OPEN) // changes a right answer to a wrong one
   await service.submitAttempt(a, school, testId, LAST_MINUTE)
   await service.submitAttempt(a, school, testId, LAST_MINUTE) // double tap
+
+  // Finished while the test is still open: a's own score, subjects and the right answers at once, but no rank and no classmates.
+  const own = await service.results(a, school, testId, LAST_MINUTE)
+  assert.deepEqual([own.me, own.rankingOut, own.ranking, own.highest, own.average], [{ rank: null, score: 19 }, false, [], null, null])
+  assert.deepEqual([own.subjects.reduce((n, s) => n + s.correct, 0), own.subjects.reduce((n, s) => n + s.total, 0)], [19, 30])
+  assert.deepEqual([own.review.length, own.review.filter(x => x.chosenIndex === x.correctIndex).length], [30, 19])
+  assert.doesNotMatch(JSON.stringify(own), /Student /, 'no classmate')
+  const listed = (await service.overview(a, school, LAST_MINUTE)).history[0]
+  assert.deepEqual([listed.testId, listed.score, listed.rank, listed.participants, listed.resultsOut], [testId, 19, null, null, false])
   await assert.rejects(service.saveAnswer(a, school, testId, q1.id, q1.correct_index, LAST_MINUTE), refused('ALREADY_FINISHED'))
   await assert.rejects(service.startAttempt(a, school, testId, LAST_MINUTE), refused('ALREADY_FINISHED'))
 
   await answer(b, school, testId, 25)          // saved but never pressed Finish
+  await assert.rejects(service.results(b, school, testId, LAST_MINUTE), refused('RESULTS_NOT_OUT'), 'nothing before finishing')
+  assert.equal((await service.overview(b, school, LAST_MINUTE)).history.length, 0)
   await answer(c, school, testId, 19)
   await service.submitAttempt(c, school, testId, OPEN)
   await service.startAttempt(d, school, testId, OPEN) // opened it, answered nothing
@@ -213,15 +224,17 @@ test('a whole week: deadline, hidden scores, ranking, participants and history',
   await assert.rejects(service.startAttempt(d, school, testId, CLOSED), refused('DEADLINE_PASSED'))
   assert.equal((await pool.query('SELECT 1 FROM class_weekly_test_answers x JOIN class_weekly_test_attempts t ON t.id = x.attempt_id WHERE t.student_id = $1', [b])).rowCount, 25)
 
-  // Until Thursday nobody sees a score, their own included.
-  await service.closeOverdue(CLOSED)
-  const waiting = await service.overview(a, school, ist('2026-12-24T06:59'))
+  // Closed: b, whose test the deadline finished, gets the same. Ranks still wait for Wednesday.
+  const closed = await service.results(b, school, testId, CLOSED)
+  assert.deepEqual([closed.me, closed.rankingOut, closed.ranking, closed.review.length], [{ rank: null, score: 25 }, false, [], 30])
+  const waiting = await service.overview(a, school, BEFORE_RESULTS)
   assert.equal(waiting.state, 'marking')
   assert.equal(waiting.participants, 3)
-  assert.deepEqual([waiting.history[0].score, waiting.history[0].rank, waiting.history[0].resultsOut], [null, null, false])
-  await assert.rejects(service.results(a, school, testId, ist('2026-12-24T06:59')), refused('RESULTS_NOT_OUT'))
+  assert.deepEqual([waiting.history[0].score, waiting.history[0].rank, waiting.history[0].participants, waiting.history[0].resultsOut], [19, null, null, false])
+  assert.deepEqual((await service.results(a, school, testId, BEFORE_RESULTS)).ranking, [])
+  await assert.rejects(service.results(d, school, testId, BEFORE_RESULTS), refused('RESULTS_NOT_OUT'), 'missed it: only the class ranking is left to see')
 
-  // Thursday: b 25, a and c 19 (equal rank), d did not take part.
+  // Wednesday: b 25, a and c 19 (equal rank), d did not take part.
   const r = await service.results(a, school, testId, RESULTS)
   assert.deepEqual(r.ranking, [
     { rank: 1, name: 'Student B', score: 25, isMe: false }, { rank: 2, name: 'Student A', score: 19, isMe: true }, { rank: 2, name: 'Student C', score: 19, isMe: false },
@@ -284,7 +297,7 @@ test('reminders at every time slot, once each, only to students who have not fin
   assert.deepEqual(await run('22T16:01'), ['⏰ Last day for the weekly test', 2, false])
   assert.deepEqual(await run('22T20:01'), ['⏰ Weekly test closes at 9 PM tonight', 2, false])
   assert.deepEqual(await run('22T21:05'), [null, 0, false])
-  assert.deepEqual(await run('24T07:01'), ['🏆 Weekly test results are out', 4, true])
+  assert.deepEqual(await run('23T07:01'), ['🏆 Weekly test ranks are out', 4, true])
 })
 
 test('the job prepares, opens and announces, each notice once', opts, async () => {
@@ -300,8 +313,8 @@ test('the job prepares, opens and announces, each notice once', opts, async () =
   await answer(students[0], school, testId, 5)
   await service.runWeeklyTestCron(ist('2026-12-22T21:05'))
   assert.deepEqual((await pool.query('SELECT status, auto_submitted, correct_count FROM class_weekly_test_attempts WHERE test_id = $1', [testId])).rows, [{ status: 'submitted', auto_submitted: true, correct_count: 5 }])
-  await service.runWeeklyTestCron(ist('2026-12-24T07:05'))
-  await service.runWeeklyTestCron(ist('2026-12-24T07:05'))
+  await service.runWeeklyTestCron(ist('2026-12-23T07:05'))
+  await service.runWeeklyTestCron(ist('2026-12-23T07:05'))
   assert.deepEqual(await notices(), [['weekly_test_ready', 4], ['weekly_test_results', 4]])
 })
 
@@ -330,6 +343,8 @@ test('parents: open, one reminder near the deadline, completed or missed, then t
   await answer(a, school, testId, 20, 10)
   assert.equal((await parents.parentView(a, school, OPEN)).status, 'in_progress')
   await service.submitAttempt(a, school, testId, OPEN)
+  const early = await parents.parentView(a, school, OPEN) // the score as soon as the child finishes, without a rank
+  assert.deepEqual([early.status, early.resultsOut, early.tests[0].score, early.tests[0].rank, early.tests[0].subjects.reduce((n, s) => n + s.correct, 0)], ['completed', false, 20, null, 20])
   await answer(b, school, testId, 25)
   await service.submitAttempt(b, school, testId, OPEN)
 
@@ -337,11 +352,11 @@ test('parents: open, one reminder near the deadline, completed or missed, then t
   assert.deepEqual((await run('22T20:01')).map(r => [r.p, r.message]), [[p2, 'Chitra hasn’t finished this week’s test yet. It closes at 9 PM tonight.']])
   assert.deepEqual((await run('22T21:05')).map(r => [r.child, r.title]), [[a, '✅ Weekly test completed'], [b, '✅ Weekly test completed'], [c, '⏳ Weekly test missed']])
 
-  // Until Thursday parents get no score either.
-  const waiting = await parents.parentView(a, school, ist('2026-12-24T06:59'))
-  assert.deepEqual([waiting.status, waiting.resultsOut, waiting.tests[0].score, waiting.tests[0].rank, waiting.tests[0].subjects], ['completed', false, null, null, []])
+  // Until Wednesday parents get no rank either.
+  const waiting = await parents.parentView(a, school, BEFORE_RESULTS)
+  assert.deepEqual([waiting.status, waiting.resultsOut, waiting.tests[0].score, waiting.tests[0].rank, waiting.tests[0].participants], ['completed', false, 20, null, null])
 
-  const results = await run('24T07:01')
+  const results = await run('23T07:01')
   assert.deepEqual(results.map(r => [r.p, r.child]), [[p1, a], [p1, b]], 'a missed test has no result to send')
   assert.match(results[0].message, /^Asha scored 20 out of 30 · class rank 2 of 2( · strongest: \w+)?( · needs practice: \w+)?\.$/)
   assert.match(results[1].message, /^Bina scored 25 out of 30 · class rank 1 of 2/)
@@ -358,12 +373,25 @@ test('a job that starts early and then runs again still sends each notice once',
   const { school } = await seedClass({ daily: 24, bank: 30 })
   const count = async () => (await pool.query('SELECT 1 FROM notifications WHERE school_id = $1', [school])).rowCount
   const sent: (number | null)[] = []
-  for (const t of ['20T06:31', '20T07:31', '20T15:31', '20T16:29', '20T19:31', '21T06:31', '21T07:29', '24T06:31', '24T07:31', '24T08:29']) {
+  for (const t of ['20T06:31', '20T07:31', '20T15:31', '20T16:29', '20T19:31', '21T06:31', '21T07:29', '23T06:31', '23T07:31', '23T08:29']) {
     const before = await count()
     await service.runWeeklyTestCron(ist(`2026-12-${t}`))
     sent.push((await count())! - before!)
   }
   assert.deepEqual(sent, [0, 4, 4, 0, 4, 4, 0, 0, 4, 0])
+})
+
+test('a test made before the change moves its ranking from Thursday to Wednesday, once, and no other time changes', opts, async () => {
+  const { ensureWeeklyTestSchema } = await import('./schema')
+  const { cls, school } = await seedClass({ daily: 24, bank: 30 })
+  const add = (sunday: string, notified: boolean) => id(`INSERT INTO class_weekly_tests (school_id, class_id, week_start, opens_at, closes_at, results_at, results_notified_at)
+    VALUES ($1, $2, $3::date, $4::timestamptz, $4::timestamptz + INTERVAL '62 hours', $4::timestamptz + INTERVAL '4 days', CASE WHEN $5::boolean THEN NOW() END)`, [school, cls.id, sunday, ist(`${sunday}T07:00`), notified])
+  const [old, pending] = [await add('2026-12-13', true), await add('2026-12-20', false)]
+  await ensureWeeklyTestSchema(pool)
+  await ensureWeeklyTestSchema(pool)
+  const times = async (t: number) => (await pool.query<{ closes_at: Date; results_at: Date }>('SELECT closes_at, results_at FROM class_weekly_tests WHERE id = $1', [t])).rows[0]
+  assert.deepEqual(await times(pending), { closes_at: CLOSED, results_at: RESULTS })
+  assert.deepEqual((await times(old)).results_at, ist('2026-12-17T07:00'))
 })
 
 test('the daily quiz follows the student\'s level but keeps out of the pending weekly test', opts, async () => {

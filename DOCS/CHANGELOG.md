@@ -10,7 +10,7 @@ All notable changes to the WLYL School prototype are documented here.
 - Each paid Cashfree order is recorded once from Cashfree's API (webhook, `/pay/done`, daily billing cron) in `sales_quote_pay_orders`, and every step is in the platform audit log (`sales_quote_pay_link`, `cashfree_quote_payment`, `cashfree_quote_payment_applied`).
 - Changing the first payment or the contact's mobile, marking the quote lost or deleting it closes the open link. A quote the school has paid can't be deleted.
 - `GET/POST /api/platform/sales/quotes/{id}/online-pay`; `GET /api/payments/cashfree/link-status` answers quote links too.
-- Schema 98: `sales_quote_pay_links`, `sales_quote_pay_orders`.
+- Schema 107: `sales_quote_pay_links`, `sales_quote_pay_orders`.
 
 ### Tests
 - `lib/sales/quotePay.test.ts`, `lib/cashfreeWebhook.test.ts` (quote link ids), `lib/sales/quotes.test.ts` (pay link in the WhatsApp message).
@@ -26,7 +26,7 @@ All notable changes to the WLYL School prototype are documented here.
 - `GET/PUT/POST /api/fees/cashfree` (changes need the `settings` permission); `GET /api/parent/fees` gains `pay_online`; `GET /api/payments/cashfree/link-status` answers fee links too.
 - Activity log: `fees.online_keys` when the keys or on/off change (never the keys themselves).
 - Env vars: `ENCRYPTION_KEY` (64 hex characters), `CASHFREE_SCHOOL_LIVE`, optional `CASHFREE_FEE_PAYMENT_METHODS`.
-- Schema 97: columns on `payment_transactions` and `school_payment_config`, new `fee_pay_orders`.
+- Schema 106: columns on `payment_transactions` and `school_payment_config`, new `fee_pay_orders`.
 
 ### Tests
 - `lib/encryption.test.ts`, `lib/feePayAllocate.test.ts`, `lib/cashfreeWebhook.test.ts` (fee link ids), `lib/school/apiAccess.test.ts` (only the school admin changes the keys).
@@ -43,10 +43,64 @@ All notable changes to the WLYL School prototype are documented here.
 - Records: `saas_payments` (method `cashfree`, reference = Cashfree order id), `platform_audit_log` (`cashfree_bill_payment`, `bill_pay_link`), `payment_webhook_log` for every Cashfree notice.
 - Env vars `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV` (sandbox unless `production`), optional `CASHFREE_BILL_PAYMENT_METHODS`. Unset = bills work exactly as before.
 - API: `POST /api/plan/bills/{id}/pay`, `POST /api/platform/sales/quotes/{id}/pay-link`, `GET /api/payments/cashfree/link-status`, `POST /api/payments/cashfree/webhook`; `POST /api/platform/billing/{id}` gains `pay_link` and `check_payment`.
-- Schema 96: `saas_bill_pay_links`, `saas_bill_pay_orders`.
+- Schema 105: `saas_bill_pay_links`, `saas_bill_pay_orders`.
 
 ### Tests
 - `lib/cashfreeWebhook.test.ts`, `lib/school/apiAccess.test.ts`.
+
+## [Unreleased] - Customized Quiz
+
+### Added
+- Student portal → Daily quiz → **Create a customized quiz**: pick one or more subjects and chapters and get every question the question bank has for them (up to 200). Correct answers, wrong answers and explanations show as soon as the student finishes; past quizzes can be reviewed again.
+- Private to the student who made it: no parent, teacher or admin screen or API, no notices, points, levels or leaderboard. Part of the `daily-quiz` feature, no key of its own.
+- Questions of a weekly test before its results, and of the student's own unfinished daily quiz, are left out.
+- API: `/api/student/quiz/custom/**`. Schema 99: `custom_quizzes`, `custom_quiz_answers`.
+
+## [Unreleased] - Class Timetable, brought up to date (#175)
+
+### Added
+- The September timetable workflow now runs on today's `dev`: School Admin → Timetable, Teacher → Timetable, Student → My timetable, Parent → Today's Schedule. **Off on every plan** under a new switch, "Class Timetable" (`class-timetable`). While it is off nothing shows and the server refuses every timetable route.
+- Changing or removing a subject, teacher or class keeps saved lessons in step.
+- Schema 98: adds the switch, off at every tier. No tables change.
+
+### Security
+- `GET /api/timetable` always reads the signed-in person's own school. Before, leaving out `school_id` returned a teacher's lessons at any school.
+
+## [Unreleased] - Daily Quiz: how to earn points
+
+### Added
+- Daily Quiz results (the score screen and the answers page) show students a short "How to earn reward points" note. The numbers come from the point rules themselves. Points are awarded exactly as before.
+
+## [Unreleased] - Weekly Test: own result at once, ranks on Wednesday
+
+### Changed
+- Weekly Test: a student sees their own score, marks per subject, and the right answers with explanations as soon as they finish.
+- Class ranking, classmates' scores, highest and average stay hidden until **Wednesday 7 AM** (was Thursday). The notice is now "Weekly test ranks are out", on Wednesday.
+- Parents see their own child's score and subjects as soon as the child finishes, and the class rank from Wednesday.
+- Opening and closing times, reminders, questions and reward points are unchanged.
+- Schema 97: tests already made move their ranking from Thursday to Wednesday.
+
+## [Unreleased] - Class Circle Leaderboard
+
+### Added
+- Student portal → Class circle → **Leaderboard**: every student of the same grade and section, ranked by all the reward points they have earned in any feature (daily quiz, doubts, newspaper, exams, older streaks). Equal points share a rank. Store orders and refunds are left out, so spending never lowers a rank.
+- It refreshes on opening or returning to the page, and every minute while it is on screen. `GET /api/student/class-circle/leaderboard`.
+- No change to how points are awarded, to the database, or to the Daily Quiz's weekly leaderboard.
+
+## [Unreleased] - Rewards Marketplace (#486)
+
+### Added
+- **Rewards Marketplace** (feature `rewards-marketplace`, OFF at every tier):
+  - Students, or parents for their own child, order simple stationery with reward points. Points are held at once; up to 500 points' worth per child per month; cancel until the month's run closes.
+  - WLYL gets an email on every order with the school's running item counts. Platform Admin → **Rewards**: open run per school, shopping list with cost, Close run, CSV, Sent per school, parcel table (Ordered · Sent · At school · Collected · Waiting, late in red), totals, catalog editor.
+  - School Admin → **Rewards delivery**: Parcel arrived, then tick children Collected (one by one or the whole class); Can't deliver refunds the points.
+  - Children and parents get a bell notice at every step, telling them to collect from the school management (school office).
+  - Tables `reward_items`, `reward_runs`, `reward_orders` and the 7-item starter catalog (pencil, eraser, sharpener 150 points; blue pen 250; black pen 400; ruler and glue stick 500), added once; WLYL owns it afterwards. Spending is a negative row in the shared `student_points` ledger and a refund a positive one, under a per-student lock; 500 points per child per month.
+  - The Daily Newspaper shows a goal bar ("100 points to a Black pen") when the marketplace is on.
+
+### Tests
+- Marketplace service tests (ordering, refusals, monthly limit, two orders at once, cancel, the monthly cycle with every notice, school isolation, late flags, CSV, alert email) and ledger spend / refund tests, on a local database.
+- `e2e/newspaper-rewards.spec.ts`: the whole flow through all four portals with real logins.
 
 ## [Unreleased] - Weekly Test & Class Ranking
 
@@ -416,6 +470,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Removed
 - **Display / TV kiosk** (`/display`) deleted permanently — its backend routes no longer existed. (#163)
 - Taken out of `dev` and preserved on their own feature branches (each unreachable from any menu, calling API routes that do not exist): **Student Learning Hub & Daily Knowledge** (#164), **Rewards Marketplace** for students, parents and admin (#165), **Teacher Lesson Planner** (#166), **Teacher Class Performance** (#167), **Weekly Test** with its student and teacher screens and the weekly cron (#168). Their database tables are left as they are. `DOCS/openapi.json` no longer lists `/api/weekly-test` and `/api/cron/weekly-test`.
+
+### Added
+- **Timetable, full workflow** (feature branch `feature/175-timetable-full-workflow`): school schedule and templates, teacher availability, generate, conflicts / health / validation / teacher load, swap, manual edit, publish (circulate), and the teacher / student / parent views — restored from history and covered by 11 end-to-end tests. (#175)
+
+### Fixed
+- **Security:** the restored timetable routes (generate, circulate, swap, sync, conflicts, health, templates, schedule, availability, modes, versions) now require a school-admin login and check that every id belongs to the caller's school. Students, parents and teachers could previously change a school's timetable through `PUT/PATCH/DELETE /api/class-timetable`; that is now school staff only. (#175)
 
 ### Added
 - **Push notifications — backend (FCM):** devices can now register for push. New `device_tokens` table and `POST` / `DELETE /api/devices` (owner taken from the session; teacher, student, parent and school-admin sessions); `notifications.push_sent_at` marks which notifications have been pushed. `lib/push.ts` sends over Firebase Cloud Messaging HTTP v1 (no `firebase-admin` dependency) and `dispatchPendingPushes()` pushes every unsent notification, called after the response by every route that creates notifications (exams, class broadcast, syllabus and fee nudges, write-off requests, `POST /api/notifications`) and, in bulk, by the exam, birthday and fee year-end crons; `/api/cron/push-dispatch` is the catch-all. Browser push stays off until `FIREBASE_SERVICE_ACCOUNT` is set. **Parent mobile app (`wlyl-parent-mobile`, Expo):** `POST`/`DELETE /api/parent/push/expo` (from #133) now keep the phone's Expo token in the same `device_tokens` table (platform `expo`), and the same dispatcher sends it through Expo's push service with the app's sound channel per notification type (exams, results, fees, absent, messages, birthday) and a screen the app can open. Expo needs no key on the server (`EXPO_ACCESS_TOKEN` only with Expo's enhanced push security), so these pushes go even without Firebase. Tokens Expo reports as no longer registered are deleted. Databases that ran #133's `expo_push_tokens` table have their tokens moved across. **Web:** the main notification bell offers "Turn on" for push on the device (`lib/pushClient.ts`, `public/firebase-messaging-sw.js`, new `firebase` dependency, `NEXT_PUBLIC_FIREBASE_*` env vars); the token is registered on enabling and on later visits, and removed on logout in all four portals. After sign-in the main bell also shows a small "Turn on notifications?" card (Allow / Not now): Allow opens the browser's own permission dialog, Not now hides the card for 7 days, and declining leaves the bell and 30-second refresh working as before. Browsers with no push service (embedded browsers, Brave with Google push off) get a plain explanation instead of a generic error. Hidden when Firebase is not configured or the browser cannot do push (including iPhones until the site is added to the Home Screen). Push to parents carries a deep link (`data.url`, e.g. `/exams/12` for a released result) for the installed parent app, `wlyl-parent-app`, an Android PWA that proxies to this API: its devices register through the same `/api/devices` with its own parent cookie.
