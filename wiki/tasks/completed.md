@@ -6,6 +6,11 @@ All finished features and bug fixes. Most recent first.
 
 <!-- Add new entries at the top -->
 
+### 2026-12-27 — Class Timetable brought up to date with dev (#175, #177)
+**Type:** Feature
+**Portal:** School Admin, Teacher, Student, Parent
+**Summary:** The September timetable runs on today's `dev`, off on every plan under the `class-timetable` switch. No new behaviour. See [timetable-workflow.md](../features/timetable-workflow.md).
+
 ### 2026-12-25 — UI/UX redesign: school admin, teacher, parent, platform admin, public site
 **Type:** Enhancement
 **Portal:** All except Student, which keeps its look

@@ -233,42 +233,39 @@ test.describe.serial('Timetable — full workflow', () => {
     const before = (await rows(owner, classA)).filter(r => !r.is_break)
     const first = before.find(r => r.subject_name === 'Maths')!
     const second = before.find(r => r.subject_name === 'English' && r.day_of_week !== first.day_of_week)!
+    const at = (r: any) => ({ day: r.day_of_week, period_number: r.period_number })
     let swapped = false
-    const swap = await call(owner, 'post', '/api/class-timetable/swap', { school_id: schoolId, class_id: classA, slot_a: first.id, slot_b: second.id })
+    const swap = await call(owner, 'post', '/api/class-timetable/swap', { school_id: schoolId, class_id: classA, slot_a: at(first), slot_b: at(second) })
     if (swap.status < 300) {
       swapped = true
       const after = await rows(owner, classA)
       const a2 = after.find(r => r.id === first.id)!, b2 = after.find(r => r.id === second.id)!
       expect([a2.subject_name, b2.subject_name].sort()).toEqual(['English', 'Maths'])
     } else {
-      expect([400, 409, 422]).toContain(swap.status)                      // a real clash is refused with a reason…
+      expect(swap.status, JSON.stringify(swap.body)).toBe(409)             // a real clash is refused with a reason…
       const after = (await rows(owner, classA)).find(r => r.id === first.id)!
       expect(after.subject_name).toBe(first.subject_name)                  // …and nothing moved
     }
     expect(typeof swapped).toBe('boolean')
-    // A swap that names a slot from another school is "not found"
-    expect((await call(ownerB, 'post', '/api/class-timetable/swap', { school_id: schoolBId, class_id: classOther, slot_a: first.id, slot_b: second.id })).status).toBe(404)
+    // A swap in another school's class is "not found"
+    expect((await call(ownerB, 'post', '/api/class-timetable/swap', { school_id: schoolBId, class_id: classA, slot_a: at(first), slot_b: at(second) })).status).toBe(404)
   })
 
-  test('7. Manual edit: staff can edit any slot; a teacher only their OWN periods; students and parents never', async () => {
+  test('7. Manual edit: staff can edit any slot; teachers, students and parents never', async () => {
     const slot = (await rows(owner, classA)).find(r => !r.is_break && r.subject_name === 'Science')!      // Mr Khan's period
     const edit = { id: slot.id, school_id: schoolId, class_id: classA, subject_name: slot.subject_name, teacher_id: slot.teacher_id, room: 'Lab 2' }
     expect((await call(owner, 'put', '/api/class-timetable', edit)).status).toBeLessThan(300)
     expect((await rows(owner, classA)).find(r => r.id === slot.id)?.room).toBe('Lab 2')
 
-    // Mr Khan may change the room of his own period …
-    expect((await call(teacherKhan, 'put', '/api/class-timetable', { ...edit, room: 'Lab 3' })).status).toBeLessThan(300)
-    // … but not hand it to someone else, nor touch another teacher's period, nor change many at once
-    expect((await call(teacherKhan, 'put', '/api/class-timetable', { ...edit, teacher_id: tid.Rao })).status).toBe(403)
-    expect((await call(teacherRao, 'put', '/api/class-timetable', { ...edit, teacher_id: tid.Rao })).status).toBe(403)
-    expect((await call(teacherRao, 'put', '/api/class-timetable', { ...edit, teacher_id: tid.Khan, room: 'X' })).status).toBe(403)
-    expect((await call(teacherKhan, 'put', '/api/class-timetable', { ...edit, apply_to_subject: true })).status).toBe(403)
+    // Teachers do not edit, not even their own lesson (#669)
+    expect((await call(teacherKhan, 'put', '/api/class-timetable', { ...edit, room: 'Lab 3' })).status).toBe(403)
+    expect((await call(teacherRao, 'put', '/api/class-timetable', { ...edit, room: 'X' })).status).toBe(403)
     expect((await call(teacherKhan, 'delete', `/api/class-timetable?class_id=${classA}&school_id=${schoolId}`)).status).toBe(403)   // whole-class clear is staff only
     for (const [name, who] of [['student', student], ['parent', parent]] as const) {
       expect((await call(who, 'put', '/api/class-timetable', edit)).status, `${name} must not edit the timetable`).toBe(403)
     }
     expect((await call(student, 'delete', `/api/class-timetable?class_id=${classA}&school_id=${schoolId}`)).status).toBe(403)
-    expect((await rows(owner, classA)).find(r => r.id === slot.id)?.room).toBe('Lab 3')
+    expect((await rows(owner, classA)).find(r => r.id === slot.id)?.room).toBe('Lab 2')
   })
 
   test('8. Publish: circulating stamps the class, and teachers, students and parents can see it', async () => {

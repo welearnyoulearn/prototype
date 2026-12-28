@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardTimetable } from '@/lib/timetableAuth'
+import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
+import { publishSchema } from '@/lib/validation/timetable'
 import pool, { ensureDB } from '@/lib/db'
 import { notifyTimetableChange } from '@/lib/notifyTimetable'
 import { invalidateCache } from '@/lib/responseCache'
@@ -27,12 +28,13 @@ import { invalidateCache } from '@/lib/responseCache'
 //     AND time_to > ct2.time_from) on the same teacher+day across different templates.
 // ─────────────────────────────────────────────────────────────────────────────
 export async function POST(req: NextRequest) {
-  const guard = await guardTimetable(req)
+  const guard = await guardTimetable(req, { publish: true })
   if (guard instanceof NextResponse) return guard
 
   try {
-    const { school_id, class_id, template_id = null } = await req.json()
-    if (!school_id) return NextResponse.json({ error: 'school_id required' }, { status: 400 })
+    const body = await readTimetableBody(req, publishSchema)
+    if (body instanceof NextResponse) return body
+    const { school_id, class_id, template_id = null } = body
 
     const tmplVal = template_id != null ? parseInt(String(template_id)) : null
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardTimetable } from '@/lib/timetableAuth'
+import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
+import { schoolScheduleSchema } from '@/lib/validation/timetable'
 import pool, { ensureDB } from '@/lib/db'
 import { DEFAULT_SCHEDULE_SETTINGS } from '@/lib/schedule'
 
@@ -25,14 +26,14 @@ export async function POST(req: NextRequest) {
   const guard = await guardTimetable(req)
   if (guard instanceof NextResponse) return guard
 
-  const body = await req.json()
+  const body = await readTimetableBody(req, schoolScheduleSchema)
+  if (body instanceof NextResponse) return body
   const {
     school_id, periods_per_day, start_time, end_time,
     morning_break_after_period, morning_break_duration,
     lunch_after_period, lunch_duration,
     afternoon_break_after_period, afternoon_break_duration,
   } = body
-  if (!school_id) return NextResponse.json({ error: 'school_id required' }, { status: 400 })
   try {
     const { rows } = await pool.query(
       `INSERT INTO school_schedule_settings

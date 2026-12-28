@@ -6,7 +6,7 @@ Intentions, not commitments. Source: factbook section 8 and `docs/KNOWN_ISSUES.m
 | Item | Notes |
 |------|-------|
 | WhatsApp integration (Meta) + parent WhatsApp OTP | Draft PR #155; `lib/whatsapp.ts` is a logging scaffold only; absence alerts are email today |
-| Timetable workflow | First step (up to date with `dev`, switched off) in PR #177; see [in-progress.md](in-progress.md) |
+| Timetable workflow | First step (up to date with `dev`, switched off) merged in #177; next steps in [in-progress.md](in-progress.md) |
 | Rebuilt analytics | Year-in-Review, Parent Engagement, Class Analytics (preserved on branches) |
 | Annual report card | A per-exam printable report card exists in Export Center; a multi-exam card with remarks does not |
 | API auth guards | See in-progress.md |

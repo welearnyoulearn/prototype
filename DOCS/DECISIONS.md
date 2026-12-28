@@ -11,6 +11,16 @@ Non-obvious technical decisions and their reasoning for the WLYL School prototyp
 **Consequences:** What trade-offs come with this decision?
 -->
 
+## 2026-12-27 — Timetable: `academics` edits, `portal` publishes (#669)
+
+**Context:** The Academic Coordinator should be able to edit the timetable and teachers should not. Who else may publish was still open.
+
+**Decision:** Looking and editing need the existing `academics` permission; publishing needs `portal`. Teachers, students and parents only read.
+
+**Alternatives considered:** A new timetable permission (one more thing to keep in step, with the same people in it today); letting the coordinator publish now (easy to add later, awkward to take away).
+
+**Consequences:** Letting the coordinator publish later is a change to two rules in `lib/school/apiAccess.ts`, one option in `lib/timetableAuth.ts` and the button. A school's own choice about what teachers may change comes with the school settings.
+
 ## 2026-12-27 — The timetable returns under a new switch, `class-timetable` (#175)
 
 **Context:** The timetable was removed from `dev` in #176, but databases kept the old `timetable` plan rows, which are ON for Standard and Premium.

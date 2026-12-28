@@ -45,7 +45,7 @@ function getToday(): string | null {
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
-export default function TimetableManagement({ schoolId }: { schoolId: number }) {
+export default function TimetableManagement({ schoolId, canPublish }: { schoolId: number; canPublish: boolean }) {
   const [tab, setTab] = useState<'classes' | 'teachers' | 'template'>('classes')
   const [dynSchedule, setDynSchedule]   = useState<ScheduleSlot[]>(SCHEDULE)
   const [dynAcademicSlots, setDynAcademicSlots] = useState<ScheduleSlot[]>(ACADEMIC_SLOTS)
@@ -92,7 +92,7 @@ export default function TimetableManagement({ schoolId }: { schoolId: number }) 
         ))}
       </div>
 
-      {tab === 'classes'  && <ClassesTab  schoolId={schoolId} schedule={dynSchedule} academicSlots={dynAcademicSlots} />}
+      {tab === 'classes'  && <ClassesTab  schoolId={schoolId} schedule={dynSchedule} academicSlots={dynAcademicSlots} canPublish={canPublish} />}
       {tab === 'teachers' && <TeachersTab schoolId={schoolId} schedule={dynSchedule} academicSlots={dynAcademicSlots} />}
       {tab === 'template' && <TemplateTab schoolId={schoolId} settings={scheduleSettings} onSaved={applySettings} />}
     </div>
@@ -115,7 +115,7 @@ type LoadSummary = {
   periods_per_day: number; days_per_week: number
 }
 
-function ClassesTab({ schoolId, schedule, academicSlots }: { schoolId: number; schedule: ScheduleSlot[]; academicSlots: ScheduleSlot[] }) {
+function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolId: number; schedule: ScheduleSlot[]; academicSlots: ScheduleSlot[]; canPublish: boolean }) {
   const [classes, setClasses]       = useState<ClassRow[]>([])
   const [healthMap, setHealthMap]   = useState<Record<number, ClassHealth>>({})
   const [teachers, setTeachers]     = useState<Teacher[]>([])
@@ -843,8 +843,8 @@ function ClassesTab({ schoolId, schedule, academicSlots }: { schoolId: number; s
               <span className="text-xs text-emerald-600 font-medium px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50">
                 ✓ All Published
               </span>
-            ) : (
-              <button onClick={publishAll} disabled={!hasChangedClasses || publishingAll}
+            ) : canPublish && (
+              <button data-testid="timetable-publish-all" onClick={publishAll} disabled={!hasChangedClasses || publishingAll}
                 title={hasChangedClasses ? `Publish ${changedClassIds.size} changed timetable${changedClassIds.size !== 1 ? 's' : ''}` : 'No recent changes to publish'}
                 className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 disabled:bg-gray-200 disabled:text-gray-400 transition-colors">
                 {publishingAll ? 'Publishing…' : hasChangedClasses ? `Publish All (${changedClassIds.size})` : 'Publish All'}
@@ -1155,7 +1155,7 @@ function ClassesTab({ schoolId, schedule, academicSlots }: { schoolId: number; s
                         className="px-4 py-1.5 rounded-lg text-xs font-semibold border border-orange-300 text-orange-600 hover:bg-orange-50 transition-colors">
                         ✏ Edit Slots
                       </button>
-                      <button onClick={circulate}
+                      {canPublish && <button data-testid="timetable-publish" onClick={circulate}
                         disabled={circulating || conflictCount > 0 || (!!selected.timetable_circulated_at && !hasChanges)}
                         title={conflictCount > 0 ? 'Fix teacher conflicts before publishing'
                           : (!!selected.timetable_circulated_at && !hasChanges) ? 'Already published — edit slots first to re-publish'
@@ -1166,7 +1166,7 @@ function ClassesTab({ schoolId, schedule, academicSlots }: { schoolId: number; s
                             : 'border border-emerald-300 text-emerald-700 hover:bg-emerald-50'
                         }`}>
                         {circulating ? 'Publishing...' : selected.timetable_circulated_at && !hasChanges ? '✓ Published' : 'Publish'}
-                      </button>
+                      </button>}
                     </>
                   ) : (
                     <>
@@ -1181,11 +1181,11 @@ function ClassesTab({ schoolId, schedule, academicSlots }: { schoolId: number; s
                         className="px-4 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 text-gray-600 hover:bg-gray-50 transition-colors">
                         Done Editing
                       </button>
-                      <button onClick={circulate} disabled={circulating || conflictCount > 0}
+                      {canPublish && <button data-testid="timetable-publish-editing" onClick={circulate} disabled={circulating || conflictCount > 0}
                         title={conflictCount > 0 ? 'Fix teacher conflicts before publishing' : 'Notify all staff and students'}
                         className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 transition-colors ring-2 ring-emerald-300">
                         {circulating ? 'Publishing...' : 'Publish'}
-                      </button>
+                      </button>}
                     </>
                   )
                 )}

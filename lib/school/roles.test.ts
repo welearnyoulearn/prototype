@@ -31,6 +31,8 @@ test('menu items follow the same table', () => {
   assert.equal(schoolNavAllowed(schoolPermissionsFor('academic_coordinator'), 'exam-schedule'), true)
   assert.equal(schoolNavAllowed(schoolPermissionsFor('academic_coordinator'), 'fee-management'), true)
   assert.equal(schoolNavAllowed(schoolPermissionsFor('academic_coordinator'), 'expenses'), false)
+  assert.equal(schoolNavAllowed(schoolPermissionsFor('academic_coordinator'), 'timetable'), true)
+  assert.equal(schoolNavAllowed(schoolPermissionsFor('accountant'), 'timetable'), false)
 })
 
 test('only the school admin manages staff, settings and year-end fees', () => {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardTimetable } from '@/lib/timetableAuth'
+import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
+import { versionUpdateSchema } from '@/lib/validation/timetable'
 import pool, { ensureDB } from '@/lib/db'
 
 // PATCH /api/timetable-versions/[id]  — rename or confirm a version
@@ -11,7 +12,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const { id } = await params
   try {
-    const body = await req.json()
+    const body = await readTimetableBody(req, versionUpdateSchema)
+    if (body instanceof NextResponse) return body
     const { name, status } = body
 
     const updates: string[] = []

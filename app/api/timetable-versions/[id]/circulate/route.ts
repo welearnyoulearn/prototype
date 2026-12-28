@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardTimetable } from '@/lib/timetableAuth'
+import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
+import { versionPublishSchema } from '@/lib/validation/timetable'
 import pool, { ensureDB } from '@/lib/db'
 import { notifyTimetableChange } from '@/lib/notifyTimetable'
 
@@ -10,17 +11,16 @@ import { notifyTimetableChange } from '@/lib/notifyTimetable'
 // Before circulating, the version must be confirmed (status = 'confirmed').
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const guard = await guardTimetable(req, { idKind: 'version', routeId: (await params).id })
+  const guard = await guardTimetable(req, { idKind: 'version', routeId: (await params).id, publish: true })
   if (guard instanceof NextResponse) return guard
 
   const { id } = await params
   const versionId = Number(id)
 
   try {
-    const body = await req.json().catch(() => ({}))
-    const { school_id, force = false } = body as { school_id?: number; force?: boolean }
-
-    if (!school_id) return NextResponse.json({ error: 'school_id required' }, { status: 400 })
+    const body = await readTimetableBody(req, versionPublishSchema)
+    if (body instanceof NextResponse) return body
+    const { school_id, force } = body
 
     const client = await pool.connect()
     try {
