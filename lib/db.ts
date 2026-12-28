@@ -3,6 +3,8 @@ import { matchTeacher } from './matchTeacher'
 import { buildFeedbackCategoryBackfillAllQuery } from './feedback-defaults'
 import { ensureNewspaperSchema } from './newspaperSchema'
 import { ensureWeeklyTestSchema } from './weeklyTest/schema'
+import { ensureCustomQuizSchema } from './customQuiz/schema'
+import { ensureScreenTimeSchema } from './screenTime/schema'
 import { ensureStudentSearchSchema } from './studentSearch/schema'
 import { ensureTeacherChatSchema } from './teacherChat/schema'
 import { ensureHelpSchema } from './help/schema'
@@ -10,6 +12,7 @@ import { ensureSupportSchema } from './support/schema'
 import { ensureStaffSchema } from './staff/schema'
 import { ensureSchoolSchema } from './school/schema'
 import { ensureSalesSchema } from './sales/schema'
+import { ensureMarketplaceSchema } from './marketplace/schema'
 import { ensureBillPayLinkSchema } from './billPayLinksSchema'
 
 // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date objects.
@@ -103,7 +106,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 96  // 96: saas_bill_pay_links + saas_bill_pay_orders, Cashfree pay links on bills (#650); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
+const SCHEMA_VERSION = 105  // 105: saas_bill_pay_links + saas_bill_pay_orders, Cashfree pay links on bills (#650); 99: custom_quizzes, custom_quiz_answers; 98: class-timetable plan switch, off (#175); 97: weekly test ranking on Wednesday; 95: reward_items, reward_runs, reward_orders (#486); 94: screen time tables (#647); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4662,6 +4665,21 @@ async function runIncrementalMigrations() {
 
   // Weekly Test: one 30-question test per class per week, feature seeded OFF.
   await ensureWeeklyTestSchema(pool)
+
+  // Screen Time and eye protection (#647): a parent's settings and each child's daily total, feature seeded OFF.
+  await ensureScreenTimeSchema(pool)
+  // Rewards Marketplace (#486): school store on reward points, catalog, delivery runs, feature seeded OFF.
+  await ensureMarketplaceSchema(pool)
+
+  // Class timetable (#175): its tables already exist; the feature is seeded OFF at every tier.
+  await pool.query(`
+    INSERT INTO plan_features (feature_key, tier, enabled)
+    VALUES ('class-timetable', 'basic', false), ('class-timetable', 'standard', false), ('class-timetable', 'premium', false)
+    ON CONFLICT (feature_key, tier) DO NOTHING;
+  `)
+
+  // Customized quizzes a student makes from the question bank. Part of daily-quiz, no feature key of its own.
+  await ensureCustomQuizSchema(pool)
 
   // Cashfree pay links on WLYL's bills to schools (#650).
   await ensureBillPayLinkSchema(pool)

@@ -89,6 +89,7 @@
       "app/teacher/components/TeacherQuizBank.tsx",
       "components/dailyQuiz",
       "app/student/components/StudentDailyQuiz.tsx",
+      "app/student/components/CustomQuiz.tsx",
       "app/parent/components/ParentDailyReport.tsx",
       "app/school-admin/components/SchoolDailyQuiz.tsx"
     ]
@@ -145,6 +146,31 @@
       "app/student/components/StudentGames.tsx",
       "app/student/games",
       "lib/games/GameShell.tsx"
+    ]
+  },
+  "class-timetable": {
+    "doc": "wiki/features/timetable-workflow.md",
+    "ui": [
+      "app/school-admin/components/TimetableManagement.tsx",
+      "app/teacher/components/FullTimetable.tsx",
+      "app/student/components/StudentTimetable.tsx",
+      "app/parent/components/ParentTodaySchedule.tsx"
+    ]
+  },
+  "screen-time": {
+    "doc": "wiki/features/screen-time.md",
+    "ui": [
+      "app/parent/components/ParentScreenTime.tsx",
+      "app/student/components/ScreenTimeGuard.tsx"
+    ]
+  },
+  "rewards-marketplace": {
+    "doc": "wiki/features/rewards-marketplace.md",
+    "ui": [
+      "app/components/rewards/RewardsShop.tsx",
+      "app/student/components/StudentRewards.tsx",
+      "app/school-admin/components/RewardsDelivery.tsx",
+      "app/platform-admin/rewards/page.tsx"
     ]
   },
   "announcements": {
