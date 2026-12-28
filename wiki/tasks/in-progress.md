@@ -7,21 +7,11 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 ### Class Timetable: school isolation and who can edit
 **Type:** Feature, security
 **Portals:** School Admin, Teacher, Student, Parent
-**Branch:** `feature/669-timetable-school-isolation` (builds on #177)
+**Branch:** `feature/669-timetable-school-isolation`
 **Started:** 2026-12-27
 **Summary:** Each person sees and changes only what they should, enforced by the server (#669). See [timetable-workflow.md](../features/timetable-workflow.md).
 **Progress:**
 - [x] School isolation, roles, viewing rules, checked input, tests, docs
-- [ ] Review and merge (after #177)
-
-### Class Timetable: brought up to date with dev
-**Type:** Feature
-**Portals:** School Admin, Teacher, Student, Parent
-**Branch:** `feature/175-timetable-full-workflow`
-**Started:** 2026-12-26
-**Summary:** The September timetable on today's `dev`, off on every plan. No new behaviour. See [timetable-workflow.md](../features/timetable-workflow.md).
-**Progress:**
-- [x] Merge dev, restore screens and routes, new switch, tests, docs
 - [ ] Review and merge
 
 ### Daily Quiz: how to earn points note
