@@ -68,7 +68,7 @@ export function createLink(cfg: CashfreeConfig, l: {
     link_notify: { send_sms: false, send_email: false },
     link_auto_reminders: false,
     link_notes: l.notes,
-    link_meta: { upi_intent: 'true', notify_url: l.notifyUrl, return_url: l.returnUrl },
+    link_meta: { upi_intent: true, notify_url: l.notifyUrl, return_url: l.returnUrl },
   }, l.linkId)
 }
 
