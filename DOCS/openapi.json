@@ -62072,7 +62072,7 @@
           "Timetable & substitutes"
         ],
         "summary": "Swap two periods",
-        "description": "Swaps two slots of a class. A swap that would put a teacher in two places at once is refused with the reason and changes nothing.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
+        "description": "Swaps two lessons of a class. A swap that would put a teacher in two places at once, or in a period they are marked as unable to teach, is refused (409) with the reason and changes nothing.\n\n**Who can call:** School admin.\n\n**Checks:** School admin, principal, vice principal or academic coordinator (accountant and receptionist are refused). The school comes from the login: a school_id that differs is 403, and every class, teacher, slot, template or version id must belong to that school (404). Before #175 this route had no sign-in check at all.",
         "operationId": "postClassTimetableSwap",
         "security": [
           {
@@ -62102,6 +62102,9 @@
           },
           "404": {
             "description": "A class, teacher, slot, template or version id that is not in the signed-in school"
+          },
+          "409": {
+            "description": "Refused: a teacher is busy or unavailable in the other period (conflicts lists the reasons)"
           },
           "500": {
             "description": "Internal server error"

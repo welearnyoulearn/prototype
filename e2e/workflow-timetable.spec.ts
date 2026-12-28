@@ -19,7 +19,7 @@ async function call(ctx: APIRequestContext, method: 'get' | 'post' | 'put' | 'pa
   return { status: res.status(), body }
 }
 // The timetable is off on every plan (#175), so each test school switches it on for itself.
-const switchOn = (schoolId: number, keys = ['class-timetable', 'student-portal', 'parent-portal']) => pool.query(
+const switchOn = (schoolId: number, keys = ['class-timetable', 'student-portal', 'parent-portal', 'staff', 'class-management', 'students']) => pool.query(
   `INSERT INTO school_feature_overrides (school_id, feature_key, enabled) SELECT $1, k, TRUE FROM unnest($2::text[]) k
    ON CONFLICT (school_id, feature_key) DO UPDATE SET enabled = TRUE`, [schoolId, keys])
 async function browserAs(browser: Browser, ctx: APIRequestContext) {
@@ -230,23 +230,36 @@ test.describe.serial('Timetable — full workflow', () => {
   })
 
   test('6. Swap two periods; a clashing swap is refused and changes nothing', async () => {
-    const before = (await rows(owner, classA)).filter(r => !r.is_break)
-    const first = before.find(r => r.subject_name === 'Maths')!
-    const second = before.find(r => r.subject_name === 'English' && r.day_of_week !== first.day_of_week)!
-    const at = (r: any) => ({ day: r.day_of_week, period_number: r.period_number })
-    let swapped = false
-    const swap = await call(owner, 'post', '/api/class-timetable/swap', { school_id: schoolId, class_id: classA, slot_a: at(first), slot_b: at(second) })
-    if (swap.status < 300) {
-      swapped = true
-      const after = await rows(owner, classA)
-      const a2 = after.find(r => r.id === first.id)!, b2 = after.find(r => r.id === second.id)!
-      expect([a2.subject_name, b2.subject_name].sort()).toEqual(['English', 'Maths'])
-    } else {
-      expect(swap.status, JSON.stringify(swap.body)).toBe(409)             // a real clash is refused with a reason…
-      const after = (await rows(owner, classA)).find(r => r.id === first.id)!
-      expect(after.subject_name).toBe(first.subject_name)                  // …and nothing moved
-    }
-    expect(typeof swapped).toBe('boolean')
+    const lessons = async () => (await pool.query(
+      'SELECT id, day_of_week AS day, period_number, subject_name, teacher_id FROM class_timetable WHERE class_id = $1 AND subject_name IS NOT NULL AND NOT is_break ORDER BY id', [classA])).rows as any[]
+    const before = await lessons()
+    const { rows: taken } = await pool.query(
+      `SELECT teacher_id, day_of_week AS day, period_number, TRUE AS lesson FROM class_timetable WHERE class_id = $1
+       UNION SELECT teacher_id, day_of_week, period_number, FALSE FROM teacher_unavailability WHERE school_id = $2`, [classB, schoolId])
+    const free = (teacher: number, at: any) => !taken.some(t => t.teacher_id === teacher && t.day === at.day && t.period_number === at.period_number)
+    const pairs = before.flatMap(x => before.filter(y => y.id > x.id && y.teacher_id !== x.teacher_id).map(y => [x, y]))
+    const [first, second] = pairs.find(([x, y]) => free(x.teacher_id, y) && free(y.teacher_id, x))!
+    const at = (r: any) => ({ day: r.day, period_number: r.period_number })
+    const swap = () => call(owner, 'post', '/api/class-timetable/swap', { school_id: schoolId, class_id: classA, slot_a: at(first), slot_b: at(second) })
+
+    const ok = await swap()
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200)
+    const after = await lessons()
+    expect(after.find(r => r.id === first.id).subject_name).toBe(second.subject_name)
+    expect(after.find(r => r.id === second.id).subject_name).toBe(first.subject_name)
+
+    // The way back is a clash once that teacher has another class at the first time
+    const { rows: [clash] } = await pool.query(
+      `INSERT INTO class_timetable AS c (class_id, school_id, day_of_week, period_number, subject_name, teacher_id) VALUES ($1, $2, $3, $4, 'Clash', $5)
+       ON CONFLICT (class_id, day_of_week, period_number, COALESCE(template_id, 0)) DO UPDATE SET teacher_id = EXCLUDED.teacher_id
+       RETURNING id, xmax = 0 AS added`, [classB, schoolId, first.day, first.period_number, first.teacher_id])
+    const refused = await swap()
+    expect(refused.status).toBe(409)
+    expect(refused.body.conflicts).toHaveLength(1)
+    expect(await lessons()).toEqual(after)
+    if (clash.added) await pool.query('DELETE FROM class_timetable WHERE id = $1', [clash.id])
+    else await pool.query('UPDATE class_timetable SET teacher_id = $1 WHERE id = $2', [
+      taken.find(t => t.lesson && t.day === first.day && t.period_number === first.period_number).teacher_id, clash.id])
     // A swap in another school's class is "not found"
     expect((await call(ownerB, 'post', '/api/class-timetable/swap', { school_id: schoolBId, class_id: classA, slot_a: at(first), slot_b: at(second) })).status).toBe(404)
   })

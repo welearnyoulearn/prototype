@@ -199,10 +199,11 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
   // Track unsaved changes made after last circulation (swap / teacher edit / regenerate)
   const [hasChanges, setHasChanges]         = useState(false)
 
-  // Undo stack for swap edits
-  type UndoEntry = { label: string; snapshot: TimetableSlot[]; apiReverse: () => Promise<void> }
+  // Undo stack for swaps that were saved. Undoing one is the same swap again.
+  type UndoEntry = { label: string; a: TimetableSlot; b: TimetableSlot }
   const [undoStack, setUndoStack]           = useState<UndoEntry[]>([])
-  const [undoing, setUndoing]               = useState(false)
+  // Goes up whenever another class or template is opened, so a late answer never lands on the wrong timetable.
+  const openedRef = useRef(0)
 
   // Track which class IDs were modified in this session (for Publish All)
   const [changedClassIds, setChangedClassIds] = useState<Set<number>>(new Set())
@@ -327,6 +328,7 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
   }, [schoolId, loadHealth, loadConflicts])
 
   const selectClass = useCallback(async (cls: ClassRow) => {
+    openedRef.current++
     setSelected(cls); setTtLoading(true)
     setEditSlot(null); setSelectedSlot(null); setSwapMsg(null)
     setRegenMsg(null); setCirculateMsg(null); setEditMode(false); setConflictCount(0); setHasChanges(false)
@@ -405,34 +407,60 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
     .finally(() => setLoadingAvail(false))
   }, [editSlot, selected, schoolId])
 
-  // ── Swap two slots from within the modal ─────────────────────────────────
-  async function doSwapFromModal(slotA: TimetableSlot, slotB: TimetableSlot) {
-    if (!selected) return
-    setSwapping(true)
-    const pA = Math.round(Number(slotA.period_number))
-    const pB = Math.round(Number(slotB.period_number))
+  // ── Swap two lessons ──────────────────────────────────────────────────────
+  /** Asks the server to swap. Returns what went wrong, or null once it is saved. */
+  async function saveSwap(slotA: TimetableSlot, slotB: TimetableSlot): Promise<string | null> {
+    const at = (s: TimetableSlot) => ({ day: s.day_of_week, period_number: Math.round(Number(s.period_number)) })
     try {
-      const tmplIdForBody = selectedTemplateId === 'default' ? null : selectedTemplateId
-      const tmplParam = selectedTemplateId === 'default' ? 'default' : selectedTemplateId
       const res = await fetch('/api/class-timetable/swap', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          school_id: schoolId, class_id: selected.id, template_id: tmplIdForBody,
-          slot_a: { day: slotA.day_of_week, period_number: pA },
-          slot_b: { day: slotB.day_of_week, period_number: pB },
+          school_id: schoolId, class_id: selected?.id,
+          template_id: selectedTemplateId === 'default' ? null : selectedTemplateId,
+          slot_a: at(slotA), slot_b: at(slotB),
         }),
       })
-      if (res.ok) {
-        const freshData = await fetch(`/api/class-timetable?class_id=${selected.id}&school_id=${schoolId}&template_id=${tmplParam}`).then(r => r.json())
-        const freshSlots: TimetableSlot[] = Array.isArray(freshData) ? freshData : []
-        setTimetable(freshSlots)
-        setConflictCount(freshSlots.filter(s => (s as TimetableSlot & { has_conflict?: boolean }).has_conflict).length)
-        setHasChanges(true)
-        setChangedClassIds(prev => new Set([...prev, selected.id]))
-        loadHealth(); refreshAllSlots()
-        setEditSlot(null)
-      }
+      if (res.ok) return null
+      const data = await res.json().catch(() => null)
+      return data?.error ?? 'The swap could not be saved. Please try again.'
+    } catch {
+      return 'Could not reach the server. Reload the page to see what is saved, then try again.'
+    }
+  }
+
+  /** Reads the open class again, so the screen shows what is saved. */
+  async function reloadTimetable() {
+    if (!selected) return
+    const opened = openedRef.current
+    const res = await fetch(`/api/class-timetable?class_id=${selected.id}&school_id=${schoolId}&template_id=${selectedTemplateId}`).catch(() => null)
+    const slots: TimetableSlot[] | null = res?.ok ? await res.json() : null
+    if (!slots || opened !== openedRef.current) return
+    setTimetable(slots)
+    setConflictCount(slots.filter(s => (s as TimetableSlot & { has_conflict?: boolean }).has_conflict).length)
+  }
+
+  /** Swaps and, only once that is saved, shows it. Returns what went wrong, or null. */
+  async function swapAndShow(slotA: TimetableSlot, slotB: TimetableSlot): Promise<string | null> {
+    if (!selected) return null
+    const classId = selected.id
+    setSwapping(true)
+    try {
+      const problem = await saveSwap(slotA, slotB)
+      await reloadTimetable()
+      if (problem) return problem
+      setHasChanges(true)
+      setChangedClassIds(prev => new Set([...prev, classId]))
+      loadHealth(); refreshAllSlots()
+      return null
     } finally { setSwapping(false) }
+  }
+
+  // From the period window ("Swap this slot to fix")
+  async function doSwapFromModal(slotA: TimetableSlot, slotB: TimetableSlot) {
+    setConflictError(null)
+    const problem = await swapAndShow(slotA, slotB)
+    if (problem) setConflictError(problem)
+    else setEditSlot(null)
   }
 
   // ── Add a new subject directly to a slot ─────────────────────────────────
@@ -577,78 +605,24 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
     return null
   }
 
-  function doSwap(slotA: TimetableSlot, slotB: TimetableSlot) {
-    if (!selected) return
-    const pA = Math.round(Number(slotA.period_number))
-    const pB = Math.round(Number(slotB.period_number))
-    const classId = selected.id
-    // Push undo entry before modifying
-    const preSwapSnapshot = [...timetable]
-    setUndoStack(prev => [...prev.slice(-9), {
-      label: `${slotA.subject_name || '?'} ↔ ${slotB.subject_name || '?'}`,
-      snapshot: preSwapSnapshot,
-      apiReverse: async () => {
-        const tmplIdForBody = selectedTemplateId === 'default' ? null : selectedTemplateId
-        await fetch('/api/class-timetable/swap', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            school_id: schoolId, class_id: classId, template_id: tmplIdForBody,
-            slot_a: { day: slotB.day_of_week, period_number: pB },
-            slot_b: { day: slotA.day_of_week, period_number: pA },
-          }),
-        })
-      },
-    }])
-    // Optimistic update — show result immediately
-    setTimetable(prev => prev.map(s => {
-      const aMatch = s.day_of_week === slotA.day_of_week && Math.round(Number(s.period_number)) === pA
-      const bMatch = s.day_of_week === slotB.day_of_week && Math.round(Number(s.period_number)) === pB
-      if (aMatch) return { ...s, subject_name: slotB.subject_name, teacher_name: slotB.teacher_name, teacher_id: slotB.teacher_id, room: slotB.room }
-      if (bMatch) return { ...s, subject_name: slotA.subject_name, teacher_name: slotA.teacher_name, teacher_id: slotA.teacher_id, room: slotA.room }
-      return s
-    }))
-    setSelectedSlot(null); setHasChanges(true)
-    setChangedClassIds(prev => new Set([...prev, classId]))
-    setSwapMsg({ text: 'Periods swapped', ok: true })
-    setTimeout(() => setSwapMsg(null), 3000)
-    // Fire-and-forget save; revert on failure, refresh health on success
-    const tmplIdForBody = selectedTemplateId === 'default' ? null : selectedTemplateId
-    fetch('/api/class-timetable/swap', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        school_id: schoolId, class_id: selected.id, template_id: tmplIdForBody,
-        slot_a: { day: slotA.day_of_week, period_number: pA },
-        slot_b: { day: slotB.day_of_week, period_number: pB },
-      }),
-    }).then(async res => {
-      if (!res.ok) {
-        const d = await res.json()
-        setTimetable(prev => prev.map(s => {
-          const aMatch = s.day_of_week === slotA.day_of_week && Math.round(Number(s.period_number)) === pA
-          const bMatch = s.day_of_week === slotB.day_of_week && Math.round(Number(s.period_number)) === pB
-          if (aMatch) return { ...s, subject_name: slotA.subject_name, teacher_name: slotA.teacher_name, teacher_id: slotA.teacher_id, room: slotA.room }
-          if (bMatch) return { ...s, subject_name: slotB.subject_name, teacher_name: slotB.teacher_name, teacher_id: slotB.teacher_id, room: slotB.room }
-          return s
-        }))
-        setSwapMsg({ text: d.error ?? 'Swap failed — reverted', ok: false })
-      } else {
-        // Refresh health glimpse after successful save
-        loadHealth()
-      }
-    }).catch(() => {
-      setTimetable(prev => prev.map(s => {
-        const aMatch = s.day_of_week === slotA.day_of_week && Math.round(Number(s.period_number)) === pA
-        const bMatch = s.day_of_week === slotB.day_of_week && Math.round(Number(s.period_number)) === pB
-        if (aMatch) return { ...s, subject_name: slotA.subject_name, teacher_name: slotA.teacher_name, teacher_id: slotA.teacher_id, room: slotA.room }
-        if (bMatch) return { ...s, subject_name: slotB.subject_name, teacher_name: slotB.teacher_name, teacher_id: slotB.teacher_id, room: slotB.room }
-        return s
-      }))
-      setSwapMsg({ text: 'Network error — swap reverted', ok: false })
-    })
+  function showSwapMessage(text: string, ok: boolean) {
+    setSwapMsg({ text, ok })
+    setTimeout(() => setSwapMsg(prev => prev?.text === text ? null : prev), ok ? 3000 : 8000)
+  }
+
+  async function doSwap(slotA: TimetableSlot, slotB: TimetableSlot) {
+    const opened = openedRef.current
+    setSelectedSlot(null)
+    setSwapMsg({ text: 'Swapping…', ok: true })
+    const problem = await swapAndShow(slotA, slotB)
+    if (opened !== openedRef.current) return
+    if (problem) { showSwapMessage(problem, false); return }
+    setUndoStack(prev => [...prev.slice(-9), { label: `${slotA.subject_name || '?'} ↔ ${slotB.subject_name || '?'}`, a: slotA, b: slotB }])
+    showSwapMessage('Periods swapped', true)
   }
 
   function handleCellClick(slot: TimetableSlot) {
-    if (slot.is_break) return
+    if (slot.is_break || swapping) return
     if (!editMode) { setEditSlot(slot); return }
     if (!selectedSlot) { setSelectedSlot(slot); return }
     // Clicking the already-selected slot: deselect
@@ -659,12 +633,11 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
     // Second click on a different slot: check and swap
     const blocked = isSwapBlocked(selectedSlot, slot)
     if (blocked) {
-      setSwapMsg({ text: `Cannot swap: ${blocked}`, ok: false })
+      showSwapMessage(`Cannot swap: ${blocked}`, false)
       setSelectedSlot(null)
-      setTimeout(() => setSwapMsg(null), 4000)
       return
     }
-    doSwap(selectedSlot, slot)
+    void doSwap(selectedSlot, slot)
   }
 
   // Escape to cancel selection
@@ -742,6 +715,7 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
       setSelectedTemplateId(customTemplateId)
       if (tmpl) { setActiveSchedule(buildScheduleFromSettings(tmpl.settings)); setActiveAcademicSlots(buildScheduleFromSettings(tmpl.settings).filter(s => !s.is_break)) }
       setShowCustomModal(false)
+      openedRef.current++; setUndoStack([])
       setEditMode(true)  // auto-enter edit mode so admin can fill in subjects
       setClasses(prev => prev.map(c => c.id === selected.id ? { ...c, timetable_generated_at: new Date().toISOString() } : c))
       refreshAllSlots(); loadHealth()
@@ -786,13 +760,13 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
   // ── Undo last swap ────────────────────────────────────────────────────────
   async function undo() {
     const last = undoStack[undoStack.length - 1]
-    if (!last || undoing) return
-    setUndoing(true)
-    try {
-      await last.apiReverse()
-      setTimetable(last.snapshot)
-      setUndoStack(prev => prev.slice(0, -1))
-    } finally { setUndoing(false) }
+    if (!last || swapping) return
+    const opened = openedRef.current
+    const problem = await swapAndShow(last.a, last.b)
+    if (opened !== openedRef.current) return
+    if (problem) { showSwapMessage(`Not undone. ${problem}`, false); return }
+    setUndoStack(prev => prev.slice(0, -1))
+    showSwapMessage('Swap undone', true)
   }
 
   // ── Publish all classes that were changed in this session ─────────────────
@@ -1089,6 +1063,8 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
                           setActiveAcademicSlots(built.filter(s => !s.is_break))
                         }
                       }
+                      openedRef.current++
+                      setUndoStack([]); setSelectedSlot(null)
                       // Re-fetch timetable for the selected class using the new template
                       if (selected) {
                         setTtLoading(true)
@@ -1151,7 +1127,7 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
                 {timetable.length > 0 && (
                   !editMode ? (
                     <>
-                      <button onClick={() => { setEditMode(true); setSwapMsg(null); setCirculateMsg(null) }}
+                      <button data-testid="timetable-edit-slots" onClick={() => { setEditMode(true); setSwapMsg(null); setCirculateMsg(null) }}
                         className="px-4 py-1.5 rounded-lg text-xs font-semibold border border-orange-300 text-orange-600 hover:bg-orange-50 transition-colors">
                         ✏ Edit Slots
                       </button>
@@ -1171,11 +1147,12 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
                   ) : (
                     <>
                       <button
+                        data-testid="timetable-undo"
                         onClick={undo}
-                        disabled={undoStack.length === 0 || undoing}
+                        disabled={undoStack.length === 0 || swapping}
                         title={undoStack.length > 0 ? `Undo: ${undoStack[undoStack.length - 1].label}` : 'Nothing to undo'}
                         className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 text-gray-600 hover:bg-gray-50 disabled:opacity-30 transition-colors">
-                        {undoing ? '…' : '↶ Undo'}
+                        {swapping ? '…' : '↶ Undo'}
                       </button>
                       <button onClick={() => { setEditMode(false); setSwapMsg(null); setUndoStack([]) }}
                         className="px-4 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 text-gray-600 hover:bg-gray-50 transition-colors">
@@ -1283,7 +1260,7 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
 
             {/* ── Status messages ── */}
             {swapMsg && (
-              <div className={`mx-4 mt-2 px-3 py-2 rounded-lg text-xs border ${swapMsg.ok ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+              <div data-testid="timetable-swap-message" role="status" className={`mx-4 mt-2 px-3 py-2 rounded-lg text-xs border ${swapMsg.ok ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
                 {swapMsg.text}
               </div>
             )}
@@ -1465,6 +1442,7 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
                             <td key={s.slot} className="px-1 py-1 border-r border-gray-100 last:border-r-0">
                               {slot ? (
                                 <button
+                                  data-testid={`timetable-slot-${day}-${s.slot}`}
                                   onClick={() => handleCellClick(slot)}
                                   title={isBlockedTarget && selectedSlot ? isSwapBlocked(selectedSlot, slot) ?? undefined : undefined}
                                   className={`w-full text-left rounded-lg px-2 py-1.5 min-h-[48px] transition-all select-none cursor-pointer ${
@@ -1491,6 +1469,7 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
                                 </button>
                               ) : (
                                 <button
+                                  data-testid={`timetable-slot-${day}-${s.slot}`}
                                   onClick={() => handleCellClick({
                                     id: 0,
                                     class_id: selected.id,
@@ -1553,6 +1532,9 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
         const assignedTeacherBusy = subjectAssignment?.teacher_id
           ? busyTeachers[subjectAssignment.teacher_id] ?? null
           : null
+
+        // The teacher of this lesson is teaching another class in the same period.
+        const ownTeacherBusy = !!busyTeachers[editSlot.teacher_id ?? subjectAssignment?.teacher_id ?? 0]
 
         const TRow = ({ t, isBusy, forPerm, gradeOk = true }: { t: Teacher; isBusy: boolean; forPerm?: boolean; gradeOk?: boolean }) => {
           const busy = busyTeachers[t.id]
@@ -1769,8 +1751,8 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
                                         })}
                                       </>
                                     )}
-                                    {/* ── All class teachers are busy: show swap suggestions ── */}
-                                    {freeClassTeachers.length === 0 && classSubjects.length > 0 && (() => {
+                                    {/* ── This lesson's own teacher is in another class now: suggest a swap ── */}
+                                    {(freeClassTeachers.length === 0 || ownTeacherBusy) && (() => {
                                       // Find other slots in this class whose teacher is free at the current day+period
                                       const suggestions = timetable.filter(s =>
                                         !s.is_break && s.id !== editSlot.id &&
@@ -1779,12 +1761,12 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
                                       )
                                       return (
                                         <>
-                                          <div className="px-3 py-2.5 bg-amber-50 text-[11px] text-amber-700 font-medium border-b border-amber-100">
+                                          {freeClassTeachers.length === 0 && <div className="px-3 py-2.5 bg-amber-50 text-[11px] text-amber-700 font-medium border-b border-amber-100">
                                             All class teachers are busy at this slot
-                                          </div>
-                                          {suggestions.length > 0 && (
+                                          </div>}
+                                          {ownTeacherBusy && suggestions.length > 0 && (
                                             <div className="border-b border-gray-100">
-                                              <button onClick={() => setShowSwapHints(h => !h)}
+                                              <button data-testid="timetable-swap-hints" onClick={() => setShowSwapHints(h => !h)}
                                                 className="w-full px-3 py-2 flex items-center justify-between text-[11px] font-semibold text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer">
                                                 <span>↔ Swap this slot to fix ({suggestions.length} option{suggestions.length !== 1 ? 's' : ''})</span>
                                                 <span className="text-gray-400">{showSwapHints ? '▲' : '▼'}</span>
@@ -1798,6 +1780,7 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
                                                     const pLabel = activeSchedule.find(sc => sc.slot === Math.round(Number(s.period_number)))?.label ?? `P${s.period_number}`
                                                     return (
                                                       <button key={s.id}
+                                                        data-testid={`timetable-swap-with-${s.id}`}
                                                         disabled={swapping}
                                                         onClick={() => doSwapFromModal(editSlot, s)}
                                                         className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-left text-[11px] transition-colors disabled:opacity-40 cursor-pointer">
@@ -1886,7 +1869,7 @@ function ClassesTab({ schoolId, schedule, academicSlots, canPublish }: { schoolI
                         )
                       })()}
 
-                      {conflictError && <div className="mb-3 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">{conflictError}</div>}
+                      {conflictError && <div data-testid="timetable-lesson-error" role="alert" className="mb-3 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">{conflictError}</div>}
                       {(chosenSubjectName || editSlot.subject_name) && (
                         <label className="flex items-start gap-2 mb-4 cursor-pointer select-none">
                           <input type="checkbox" checked={applyToAll} onChange={e => setApplyToAll(e.target.checked)} className="mt-0.5 accent-blue-600 animate-fade-in" />

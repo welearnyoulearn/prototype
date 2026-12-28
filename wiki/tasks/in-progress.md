@@ -4,6 +4,16 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Class Timetable: reliable swap and undo
+**Type:** Bug fix
+**Portals:** School Admin
+**Branch:** `feature/670-timetable-swap-undo`
+**Started:** 2026-12-27
+**Summary:** What the timetable screen shows after a swap or an undo is always what is saved (#670). See [timetable-workflow.md](../features/timetable-workflow.md).
+**Progress:**
+- [x] Swap and undo, blocked periods, tests, docs
+- [ ] Review and merge
+
 ### Cashfree payments, one place at a time (#650, #652, #657)
 **Type:** Feature
 **Portals:** Platform Admin, School Admin, Parent
