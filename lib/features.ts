@@ -61,6 +61,8 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   { key: 'mood-checkin',        label: 'Daily Mood Check-in',             category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
   { key: 'careers',             label: 'Career Guidance (Class 8 to 10)', category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
   { key: 'bus-tracking',        label: 'Bus Tracking',                    category: 'Communication', portals: ['school-admin', 'teacher', 'parent'] },
+  // Stress helper (#665): a private 5-question check and calming tools; parents see a level per day. Seeded OFF in lib/stress/schema.ts.
+  { key: 'stress-helper',       label: 'Stress Helper',                   category: 'Learning', portals: ['student', 'parent'] },
 
   // ── Analytics & Intelligence ─────────────────────────────────────────────────
 

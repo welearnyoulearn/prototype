@@ -164,12 +164,11 @@
       "app/student/components/ScreenTimeGuard.tsx"
     ]
   },
-  "bus-tracking": {
-    "doc": "wiki/features/bus-tracking.md",
+  "stress-helper": {
+    "doc": "wiki/features/stress-helper.md",
     "ui": [
-      "app/school-admin/components/BusTracking.tsx",
-      "app/teacher/components/MyBus.tsx",
-      "app/parent/components/ParentBus.tsx"
+      "app/student/components/StressHelper.tsx",
+      "app/parent/components/ParentStress.tsx"
     ]
   },
   "rewards-marketplace": {
@@ -272,6 +271,14 @@
         "app/components/help"
       ]
     }
+  },
+  "bus-tracking": {
+    "doc": "wiki/features/bus-tracking.md",
+    "ui": [
+      "app/school-admin/components/BusTracking.tsx",
+      "app/teacher/components/MyBus.tsx",
+      "app/parent/components/ParentBus.tsx"
+    ]
   },
   "careers": {
     "doc": "wiki/features/careers.md",

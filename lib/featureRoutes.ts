@@ -42,6 +42,7 @@ export function featureRequirementForApiPath(pathname: string, method = 'GET'): 
   if (pathname.startsWith('/api/student/search')) return one('student-search')
   if (pathname.startsWith('/api/student/games')) return one('student-games')
   if (pathname.startsWith('/api/student/mood') || pathname.startsWith('/api/parent/mood') || pathname.startsWith('/api/school/mood')) return one('mood-checkin')
+  if (pathname.startsWith('/api/student/stress') || pathname.startsWith('/api/parent/stress')) return one('stress-helper')
   if (pathname.startsWith('/api/student/rewards') || pathname.startsWith('/api/parent/rewards') || pathname.startsWith('/api/school/rewards')) return one('rewards-marketplace')
   if (pathname.startsWith('/api/student/careers') || pathname.startsWith('/api/parent/careers') || pathname.startsWith('/api/school/careers')) return one('careers')
   if (pathname.startsWith('/api/school/bus') || pathname.startsWith('/api/teacher/bus') || pathname.startsWith('/api/parent/bus')) return one('bus-tracking')
@@ -92,6 +93,7 @@ export function featureForNotificationType(type: string | null | undefined): str
   if (type.startsWith('syllabus_')) return 'curriculum'
   if (type.startsWith('game')) return 'student-games'
   if (type.startsWith('mood_')) return 'mood-checkin'
+  if (type.startsWith('stress_')) return 'stress-helper'
   if (type.startsWith('feedback_')) return 'feedback-management'
   if (type.startsWith('announcement') || type === 'teacher_broadcast') return 'announcements'
   if (type.startsWith('calendar_') || type.startsWith('event_')) return 'calendar'
