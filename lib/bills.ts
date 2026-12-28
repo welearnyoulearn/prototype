@@ -361,6 +361,14 @@ export async function createPlanBill(input: { schoolId: number; termId: number; 
     })
     return id
   })
+  // A first payment the school made online when it accepted its sales quote (#657) goes on this bill before it is
+  // emailed, so the email asks only for what is left.
+  try {
+    const { applyQuotePaymentsForSchool } = await import('./quotePayLinks') // dynamic: quotePayLinks imports this file
+    await applyQuotePaymentsForSchool(input.schoolId)
+  } catch (err) {
+    console.error('[bills] quote payment not applied', id, err)
+  }
   await sendAndStamp(id).catch(err => console.error('[bills] send failed', id, err))
   return id
 }

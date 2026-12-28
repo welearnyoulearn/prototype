@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { auditStaff } from '@/lib/staff/audit'
+import { closeQuotePayLinks, quotePayTablesReady } from '@/lib/quotePayLinks'
 import { quoteBodySchema, statusAfterEdit } from '@/lib/sales/quotes'
 import { actorFor, canSeeQuote, getQuote, parseId, priceOnServer } from '@/lib/sales/server'
 
@@ -52,6 +53,10 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         b.input.tier, b.input.term, JSON.stringify(b.input), JSON.stringify(totals), totals.discountPct, status])
     await auditStaff(session, 'update_sales_quote', 'sales_quote', id, b.schoolName,
       { from: { net: quote.totals.net, discountPct: quote.discountPct, status: quote.status }, to: { net: totals.net, discountPct: totals.discountPct, status } })
+    // A pay link already sent asks for the old first payment, or the quote now needs approval again: close it (#657).
+    if (totals.firstBill !== quote.totals.firstBill || b.contactPhone !== quote.contactPhone || (status === 'draft' && totals.needsApproval)) {
+      await closeQuotePayLinks(id).catch(err => console.error('[quotes/:id PATCH] close pay links', id, err))
+    }
     return NextResponse.json(await getQuote(id))
   } catch (err) {
     console.error('[platform/sales/quotes/:id PATCH]', err)
@@ -73,6 +78,11 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
       return NextResponse.json({ error: 'Only a draft can be deleted. Mark it as lost instead' }, { status: 403 })
     }
     if (quote.schoolId) return NextResponse.json({ error: 'This quote is linked to a school and is kept' }, { status: 409 })
+    // A quote the school has paid online is a money record and is kept (#657).
+    await quotePayTablesReady()
+    const { rows: [paid] } = await pool.query(`SELECT 1 FROM sales_quote_pay_orders WHERE quote_id = $1 LIMIT 1`, [id])
+    if (paid) return NextResponse.json({ error: 'The school paid online with this quote, so it is kept' }, { status: 409 })
+    await closeQuotePayLinks(id).catch(err => console.error('[quotes/:id DELETE] close pay links', id, err))
     await pool.query(`DELETE FROM sales_quotes WHERE id = $1`, [id])
     await auditStaff(session, 'delete_sales_quote', 'sales_quote', id, quote.schoolName, { number: quote.number, status: quote.status, net: quote.totals.net })
     return NextResponse.json({ ok: true })

@@ -2,6 +2,19 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Schools pay a sales quote's first payment online when they accept it (#657)
+
+### Added
+- Sales → a quote → **Pay online when they say yes** → **Get pay link and QR**: a Cashfree UPI link for the quote's first payment (GST included) on WLYL's own Cashfree account, with Copy, WhatsApp, Email and Download QR. The link is also added to the quote's WhatsApp message.
+- Paying is the school's yes: the quote turns **Won** by itself. The payment waits against the quote and goes on the school's plan bill when the plan is set from the quote, before that bill is emailed; anything more becomes a credit on the next bill (a monthly plan: all of it).
+- Each paid Cashfree order is recorded once from Cashfree's API (webhook, `/pay/done`, daily billing cron) in `sales_quote_pay_orders`, and every step is in the platform audit log (`sales_quote_pay_link`, `cashfree_quote_payment`, `cashfree_quote_payment_applied`).
+- Changing the first payment or the contact's mobile, marking the quote lost or deleting it closes the open link. A quote the school has paid can't be deleted.
+- `GET/POST /api/platform/sales/quotes/{id}/online-pay`; `GET /api/payments/cashfree/link-status` answers quote links too.
+- Schema 107: `sales_quote_pay_links`, `sales_quote_pay_orders`.
+
+### Tests
+- `lib/sales/quotePay.test.ts`, `lib/cashfreeWebhook.test.ts` (quote link ids), `lib/sales/quotes.test.ts` (pay link in the WhatsApp message).
+
 ## [Unreleased] - Parents pay school fees through the school's own Cashfree account (#652)
 
 ### Added

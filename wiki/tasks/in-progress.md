@@ -4,10 +4,10 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
-### Cashfree payments, one place at a time (#650, #652)
+### Cashfree payments, one place at a time (#650, #652, #657)
 **Type:** Feature
 **Portals:** Platform Admin, School Admin, Parent
-**Branch:** `feature/650-cashfree-bill-pay-links`, then `feature/652-cashfree-school-fees` (built on it)
+**Branch:** `feature/650-cashfree-bill-pay-links`, then `feature/652-cashfree-school-fees`, then `feature/657-cashfree-quote-pay` (each built on the one before)
 **Started:** 2026-12-25
 **Summary:** Connect WLYL's Cashfree account: first WLYL's bills to schools (pay link + QR, bill marks itself paid), then school fees, then sales quotes. See [platform-admin.md](../features/platform-admin.md).
 **Progress:**
@@ -15,7 +15,7 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 - [ ] Review, PR, merge; set the Cashfree keys; switch on live payments
 - [x] Step 2: school fees into each school's own Cashfree account, guided setup in Fee Plan, test mode (#652, see [online-payments.md](../features/online-payments.md))
 - [ ] Set ENCRYPTION_KEY; later CASHFREE_SCHOOL_LIVE=true for schools' live keys
-- [ ] Step 3: sales quotes
+- [x] Step 3: sales quotes: the school pays the first payment when it accepts the quote, test mode (#657, see [sales-portal.md](../features/sales-portal.md))
 
 ### Customized quiz
 **Type:** Feature

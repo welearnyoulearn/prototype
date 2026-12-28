@@ -17,6 +17,9 @@ export function verifyCashfreeSignature(rawBody: string, timestamp: string | nul
 export const BILL_LINK_ID = /^wlyl-bill-(\d+)-[a-z0-9]{6,12}$/
 // Parents' fee links, paid into the school's own Cashfree account (#652): wlyl-fee-<school id>-<transaction id>-<random>.
 export const FEE_LINK_ID = /^wlyl-fee-(\d+)-(\d+)-[a-z0-9]{6,12}$/
+// A sales quote's first payment, paid when the school accepts it (#657), on WLYL's own Cashfree account:
+// wlyl-quote-<quote id>-<random>.
+export const QUOTE_LINK_ID = /^wlyl-quote-(\d+)-[a-z0-9]{6,12}$/
 
 // Which school a fee link belongs to, read from its id: tells the webhook whose secret checks the signature.
 export function feeLinkSchoolId(linkId: string | null): number | null {
