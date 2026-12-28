@@ -37,6 +37,8 @@ import ParentSearch from './components/ParentSearch'
 import ParentTodaySchedule from './components/ParentTodaySchedule'
 import ParentScreenTime from './components/ParentScreenTime'
 import ParentMood from './components/ParentMood'
+import ParentCareers from './components/ParentCareers'
+import { isCareerGrade } from '@/lib/careers/rules'
 import PortalHelp from '@/app/components/help/PortalHelp'
 import TeacherChat from '@/components/teacherChat/TeacherChat'
 import { Glyph } from '@/components/ui/glyph'
@@ -156,6 +158,7 @@ const NAV = [
   { key: 'search',     label: 'Search',             icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z' },
   { key: 'screen-time', label: 'Screen Time',       icon: 'M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z' },
   { key: 'mood-checkin', label: 'Wellbeing',        icon: 'M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z' },
+  { key: 'careers',    label: 'Careers',            icon: 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.42a12.08 12.08 0 01.84 4.42c0 .7-.06 1.39-.17 2.06A11.95 11.95 0 0012 20.06a11.95 11.95 0 00-6.83-3.04A12.08 12.08 0 015 14.99c0-1.53.29-3 .84-4.42L12 14z' },
   { key: 'rewards',    label: 'Rewards',            icon: 'M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7' },
   { key: 'profile',    label: 'Profile',            icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
   { key: 'help',       label: 'WLYL Help',          icon: 'M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z' },
@@ -216,6 +219,8 @@ function ParentDashboard() {
     if (key === 'search') return enabledFeatures?.has('student-search') ?? false
     if (key === 'screen-time') return enabledFeatures?.has('screen-time') ?? false
     if (key === 'mood-checkin') return enabledFeatures?.has('mood-checkin') ?? false
+    // Class 8 to 10 only, for the child being looked at; the API checks the same.
+    if (key === 'careers') return (enabledFeatures?.has('careers') ?? false) && isCareerGrade(student?.grade)
     if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
     // Fail closed: hidden until the school's plan confirms it, so a feature the plan leaves out never flashes.
@@ -652,7 +657,7 @@ function ParentDashboard() {
   }
   const launcherSections: LauncherSection[] = ([
     { id: 'home', label: T.navGroups.home, icon: <Home className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['overview'] },
-    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search', 'screen-time', 'mood-checkin', 'rewards'] },
+    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search', 'screen-time', 'mood-checkin', 'careers', 'rewards'] },
     { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['today', 'calendar', 'fees'] },
     { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile', 'help'] },
   ] as const)
@@ -1038,6 +1043,13 @@ function ParentDashboard() {
           {visited.has('mood-checkin') && isNavItemVisible('mood-checkin') && (
           <div hidden={activeNav !== 'mood-checkin'}>
             <ParentMood key={student.id} studentId={student.id} studentName={student.name} />
+          </div>
+          )}
+
+          {/* ── CAREERS: free career guidance, Class 8 to 10 ──────────────────── */}
+          {visited.has('careers') && isNavItemVisible('careers') && (
+          <div hidden={activeNav !== 'careers'}>
+            <ParentCareers key={student.id} studentId={student.id} studentName={student.name} />
           </div>
           )}
 

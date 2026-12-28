@@ -45,6 +45,8 @@ export const SCHOOL_API_RULES: readonly Rule[] = [
   r('export/(?:attendance|marks)', 'academics', false),
   r('(?:classes|attendance|exams|exam-notification-settings|syllabus|school/syllabus|school/subjects|school/custom|textbooks|school-calendar)', 'academics'),
   r('notifications/nudge-teacher', 'academics'),
+  // Career guidance counts by class: read-only for whoever runs academics (#661).
+  r('school/careers', 'academics', false),
 
   r('announcements', 'notices'),
 
