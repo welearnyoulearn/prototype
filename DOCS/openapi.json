@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "WLYL School Management API",
-    "version": "2026-12-23",
+    "version": "2026-12-27",
     "description": "Every API route in the WLYL platform, generated from the route handlers on the `dev` branch.\n\n## How to read this\n\n- **Sections and subcategories.** The sidebar groups routes by area, such as Fees & finance, then by topic, such as Waivers.\n- **Who can call.** The coloured badges on each route show which signed-in users it accepts. A red **Public** badge means the route has no sign-in check in code.\n- **Checks.** Extra rules inside the route, such as \"parent must own this student\", are listed under Checks.\n- **Feature flag.** Routes that are switched off unless the school's plan includes a feature say which one.\n\n## Signing in\n\nEach portal has its own session cookie: `wlyl-platform`, `wlyl-auth` (school admin), `wlyl-teacher`, `wlyl-student` and `wlyl-parent`. Sign in to the app in this browser, then use **Test Request** on any route. Scheduled jobs take `Authorization: Bearer $CRON_SECRET`."
   },
   "servers": [
@@ -219,6 +219,14 @@
     {
       "name": "Timetable & substitutes",
       "description": "Class timetables and substitute cover."
+    },
+    {
+      "name": "Stress helper",
+      "description": "A private five-question stress check and calming tools for students; parents see a level per day (#665)."
+    },
+    {
+      "name": "Experts",
+      "description": "Psychologist sessions and online tuitions (#666): checked experts, bookings, monthly tuition, Cashfree payments and payouts."
     }
   ],
   "x-tagGroups": [
@@ -63922,6 +63930,1787 @@
           }
         ]
       }
+    },
+    "/api/student/stress": {
+      "get": {
+        "tags": [
+          "Stress helper"
+        ],
+        "summary": "Today's stress check and the last 7 days",
+        "description": "Answers `{ enabled: false }` when the school has the feature off.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has stress-helper.",
+        "operationId": "getStudentStress",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/stress/route.ts"
+      },
+      "post": {
+        "tags": [
+          "Stress helper"
+        ],
+        "summary": "Save today's stress check",
+        "description": "A later check the same day replaces the earlier one. A third very stressed day in 7 alerts the parents, at most once a week; the response does not say so.\n\n**Who can call:** Student.\n\n**Checks:** Student session; school has stress-helper; five answers 0-4; known causes; row lock on the student.",
+        "operationId": "postStudentStress",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Answer every question with a value from 0 to 4"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "answers": [
+                    2,
+                    1,
+                    3,
+                    2,
+                    1
+                  ],
+                  "causes": [
+                    "exams"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/stress/route.ts"
+      }
+    },
+    "/api/student/stress/tool": {
+      "post": {
+        "tags": [
+          "Stress helper"
+        ],
+        "summary": "Count a calming tool opened",
+        "description": "**Who can call:** Student.\n\n**Checks:** Student session; school has stress-helper.",
+        "operationId": "postStudentStressTool",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown tool"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Feature not enabled for this school (FEATURE_DISABLED)"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "tool": "breathing"
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/stress/tool/route.ts"
+      }
+    },
+    "/api/parent/stress": {
+      "get": {
+        "tags": [
+          "Stress helper"
+        ],
+        "summary": "How stressed my child felt each day this week",
+        "description": "A level per day and the last alert. Never the child's answers or causes.\n\n**Who can call:** Parent.\n\n**Checks:** Parent session; child linked to the parent; school has stress-helper.",
+        "operationId": "getParentStress",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid student_id"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "student_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#7c3aed"
+          }
+        ],
+        "x-source-file": "app/api/parent/stress/route.ts"
+      }
+    },
+    "/api/parent/experts": {
+      "get": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Bookable psychologists and free times",
+        "description": "**Who can call:** Parent.\n\n**Checks:** Parent session; school has expert-sessions.",
+        "operationId": "parentListPsychologists",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Feature off"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#7c3aed"
+          }
+        ],
+        "x-source-file": "app/api/parent/experts/route.ts"
+      }
+    },
+    "/api/parent/experts/bookings": {
+      "get": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "The child's sessions",
+        "description": "**Who can call:** Parent.\n\n**Checks:** Parent session; only the parent's own bookings for that child.",
+        "operationId": "parentListExpertBookings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid student_id"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "student_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#7c3aed"
+          }
+        ],
+        "x-source-file": "app/api/parent/experts/bookings/route.ts"
+      },
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Hold a time and get the payment page",
+        "description": "Holds the slot for 20 minutes and makes a Cashfree payment link.\n\n**Who can call:** Parent.\n\n**Checks:** Parent session; parent's own child; consent true; school has expert-sessions; Cashfree configured; parent has a 10-digit mobile.",
+        "operationId": "parentBookExpert",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or no mobile number"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Feature off"
+          },
+          "404": {
+            "description": "Not the parent's child"
+          },
+          "409": {
+            "description": "Time taken or too soon"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "502": {
+            "description": "Cashfree refused"
+          },
+          "503": {
+            "description": "Payments not set up"
+          }
+        },
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "studentId": 1,
+                  "slotId": 2,
+                  "note": "Exam stress",
+                  "consent": true
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#7c3aed"
+          }
+        ],
+        "x-source-file": "app/api/parent/experts/bookings/route.ts"
+      }
+    },
+    "/api/parent/experts/bookings/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Cancel a session",
+        "description": "Unpaid: the hold ends. Paid: full refund 24 hours or more before, none after.\n\n**Who can call:** Parent.\n\n**Checks:** Parent session; the parent's own booking.",
+        "operationId": "parentCancelExpertBooking",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Can no longer be cancelled"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#7c3aed"
+          }
+        ],
+        "x-source-file": "app/api/parent/experts/bookings/[id]/cancel/route.ts"
+      }
+    },
+    "/api/parent/experts/payments/{id}": {
+      "get": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "I've paid check",
+        "description": "Reads the payment link back from Cashfree and confirms what it paid for.\n\n**Who can call:** Parent.\n\n**Checks:** Parent session; the parent's own payment.",
+        "operationId": "parentCheckExpertPayment",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "503": {
+            "description": "Payments not set up"
+          }
+        },
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#7c3aed"
+          }
+        ],
+        "x-source-file": "app/api/parent/experts/payments/[id]/route.ts"
+      }
+    },
+    "/api/parent/tuitions": {
+      "get": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Tuition batches for the child's class",
+        "description": "Tutors who teach at the child's school are never shown.\n\n**Who can call:** Parent.\n\n**Checks:** Parent session; parent's own child; school has tuitions.",
+        "operationId": "parentListTuitions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid student_id"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Feature off"
+          },
+          "404": {
+            "description": "Not the parent's child"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "student_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#7c3aed"
+          }
+        ],
+        "x-source-file": "app/api/parent/tuitions/route.ts"
+      }
+    },
+    "/api/parent/tuitions/pay": {
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Join a batch or pay next month",
+        "description": "**Who can call:** Parent.\n\n**Checks:** Parent session; parent's own child; consent true; school has tuitions; seats; not the child's own school's teacher.",
+        "operationId": "parentPayTuition",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Feature off"
+          },
+          "409": {
+            "description": "Full, already paid or not allowed"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "503": {
+            "description": "Payments not set up"
+          }
+        },
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "studentId": 1,
+                  "batchId": 3,
+                  "consent": true
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#7c3aed"
+          }
+        ],
+        "x-source-file": "app/api/parent/tuitions/pay/route.ts"
+      }
+    },
+    "/api/parent/tuitions/{id}/stop": {
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Stop a tuition at the end of the paid month",
+        "description": "**Who can call:** Parent.\n\n**Checks:** Parent session; the parent's own enrolment.",
+        "operationId": "parentStopTuition",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "parent": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Parent",
+            "color": "#7c3aed"
+          }
+        ],
+        "x-source-file": "app/api/parent/tuitions/[id]/stop/route.ts"
+      }
+    },
+    "/api/student/experts": {
+      "get": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Booked sessions and paid classes",
+        "description": "Session join links show from 15 minutes before.\n\n**Who can call:** Student.\n\n**Checks:** Student session.",
+        "operationId": "studentExpertSchedule",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "student": []
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Student",
+            "color": "#15803d"
+          }
+        ],
+        "x-source-file": "app/api/student/experts/route.ts"
+      }
+    },
+    "/api/expert/auth/login": {
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Expert sign-in",
+        "description": "**Who can call:** Public.\n\n**Checks:** Rate limited per address and email; cross-site POSTs refused.",
+        "operationId": "expertLogin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing fields"
+          },
+          "401": {
+            "description": "Wrong email or password"
+          },
+          "429": {
+            "description": "Too many tries"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "email": "expert@example.com",
+                  "password": "…"
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Public",
+            "color": "#475569"
+          }
+        ],
+        "x-source-file": "app/api/expert/auth/login/route.ts"
+      }
+    },
+    "/api/expert/auth/logout": {
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Expert sign-out",
+        "description": "**Who can call:** Public.\n\n**Checks:** None (ends the current session if any).",
+        "operationId": "expertLogout",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Public",
+            "color": "#475569"
+          }
+        ],
+        "x-source-file": "app/api/expert/auth/logout/route.ts"
+      }
+    },
+    "/api/expert/auth/set-password": {
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Set a password from the invite link",
+        "description": "**Who can call:** Public.\n\n**Checks:** Valid unexpired invite token; rate limited.",
+        "operationId": "expertSetPassword",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Expired or invalid link"
+          },
+          "429": {
+            "description": "Too many tries"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "token": "…",
+                  "password": "at least 10 characters"
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Public",
+            "color": "#475569"
+          }
+        ],
+        "x-source-file": "app/api/expert/auth/set-password/route.ts"
+      }
+    },
+    "/api/expert/me": {
+      "get": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "The expert's profile, blockers and rules",
+        "description": "**Who can call:** Expert.\n\n**Checks:** Expert session.",
+        "operationId": "expertMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "expert": []
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Expert",
+            "color": "#0369a1"
+          }
+        ],
+        "x-source-file": "app/api/expert/me/route.ts"
+      },
+      "patch": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Change profile or accept the rules",
+        "description": "**Who can call:** Expert.\n\n**Checks:** Expert session; meeting link must be https.",
+        "operationId": "expertUpdateMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "expert": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "bio": "…",
+                  "languages": [
+                    "English",
+                    "Telugu"
+                  ],
+                  "defaultMeetingLink": "https://meet.google.com/abc-defg-hij"
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Expert",
+            "color": "#0369a1"
+          }
+        ],
+        "x-source-file": "app/api/expert/me/route.ts"
+      }
+    },
+    "/api/expert/slots": {
+      "get": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Free times",
+        "description": "**Who can call:** Expert.\n\n**Checks:** Expert session.",
+        "operationId": "expertListSlots",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "expert": []
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Expert",
+            "color": "#0369a1"
+          }
+        ],
+        "x-source-file": "app/api/expert/slots/route.ts"
+      },
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Add free times",
+        "description": "**Who can call:** Expert.\n\n**Checks:** Psychologist session; at least an hour ahead, up to 30 days, no overlaps.",
+        "operationId": "expertAddSlots",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or overlapping"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a psychologist"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "expert": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "startsAt": [
+                    "2027-01-05T17:00:00+05:30"
+                  ],
+                  "minutes": 45
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Expert",
+            "color": "#0369a1"
+          }
+        ],
+        "x-source-file": "app/api/expert/slots/route.ts"
+      }
+    },
+    "/api/expert/slots/{id}": {
+      "delete": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Remove an unbooked time",
+        "description": "**Who can call:** Expert.\n\n**Checks:** The slot's psychologist; not booked.",
+        "operationId": "expertRemoveSlot",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "409": {
+            "description": "Booked"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "expert": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Expert",
+            "color": "#0369a1"
+          }
+        ],
+        "x-source-file": "app/api/expert/slots/[id]/route.ts"
+      }
+    },
+    "/api/expert/bookings": {
+      "get": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Booked sessions",
+        "description": "Only the child's first name and class, and the parent's note.\n\n**Who can call:** Expert.\n\n**Checks:** Expert session.",
+        "operationId": "expertListBookings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "expert": []
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Expert",
+            "color": "#0369a1"
+          }
+        ],
+        "x-source-file": "app/api/expert/bookings/route.ts"
+      }
+    },
+    "/api/expert/bookings/{id}": {
+      "patch": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Set link, mark done, or cancel",
+        "description": "**Who can call:** Expert.\n\n**Checks:** The booking's psychologist; done only after it starts; cancel only before (full refund).",
+        "operationId": "expertActOnBooking",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "409": {
+            "description": "Not allowed now"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "expert": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "action": "link",
+                  "meetingLink": "https://meet.google.com/abc-defg-hij"
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Expert",
+            "color": "#0369a1"
+          }
+        ],
+        "x-source-file": "app/api/expert/bookings/[id]/route.ts"
+      }
+    },
+    "/api/expert/batches": {
+      "get": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Tuition batches and who has paid",
+        "description": "**Who can call:** Expert.\n\n**Checks:** Expert session.",
+        "operationId": "expertListBatches",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "expert": []
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Expert",
+            "color": "#0369a1"
+          }
+        ],
+        "x-source-file": "app/api/expert/batches/route.ts"
+      },
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Add a tuition batch",
+        "description": "**Who can call:** Expert.\n\n**Checks:** Tutor session; 1 to 25 seats; fee ₹100 to ₹10,000.",
+        "operationId": "expertCreateBatch",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not a tutor"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "expert": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "title": "Class 9 Maths",
+                  "subject": "Maths",
+                  "grades": [
+                    "9"
+                  ],
+                  "days": [
+                    "mon",
+                    "wed"
+                  ],
+                  "startTime": "17:00",
+                  "minutes": 60,
+                  "monthlyFeeRupees": 1500,
+                  "seats": 10,
+                  "joinLink": "https://meet.google.com/xyz",
+                  "description": null
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Expert",
+            "color": "#0369a1"
+          }
+        ],
+        "x-source-file": "app/api/expert/batches/route.ts"
+      }
+    },
+    "/api/expert/batches/{id}": {
+      "patch": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Change or close a batch",
+        "description": "Closing marks families who paid for this month for refund.\n\n**Who can call:** Expert.\n\n**Checks:** The batch's tutor.",
+        "operationId": "expertUpdateBatch",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "expert": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "close": true
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Expert",
+            "color": "#0369a1"
+          }
+        ],
+        "x-source-file": "app/api/expert/batches/[id]/route.ts"
+      }
+    },
+    "/api/platform/experts": {
+      "get": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "All experts and their checks",
+        "description": "**Who can call:** Platform admin.\n\n**Checks:** Platform admin with permission experts.",
+        "operationId": "platformListExperts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not allowed"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#b91c1c"
+          }
+        ],
+        "x-source-file": "app/api/platform/experts/route.ts"
+      },
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Add an expert and get the invite link",
+        "description": "**Who can call:** Platform admin.\n\n**Checks:** Platform admin with permission experts; audited.",
+        "operationId": "platformAddExpert",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Not allowed"
+          },
+          "409": {
+            "description": "Email already listed"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "kind": "psychologist",
+                  "name": "Dr A",
+                  "email": "a@example.com",
+                  "phone": null,
+                  "qualification": "MPhil Clinical Psychology",
+                  "subjects": [],
+                  "rciNumber": "A12345"
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#b91c1c"
+          }
+        ],
+        "x-source-file": "app/api/platform/experts/route.ts"
+      }
+    },
+    "/api/platform/experts/{id}": {
+      "patch": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Record checks, fee, vendor, approve or suspend",
+        "description": "**Who can call:** Platform admin.\n\n**Checks:** Platform admin with permission experts; approving needs police verification and a qualification; audited.",
+        "operationId": "platformUpdateExpert",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or checks missing"
+          },
+          "401": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "policeVerified": true,
+                  "rciVerified": true,
+                  "vendorId": "vendor1",
+                  "sessionFeeRupees": 800,
+                  "status": "approved"
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#b91c1c"
+          }
+        ],
+        "x-source-file": "app/api/platform/experts/[id]/route.ts"
+      }
+    },
+    "/api/platform/experts/{id}/invite": {
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "New invite link",
+        "description": "**Who can call:** Platform admin.\n\n**Checks:** Platform admin with permission experts; audited.",
+        "operationId": "platformReinviteExpert",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#b91c1c"
+          }
+        ],
+        "x-source-file": "app/api/platform/experts/[id]/invite/route.ts"
+      }
+    },
+    "/api/platform/experts/payments": {
+      "get": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Paid sessions and months, refunds and failed payouts first",
+        "description": "**Who can call:** Platform admin.\n\n**Checks:** Platform admin with permission experts.",
+        "operationId": "platformListExpertPayments",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not allowed"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#b91c1c"
+          }
+        ],
+        "x-source-file": "app/api/platform/experts/payments/route.ts"
+      }
+    },
+    "/api/platform/experts/payments/{id}": {
+      "patch": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Mark refunded or retry the payout",
+        "description": "**Who can call:** Platform admin.\n\n**Checks:** Platform admin with permission experts; audited.",
+        "operationId": "platformActOnExpertPayment",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid"
+          },
+          "401": {
+            "description": "Not allowed"
+          },
+          "409": {
+            "description": "No refund due"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "503": {
+            "description": "Payments not set up"
+          }
+        },
+        "security": [
+          {
+            "platformAdmin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "example": {
+                  "action": "refunded",
+                  "note": "Refunded in Cashfree"
+                }
+              }
+            }
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Platform admin",
+            "color": "#b91c1c"
+          }
+        ],
+        "x-source-file": "app/api/platform/experts/payments/[id]/route.ts"
+      }
+    },
+    "/api/experts/cashfree/webhook": {
+      "post": {
+        "tags": [
+          "Experts"
+        ],
+        "summary": "Cashfree payment link webhook",
+        "description": "The body is only a hint; WLYL reads the link back from Cashfree before confirming.\n\n**Who can call:** Public.\n\n**Checks:** x-webhook-signature = base64 HMAC-SHA256 of timestamp + body with the WLYL secret key.",
+        "operationId": "expertsCashfreeWebhook",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bad signature"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "503": {
+            "description": "Not configured"
+          }
+        },
+        "x-badges": [
+          {
+            "name": "Public",
+            "color": "#475569"
+          }
+        ],
+        "x-source-file": "app/api/experts/cashfree/webhook/route.ts"
+      }
     }
   },
   "components": {
@@ -63960,6 +65749,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "`Authorization: Bearer $CRON_SECRET`, sent by Vercel Cron."
+      },
+      "expert": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "wlyl-expert",
+        "description": "Expert portal session (psychologists and tutors that WLYL has checked)."
       }
     }
   }

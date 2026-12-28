@@ -12,7 +12,14 @@ import { ensureSupportSchema } from './support/schema'
 import { ensureStaffSchema } from './staff/schema'
 import { ensureSchoolSchema } from './school/schema'
 import { ensureSalesSchema } from './sales/schema'
+import { ensureStressSchema } from './stress/schema'
+import { ensureExpertsSchema } from './experts/schema'
 import { ensureMarketplaceSchema } from './marketplace/schema'
+import { ensureMoodSchema } from './mood/schema'
+import { ensureCareersSchema } from './careers/schema'
+import { ensureBusSchema } from './bus/schema'
+import { ensureBillPayLinkSchema } from './billPayLinksSchema'
+import { ensureFeePayLinkSchema } from './feePayLinksSchema'
 
 // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date objects.
 // Without this, pg serialises dates as UTC midnight which JSON-stringifies to
@@ -105,7 +112,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 99  // 99: custom_quizzes, custom_quiz_answers; 98: class-timetable plan switch, off (#175); 97: weekly test ranking on Wednesday; 95: reward_items, reward_runs, reward_orders (#486); 94: screen time tables (#647); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
+const SCHEMA_VERSION = 107  // 107: payment_transactions columns + fee_pay_orders, Cashfree pay links on school fees (#652); 106: saas_bill_pay_links + saas_bill_pay_orders, Cashfree pay links on bills (#650); 105: feedback round (#671): career counsellors, expert checks, 1-on-1 tuition plans, bus drivers, mood alerts parents only; 104: experts, psychologist bookings, tuitions, expert payments (#666); 103: stress helper tables (#665); 102: bus tracking tables (#663); 101: career guidance tables (#661); 100: mood check-ins, alerts and school responders (#656); 99: custom_quizzes, custom_quiz_answers; 98: class-timetable plan switch, off (#175); 97: weekly test ranking on Wednesday; 95: reward_items, reward_runs, reward_orders (#486); 94: screen time tables (#647); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4679,4 +4686,16 @@ async function runIncrementalMigrations() {
 
   // Customized quizzes a student makes from the question bank. Part of daily-quiz, no feature key of its own.
   await ensureCustomQuizSchema(pool)
+
+  // Daily mood check-in (#656): answers, same-day alerts and the school's named responder, feature seeded OFF.
+  await ensureMoodSchema(pool)
+  await ensureCareersSchema(pool)
+  await ensureBusSchema(pool)
+  // Stress helper (#665): a child's daily stress check, tool counts and the weekly parent alert, feature seeded OFF.
+  await ensureStressSchema(pool)
+  await ensureExpertsSchema(pool)
+  // Cashfree pay links on WLYL's bills to schools (#650).
+  await ensureBillPayLinkSchema(pool)
+  // Cashfree pay links on school fees, paid into each school's own account (#652).
+  await ensureFeePayLinkSchema(pool)
 }

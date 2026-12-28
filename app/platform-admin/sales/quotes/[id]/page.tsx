@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import PayLinkPanel from '@/components/billing/PayLinkPanel'
+import type { PayLinkView } from '@/lib/billingTypes'
 import { stateName } from '@/lib/gst'
 import { inr } from '@/lib/sales/calc'
 import { STATUS_LABEL, quoteMessage, type Quote, type QuoteAction } from '@/lib/sales/quotes'
@@ -32,6 +34,7 @@ export default function QuotePage() {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [payLink, setPayLink] = useState<(PayLinkView & { billId: number; billTitle: string }) | null>(null)
 
   const load = useCallback(() => fetch(`/api/platform/sales/quotes/${id}`, { cache: 'no-store' })
     .then(async r => { const d = await r.json().catch(() => ({})) as Quote & { error?: string }; if (!r.ok) throw new Error(d.error ?? 'Could not load the quote'); setQuote(d) })
@@ -82,6 +85,17 @@ export default function QuotePage() {
   }
   const listPlan = t.lines[0]?.list ?? 0
   const planList = t.term === 'monthly' ? listPlan : t.term === 'three' ? listPlan / 3 : listPlan
+
+  async function getPayLink() {
+    if (!quote) return
+    setBusy(true); setError('')
+    try {
+      const res = await fetch(`/api/platform/sales/quotes/${quote.id}/pay-link`, { method: 'POST' })
+      const d = await res.json().catch(() => ({})) as PayLinkView & { billId: number; billTitle: string; error?: string }
+      if (!res.ok) throw new Error(d.error ?? 'Could not get the pay link')
+      setPayLink(d)
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not get the pay link') } finally { setBusy(false) }
+  }
 
   async function setPlan() {
     if (!quote?.schoolId) return
@@ -172,7 +186,12 @@ export default function QuotePage() {
           {quote.status === 'won' && <div className="space-y-2 rounded-xl border border-green-200 bg-green-50 p-4 text-sm">
             {quote.schoolId ? <>
               <p>School added: <Link href={`/platform-admin/schools/${quote.schoolId}`} className="font-medium text-primary hover:underline" data-testid="quote-school-link">{quote.linkedSchoolName ?? `#${quote.schoolId}`}</Link></p>
-              {quote.planSetAt ? <p data-testid="quote-plan-set">Plan set from this quote on {longDate(quote.planSetAt)}.</p>
+              {quote.planSetAt ? <>
+                <p data-testid="quote-plan-set">Plan set from this quote on {longDate(quote.planSetAt)}.</p>
+                {t.billingPeriod !== 'monthly' && staff.can('schools.plan') && (payLink
+                  ? <PayLinkPanel link={payLink} billTitle={payLink.billTitle} school={quote.schoolName} testid="quote-pay-link" />
+                  : <Button variant="outline" disabled={busy} onClick={getPayLink} data-testid="quote-get-pay-link">Get pay link and QR for the plan bill</Button>)}
+              </>
                 : staff.can('schools.plan') ? (confirmPlan ? <div className="space-y-2">
                   <p>This sets {t.planName}, billed {t.billingPeriod === 'monthly' ? 'monthly' : 'yearly'}, at {inr(t.planPrice)} {t.billingPeriod === 'monthly' ? 'a month' : 'a year'} before GST{t.term === 'three' ? '. Renewals keep this price' : ''}. A yearly plan bill is made and emailed to the school. Add-ons and one-time charges are billed separately.</p>
                   <div className="flex gap-2"><Button disabled={busy} onClick={setPlan} data-testid="quote-set-plan-confirm">Set plan</Button><Button variant="outline" onClick={() => setConfirmPlan(false)}>Cancel</Button></div>

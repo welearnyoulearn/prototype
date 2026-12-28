@@ -34,6 +34,7 @@ School admin.
 
 - Plan limits (staff_limit) are enforced when school-level accounts are created **and when they are reactivated** (No plan 1 · Basic 2 · Standard 5 · Premium unlimited) — see settings.md.
 - Teachers are scoped to their school; a deactivated teacher cannot mark attendance.
+- Staff types are Teaching, Non-teaching and Bus driver (#671). Only teaching staff can be given classes. A bus driver needs no subject and, once signed in, sees only My bus, My Profile and Help (see bus-tracking.md). The limit is in the menu; the class APIs refuse drivers because they have no classes.
 - Arbitrary subjects and another school's custom subjects are rejected even through a direct API request.
 
 ## Code evidence

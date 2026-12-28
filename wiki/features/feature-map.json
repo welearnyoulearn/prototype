@@ -164,6 +164,33 @@
       "app/student/components/ScreenTimeGuard.tsx"
     ]
   },
+  "stress-helper": {
+    "doc": "wiki/features/stress-helper.md",
+    "ui": [
+      "app/student/components/StressHelper.tsx",
+      "app/parent/components/ParentStress.tsx"
+    ]
+  },
+  "expert-sessions": {
+    "doc": "wiki/features/expert-sessions.md",
+    "ui": [
+      "app/parent/components/ParentExperts.tsx",
+      "app/student/components/MySessions.tsx",
+      "app/expert/page.tsx",
+      "app/expert/set-password/page.tsx",
+      "app/platform-admin/experts/page.tsx",
+      "app/parent/components/SlotCalendar.tsx",
+      "app/school-admin/components/StudentSessions.tsx"
+    ]
+  },
+  "tuitions": {
+    "doc": "wiki/features/tuitions.md",
+    "ui": [
+      "app/parent/components/ParentTuitions.tsx",
+      "app/student/components/MySessions.tsx",
+      "app/expert/page.tsx"
+    ]
+  },
   "rewards-marketplace": {
     "doc": "wiki/features/rewards-marketplace.md",
     "ui": [
@@ -198,7 +225,9 @@
   "online-payments": {
     "doc": "wiki/features/online-payments.md",
     "ui": [
-      "app/school-admin/components/fee-management/FeeCollectTab.tsx"
+      "app/school-admin/components/fee-management/FeeCollectTab.tsx",
+      "app/school-admin/components/fee-management/CashfreeFeeSettings.tsx",
+      "app/parent/page.tsx"
     ]
   },
   "expenses": {
@@ -264,5 +293,28 @@
         "app/components/help"
       ]
     }
+  },
+  "bus-tracking": {
+    "doc": "wiki/features/bus-tracking.md",
+    "ui": [
+      "app/school-admin/components/BusTracking.tsx",
+      "app/teacher/components/MyBus.tsx",
+      "app/parent/components/ParentBus.tsx",
+      "components/maps/MapPicker.tsx"
+    ]
+  },
+  "careers": {
+    "doc": "wiki/features/careers.md",
+    "ui": [
+      "app/student/components/StudentCareers.tsx",
+      "app/parent/components/ParentCareers.tsx"
+    ]
+  },
+  "mood-checkin": {
+    "doc": "wiki/features/mood-checkin.md",
+    "ui": [
+      "app/student/components/MoodCheckIn.tsx",
+      "app/parent/components/ParentMood.tsx"
+    ]
   }
 }

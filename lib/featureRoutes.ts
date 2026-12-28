@@ -41,7 +41,17 @@ export function featureRequirementForApiPath(pathname: string, method = 'GET'): 
   // Parent search routes check for themselves, so withdrawing consent works even after a school switches it off.
   if (pathname.startsWith('/api/student/search')) return one('student-search')
   if (pathname.startsWith('/api/student/games')) return one('student-games')
+  if (pathname.startsWith('/api/student/mood') || pathname.startsWith('/api/parent/mood')) return one('mood-checkin')
+  if (pathname.startsWith('/api/student/stress') || pathname.startsWith('/api/parent/stress')) return one('stress-helper')
+  // Experts (#666): only finding and paying are gated. A family keeps its bookings, cancels, payment checks and class
+  // links even if the school later switches a feature off, because they paid for them.
+  // /api/parent/experts lists psychologists, tutors (doubt sessions) or career counsellors (#671) and checks the kind's own feature.
+  if (pathname === '/api/parent/experts') return any('expert-sessions', ['expert-sessions', 'tuitions', 'careers'])
+  if (pathname === '/api/school/expert-sessions') return one('expert-sessions')
+  if (pathname === '/api/parent/tuitions' || pathname === '/api/parent/tuitions/pay') return one('tuitions')
   if (pathname.startsWith('/api/student/rewards') || pathname.startsWith('/api/parent/rewards') || pathname.startsWith('/api/school/rewards')) return one('rewards-marketplace')
+  if (pathname.startsWith('/api/student/careers') || pathname.startsWith('/api/parent/careers')) return one('careers')
+  if (pathname.startsWith('/api/school/bus') || pathname.startsWith('/api/teacher/bus') || pathname.startsWith('/api/parent/bus')) return one('bus-tracking')
   if (pathname.startsWith('/api/attendance') || pathname.startsWith('/api/parent/attendance') || pathname.startsWith('/api/student/attendance')) return one('attendance')
   if (pathname.startsWith('/api/exams') || pathname.startsWith('/api/exam-notification-settings') || pathname.startsWith('/api/export/marks')) return one('exam-marks')
   if (pathname.startsWith('/api/export/attendance')) return one('attendance')
@@ -88,6 +98,10 @@ export function featureForNotificationType(type: string | null | undefined): str
   if (type.startsWith('newspaper') || type === 'daily_newspaper') return 'daily-newspaper'
   if (type.startsWith('syllabus_')) return 'curriculum'
   if (type.startsWith('game')) return 'student-games'
+  if (type.startsWith('mood_')) return 'mood-checkin'
+  if (type.startsWith('stress_')) return 'stress-helper'
+  if (type.startsWith('expert_tuition_')) return 'tuitions'
+  if (type.startsWith('expert_')) return 'expert-sessions'
   if (type.startsWith('feedback_')) return 'feedback-management'
   if (type.startsWith('announcement') || type === 'teacher_broadcast') return 'announcements'
   if (type.startsWith('calendar_') || type.startsWith('event_')) return 'calendar'
