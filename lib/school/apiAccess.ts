@@ -48,6 +48,9 @@ export const SCHOOL_API_RULES: readonly Rule[] = [
   // Career guidance counts by class: read-only for whoever runs academics (#661).
   r('school/careers', 'academics', false),
 
+  // Bus routes, stops and riders, and delay messages to a route's parents (#663).
+  r('school/bus', 'portal', false),
+
   r('announcements', 'notices'),
 
   // Children's wellbeing alerts: looking at them is sensitive too, so reads need the permission as well.

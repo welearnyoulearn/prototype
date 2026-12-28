@@ -60,6 +60,7 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   // Daily mood check-in (#656): parents get a weekly picture, parent and school get same-day alerts. Seeded OFF in lib/mood/schema.ts.
   { key: 'mood-checkin',        label: 'Daily Mood Check-in',             category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
   { key: 'careers',             label: 'Career Guidance (Class 8 to 10)', category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
+  { key: 'bus-tracking',        label: 'Bus Tracking',                    category: 'Communication', portals: ['school-admin', 'teacher', 'parent'] },
 
   // ── Analytics & Intelligence ─────────────────────────────────────────────────
 

@@ -164,12 +164,12 @@
       "app/student/components/ScreenTimeGuard.tsx"
     ]
   },
-  "careers": {
-    "doc": "wiki/features/careers.md",
+  "bus-tracking": {
+    "doc": "wiki/features/bus-tracking.md",
     "ui": [
-      "app/student/components/StudentCareers.tsx",
-      "app/parent/components/ParentCareers.tsx",
-      "app/school-admin/components/CareerInterests.tsx"
+      "app/school-admin/components/BusTracking.tsx",
+      "app/teacher/components/MyBus.tsx",
+      "app/parent/components/ParentBus.tsx"
     ]
   },
   "rewards-marketplace": {
@@ -272,6 +272,14 @@
         "app/components/help"
       ]
     }
+  },
+  "careers": {
+    "doc": "wiki/features/careers.md",
+    "ui": [
+      "app/student/components/StudentCareers.tsx",
+      "app/parent/components/ParentCareers.tsx",
+      "app/school-admin/components/CareerInterests.tsx"
+    ]
   },
   "mood-checkin": {
     "doc": "wiki/features/mood-checkin.md",

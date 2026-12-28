@@ -4,7 +4,7 @@
 
 Every feature a school can be switched on for has exactly one doc below. "Code evidence" is computed: the feature's screens are read and every `/api/...` route they call is looked up on disk. ⚠ means a screen calls a route that does not exist on `dev` (that call returns 404), so the feature cannot be shown as fully working.
 
-## Platform Admin features (32)
+## Platform Admin features (33)
 
 | Feature (Platform Admin → features) | Category | Portals | Doc | Code evidence |
 |---|---|---|---|---|
@@ -31,6 +31,7 @@ Every feature a school can be switched on for has exactly one doc below. "Code e
 | **Screen Time & Eye Protection** (`screen-time`) | Learning | student, parent | [screen-time.md](screen-time.md) | ✅ all routes exist |
 | **Daily Mood Check-in** (`mood-checkin`) | Learning | school-admin, student, parent | [mood-checkin.md](mood-checkin.md) | ✅ all routes exist |
 | **Career Guidance (Class 8 to 10)** (`careers`) | Learning | school-admin, student, parent | [careers.md](careers.md) | ✅ all routes exist |
+| **Bus Tracking** (`bus-tracking`) | Communication | school-admin, teacher, parent | [bus-tracking.md](bus-tracking.md) | ✅ all routes exist |
 | **Announcement Board** (`announcements`) | Communication | school-admin, teacher, student, parent | [announcements.md](announcements.md) | ✅ all routes exist |
 | **Feedback Management** (`feedback-management`) | Communication | school-admin | [feedback-management.md](feedback-management.md) | ✅ all routes exist |
 | **Fee Management** (`fee-management`) | Finance | school-admin, parent | [fee-management.md](fee-management.md) | ✅ all routes exist |
