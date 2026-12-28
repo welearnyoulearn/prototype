@@ -2,6 +2,11 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Staff sign-in works again on databases without the old payment tables (#680)
+
+### Fixed
+- Staff and Platform Admin sign-in failed with "Login failed" on a database that never had `school_payment_config` and `payment_transactions` (wlyl-dev did). The school-fee pay link step (#652) now creates them, and `payment_webhook_log`, before adding its columns. No schema version change.
+
 ## [Unreleased] - Class Timetable: reliable swap and undo (#670)
 
 ### Changed
