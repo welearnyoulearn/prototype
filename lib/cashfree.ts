@@ -109,8 +109,9 @@ export function createLink(cfg: CashfreeConfig, l: NewLink): Promise<CashfreeLin
 export const getLink = (cfg: CashfreeConfig, linkId: string) =>
   call<CashfreeLink>(cfg, 'GET', `/links/${encodeURIComponent(linkId)}`)
 
-export const getPaidLinkOrders = (cfg: CashfreeConfig, linkId: string) =>
-  call<CashfreeLinkOrder[]>(cfg, 'GET', `/links/${encodeURIComponent(linkId)}/orders?status=PAID`)
+// Cashfree only takes status=ALL here (#684), so keep the paid orders ourselves.
+export const getPaidLinkOrders = async (cfg: CashfreeConfig, linkId: string) =>
+  (await call<CashfreeLinkOrder[]>(cfg, 'GET', `/links/${encodeURIComponent(linkId)}/orders?status=ALL`)).filter(o => o.order_status === 'PAID')
 
 // For checking a school's keys: an order id that can't exist. Cashfree answers 404 when the keys are good
 // and 401 when they are not.

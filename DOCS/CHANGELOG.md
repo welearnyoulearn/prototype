@@ -2,6 +2,11 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Cashfree payments are seen again after paying a pay link (#684)
+
+### Fixed
+- **Check Cashfree for payment** failed with "status : should be ALL" after a school paid, and the bill stayed unpaid. WLYL now asks Cashfree for all of a link's orders and keeps the paid ones, so the button and Cashfree's payment message mark bills, school fees, quotes and expert sessions paid.
+
 ## [Unreleased] - Cashfree pay links can be made again (#682)
 
 ### Fixed
