@@ -15,7 +15,7 @@ import PortalSidebar from '@/components/portal/PortalSidebar'
 import FeatureLauncher, { type LauncherSection } from '@/components/portal/FeatureLauncher'
 import FeatureLauncherButton from '@/components/portal/FeatureLauncherButton'
 import { WlylTile } from '@/components/brand/WlylMark'
-import { CalendarDays, Eye, Home, LayoutGrid, LifeBuoy, ListChecks, LogOut, Megaphone, Menu, MessageCircleQuestion, MessagesSquare, School, UserRound } from 'lucide-react'
+import { CalendarClock, CalendarDays, Eye, Home, LayoutGrid, LifeBuoy, ListChecks, LogOut, Megaphone, Menu, MessageCircleQuestion, MessagesSquare, School, UserRound } from 'lucide-react'
 import NoticeCenter from '@/components/announcements/NoticeCenter'
 import AnnouncementPopup from '@/components/announcements/AnnouncementPopup'
 import { useUnreadAnnouncements } from '@/components/announcements/useUnreadAnnouncements'
@@ -48,6 +48,7 @@ const PortalHelp = dynamic(() => import('@/app/components/help/PortalHelp'), { l
 const ClassView      = dynamic(() => import('./components/ClassView'),      { loading: () => <ModuleSkeleton /> })
 const TeacherProfile = dynamic(() => import('./components/TeacherProfile'), { loading: () => <ModuleSkeleton /> })
 const Attendance     = dynamic(() => import('./components/Attendance'),     { loading: () => <ModuleSkeleton /> })
+const FullTimetable  = dynamic(() => import('./components/FullTimetable'),  { loading: () => <ModuleSkeleton /> })
 const SchoolCalendarView = dynamic(() => import('../components/SchoolCalendarView'), { loading: () => <ModuleSkeleton /> })
 const MyStudents     = dynamic(() => import('./components/MyStudents'),     { loading: () => <ModuleSkeleton /> })
 const MyClasses      = dynamic(() => import('./components/MyClasses'),      { loading: () => <ModuleSkeleton /> })
@@ -89,6 +90,7 @@ type NavSection = {
 // same feature keys school-admin's sidebar and Class Management already use.
 const NAV_KEY_TO_FEATURE: Record<string, string> = {
   attendance: 'attendance',
+  timetable: 'class-timetable',
   calendar: 'calendar',
   library: 'library',
   'exam-schedule': 'exam-marks',
@@ -126,6 +128,7 @@ const NAV_SECTIONS: NavSection[] = [
       { key: 'quiz-bank', label: 'Quiz Questions', icon: <ListChecks className="w-4 h-4" aria-hidden="true" /> },
       { key: 'library', label: 'Digital Library', icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253m0-13v13" /></svg> },
       { key: 'exam-schedule', label: 'Exam Schedule', icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg> },
+      { key: 'timetable', label: 'Timetable', icon: <CalendarClock className="w-4 h-4" aria-hidden="true" /> },
       { key: 'attendance', label: 'Attendance', icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg> },
       { key: 'calendar', label: 'School Calendar', icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg> },
     ],
@@ -415,6 +418,7 @@ function TeacherPortal() {
           {visitedNav.has('snapshot')       && <div hidden={activeNav !== 'snapshot'}><SectionBoundary><SmartSnapshot teacher={teacher} schoolId={teacher.school_id} onNavigate={navigateTo} onViewClass={cls => { setSelectedClass(cls); navigateTo('class-view') }} /></SectionBoundary></div>}
           {visitedNav.has('class-view') && selectedClass && <div hidden={activeNav !== 'class-view'}><SectionBoundary><ClassView key={selectedClass.id} classId={selectedClass.id} grade={selectedClass.grade} section={selectedClass.section} schoolId={teacher.school_id} teacherName={teacher.name} teacherId={teacher.id} isClassTeacher={selectedClass.class_teacher_id === teacher.id || teacher.class_teacher_assignments?.some(c => c.id === selectedClass.id)} teacher={{ id: teacher.id, name: teacher.name, subject: teacher.subject, department: teacher.department, class_teacher_grade: teacher.class_teacher_grade, class_teacher_section: teacher.class_teacher_section }} onBack={() => navigateTo('snapshot')} initialTab={classViewInitialTab} openExamId={classViewOpenExamId} /></SectionBoundary></div>}
           {visitedNav.has('attendance')     && <div hidden={activeNav !== 'attendance'}><SectionBoundary><Attendance teacherId={teacher.id} schoolId={teacher.school_id} /></SectionBoundary></div>}
+          {visitedNav.has('timetable') && enabledFeatures?.has('class-timetable') && <div hidden={activeNav !== 'timetable'}><SectionBoundary><FullTimetable teacherId={teacher.id} schoolId={teacher.school_id} /></SectionBoundary></div>}
           {visitedNav.has('calendar')       && <div hidden={activeNav !== 'calendar'}><SectionBoundary><SchoolCalendarView /></SectionBoundary></div>}
           {teacher && <AnnouncementPopup schoolId={teacher.school_id} />}
           {visitedNav.has('announcements')  && <div hidden={activeNav !== 'announcements'}><SectionBoundary><NoticeCenter schoolId={teacher.school_id} mode="page" /></SectionBoundary></div>}

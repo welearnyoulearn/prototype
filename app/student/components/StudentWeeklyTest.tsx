@@ -2,8 +2,8 @@
 
 // Student portal → Weekly test. Home (this week's test and past tests) → take it → results with the class ranking.
 //
-// The server decides everything that matters: it refuses answers after the deadline and sends no score, rank or
-// correct answer before Thursday. The countdown here only tells the student how long is left.
+// The server decides everything that matters: it refuses answers after the deadline, sends a student their own score
+// and the right answers only once they have finished, and ranks from Wednesday. The countdown here only tells the student how long is left.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -99,12 +99,17 @@ export default function StudentWeeklyTest() {
   const start = (testId: number) => run(async () => ({ kind: 'play', attempt: await call<AttemptView>(`${API}/${testId}/start`, 'POST') }))
   const openResults = (testId: number) => run(async () => {
     const view = await call<ResultsView>(`${API}/${testId}/results`)
-    if (view.me && view.me.score > 0 && view.me.rank <= 3) celebrate()
+    if (view.me && view.me.score > 0 && view.me.rank !== null && view.me.rank <= 3) celebrate()
     return { kind: 'results', view }
   })
   const goHome = useCallback((message?: string) => { setScreen({ kind: 'home' }); setNotice(message ?? null); void load() }, [load])
 
-  if (screen.kind === 'play') return <Player attempt={screen.attempt} onExit={goHome} />
+  /** Straight from Finish to the student's own result. */
+  async function showMyResult(testId: number) {
+    try { setScreen({ kind: 'results', view: await call<ResultsView>(`${API}/${testId}/results`) }); void load() } catch { goHome('Test finished! Your score is in My tests below.') }
+  }
+
+  if (screen.kind === 'play') return <Player attempt={screen.attempt} onExit={goHome} onFinished={() => showMyResult(screen.attempt.testId)} />
   if (screen.kind === 'results') return <Results view={screen.view} onBack={() => goHome()} />
   return (
     <div className="space-y-6" data-testid="weekly-test-home">
@@ -128,6 +133,10 @@ function ThisWeek({ data, busy, onStart, onResults, onDeadline }: {
   data: Overview; busy: boolean; onStart: (id: number) => void; onResults: (id: number) => void; onDeadline: () => void
 }) {
   const a = data.attempt
+  const mine = data.history.find(h => h.testId === data.testId && h.taken)
+  const scored = mine ? `You scored ${mine.score} out of ${mine.total}. ` : ''
+  const ranksOn = `Class ranks are announced on ${when(data.resultsAt)}.`
+  const myResult = a?.status === 'submitted' ? { label: 'See my result', run: () => onResults(data.testId!) } : null
   const next = `The next test opens on ${when(data.nextOpensAt)}.`
   // Waiting for the next test: a present that opens with it.
   const daysToNext = data.state === 'no_test' ? Math.max(0, Math.ceil((new Date(data.nextOpensAt).getTime() - new Date(data.now).getTime()) / 86_400_000)) : null
@@ -137,12 +146,12 @@ function ThisWeek({ data, busy, onStart, onResults, onDeadline }: {
     case 'grade_off': mood = 'think'; title = 'No weekly test for this grade'; body = 'The weekly test is not running for your grade.'; break
     case 'no_test': mood = 'sleepy'; title = 'Your first test is on its way'; body = `It starts once your class has completed topics or taken a daily quiz. ${next}`; break
     case 'open':
-      if (a?.status === 'submitted') { mood = 'happy'; title = 'You’ve finished this week’s test'; body = `Scores and ranks are announced on ${when(data.resultsAt)}.` }
+      if (a?.status === 'submitted') { mood = 'happy'; title = 'You’ve finished this week’s test'; body = `${scored}${ranksOn}`; action = myResult }
       else if (a) { title = 'Finish your test'; body = `You have started this test. ${a.answered} of ${data.totalQuestions} answered. Finish before ${when(data.closesAt)}.`; action = { label: 'Continue test', run: () => onStart(data.testId!) } }
       else { title = 'This week’s test is open'; body = `${data.totalQuestions} questions. Once you start, you stay in the test until you finish it. It closes on ${when(data.closesAt)}.`; action = { label: 'Start test', run: () => onStart(data.testId!) } }
       break
-    case 'marking': mood = 'think'; title = a ? 'Results are coming' : 'This week’s test has closed'; body = `${a ? '' : 'You didn’t take it. '}Scores and ranks are announced on ${when(data.resultsAt)}.`; break
-    case 'results': mood = 'cheer'; title = 'Results are out!'; body = `See ${a ? 'your score, your rank and ' : ''}how everyone in your class did. ${next}`; action = { label: 'See results', run: () => onResults(data.testId!) }; break
+    case 'marking': mood = 'think'; title = a ? 'Class ranks are coming' : 'This week’s test has closed'; body = `${a ? scored : 'You didn’t take it. '}${ranksOn}`; action = myResult; break
+    case 'results': mood = 'cheer'; title = 'Class ranks are out!'; body = `${scored}See ${a ? 'your rank and ' : ''}how everyone in your class did. ${next}`; action = { label: 'See results', run: () => onResults(data.testId!) }; break
   }
   return (
     <section className={`rounded-3xl border-2 border-gray-900 p-6 shadow-[4px_4px_0_#111] ${action ? 'bg-yellow-50' : 'bg-violet-100'}`} data-testid="weekly-test-current" data-state={data.state}>
@@ -170,18 +179,18 @@ function ThisWeek({ data, busy, onStart, onResults, onDeadline }: {
 function History({ rows, busy, onOpen }: { rows: HistoryRow[]; busy: boolean; onOpen: (id: number) => void }) {
   return (
     <section aria-labelledby="weekly-test-history" className="space-y-3" data-testid="weekly-test-history">
-      <h2 id="weekly-test-history" className="text-lg font-extrabold">My past tests</h2>
-      {rows.length === 0 ? <p className="sb-card-soft flex items-center gap-3 p-4 text-sm font-semibold" data-tone="yellow"><Sticker name="trophy" size="md" tilt={-8} />Your tests will be listed here once the first one has closed.</p> : (
+      <h2 id="weekly-test-history" className="text-lg font-extrabold">My tests</h2>
+      {rows.length === 0 ? <p className="sb-card-soft flex items-center gap-3 p-4 text-sm font-semibold" data-tone="yellow"><Sticker name="trophy" size="md" tilt={-8} />Your tests and scores will be listed here.</p> : (
         <ul className="divide-y rounded-2xl border-2 border-gray-300 bg-white">
           {rows.map(r => (
             <li key={r.testId} className="flex items-center justify-between gap-3 px-4 py-3" data-testid={`weekly-test-history-${r.testId}`}>
               <span className="min-w-0">
                 <span className="block font-bold">{day(r.weekStart)}</span>
                 <span className="block text-sm text-gray-600">
-                  {!r.taken ? 'Missed' : !r.resultsOut ? `Finished · results on ${when(r.resultsAt)}` : `Score ${r.score}/${r.total} · Rank ${r.rank} of ${r.participants}`}
+                  {!r.taken ? 'Missed' : `Score ${r.score}/${r.total} · ${r.resultsOut ? `Rank ${r.rank} of ${r.participants}` : `Class rank on ${when(r.resultsAt)}`}`}
                 </span>
               </span>
-              {r.resultsOut && <button type="button" disabled={busy} onClick={() => onOpen(r.testId)} className={PLAIN_BUTTON} aria-label={`See results of ${day(r.weekStart)}`} data-testid={`weekly-test-history-open-${r.testId}`}>Results</button>}
+              {(r.taken || r.resultsOut) && <button type="button" disabled={busy} onClick={() => onOpen(r.testId)} className={PLAIN_BUTTON} aria-label={`See results of ${day(r.weekStart)}`} data-testid={`weekly-test-history-open-${r.testId}`}>Results</button>}
             </li>
           ))}
         </ul>
@@ -217,7 +226,7 @@ function useStayInTest() {
   return ref
 }
 
-function Player({ attempt, onExit }: { attempt: AttemptView; onExit: (message: string) => void }) {
+function Player({ attempt, onExit, onFinished }: { attempt: AttemptView; onExit: (message: string) => void; onFinished: () => Promise<void> }) {
   const ref = useStayInTest()
   const [questions, setQuestions] = useState(attempt.questions)
   const [index, setIndex] = useState(Math.max(0, attempt.questions.findIndex(q => q.chosenIndex === null)))
@@ -244,7 +253,7 @@ function Player({ attempt, onExit }: { attempt: AttemptView; onExit: (message: s
   const finish = () => send(async () => {
     await call(`${API}/${attempt.testId}/submit`, 'POST')
     celebrate('You did it!')
-    onExit('Test finished! Your score and rank are announced on Thursday.')
+    await onFinished()
   })
   const go = (i: number) => { setIndex(i); setConfirming(false) }
 
@@ -309,19 +318,24 @@ function Results({ view, onBack }: { view: ResultsView; onBack: () => void }) {
     <div className="mx-auto max-w-2xl space-y-6" data-testid="weekly-test-results">
       <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-gray-700 hover:underline" data-testid="weekly-test-results-back"><ChevronLeft className="h-4 w-4" aria-hidden="true" /> Weekly test</button>
       <div className="rounded-3xl border-2 border-gray-900 bg-yellow-50 p-6 shadow-[4px_4px_0_#111]">
-        <p className="text-xs font-extrabold uppercase tracking-wider text-gray-600">Results · week of {day(view.weekStart)}</p>
+        <p className="text-xs font-extrabold uppercase tracking-wider text-gray-600">{view.rankingOut ? 'Results' : 'Your result'} · week of {day(view.weekStart)}</p>
         {view.me ? (
-          <p className="mt-2 text-3xl font-extrabold" data-testid="weekly-test-my-result">Rank {view.me.rank} <span className="text-xl">· {view.me.score} / {view.total}</span></p>
+          <p className="mt-2 text-3xl font-extrabold" data-testid="weekly-test-my-result">{view.me.rank === null ? <>{view.me.score} / {view.total}</> : <>Rank {view.me.rank} <span className="text-xl">· {view.me.score} / {view.total}</span></>}</p>
         ) : <p className="mt-2 text-xl font-extrabold" data-testid="weekly-test-my-result">You didn’t take this test</p>}
-        <dl className="mt-4 grid grid-cols-3 gap-3 text-center">
+        {view.subjects.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-2" aria-label="Right answers per subject" data-testid="weekly-test-subjects">
+            {view.subjects.map(s => <li key={s.subject} className="rounded-full border-2 border-gray-300 bg-white px-3 py-1 text-sm font-bold">{s.subject} {s.correct}/{s.total}</li>)}
+          </ul>
+        )}
+        {view.rankingOut && <dl className="mt-4 grid grid-cols-3 gap-3 text-center">
           {([['Took part', `${view.participants} of ${view.classSize}`, 'participants'], ['Highest', view.highest ?? '–', 'highest'], ['Class average', view.average ?? '–', 'average']] as const).map(([label, value, key]) => (
             <div key={key} className="rounded-2xl border-2 border-gray-300 bg-white px-2 py-3"><dt className="text-xs font-bold text-gray-600">{label}</dt><dd className="text-lg font-extrabold tabular-nums" data-testid={`weekly-test-${key}`}>{value}</dd></div>
           ))}
-        </dl>
+        </dl>}
       </div>
       <section aria-labelledby="weekly-test-ranking">
         <h2 id="weekly-test-ranking" className="mb-3 flex items-center gap-2 text-lg font-extrabold"><Trophy className="h-5 w-5 text-amber-500" aria-hidden="true" /> Class ranking</h2>
-        {view.ranking.length === 0 ? <p className="text-sm text-gray-600">Nobody took this test.</p> : (
+        {!view.rankingOut ? <p className="rounded-2xl border-2 border-gray-300 bg-white p-4 text-sm font-semibold" data-testid="weekly-test-ranking-pending">Your rank and the class ranking come out on {when(view.rankingAt)}.</p> : view.ranking.length === 0 ? <p className="text-sm text-gray-600">Nobody took this test.</p> : (
           <>
           <Podium rows={view.ranking.filter(r => r.score > 0).map(r => ({ rank: r.rank, name: r.name, score: `${r.score} / ${view.total}`, isMe: r.isMe }))} />
           <table className="mt-4 w-full overflow-hidden rounded-2xl border-2 border-gray-300 bg-white text-left" data-testid="weekly-test-ranking-table">
@@ -336,7 +350,7 @@ function Results({ view, onBack }: { view: ResultsView; onBack: () => void }) {
           </table>
           </>
         )}
-        <p className="mt-2 text-xs text-gray-600">Students with the same score share a rank.</p>
+        {view.rankingOut && <p className="mt-2 text-xs text-gray-600">Students with the same score share a rank.</p>}
       </section>
       {view.review.length > 0 && (
         <details className="rounded-2xl border-2 border-gray-300 bg-white p-4" data-testid="weekly-test-review">

@@ -24,6 +24,9 @@ export async function ensureWeeklyTestSchema(db: Db): Promise<void> {
     );
     -- When parents were told "completed" or "missed" after the deadline.
     ALTER TABLE class_weekly_tests ADD COLUMN IF NOT EXISTS parents_notified_at TIMESTAMPTZ;
+    -- results_at is when the class ranking comes out: Wednesday 7 AM. It was Thursday; tests made before the change move too.
+    UPDATE class_weekly_tests SET results_at = opens_at + INTERVAL '3 days'
+      WHERE results_at = opens_at + INTERVAL '4 days' AND results_notified_at IS NULL;
     CREATE INDEX IF NOT EXISTS idx_class_weekly_tests_school ON class_weekly_tests (school_id, week_start);
 
     -- The questions as they were asked: a copy, so a later edit in the question bank never changes an old result.

@@ -30,12 +30,16 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   // lib/db.ts's migration for how existing schools were carried over.
   { key: 'exam-marks',         label: 'Exam Schedule & Marks',           category: 'Scheduling', portals: ['school-admin', 'student', 'parent', 'teacher'] },
 
+  // Weekly class timetable. A new key on purpose: older databases still hold plan_features / override rows that are ON
+  // for the removed 'timetable' feature (#176). Seeded OFF at every tier in lib/db.ts.
+  { key: 'class-timetable',    label: 'Class Timetable',                 category: 'Scheduling', portals: ['school-admin', 'teacher', 'student', 'parent'] },
+
   // ── Learning ─────────────────────────────────────────────────────────────────
   // Daily Quiz + Student Doubts (epic #430). Seeded OFF at every tier in lib/db.ts until
   // launch. The doubts key is deliberately not 'doubts': older databases can still hold
   // plan_features / override rows for the removed Ask a Doubt (#137) under that name.
   { key: 'daily-quiz',         label: 'Daily Quiz & Leaderboard',        category: 'Learning', portals: ['school-admin', 'teacher', 'student', 'parent'] },
-  // Weekly Test: 30 questions, Sunday 7 AM to Tuesday 9 PM, results on Thursday. Seeded OFF in lib/weeklyTest/schema.ts.
+  // Weekly Test: 30 questions, Sunday 7 AM to Tuesday 9 PM, own score on finishing, class ranks on Wednesday 7 AM. Seeded OFF in lib/weeklyTest/schema.ts.
   { key: 'weekly-test',        label: 'Weekly Test & Class Ranking',     category: 'Learning', portals: ['student', 'parent'] },
   { key: 'student-doubts',     label: 'Student Doubts',                  category: 'Learning', portals: ['school-admin', 'teacher', 'student', 'parent'] },
   // Teacher Chat (#556): a student asks a teacher any doubt; parents can read it. Seeded OFF in lib/teacherChat/schema.ts.
@@ -95,6 +99,8 @@ export const PORTAL_NAV_KEY_ALIASES: Record<string, string> = {
   'exams': 'exam-marks',              // parent portal's exam-calendar nav key
   'fees': 'fee-management',           // parent portal's fees nav key for the same capability
   'academic-calendar': 'calendar',    // school-admin's nav key for the Academic Calendar feature
+  'timetable': 'class-timetable',     // school-admin/student portals' Timetable nav key
+  'today': 'class-timetable',         // parent portal's Today's Schedule nav key
   'newspaper': 'daily-newspaper',     // student portal's Daily Newspaper nav key
   'search': 'student-search',         // student and parent portals' Search nav key
   'games': 'student-games',            // student portal's Games nav key
