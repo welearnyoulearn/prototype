@@ -4,6 +4,7 @@ import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { auditStaff } from '@/lib/staff/audit'
 import { actorFor, canSeeQuote, getQuote, parseId } from '@/lib/sales/server'
+import { applyQuotePayments } from '@/lib/quotePayLinks'
 
 const bodySchema = z.object({ schoolId: z.number().int().positive() })
 
@@ -31,6 +32,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
          AND NOT EXISTS (SELECT 1 FROM sales_quotes WHERE school_id = $2)`, [id, parsed.data.schoolId])
     if (!rowCount) return NextResponse.json({ error: 'That school is already linked to another quote' }, { status: 409 })
     await auditStaff(session, 'link_sales_quote_school', 'sales_quote', id, quote.schoolName, { schoolId: parsed.data.schoolId, school: school.name })
+    // If the school already has its plan bill, a payment made online with the quote goes on it now (#657).
+    await applyQuotePayments(id).catch(err => console.error('[quotes/:id/school] quote payment not applied', id, err))
     return NextResponse.json(await getQuote(id))
   } catch (err) {
     console.error('[platform/sales/quotes/:id/school POST]', err)

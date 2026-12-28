@@ -115,6 +115,7 @@ Platform Admin is served on `admin.welearnyoulearn.com` subdomain only — block
 ### Encryption
 - `lib/encryption.ts` (#652): AES-256-GCM under `ENCRYPTION_KEY` (64-char hex = 32 bytes). Used for each school's Cashfree secret key in `school_payment_config.cashfree_secret_encrypted`; the WhatsApp access token is still to come. Without the key nothing can be saved; changing it makes stored secrets unreadable.
 - Parents' online fees (#652): `lib/schoolCashfree.ts` (school keys, test/live), `lib/feePayLinks.ts` (payment links, recording paid orders into `fee_payments` with receipts, `fee_pay_orders` guard), `payment_transactions` holds one row per link. The manual UPI-QR + parent self-report + admin-approve flow (`app/api/fees/upi-*`, `app/api/parent/fees` POST, `app/api/fees/payments/verify`) stays for schools without Cashfree.
+- Sales quotes paid online (#657): `lib/quotePayLinks.ts` (links `wlyl-quote-<id>-…` on WLYL's own Cashfree, recording into `sales_quote_pay_orders`, applying to the plan bill from `createPlanBill` or as a `billing_adjustments` credit), rules in `lib/sales/quotePay.ts`.
 
 ### Branch Strategy
 - `wlylV1` — dev/testing branch (Vercel preview)

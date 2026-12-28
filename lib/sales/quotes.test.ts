@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nextStatus, quoteBodySchema, statusAfterEdit, quoteNumber, type QuoteState } from './quotes'
+import { nextStatus, quoteBodySchema, statusAfterEdit, quoteMessage, quoteNumber, type QuoteState } from './quotes'
+import type { QuoteTotals } from './calc'
 
 const owner = { isOwner: true, canApprove: false }
 const manager = { isOwner: false, canApprove: true }
@@ -48,4 +49,16 @@ test('quote details are checked and tidied', () => {
   assert.ok(!quoteBodySchema.safeParse({ ...base, stateCode: 'XX' }).success)
   assert.ok(!quoteBodySchema.safeParse({ ...base, input: { ...base.input, tier: 'none' } }).success)
   assert.equal(quoteNumber(7, '2026-12-23T10:00:00Z'), 'Q-2026-0007')
+})
+
+test('the WhatsApp message carries the pay link only when one was made', () => {
+  const totals = {
+    term: 'yearly', termLabel: 'Yearly', termPct: 0, termOff: 0, discountPct: 0, discountOff: 0, per: 'a year',
+    lines: [{ name: 'Standard plan', qty: 1, detail: '', list: 60000 }], included: [], once: [], onceTotal: 0,
+    net: 60000, gst: 10800, total: 70800, firstBill: 70800,
+  } as unknown as QuoteTotals
+  const base = { number: 'Q-2026-0041', schoolName: 'Sunrise School', contactName: 'Asha', validUntil: null, totals, sender: 'Ravi' }
+  assert.doesNotMatch(quoteMessage(base), /UPI/)
+  const withLink = quoteMessage({ ...base, payUrl: 'https://payments-test.cashfree.com/links/abc' })
+  assert.match(withLink, /\*First payment: ₹70,800\* \(GST included\)\nTo go ahead, pay the first payment by UPI here: https:\/\/payments-test\.cashfree\.com\/links\/abc/)
 })
