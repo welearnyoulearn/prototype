@@ -13,7 +13,7 @@ All notable changes to the WLYL School prototype are documented here.
 - `GET/PUT/POST /api/fees/cashfree` (changes need the `settings` permission); `GET /api/parent/fees` gains `pay_online`; `GET /api/payments/cashfree/link-status` answers fee links too.
 - Activity log: `fees.online_keys` when the keys or on/off change (never the keys themselves).
 - Env vars: `ENCRYPTION_KEY` (64 hex characters), `CASHFREE_SCHOOL_LIVE`, optional `CASHFREE_FEE_PAYMENT_METHODS`.
-- Schema 106: columns on `payment_transactions` and `school_payment_config`, new `fee_pay_orders`.
+- Schema 107: columns on `payment_transactions` and `school_payment_config`, new `fee_pay_orders`.
 
 ### Tests
 - `lib/encryption.test.ts`, `lib/feePayAllocate.test.ts`, `lib/cashfreeWebhook.test.ts` (fee link ids), `lib/school/apiAccess.test.ts` (only the school admin changes the keys).
@@ -30,7 +30,7 @@ All notable changes to the WLYL School prototype are documented here.
 - Records: `saas_payments` (method `cashfree`, reference = Cashfree order id), `platform_audit_log` (`cashfree_bill_payment`, `bill_pay_link`), `payment_webhook_log` for every Cashfree notice.
 - Env vars `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV` (sandbox unless `production`), optional `CASHFREE_BILL_PAYMENT_METHODS`. Unset = bills work exactly as before.
 - API: `POST /api/plan/bills/{id}/pay`, `POST /api/platform/sales/quotes/{id}/pay-link`, `GET /api/payments/cashfree/link-status`, `POST /api/payments/cashfree/webhook`; `POST /api/platform/billing/{id}` gains `pay_link` and `check_payment`.
-- Schema 105: `saas_bill_pay_links`, `saas_bill_pay_orders`.
+- Schema 106: `saas_bill_pay_links`, `saas_bill_pay_orders`.
 
 ### Tests
 - `lib/cashfreeWebhook.test.ts`, `lib/school/apiAccess.test.ts`.

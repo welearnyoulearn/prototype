@@ -57,6 +57,15 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   { key: 'student-games',       label: 'Student Games',                   category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
   // Screen Time and eye protection (#647): a parent's daily limit and a warm evening screen. Seeded OFF in lib/screenTime/schema.ts.
   { key: 'screen-time',         label: 'Screen Time & Eye Protection',    category: 'Learning', portals: ['student', 'parent'] },
+  // Daily mood check-in (#656): parents get a weekly picture and same-day alerts; the school sees none of it (#671). Seeded OFF in lib/mood/schema.ts.
+  { key: 'mood-checkin',        label: 'Daily Mood Check-in',             category: 'Learning', portals: ['student', 'parent'] },
+  { key: 'careers',             label: 'Career Guidance (Class 8 to 10)', category: 'Learning', portals: ['student', 'parent'] },
+  { key: 'bus-tracking',        label: 'Bus Tracking',                    category: 'Communication', portals: ['school-admin', 'teacher', 'parent'] },
+  // Stress helper (#665): a private 5-question check and calming tools; parents see a level per day. Seeded OFF in lib/stress/schema.ts.
+  { key: 'stress-helper',       label: 'Stress Helper',                   category: 'Learning', portals: ['student', 'parent'] },
+  // Experts (#666): parents book checked psychologists, and pay for online tuition batches, through WLYL's Cashfree. Seeded OFF in lib/experts/schema.ts.
+  { key: 'expert-sessions',     label: 'Psychologist Sessions',           category: 'Learning', portals: ['school-admin', 'student', 'parent'] },
+  { key: 'tuitions',            label: 'Online Tuitions',                 category: 'Learning', portals: ['student', 'parent'] },
 
   // ── Analytics & Intelligence ─────────────────────────────────────────────────
 
@@ -105,4 +114,5 @@ export const PORTAL_NAV_KEY_ALIASES: Record<string, string> = {
   'search': 'student-search',         // student and parent portals' Search nav key
   'games': 'student-games',            // student portal's Games nav key
   'rewards': 'rewards-marketplace',   // student/parent portals' and school admin's Rewards nav key
+  'student-sessions': 'expert-sessions', // school admin's count of psychologist sessions (#671)
 }
