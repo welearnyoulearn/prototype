@@ -63,6 +63,9 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   { key: 'bus-tracking',        label: 'Bus Tracking',                    category: 'Communication', portals: ['school-admin', 'teacher', 'parent'] },
   // Stress helper (#665): a private 5-question check and calming tools; parents see a level per day. Seeded OFF in lib/stress/schema.ts.
   { key: 'stress-helper',       label: 'Stress Helper',                   category: 'Learning', portals: ['student', 'parent'] },
+  // Experts (#666): parents book checked psychologists, and pay for online tuition batches, through WLYL's Cashfree. Seeded OFF in lib/experts/schema.ts.
+  { key: 'expert-sessions',     label: 'Psychologist Sessions',           category: 'Learning', portals: ['student', 'parent'] },
+  { key: 'tuitions',            label: 'Online Tuitions',                 category: 'Learning', portals: ['student', 'parent'] },
 
   // ── Analytics & Intelligence ─────────────────────────────────────────────────
 

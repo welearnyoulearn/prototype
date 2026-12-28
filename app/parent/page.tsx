@@ -41,6 +41,8 @@ import ParentCareers from './components/ParentCareers'
 import { isCareerGrade } from '@/lib/careers/rules'
 import ParentBus from './components/ParentBus'
 import ParentStress from './components/ParentStress'
+import ParentExperts from './components/ParentExperts'
+import ParentTuitions from './components/ParentTuitions'
 import PortalHelp from '@/app/components/help/PortalHelp'
 import TeacherChat from '@/components/teacherChat/TeacherChat'
 import { Glyph } from '@/components/ui/glyph'
@@ -163,6 +165,8 @@ const NAV = [
   { key: 'careers',    label: 'Careers',            icon: 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.42a12.08 12.08 0 01.84 4.42c0 .7-.06 1.39-.17 2.06A11.95 11.95 0 0012 20.06a11.95 11.95 0 00-6.83-3.04A12.08 12.08 0 015 14.99c0-1.53.29-3 .84-4.42L12 14z' },
   { key: 'bus',         label: 'Bus',               icon: 'M8 7h8M6 17h12M6 5a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H8a2 2 0 01-2-2V5zM6 11h12M8 19v2M16 19v2' },
   { key: 'stress-helper', label: 'Stress Helper',   icon: 'M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
+  { key: 'expert-sessions', label: 'Psychologist',  icon: 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z' },
+  { key: 'tuitions',   label: 'Tuitions',           icon: 'M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z' },
   { key: 'rewards',    label: 'Rewards',            icon: 'M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7' },
   { key: 'profile',    label: 'Profile',            icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
   { key: 'help',       label: 'WLYL Help',          icon: 'M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z' },
@@ -227,6 +231,8 @@ function ParentDashboard() {
     if (key === 'careers') return (enabledFeatures?.has('careers') ?? false) && isCareerGrade(student?.grade)
     if (key === 'bus') return enabledFeatures?.has('bus-tracking') ?? false
     if (key === 'stress-helper') return enabledFeatures?.has('stress-helper') ?? false
+    if (key === 'expert-sessions') return enabledFeatures?.has('expert-sessions') ?? false
+    if (key === 'tuitions') return enabledFeatures?.has('tuitions') ?? false
     if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
     // Fail closed: hidden until the school's plan confirms it, so a feature the plan leaves out never flashes.
@@ -663,7 +669,7 @@ function ParentDashboard() {
   }
   const launcherSections: LauncherSection[] = ([
     { id: 'home', label: T.navGroups.home, icon: <Home className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['overview'] },
-    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search', 'screen-time', 'mood-checkin', 'careers', 'stress-helper', 'rewards'] },
+    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search', 'screen-time', 'mood-checkin', 'careers', 'stress-helper', 'expert-sessions', 'tuitions', 'rewards'] },
     { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['today', 'calendar', 'bus', 'fees'] },
     { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile', 'help'] },
   ] as const)
@@ -1069,7 +1075,20 @@ function ParentDashboard() {
           {/* ── STRESS HELPER: how stressed this child felt each day this week ── */}
           {visited.has('stress-helper') && isNavItemVisible('stress-helper') && (
           <div hidden={activeNav !== 'stress-helper'}>
-            <ParentStress key={student.id} studentId={student.id} studentName={student.name} />
+            <ParentStress key={student.id} studentId={student.id} studentName={student.name}
+              onBook={isNavItemVisible('expert-sessions') ? () => navigateTo('expert-sessions') : undefined} />
+          </div>
+          )}
+
+          {/* ── EXPERTS (#666): book a psychologist, and online tuitions, paid through Cashfree ── */}
+          {visited.has('expert-sessions') && isNavItemVisible('expert-sessions') && (
+          <div hidden={activeNav !== 'expert-sessions'}>
+            <ParentExperts key={student.id} studentId={student.id} studentName={student.name} />
+          </div>
+          )}
+          {visited.has('tuitions') && isNavItemVisible('tuitions') && (
+          <div hidden={activeNav !== 'tuitions'}>
+            <ParentTuitions key={student.id} studentId={student.id} studentName={student.name} />
           </div>
           )}
 
