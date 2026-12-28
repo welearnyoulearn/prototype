@@ -14,6 +14,16 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 - [x] Swap and undo, blocked periods, tests, docs
 - [ ] Review and merge (after #669)
 
+### Customized quiz
+**Type:** Feature
+**Portals:** Student
+**Branch:** `feature/custom-quiz`
+**Started:** 2026-12-26
+**Summary:** Under the Daily quiz a student picks subjects and chapters and practises every question the bank has for them, with answers and explanations on finishing. Private to that student. See [daily-quiz.md](../features/daily-quiz.md).
+**Progress:**
+- [x] Tables, API, student screens, tests, docs
+- [ ] Review and merge
+
 ### Class Timetable: school isolation and who can edit
 **Type:** Feature, security
 **Portals:** School Admin, Teacher, Student, Parent
