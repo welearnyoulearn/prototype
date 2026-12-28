@@ -19,7 +19,9 @@ const kid = (schoolId: number, grade: string, status = 'active') =>
   insert(`INSERT INTO students (school_id, name, grade, section, status) VALUES ($1, 'Ravi', $2, 'A', $3)`, [schoolId, grade, status])
 
 async function exam(schoolId: number, studentId: number, marks: [string, number | null, number][], opt: { status?: string; releasedAt?: Date; cancelled?: boolean } = {}) {
-  const classId = await insert(`INSERT INTO classes (school_id, grade, section) VALUES ($1, '10', 'A')`, [schoolId])
+  // One Class 10-A per school: the real schema keeps (school, grade, section) unique.
+  const existing = await pool.query<{ id: number }>(`SELECT id FROM classes WHERE school_id = $1 AND grade = '10' AND section = 'A'`, [schoolId])
+  const classId = existing.rows[0]?.id ?? await insert(`INSERT INTO classes (school_id, grade, section) VALUES ($1, '10', 'A')`, [schoolId])
   const examId = await insert(`INSERT INTO exam_records (school_id, class_id, exam_name, status, released_at, cancelled_at) VALUES ($1, $2, 'Unit test', $3, $4, $5)`,
     [schoolId, classId, opt.status ?? 'released', opt.releasedAt ?? new Date('2026-11-01T10:00:00Z'), opt.cancelled ? new Date() : null])
   for (const [subject, obtained, max] of marks) {
