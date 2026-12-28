@@ -653,7 +653,7 @@ function ClassDetail({
                     <option value="">— No class teacher —</option>
                     {(() => {
                       // Every teaching staff member is listed; one outside this grade gets it added on save.
-                      const teaching   = teachers.filter(t => t.staff_type !== 'non_teaching')
+                      const teaching   = teachers.filter(t => (t.staff_type || 'teaching') === 'teaching')
                       const eligible   = teaching.filter(t => canTeachGrade(t.teaches_grades, cls.grade))
                       const otherGrade = teaching.filter(t => !canTeachGrade(t.teaches_grades, cls.grade))
                       return (
@@ -918,7 +918,7 @@ function ClassDetail({
                               {(() => {
                                 // Every teaching staff member is listed with their subject. A subject
                                 // match is required; a missing grade is added to their details on assign.
-                                const teaching = teachers.filter(t => t.staff_type !== 'non_teaching')
+                                const teaching = teachers.filter(t => (t.staff_type || 'teaching') === 'teaching')
                                 const matching = teaching.filter(t => canTeachSubject(t.subject, s.subject_name))
                                 const inGrade = matching.filter(t => canTeachGrade(t.teaches_grades, cls.grade))
                                 const otherGrade = matching.filter(t => !canTeachGrade(t.teaches_grades, cls.grade))

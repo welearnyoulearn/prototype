@@ -74,6 +74,7 @@ export const schoolRoleLabel = (role: string | null | undefined): string =>
 export const SCHOOL_NAV_NEEDS: Record<string, readonly SchoolPermission[]> = {
   attendance: ['academics'],
   timetable: ['portal'],
+  'bus-tracking': ['portal'],
   'class-management': ['academics'],
   staff: ['teachers.edit', 'academics'],
   curriculum: ['academics'],
@@ -91,6 +92,7 @@ export const SCHOOL_NAV_NEEDS: Record<string, readonly SchoolPermission[]> = {
   'year-rollover': ['portal'],
   traffic: ['traffic'],
   activity: ['audit'],
+  'student-sessions': ['portal'],
 }
 export function schoolNavAllowed(permissions: readonly string[], navKey: string): boolean {
   const need = SCHOOL_NAV_NEEDS[navKey]
