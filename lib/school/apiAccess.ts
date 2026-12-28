@@ -32,6 +32,8 @@ export const SCHOOL_API_RULES: readonly Rule[] = [
   r('fees/waivers', 'fees.waive'),
   r('fees/year-end/writeoff-requests', 'fees.waive'),
   r('fees/(?:payments|day-close|upi-id/verify)', 'fees.collect'),
+  // The school's own Cashfree keys decide where parents' money goes (#652).
+  r('fees/cashfree', 'settings'),
   r('fees', 'fees.manage'),
   r('expenses', 'expenses', false),
 
@@ -53,6 +55,8 @@ export const SCHOOL_API_RULES: readonly Rule[] = [
 
   r('announcements', 'notices'),
 
+  // Paying the school's WLYL bills online (#650).
+  r('plan/bills', 'plan'),
 
   // Downloads outside fees and academics.
   r(`(?:data-export|feedback/export|academic-years/${ID}/snapshot-export)`, 'export', false),

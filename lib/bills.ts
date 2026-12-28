@@ -7,6 +7,7 @@ import { sendMail, escapeHtml } from './email'
 import { computeCharge, getEffectivePrice, getMonthUsage, monthBoundsIST, nextMonth } from './usage'
 import type { Bill, BillAction, BillLine, BillPayment, BillStatus } from './billingTypes'
 import { gstLines, gstSplit, stateName } from './gst'
+import { cashfreeConfig } from './cashfree'
 
 // WLYL's GST state: the first 2 digits of BILLING_GSTIN (or BILLING_STATE_CODE before registration).
 export const sellerStateCode = () => process.env.BILLING_GSTIN?.trim().slice(0, 2) || process.env.BILLING_STATE_CODE?.trim() || null
@@ -72,6 +73,7 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
     params,
   )
   if (!rows.length) return []
+  const onlinePay = cashfreeConfig() !== null
   const ids = rows.map(r => r.id)
   const [items, payments] = await Promise.all([
     db.query<BillLine & { invoiceId: number }>(
@@ -102,6 +104,7 @@ async function loadBills(where: string, params: unknown[], db: PoolClient | type
     payments: payments.rows.filter(p => p.invoiceId === r.id).map(p => ({ id: p.id, amount: p.amount, method: p.method, reference: p.reference, paidOn: p.paidOn, recordedBy: p.recordedBy })),
     billTo: { name: r.bill_to_name ?? r.school_name, address: r.bill_to_address ?? '', stateCode: r.bill_to_state_code, gstin: r.bill_to_gstin },
     gstLines: gstLines(gstSplit(r.gst, r.bill_to_state_code, sellerStateCode())),
+    payOnline: onlinePay && paise(r.total) > paise(r.paid),
   }))
 }
 
@@ -110,6 +113,8 @@ async function getBill(billId: number, db: PoolClient | typeof pool = pool): Pro
   if (!bill) throw new BillError('Bill not found', 404)
   return bill
 }
+
+export const getBillById = (billId: number) => getBill(billId)
 
 // For a month: bills dated in that month plus every unpaid older bill.
 export async function getBills(filter: { schoolId?: number; month?: string }): Promise<Bill[]> {
@@ -127,6 +132,19 @@ export async function getBills(filter: { schoolId?: number; month?: string }): P
 
 // ── Email ───────────────────────────────────────────────────────────────────
 
+// The bill's Cashfree pay link for the email, or null (online payment off, no mobile for the school, Cashfree down):
+// the email still goes, just without the button.
+async function payLinkForEmail(bill: Bill): Promise<string | null> {
+  if (!bill.payOnline) return null
+  try {
+    const { ensurePayLink } = await import('./billPayLinks') // dynamic: billPayLinks imports this file
+    return (await ensurePayLink(bill.id, 'automatic'))?.url ?? null
+  } catch (err) {
+    console.error('[bills] no pay link for email', bill.id, err)
+    return null
+  }
+}
+
 async function emailBill(bill: Bill, reminder = false): Promise<number> {
   const { rows: recipients } = await pool.query<{ email: string }>(
     `SELECT DISTINCT lower(email) AS email FROM users
@@ -139,6 +157,11 @@ async function emailBill(bill: Bill, reminder = false): Promise<number> {
   )
   if (!recipients.length || !process.env.RESEND_API_KEY) return 0 // sendMail skips silently without a key: don't mark it sent
   const left = Math.round((bill.total - bill.paid) * 100) / 100
+  const payUrl = await payLinkForEmail(bill)
+  const payButton = payUrl
+    ? `<p style="margin:16px 0"><a href="${escapeHtml(payUrl)}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px">Pay ${inr(left)} now by UPI</a></p>
+<p style="font-size:12px;color:#6b7280">On a phone the button opens your UPI app; on a computer it opens Cashfree’s payment page. Payments go through Cashfree and mark this bill paid by themselves.</p>`
+    : ''
   const row = (label: string, amount: string, bold = false) =>
     `<tr><td style="padding:4px 12px 4px 0${bold ? ';font-weight:600' : ''}">${label}</td><td style="padding:4px 0;text-align:right${bold ? ';font-weight:600' : ''}">${amount}</td></tr>`
   const gstin = process.env.BILLING_GSTIN
@@ -158,6 +181,7 @@ ${bill.gstLines.map(g => row(g.label, inr(g.amount))).join('\n')}
 ${row('Total', inr(bill.total), true)}
 ${bill.paid > 0 ? row('Received', inr(bill.paid)) + row('Left to pay', inr(left), true) : ''}
 </table>
+${payButton}
 <p>See Plan &amp; Billing in your school admin dashboard for details.</p>
 <p style="font-size:12px;color:#6b7280">Bill to: ${escapeHtml(bill.billTo.name)}${bill.billTo.address ? `, ${escapeHtml(bill.billTo.address)}` : ''}${bill.billTo.gstin ? ` · GSTIN ${escapeHtml(bill.billTo.gstin)}` : ''}${bill.billTo.stateCode ? ` · Place of supply: ${escapeHtml(stateName(bill.billTo.stateCode) ?? '')} (${bill.billTo.stateCode})` : ''}</p>
 <p style="font-size:12px;color:#6b7280">${from}</p>`
@@ -401,6 +425,7 @@ export async function addAdjustment(billId: number, amount: number, description:
 }
 
 export async function resendBill(billId: number): Promise<void> {
+  // Emails the bill again, with its pay link when online payment is on.
   const bill = await getBill(billId)
   if (paise(bill.total) === 0) throw new BillError('A no-charge bill is never emailed')
   if (!(await emailBill(bill))) throw new BillError('No active school admin or principal email to send to')

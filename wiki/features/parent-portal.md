@@ -55,6 +55,7 @@ API routes these screens call (all exist):
 - `POST` /api/parent/experts/bookings/{}/cancel
 - `GET` /api/parent/experts/payments/{}
 - `GET/POST` /api/parent/fees
+- `POST` /api/parent/fees/pay-online
 - `GET` /api/parent/mood
 - `GET/POST` /api/parent/rewards
 - `POST` /api/parent/rewards/orders/{}/cancel
