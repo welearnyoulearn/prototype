@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardTimetable } from '@/lib/timetableAuth'
+import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
+import { swapSchema } from '@/lib/validation/timetable'
 import pool, { ensureDB } from '@/lib/db'
 import { invalidateCache } from '@/lib/responseCache'
 
@@ -22,18 +23,16 @@ export async function POST(req: NextRequest) {
   const guard = await guardTimetable(req)
   if (guard instanceof NextResponse) return guard
 
-  const body = await req.json()
+  const body = await readTimetableBody(req, swapSchema)
+  if (body instanceof NextResponse) return body
   const { school_id, class_id, slot_a, slot_b, template_id = null } = body
 
-  if (!school_id || !class_id || !slot_a || !slot_b) {
-    return NextResponse.json({ error: 'school_id, class_id, slot_a, slot_b required' }, { status: 400 })
-  }
   if (slot_a.day === slot_b.day && slot_a.period_number === slot_b.period_number) {
     return NextResponse.json({ error: 'Cannot swap a slot with itself' }, { status: 400 })
   }
 
   // Template param for typed query ($6)
-  const tmplVal = template_id != null ? parseInt(String(template_id)) : null
+  const tmplVal = template_id ?? null
 
   const client = await pool.connect()
   try {

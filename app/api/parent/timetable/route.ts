@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
-import { getAnySession } from '@/lib/auth'
+import { getAnySession, getParentSession } from '@/lib/auth'
+import { canViewClassTimetable } from '@/lib/timetableAuth'
 
 // GET /api/parent/timetable?school_id=X&class_id=Y
 // Returns today's timetable for the student's class (reads class_timetable directly)
 export async function GET(req: NextRequest) {
   try {
-    const authSession = await getAnySession()
+    // The parent login first: a student login in the same browser must not decide which children a parent sees.
+    const parent = await getParentSession()
+    const authSession = parent ? { schoolId: parent.schoolId, role: 'parent', actorId: parent.parentId } : await getAnySession()
     if (!authSession) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const p = req.nextUrl.searchParams
@@ -16,6 +19,7 @@ export async function GET(req: NextRequest) {
     if (Number(school_id) !== Number(authSession.schoolId)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+    if (!(await canViewClassTimetable(authSession, class_id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
     const today = dayNames[new Date().getDay()]

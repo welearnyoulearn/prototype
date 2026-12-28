@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardTimetable } from '@/lib/timetableAuth'
+import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
+import { conflictFixSchema } from '@/lib/validation/timetable'
 import pool from '@/lib/db'
 import { invalidateCache } from '@/lib/responseCache'
 
@@ -212,10 +213,9 @@ export async function POST(req: NextRequest) {
   const guard = await guardTimetable(req)
   if (guard instanceof NextResponse) return guard
   try {
-    const { slot_id, new_teacher_id, school_id } = await req.json()
-    if (!slot_id || !school_id) {
-      return NextResponse.json({ error: 'slot_id and school_id required' }, { status: 400 })
-    }
+    const body = await readTimetableBody(req, conflictFixSchema)
+    if (body instanceof NextResponse) return body
+    const { slot_id, new_teacher_id, school_id } = body
 
     await pool.query(
       `UPDATE class_timetable

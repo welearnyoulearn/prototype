@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardTimetable } from '@/lib/timetableAuth'
+import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
+import { classModeSchema } from '@/lib/validation/timetable'
 import pool, { ensureDB } from '@/lib/db'
 
 // GET  /api/timetable-modes?school_id=X          — get mode for all classes in school
@@ -35,14 +36,9 @@ export async function POST(req: NextRequest) {
   if (guard instanceof NextResponse) return guard
 
   try {
-    const { school_id, class_id, mode, master_source_id } = await req.json()
-    if (!school_id || !class_id || !mode) {
-      return NextResponse.json({ error: 'school_id, class_id, mode required' }, { status: 400 })
-    }
-    const validModes = ['master', 'slave', 'independent']
-    if (!validModes.includes(mode)) {
-      return NextResponse.json({ error: `mode must be one of: ${validModes.join(', ')}` }, { status: 400 })
-    }
+    const body = await readTimetableBody(req, classModeSchema)
+    if (body instanceof NextResponse) return body
+    const { school_id, class_id, mode, master_source_id } = body
 
     // Slave mode: if master_source_id provided, validate it exists and is a master
     if (mode === 'slave' && master_source_id) {

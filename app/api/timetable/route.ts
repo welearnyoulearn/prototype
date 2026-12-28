@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getAnySession } from '@/lib/auth'
+import { isSchoolRole } from '@/lib/school/roles'
+import { isOwnTeacherId } from '@/lib/timetableAuth'
 
 // GET /api/timetable?teacher_id=X&school_id=Y&day=Z
 // Derives teacher's timetable directly from class_timetable (no separate timetable table).
@@ -17,6 +19,9 @@ export async function GET(req: NextRequest) {
     if (school_id != null && Number(school_id) !== Number(authSession.schoolId)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+
+    // A teacher's week is for school staff and that teacher.
+    if (!isSchoolRole(authSession.role) && !isOwnTeacherId(authSession, teacher_id)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
     try {
       // Always the caller's own school, even when the request names none.

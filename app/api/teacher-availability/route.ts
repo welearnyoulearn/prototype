@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardTimetable } from '@/lib/timetableAuth'
+import { guardTimetable, readTimetableBody } from '@/lib/timetableAuth'
+import { availabilitySchema } from '@/lib/validation/timetable'
 import pool from '@/lib/db'
 
 // GET /api/teacher-availability?teacher_id=X&school_id=Y
@@ -31,10 +32,9 @@ export async function POST(req: NextRequest) {
   const guard = await guardTimetable(req, { allowTeacher: true })
   if (guard instanceof NextResponse) return guard
   try {
-    const { teacher_id, school_id, day_of_week, period_number, reason } = await req.json()
-    if (!teacher_id || !school_id || !day_of_week || !period_number) {
-      return NextResponse.json({ error: 'teacher_id, school_id, day_of_week, period_number required' }, { status: 400 })
-    }
+    const body = await readTimetableBody(req, availabilitySchema)
+    if (body instanceof NextResponse) return body
+    const { teacher_id, school_id, day_of_week, period_number, reason } = body
     const result = await pool.query(
       `INSERT INTO teacher_unavailability (teacher_id, school_id, day_of_week, period_number, reason)
        VALUES ($1, $2, $3, $4, $5)

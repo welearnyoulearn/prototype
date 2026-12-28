@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool, { ensureDB } from '@/lib/db'
 import { notifyTimetableChange } from '@/lib/notifyTimetable'
 import { getCache, setCache, invalidateCache } from '@/lib/responseCache'
-import { getAnySession, getTeacherSession } from '@/lib/auth'
-import { TIMETABLE_WRITE_ROLES } from '@/lib/timetableAuth'
+import { getAnySession } from '@/lib/auth'
+import { isSchoolRole, schoolCan } from '@/lib/school/roles'
+import { canViewClassTimetable, isOwnTeacherId, owned, readTimetableBody } from '@/lib/timetableAuth'
+import { lessonEditSchema, periodTimeSchema } from '@/lib/validation/timetable'
+
+const notFound = () => NextResponse.json({ error: 'Not found' }, { status: 404 })
 
 export async function GET(req: NextRequest) {
   try {
@@ -29,10 +33,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
+    // One class: it must be theirs to see. Without a class, the answer covers the whole school, which is for school
+    // staff only; a teacher may ask for their own lessons. Checked before the cached copy is used.
+    const staff = isSchoolRole(authSession.role)
+    if (class_id ? !(await canViewClassTimetable(authSession, class_id)) : !(staff || isOwnTeacherId(authSession, teacher_id))) {
+      return staff ? notFound() : NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
     // Only serve from cache for full structural fetches (no slot-level or date filters)
     if (!date && !day_of_week_filter && !period_number_filter) {
       const cacheKey = class_id
-        ? `timetable:class:${class_id}:tmpl:${template_id_param ?? 'all'}`
+        ? `timetable:class:${class_id}:school:${school_id}:tmpl:${template_id_param ?? 'all'}`
         : teacher_id
           ? `timetable:teacher:${teacher_id}:school:${school_id}:tmpl:${template_id_param ?? 'all'}`
           : `timetable:school:${school_id}:tmpl:${template_id_param ?? 'all'}`
@@ -98,7 +109,7 @@ export async function GET(req: NextRequest) {
       // Cache only if no slot-level or date filters
       if (!date && !day_of_week_filter && !period_number_filter) {
         const cacheKey = class_id
-          ? `timetable:class:${class_id}:tmpl:${template_id_param ?? 'all'}`
+          ? `timetable:class:${class_id}:school:${school_id}:tmpl:${template_id_param ?? 'all'}`
           : teacher_id
             ? `timetable:teacher:${teacher_id}:school:${school_id}:tmpl:${template_id_param ?? 'all'}`
             : `timetable:school:${school_id}:tmpl:${template_id_param ?? 'all'}`
@@ -121,37 +132,24 @@ export async function PUT(req: NextRequest) {
   try {
     const authSession = await getAnySession()
     if (!authSession) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    // Reading is for everyone in the school; changing the timetable is for school staff only.
-    // School staff may edit any slot. A TEACHER may schedule or clear only their OWN periods (the class view's
-    // "Schedule Class" action); students and parents never may.
-    let teacherActorId: number | null = null
-    if (!TIMETABLE_WRITE_ROLES.includes(authSession.role)) {
-      const t = authSession.role === 'teacher' ? await getTeacherSession() : null
-      if (!t) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-      teacherActorId = t.teacherId
-    }
+    // Changing the timetable is for school staff who look after academics. Teachers, students and parents only read it.
+    if (!schoolCan(authSession.role, 'academics')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-    const body = await req.json()
+    const body = await readTimetableBody(req, lessonEditSchema)
+    if (body instanceof NextResponse) return body
 
-    if (teacherActorId !== null) {
-      // no bulk changes, and never assign someone else
-      if (body.apply_to_subject) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-      if (body.teacher_id != null && Number(body.teacher_id) !== teacherActorId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    // The school is always the caller's own, and everything the request names must belong to it.
+    const schoolId = Number(authSession.schoolId)
+    if (body.school_id != null && body.school_id !== schoolId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    if (body.id && !(await owned('slot', body.id, schoolId))) return notFound()
+    for (const [kind, id] of [['class', body.class_id], ['teacher', body.teacher_id], ['template', body.template_id]] as const) {
+      if (id != null && !(await owned(kind, id, schoolId))) return notFound()
     }
 
     let classId = body.class_id
-    let schoolId = body.school_id
-    // getAnySession() only confirms SOME valid login exists — without this check
-    // a logged-in user from School A could pass School B's school_id and write
-    // School B's timetable. schoolId may still be resolved below from an existing
-    // slot (body.id lookup) before this can be checked for that branch — see the
-    // second check after that lookup.
-    if (schoolId != null && Number(schoolId) !== Number(authSession.schoolId)) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
-    let dayOfWeek = body.day_of_week
+    let dayOfWeek: string | null | undefined = body.day_of_week
     let periodNumber = body.period_number
-    let templateId = body.template_id
+    let templateId = body.template_id ?? null
     const subjectName = body.subject_name
     const teacherId = body.teacher_id
     const room = body.room
@@ -165,43 +163,31 @@ export async function PUT(req: NextRequest) {
 
       // 1. Look up existing slot by ID if provided, otherwise by coordinates
       if (body.id) {
-        const { rows } = await client.query('SELECT * FROM class_timetable WHERE id = $1', [body.id])
+        const { rows } = await client.query('SELECT * FROM class_timetable WHERE id = $1 AND school_id = $2', [body.id, schoolId])
         if (rows.length > 0) {
           existingSlot = rows[0]
           classId = existingSlot.class_id
-          schoolId = existingSlot.school_id
           dayOfWeek = existingSlot.day_of_week
           periodNumber = existingSlot.period_number
           templateId = existingSlot.template_id
-          // body.id may belong to a different school than the caller's session —
-          // re-check now that schoolId has been resolved from the DB row.
-          if (Number(schoolId) !== Number(authSession.schoolId)) {
-            await client.query('ROLLBACK')
-            return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-          }
         }
-      } else if (classId && dayOfWeek && periodNumber !== undefined) {
+      } else if (classId && dayOfWeek && periodNumber != null) {
         const { rows } = await client.query(
-          `SELECT * FROM class_timetable 
-           WHERE class_id = $1 
-             AND day_of_week = $2 
-             AND period_number = $3 
-             AND (template_id = $4 OR (template_id IS NULL AND $4 IS NULL))`,
-          [classId, dayOfWeek, periodNumber, templateId]
+          `SELECT * FROM class_timetable
+           WHERE class_id = $1
+             AND day_of_week = $2
+             AND period_number = $3
+             AND template_id IS NOT DISTINCT FROM $4
+             AND school_id = $5`,
+          [classId, dayOfWeek, periodNumber, templateId, schoolId]
         )
         if (rows.length > 0) {
           existingSlot = rows[0]
         }
       }
 
-      // A teacher may only take a free slot or change/clear a slot that is already theirs.
-      if (teacherActorId !== null && existingSlot?.teacher_id && existingSlot.teacher_id !== teacherActorId) {
-        await client.query('ROLLBACK')
-        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-      }
-
       // 2. Handle apply_to_subject (bulk update teacher for all periods of a subject)
-      if (body.apply_to_subject && subjectName && classId && schoolId) {
+      if (body.apply_to_subject && subjectName && classId) {
         const tmplWhere = templateId != null
           ? `AND template_id = ${parseInt(String(templateId))}`
           : `AND template_id IS NULL`
@@ -232,9 +218,9 @@ export async function PUT(req: NextRequest) {
       }
 
       // 3. Single slot update or delete
-      if (!classId || !schoolId) {
+      if (!classId) {
         await client.query('ROLLBACK')
-        return NextResponse.json({ error: 'class_id, school_id required' }, { status: 400 })
+        return NextResponse.json({ error: 'class_id required' }, { status: 400 })
       }
       if (!dayOfWeek || periodNumber == null) {
         await client.query('ROLLBACK')
@@ -313,13 +299,11 @@ export async function PATCH(req: NextRequest) {
   try {
     const authSession = await getAnySession()
     if (!authSession) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    // Reading is for everyone in the school; changing the timetable is for school staff only.
-    if (!TIMETABLE_WRITE_ROLES.includes(authSession.role)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    if (!schoolCan(authSession.role, 'academics')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-    const { school_id, period_number, time_from, time_to } = await req.json()
-    if (!school_id || period_number == null || !time_from || !time_to) {
-      return NextResponse.json({ error: 'school_id, period_number, time_from, time_to required' }, { status: 400 })
-    }
+    const body = await readTimetableBody(req, periodTimeSchema)
+    if (body instanceof NextResponse) return body
+    const { school_id, period_number, time_from, time_to } = body
     if (Number(school_id) !== Number(authSession.schoolId)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
@@ -339,8 +323,7 @@ export async function DELETE(req: NextRequest) {
   try {
     const authSession = await getAnySession()
     if (!authSession) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    // Reading is for everyone in the school; changing the timetable is for school staff only.
-    if (!TIMETABLE_WRITE_ROLES.includes(authSession.role)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    if (!schoolCan(authSession.role, 'academics')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
     const { searchParams } = new URL(req.url)
     const school_id         = searchParams.get('school_id')
@@ -351,6 +334,9 @@ export async function DELETE(req: NextRequest) {
     if (Number(school_id) !== Number(authSession.schoolId)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+
+    if (class_id && !(await owned('class', class_id, authSession.schoolId))) return notFound()
+    if (template_id_param && template_id_param !== 'default' && !(await owned('template', template_id_param, authSession.schoolId))) return notFound()
 
     // Build template fragment
     const isDefault = template_id_param === 'default' || template_id_param === null

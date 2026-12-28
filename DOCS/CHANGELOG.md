@@ -15,6 +15,22 @@ All notable changes to the WLYL School prototype are documented here.
 ### Tests
 - `lib/sales/quotePay.test.ts`, `lib/cashfreeWebhook.test.ts` (quote link ids), `lib/sales/quotes.test.ts` (pay link in the WhatsApp message).
 
+## [Unreleased] - Class Timetable: school isolation and who can edit (#669)
+
+### Changed
+- The Academic Coordinator can open and edit the timetable, but not publish it. The Accountant and Receptionist have no access to it.
+- Teachers no longer change lessons, not even their own. They can still mark the times they can't teach. They see only the classes they teach, the class they are class teacher of, and their own week.
+
+### Fixed
+- Swapping two lessons from the admin screen works; the server refused the values the screen sends.
+
+### Security
+- A school can no longer reach another school's lessons, teachers or templates through a lesson edit, or see its timetable from a saved (cached) answer.
+- Students see only their own class and parents only their children's classes. Leave details behind an absence stay with the school office.
+- Every timetable change is checked with Zod.
+
+The feature is still off on every plan.
+
 ## [Unreleased] - Parents pay school fees through the school's own Cashfree account (#652)
 
 ### Added
