@@ -3,6 +3,7 @@ import { matchTeacher } from './matchTeacher'
 import { buildFeedbackCategoryBackfillAllQuery } from './feedback-defaults'
 import { ensureNewspaperSchema } from './newspaperSchema'
 import { ensureWeeklyTestSchema } from './weeklyTest/schema'
+import { ensureCustomQuizSchema } from './customQuiz/schema'
 import { ensureScreenTimeSchema } from './screenTime/schema'
 import { ensureStudentSearchSchema } from './studentSearch/schema'
 import { ensureTeacherChatSchema } from './teacherChat/schema'
@@ -104,7 +105,7 @@ const BOOTSTRAP_MARKER_KEY   = 'initial_schema_bootstrap'
 // silently never runs anywhere, and you will chase a "column does not exist" 500
 // that reproduces on production but never locally against a fresh DB.
 // Adding a migration statement and bumping this number is ONE change, not two.
-const SCHEMA_VERSION = 98  // 98: class-timetable plan switch, off (#175); 97: weekly test ranking on Wednesday (96 is taken by the customized quiz branch); 95: reward_items, reward_runs, reward_orders (#486); 94: screen time tables (#647); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
+const SCHEMA_VERSION = 99  // 99: custom_quizzes, custom_quiz_answers; 98: class-timetable plan switch, off (#175); 97: weekly test ranking on Wednesday; 95: reward_items, reward_runs, reward_orders (#486); 94: screen time tables (#647); 93: weekly test tables; 92: sales_settings, sales_quotes, sales_kit_items (#597); 91: student_subject_levels + daily_quiz_answers.level (#633); 90: school_audit_log (#624); 89: two-step sign-in columns on users (#620)
 
 // Records the schema level this build finished applying, on the same row as the
 // bootstrap marker (no extra row, no extra round-trip to read it back).
@@ -4675,4 +4676,7 @@ async function runIncrementalMigrations() {
     VALUES ('class-timetable', 'basic', false), ('class-timetable', 'standard', false), ('class-timetable', 'premium', false)
     ON CONFLICT (feature_key, tier) DO NOTHING;
   `)
+
+  // Customized quizzes a student makes from the question bank. Part of daily-quiz, no feature key of its own.
+  await ensureCustomQuizSchema(pool)
 }

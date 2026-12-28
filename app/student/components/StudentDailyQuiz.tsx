@@ -4,17 +4,21 @@ import { useState } from 'react'
 import DailyQuiz from '@/components/dailyQuiz/DailyQuiz'
 import QuizProgress from '@/components/dailyQuiz/QuizProgress'
 import { DoubtHelp, StudentDoubtsPanel } from '@/components/dailyQuiz/Doubts'
+import CustomQuiz, { CustomQuizCard } from './CustomQuiz'
 import { StudentPageIntro } from './StudentExperience'
 import QuizChatButton from '@/components/teacherChat/QuizChatButton'
 
 /**
  * Student portal → Daily quiz (#433), with points, streak and the class leaderboard (#434) and, when the
  * school has Student Doubts, Ask your teacher on every reviewed question and "My doubts" (#435, #450).
+ * "Create a customized quiz" opens the student's own practice quizzes in place of the daily one.
  */
 export default function StudentDailyQuiz({ studentId, doubtsEnabled, tutorEnabled = false, chatEnabled = false }: { studentId: number; doubtsEnabled: boolean; tutorEnabled?: boolean; chatEnabled?: boolean }) {
   // Bumped when a quiz is finished or a doubt raised, so the panels below reload.
   const [finished, setFinished] = useState(0)
   const [doubtsChanged, setDoubtsChanged] = useState(0)
+  const [custom, setCustom] = useState(false)
+  if (custom) return <CustomQuiz onClose={() => setCustom(false)} />
   return (
     <div className="space-y-6">
       <StudentPageIntro
@@ -36,6 +40,7 @@ export default function StudentDailyQuiz({ studentId, doubtsEnabled, tutorEnable
         ) : undefined}
         footer={
           <>
+            <CustomQuizCard onOpen={() => setCustom(true)} />
             {doubtsEnabled && <StudentDoubtsPanel refreshKey={doubtsChanged} onClarified={() => setFinished(n => n + 1)} />}
             <QuizProgress key={finished} experience="student" query="" studentId={studentId} />
           </>
