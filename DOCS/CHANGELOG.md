@@ -2,6 +2,11 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Cashfree pay links can be made again (#682)
+
+### Fixed
+- **Get pay link and QR** on bills, school fees, sales quotes and expert sessions failed with "link_meta.upi_intent should be bool". WLYL now sends that setting to Cashfree as a true/false value instead of text.
+
 ## [Unreleased] - Staff sign-in works again on databases without the old payment tables (#680)
 
 ### Fixed

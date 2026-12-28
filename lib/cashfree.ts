@@ -98,7 +98,7 @@ export function createLink(cfg: CashfreeConfig, l: NewLink): Promise<CashfreeLin
     link_notes: l.notes,
     link_meta: {
       // On a phone the link opens the UPI app straight away.
-      upi_intent: 'true',
+      upi_intent: true,
       payment_methods: methods,
       ...(l.notifyUrl ? { notify_url: l.notifyUrl } : {}),
       ...(l.returnUrl ? { return_url: l.returnUrl } : {}),
