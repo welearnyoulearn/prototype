@@ -9,7 +9,7 @@ export const DAILY_QUESTIONS = 15
 
 const OPEN_TIME = '07:00' // Sunday
 const CLOSE_TIME = '21:00' // Tuesday
-const RESULTS_TIME = '07:00' // Thursday
+const RESULTS_TIME = '07:00' // Wednesday
 /** Notices go out at these times on every day the test is open. The first one says it is open, the others remind. */
 const NOTICE_TIMES = ['07:00', '16:00', '20:00']
 /** Vercel's Hobby plan runs a job at any moment of its UTC hour, which starts at half past in India: 4 PM can be 3:30. */
@@ -24,7 +24,9 @@ export type Round = {
   weekStart: string
   /** The week it covers: the Sunday before to the Saturday before (inclusive). */
   coversFrom: string; coversTo: string
-  opensAt: Date; closesAt: Date; resultsAt: Date
+  opensAt: Date; closesAt: Date
+  /** When the class ranking comes out. A student's own score doesn't wait for it. */
+  resultsAt: Date
 }
 
 export function roundFor(sunday: string): Round {
@@ -33,7 +35,7 @@ export function roundFor(sunday: string): Round {
     coversFrom: addDays(sunday, -7), coversTo: addDays(sunday, -1),
     opensAt: istInstant(sunday, OPEN_TIME),
     closesAt: istInstant(addDays(sunday, 2), CLOSE_TIME),
-    resultsAt: istInstant(addDays(sunday, 4), RESULTS_TIME),
+    resultsAt: istInstant(addDays(sunday, 3), RESULTS_TIME),
   }
 }
 

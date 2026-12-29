@@ -16,6 +16,7 @@ import { celebrate } from './celebrate'
 import { isBirthday, useDailyHello } from './dailyHello'
 import { DailyQuizHomeCard } from '@/components/dailyQuiz/DailyQuiz'
 import { readJson } from '@/lib/network/readJson'
+import MoodCheckIn from './MoodCheckIn'
 
 type Student = {
   id: number; name: string; grade: string; section: string; roll_number: string; date_of_birth?: string | null
@@ -29,9 +30,11 @@ type Quest = { key: string; label: string; description: string; sticker: Sticker
 
 const QUESTS: Quest[] = [
   { key: 'daily-quiz', label: 'Daily quiz', description: 'One question per subject, every school day.', sticker: 'brain', tone: 'mint', tilt: 6 },
-  { key: 'weekly-test', label: 'Weekly test', description: '30 questions, Sunday to Tuesday. Class ranks on Thursday.', sticker: 'trophy', tone: 'yellow', tilt: -8 },
+  { key: 'weekly-test', label: 'Weekly test', description: '30 questions, Sunday to Tuesday. Class ranks on Wednesday.', sticker: 'trophy', tone: 'yellow', tilt: -8 },
   { key: 'newspaper', label: 'Today’s newspaper', description: 'Short new reads, one question, real points.', sticker: 'scroll', tone: 'yellow', tilt: -4 },
   { key: 'games', label: 'Games', description: 'Quick memory games and a new daily puzzle.', sticker: 'soccer-ball', tone: 'pink', tilt: 8 },
+  { key: 'rewards', label: 'Rewards shop', description: 'Turn your points into pencils, pens and more.', sticker: 'wrapped-gift', tone: 'pink', tilt: 6 },
+  { key: 'careers', label: 'My future', description: 'What you enjoy, jobs that use it, and studies after Class 10.', sticker: 'rocket', tone: 'violet', tilt: -6 },
   { key: 'syllabus', label: 'Syllabus', description: 'See what you’re learning in each subject.', sticker: 'graduation-cap', tone: 'blue', tilt: -10 },
   { key: 'my-marks', label: 'My marks', description: 'Check your released results.', sticker: 'trophy', tone: 'yellow', tilt: 8 },
   { key: 'library', label: 'Digital library', description: 'Open your textbooks and handbooks.', sticker: 'books', tone: 'violet', tilt: -6 },
@@ -149,6 +152,8 @@ export default function StudentDashboard({ student, classId, schoolId, onNavigat
           )}
         </div>
       </motion.section>
+
+      <MoodCheckIn />
 
       {festival && <FestivalCard festival={festival} />}
 

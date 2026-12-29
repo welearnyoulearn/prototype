@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/auth'
 import { auditStaff } from '@/lib/staff/audit'
+import { closeQuotePayLinks } from '@/lib/quotePayLinks'
 import { addDays } from '@/lib/planExpiry'
 import { todayIST } from '@/lib/istDate'
 import { nextStatus, quoteActionSchema } from '@/lib/sales/quotes'
@@ -42,6 +43,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       [id, step.to, quote.status, note, session.userId, reason, validUntil, a.action])
     if (!rowCount) return NextResponse.json({ error: 'Someone else just changed this quote. Reload and try again' }, { status: 409 })
     await auditStaff(session, `sales_quote_${a.action}`, 'sales_quote', id, quote.schoolName, { from: quote.status, to: step.to, note, reason })
+    // A lost quote's pay link must not take money any more (#657).
+    if (step.to === 'lost') await closeQuotePayLinks(id).catch(err => console.error('[quotes/:id/status] close pay links', id, err))
     return NextResponse.json(await getQuote(id))
   } catch (err) {
     console.error('[platform/sales/quotes/:id/status POST]', err)

@@ -7,7 +7,7 @@
 // own host, so the origin and host never match. Its origin is listed in TRUSTED_APP_ORIGINS (comma-separated,
 // exact origins such as https://parent.example.com) and nothing else is trusted.
 
-const AUTH_PATH = /^\/api\/(auth|teacher\/auth|student\/auth|parent\/auth|teacher-auth)(\/|$)/
+const AUTH_PATH = /^\/api\/(auth|teacher\/auth|student\/auth|parent\/auth|expert\/auth|teacher-auth)(\/|$)/
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 /** Normalised origins from a TRUSTED_APP_ORIGINS value; anything that is not a valid http(s) origin is ignored. */

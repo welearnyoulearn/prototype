@@ -9,6 +9,7 @@ import { FullPageLoader } from '@/components/loaders'
 import Link from 'next/link'
 import { TRANSLATIONS, type Lang } from './translations'
 import ParentSyllabus from './components/ParentSyllabus'
+import RewardsShop from '@/app/components/rewards/RewardsShop'
 import DigitalLibrary from '../components/library/DigitalLibrary'
 import ParentProfile from './components/ParentProfile'
 import { useUsageHeartbeat } from '@/lib/useUsageHeartbeat'
@@ -33,6 +34,15 @@ import { unregisterPushDevice } from '@/lib/pushClient'
 import ParentDailyReport, { ParentDailyReportCard } from './components/ParentDailyReport'
 import ParentWeeklyTest, { ParentWeeklyTestCard } from './components/ParentWeeklyTest'
 import ParentSearch from './components/ParentSearch'
+import ParentTodaySchedule from './components/ParentTodaySchedule'
+import ParentScreenTime from './components/ParentScreenTime'
+import ParentMood from './components/ParentMood'
+import ParentCareers from './components/ParentCareers'
+import { isCareerGrade } from '@/lib/careers/rules'
+import ParentBus from './components/ParentBus'
+import ParentStress from './components/ParentStress'
+import ParentExperts from './components/ParentExperts'
+import ParentTuitions from './components/ParentTuitions'
 import PortalHelp from '@/app/components/help/PortalHelp'
 import TeacherChat from '@/components/teacherChat/TeacherChat'
 import { Glyph } from '@/components/ui/glyph'
@@ -142,6 +152,7 @@ const NAV = [
   { key: 'weekly-test', label: 'Weekly Test',      icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z' },
   { key: 'teacher-chat', label: 'Teacher Chats',     icon: 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.9 9.9 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z' },
   { key: 'attendance', label: 'Attendance',         icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
+  { key: 'today',      label: "Today's Schedule",  icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
   { key: 'calendar',   label: 'School Calendar',    icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
   { key: 'fees',       label: 'Fees',               icon: 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z' },
   { key: 'exams',      label: 'Exam Calendar',      icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
@@ -149,6 +160,12 @@ const NAV = [
   { key: 'syllabus',   label: 'Syllabus',           icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253' },
   { key: 'library',    label: 'Digital Library',    icon: 'M12 6.253C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253m0-13v13' },
   { key: 'search',     label: 'Search',             icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z' },
+  { key: 'screen-time', label: 'Screen Time',       icon: 'M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z' },
+  { key: 'wellbeing',  label: 'Wellbeing',           icon: 'M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z' },
+  { key: 'careers',    label: 'Careers',            icon: 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.42a12.08 12.08 0 01.84 4.42c0 .7-.06 1.39-.17 2.06A11.95 11.95 0 0012 20.06a11.95 11.95 0 00-6.83-3.04A12.08 12.08 0 015 14.99c0-1.53.29-3 .84-4.42L12 14z' },
+  { key: 'bus',         label: 'Bus',               icon: 'M8 7h8M6 17h12M6 5a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H8a2 2 0 01-2-2V5zM6 11h12M8 19v2M16 19v2' },
+  { key: 'tuitions',   label: 'Tuitions',           icon: 'M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z' },
+  { key: 'rewards',    label: 'Rewards',            icon: 'M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7' },
   { key: 'profile',    label: 'Profile',            icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
   { key: 'help',       label: 'WLYL Help',          icon: 'M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z' },
 ]
@@ -156,7 +173,7 @@ const NAV = [
 // Only nav keys that map to a plan-gated ALL_FEATURES entry get checked
 // against enabledFeatures — everything else (overview, profile) has always
 // been unconditionally available and stays that way. 'syllabus' resolves through PORTAL_NAV_KEY_ALIASES to 'curriculum'.
-const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'attendance', 'fees', 'exams', 'results', 'calendar', 'announcements'])
+const RESTRICTABLE_NAV_KEYS = new Set(['syllabus', 'library', 'attendance', 'fees', 'exams', 'results', 'calendar', 'today', 'announcements', 'rewards'])
 
 function fmt(n: number | string) { return `₹${Number(n).toLocaleString('en-IN')}` }
 function timeStr(t: string) { return t ? t.slice(0, 5) : '' }
@@ -193,6 +210,8 @@ function ParentDashboard() {
   // previous child's data).
   const { current: activeNav, navigate: navigateSection, reset: resetNav } = useSectionNav<string>('overview')
   const [visited, setVisited] = useState<Set<string>>(new Set([activeNav]))
+  // #671: the psychologist booking moved into Wellbeing; old links and payment returns to ?tab=expert-sessions still land there.
+  useEffect(() => { if (activeNav === 'expert-sessions') resetNav('wellbeing') }, [activeNav]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setVisited(prev => (prev.has(activeNav) ? prev : new Set([...prev, activeNav])))
   }, [activeNav])
@@ -206,6 +225,14 @@ function ParentDashboard() {
     if (key === 'daily-quiz') return enabledFeatures?.has('daily-quiz') ?? false
     if (key === 'weekly-test') return enabledFeatures?.has('weekly-test') ?? false
     if (key === 'search') return enabledFeatures?.has('student-search') ?? false
+    if (key === 'screen-time') return enabledFeatures?.has('screen-time') ?? false
+    // Wellbeing (#671) holds the daily check-in and the stress helper: shown when the school has either one.
+    // Wellbeing (#671): the check-in, the stress helper and booking a psychologist, in one place.
+    if (key === 'wellbeing') return (enabledFeatures?.has('mood-checkin') || enabledFeatures?.has('stress-helper') || enabledFeatures?.has('expert-sessions')) ?? false
+    // Class 8 to 10 only, for the child being looked at; the API checks the same.
+    if (key === 'careers') return (enabledFeatures?.has('careers') ?? false) && isCareerGrade(student?.grade)
+    if (key === 'bus') return enabledFeatures?.has('bus-tracking') ?? false
+    if (key === 'tuitions') return enabledFeatures?.has('tuitions') ?? false
     if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
     // Fail closed: hidden until the school's plan confirms it, so a feature the plan leaves out never flashes.
@@ -237,6 +264,9 @@ function ParentDashboard() {
   const [payAmount, setPayAmount] = useState('')
   const [payUPI, setPayUPI] = useState('')
   const [payLoading, setPayLoading] = useState(false)
+  // The school takes fees through its own Cashfree account (#652): pay on Cashfree's page, recorded by itself.
+  const [payOnline, setPayOnline] = useState(false)
+  const [cashfreeStarting, setCashfreeStarting] = useState(false)
   const [paySuccess, setPaySuccess] = useState<{ receipt_number: string; total_amount: number; entries_count: number } | null>(null)
   const [payStep, setPayStep] = useState<'form' | 'method' | 'upi-id' | 'qr' | 'txn'>('form')
   const [upiParentId, setUpiParentId] = useState('')
@@ -316,7 +346,8 @@ function ParentDashboard() {
       setFeeWaivers(d.waivers || [])
       setFeeSummary(d.summary || null)
       setPriorDues(d.prior_dues && d.prior_dues.total > 0 ? d.prior_dues : null)
-    } catch { setFeeLedger([]); setFeePayments([]); setFeeWaivers([]); setFeeSummary(null); setFeeFailed(true) }
+      setPayOnline(d.pay_online === true)
+    } catch { setPayOnline(false); setFeeLedger([]); setFeePayments([]); setFeeWaivers([]); setFeeSummary(null); setFeeFailed(true) }
     setFeeLoading(false)
   }, [])
 
@@ -488,6 +519,26 @@ function ParentDashboard() {
     setPayLoading(false)
   }
 
+  // Opens Cashfree's payment page for the chosen fees. The payment is recorded only when Cashfree confirms it,
+  // and Cashfree brings the parent back to /pay/done, which says whether it went through.
+  async function payWithCashfree() {
+    if (!student || cashfreeStarting) return
+    const ledgerIds = selectedLedgerIds.size > 0 ? Array.from(selectedLedgerIds) : payingLedger && payingLedger.id > 0 ? [payingLedger.id] : []
+    if (!ledgerIds.length) return
+    setCashfreeStarting(true)
+    try {
+      const r = await fetch('/api/parent/fees/pay-online', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ school_id: student.school_id, student_id: student.id, ledger_ids: ledgerIds, amount: parseFloat(payAmount) }),
+      })
+      if (!r.ok) { await saveFailed(r, 'Online payment could not start. Please try again.'); setCashfreeStarting(false); return }
+      const d = await r.json() as { url?: string }
+      if (d.url && /^https:\/\//.test(d.url)) { window.location.href = d.url; return }
+      toast.error('Online payment could not start. Please try again.')
+    } catch { toast.error('Online payment could not start. Please try again.') }
+    setCashfreeStarting(false)
+  }
+
   function startPayTimer() {
     if (payTimerRef.current) clearInterval(payTimerRef.current)
     setPayTimerSecs(300)
@@ -642,8 +693,8 @@ function ParentDashboard() {
   }
   const launcherSections: LauncherSection[] = ([
     { id: 'home', label: T.navGroups.home, icon: <Home className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['overview'] },
-    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search'] },
-    { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['calendar', 'fees'] },
+    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search', 'screen-time', 'wellbeing', 'careers', 'tuitions', 'rewards'] },
+    { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['today', 'calendar', 'bus', 'fees'] },
     { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile', 'help'] },
   ] as const)
     .map(section => ({ id: section.id, label: section.label, icon: section.icon, items: section.keys.flatMap(launcherItem) }))
@@ -989,6 +1040,20 @@ function ParentDashboard() {
           </div>
           )}
 
+          {/* ── REWARDS (order for this child from the child's own points) ──── */}
+          {visited.has('rewards') && isNavItemVisible('rewards') && (
+          <div hidden={activeNav !== 'rewards'}>
+            <RewardsShop
+              key={student.id}
+              viewUrl={`/api/parent/rewards?student_id=${student.id}`}
+              orderUrl="/api/parent/rewards"
+              cancelUrl={id => `/api/parent/rewards/orders/${id}/cancel`}
+              extraBody={{ student_id: student.id }}
+              childName={student.name.split(' ')[0]}
+            />
+          </div>
+          )}
+
           {/* ── DIGITAL LIBRARY ───────────────────────────────────────────── */}
           {visited.has('library') && isNavItemVisible('library') && (
           <div hidden={activeNav !== 'library'}>
@@ -1000,6 +1065,50 @@ function ParentDashboard() {
           {visited.has('search') && isNavItemVisible('search') && (
           <div hidden={activeNav !== 'search'}>
             <ParentSearch key={student.id} studentId={student.id} studentName={student.name} />
+          </div>
+          )}
+
+          {/* ── SCREEN TIME: daily limit and eye protection for this child ──── */}
+          {visited.has('screen-time') && isNavItemVisible('screen-time') && (
+          <div hidden={activeNav !== 'screen-time'}>
+            <ParentScreenTime key={student.id} studentId={student.id} studentName={student.name} />
+          </div>
+          )}
+
+          {/* ── WELLBEING (#671): the daily check-in and the stress helper in one place, and a way to book a psychologist ── */}
+          {visited.has('wellbeing') && isNavItemVisible('wellbeing') && (
+          <div hidden={activeNav !== 'wellbeing'} className="space-y-6">
+            {enabledFeatures?.has('mood-checkin') && <ParentMood key={`m${student.id}`} studentId={student.id} studentName={student.name} />}
+            {enabledFeatures?.has('stress-helper') && (
+              <ParentStress key={`s${student.id}`} studentId={student.id} studentName={student.name}
+                onBook={enabledFeatures?.has('expert-sessions') ? () => document.getElementById('parent-wellbeing-book')?.scrollIntoView({ behavior: 'smooth' }) : undefined} />
+            )}
+            {enabledFeatures?.has('expert-sessions') && (
+              <div id="parent-wellbeing-book" className="scroll-mt-20">
+                <ParentExperts key={`e${student.id}`} studentId={student.id} studentName={student.name} kind="psychologist" />
+              </div>
+            )}
+          </div>
+          )}
+
+          {/* ── CAREERS: free career guidance, Class 8 to 10 ──────────────────── */}
+          {visited.has('careers') && isNavItemVisible('careers') && (
+          <div hidden={activeNav !== 'careers'}>
+            <ParentCareers key={student.id} studentId={student.id} studentName={student.name} />
+          </div>
+          )}
+
+          {/* ── BUS: this child's school bus while a trip runs ─────────────── */}
+          {visited.has('bus') && isNavItemVisible('bus') && (
+          <div hidden={activeNav !== 'bus'}>
+            <ParentBus key={student.id} studentId={student.id} studentName={student.name} />
+          </div>
+          )}
+
+          {/* ── TUITIONS (#666, #671): a one-hour doubt session, daily one-to-one plans and group classes, paid through Cashfree ── */}
+          {visited.has('tuitions') && isNavItemVisible('tuitions') && (
+          <div hidden={activeNav !== 'tuitions'}>
+            <ParentTuitions key={student.id} studentId={student.id} studentName={student.name} />
           </div>
           )}
 
@@ -1023,6 +1132,13 @@ function ParentDashboard() {
           <div hidden={activeNav !== 'attendance'} className="mx-auto w-full max-w-5xl space-y-5">
             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">{T.nav.attendance} {parentInfo?.id && <NotificationBell parentId={parentInfo.id} group="attendance" />}</h2>
             <AttendanceCalendar key={student.id} endpoint={`/api/parent/attendance?student_id=${student.id}`} who="parent" />
+          </div>
+          )}
+
+          {/* ── TODAY'S SCHEDULE ── */}
+          {visited.has('today') && isNavItemVisible('today') && (
+          <div hidden={activeNav !== 'today'}>
+            <ParentTodaySchedule key={student.id} schoolId={student.school_id} classId={student.class_id} grade={student.grade} section={student.section} lang={lang} />
           </div>
           )}
 
@@ -1197,8 +1313,19 @@ function ParentDashboard() {
                               className="w-full border border-gray-200 rounded-xl px-4 py-3 text-lg font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/25" />
                             <p className="text-xs text-muted-foreground mt-1">Enter less for partial payment</p>
                           </div>
+                          {payOnline && (
+                            <div className="space-y-1">
+                              <button type="button" data-testid="parent-pay-cashfree" onClick={() => void payWithCashfree()}
+                                disabled={cashfreeStarting || !payAmount || Number(payAmount) <= 0}
+                                className="w-full bg-primary text-white py-3 rounded-xl text-sm font-bold disabled:opacity-40 hover:bg-primary-strong">
+                                {cashfreeStarting ? 'Opening Cashfree…' : `Pay ${payAmount ? fmt(payAmount) : '₹0'} online (UPI)`}
+                              </button>
+                              <p className="text-xs text-muted-foreground text-center">Opens Cashfree&apos;s secure page. Your receipt comes as soon as the payment goes through.</p>
+                            </div>
+                          )}
                           <div className="flex gap-2">
                             <button
+                              data-testid="parent-pay-upi-qr"
                               onClick={() => {
                                 setPayStep('qr'); setQrRevealed(false)
                                 if (!upiInfo) {
@@ -1209,8 +1336,10 @@ function ParentDashboard() {
                                 }
                               }}
                               disabled={!payAmount || Number(payAmount) <= 0}
-                              className="flex-1 bg-primary text-white py-3 rounded-xl text-sm font-bold disabled:opacity-40 hover:bg-primary-strong">
-                              Continue — Pay {payAmount ? fmt(payAmount) : '₹0'}
+                              className={payOnline
+                                ? 'flex-1 border border-gray-200 text-gray-700 py-3 rounded-xl text-sm font-semibold disabled:opacity-40 hover:bg-gray-50'
+                                : 'flex-1 bg-primary text-white py-3 rounded-xl text-sm font-bold disabled:opacity-40 hover:bg-primary-strong'}>
+                              {payOnline ? 'Pay by the school’s UPI QR instead' : <>Continue — Pay {payAmount ? fmt(payAmount) : '₹0'}</>}
                             </button>
                             <button onClick={cancelPayment}
                               className="px-4 border border-gray-200 text-gray-500 rounded-xl text-sm hover:bg-gray-50">

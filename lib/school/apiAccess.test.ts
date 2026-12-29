@@ -63,3 +63,33 @@ test('everyone signs in, reads notifications and asks for help; nobody unlisted 
   assert.ok(!may('someone', '/api/students', 'POST'))
   assert.equal(schoolApiNeed('/api/notifications/nudge-teacher', 'POST'), 'academics')
 })
+
+test('timetable: academics looks and edits, only the first three roles publish, the office roles stay out (#669)', () => {
+  const reads = ['/api/class-timetable', '/api/class-timetable/health', '/api/timetable', '/api/timetable-versions', '/api/school-schedule', '/api/substitutes']
+  const publish = ['/api/class-timetable/circulate', '/api/timetable-versions/5/circulate']
+  for (const role of [...OLD, 'academic_coordinator']) {
+    for (const p of reads) assert.ok(may(role, p, 'GET'), `${role} ${p}`)
+    assert.ok(may(role, '/api/class-timetable', 'PUT'), role)
+    assert.ok(may(role, '/api/class-timetable/generate', 'POST'), role)
+    for (const p of publish) assert.equal(may(role, p, 'POST'), role !== 'academic_coordinator', `${role} ${p}`)
+  }
+  for (const role of ['accountant', 'receptionist']) {
+    for (const p of reads) assert.ok(!may(role, p, 'GET'), `${role} ${p}`)
+    for (const p of [...publish, '/api/class-timetable']) assert.ok(!may(role, p, 'POST'), `${role} ${p}`)
+  }
+})
+
+test('paying a WLYL bill online needs the plan permission (#650)', () => {
+  assert.equal(schoolApiNeed('/api/plan/bills/7/pay', 'POST'), 'plan')
+  for (const role of ['school_admin', 'principal']) assert.ok(may(role, '/api/plan/bills/7/pay', 'POST'), role)
+  for (const role of ['vice_principal', 'accountant', 'receptionist']) assert.ok(!may(role, '/api/plan/bills/7/pay', 'POST'), role)
+})
+
+test('only the school admin can change the school’s Cashfree keys (#652)', () => {
+  assert.ok(may('school_admin', '/api/fees/cashfree', 'PUT'))
+  assert.ok(may('school_admin', '/api/fees/cashfree', 'POST'))
+  for (const role of ['principal', 'vice_principal', 'accountant', 'receptionist', 'academic_coordinator']) {
+    assert.ok(!may(role, '/api/fees/cashfree', 'PUT'), role)
+  }
+  assert.ok(may('vice_principal', '/api/fees/structures', 'POST'), 'the rest of fees is unchanged')
+})

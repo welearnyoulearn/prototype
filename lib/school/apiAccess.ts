@@ -32,6 +32,8 @@ export const SCHOOL_API_RULES: readonly Rule[] = [
   r('fees/waivers', 'fees.waive'),
   r('fees/year-end/writeoff-requests', 'fees.waive'),
   r('fees/(?:payments|day-close|upi-id/verify)', 'fees.collect'),
+  // The school's own Cashfree keys decide where parents' money goes (#652).
+  r('fees/cashfree', 'settings'),
   r('fees', 'fees.manage'),
   r('expenses', 'expenses', false),
 
@@ -41,12 +43,25 @@ export const SCHOOL_API_RULES: readonly Rule[] = [
   r('school-admin/students', 'students.edit'),
   r('teachers', 'teachers.edit'),
 
+  // Timetable (#669): looking and editing is `academics`; sending it to everyone (publishing) needs `portal`.
+  r('class-timetable/circulate', 'portal'),
+  r(`timetable-versions/${ID}/circulate`, 'portal'),
+  r('(?:class-timetable|timetable|timetable-modes|timetable-versions|substitutes|teacher-availability|school-schedule|schedule-templates)', 'academics', false),
+
   // Academics.
   r('export/(?:attendance|marks)', 'academics', false),
   r('(?:classes|attendance|exams|exam-notification-settings|syllabus|school/syllabus|school/subjects|school/custom|textbooks|school-calendar)', 'academics'),
   r('notifications/nudge-teacher', 'academics'),
+  // How many psychologist sessions the school's students had: counts only, no names (#671).
+  r('school/expert-sessions', 'portal', false),
+
+  // Bus routes, stops and riders, and delay messages to a route's parents (#663).
+  r('school/bus', 'portal', false),
 
   r('announcements', 'notices'),
+
+  // Paying the school's WLYL bills online (#650).
+  r('plan/bills', 'plan'),
 
   // Downloads outside fees and academics.
   r(`(?:data-export|feedback/export|academic-years/${ID}/snapshot-export)`, 'export', false),
