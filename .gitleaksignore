@@ -12,3 +12,7 @@ db654846f72f617f79779b1461487227bcac9114:lib/pushClient.test.ts:generic-api-key:
 3341d72c4a308bbe81d4ddd8a5b2daf5d60c33ce:e2e/expert-sessions.spec.ts:generic-api-key:32
 # Same test password (e2e/expert-sessions.spec.ts line 32) under the squash commit of #686 on qa, which the qa to prod PR scans.
 9a31eeaf9c2680581e9014a50e58e1934914797b:e2e/expert-sessions.spec.ts:generic-api-key:32
+# Same placeholder and test values as db654846 (#406), under qa's #426 squash commit, which the qa to prod PR scans (#689).
+1f3030208a831b749f0ca7a117f44e4c31be5484:.env.example:private-key:33
+1f3030208a831b749f0ca7a117f44e4c31be5484:lib/pushClient.test.ts:generic-api-key:56
+1f3030208a831b749f0ca7a117f44e4c31be5484:lib/pushClient.test.ts:generic-api-key:68
