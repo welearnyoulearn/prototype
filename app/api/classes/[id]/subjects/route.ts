@@ -6,6 +6,7 @@ import { getCache, setCache, invalidateCache } from '@/lib/responseCache'
 import { requireFeeAccess } from '@/lib/auth'
 import { ClassWorkflowError, syncOpenExamSubjectTeachers, validateTeacherForClass } from '@/lib/classManagement'
 import { parseOptionalTeacherId, parsePeriodsPerWeek } from '@/lib/classValidation'
+import { assignTeacherToLessons, clearSubjectLessons, renameLessonSubject } from '@/lib/timetableSync'
 import type { Pool, PoolClient } from 'pg'
 import { getSubjectsForGrade } from '@/lib/curricula'
 
@@ -134,6 +135,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
        RETURNING *`,
       [id, subjectName, resolvedTeacherId, periods.value],
     )
+    if (resolvedTeacherId) await assignTeacherToLessons(client, { classId: id, subjectName, teacherId: resolvedTeacherId, schoolId: cls.school_id })
     const teacherName = resolvedTeacherId
       ? (await client.query('SELECT name FROM teachers WHERE id = $1', [resolvedTeacherId])).rows[0]?.name ?? null
       : null
@@ -213,6 +215,8 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
        WHERE id = $4 AND class_id = $5 RETURNING *`,
       [subjectName, teacherId.value ?? null, periods.value, subjectId, id],
     )
+    if (subjectName !== sub.subject_name) await renameLessonSubject(client, { classId: id, from: sub.subject_name, to: subjectName, schoolId: sub.school_id })
+    if (Object.hasOwn(body, 'teacher_id') && teacherId.value) await assignTeacherToLessons(client, { classId: id, subjectName, teacherId: teacherId.value, schoolId: sub.school_id })
     const teacherName = teacherId.value
       ? (await client.query('SELECT name FROM teachers WHERE id = $1', [teacherId.value])).rows[0]?.name ?? null
       : null
@@ -243,13 +247,15 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
   const subjectId = Number(req.nextUrl.searchParams.get('subject_id'))
   if (!Number.isInteger(subjectId) || subjectId <= 0) return NextResponse.json({ error: 'Valid subject_id is required' }, { status: 400 })
   try {
-    const { rows: [sub] } = await pool.query<{ school_id: number }>(
-      `SELECT c.school_id FROM class_subjects cs JOIN classes c ON c.id = cs.class_id
+    const { rows: [sub] } = await pool.query<{ school_id: number; subject_name: string }>(
+      `SELECT c.school_id, cs.subject_name FROM class_subjects cs JOIN classes c ON c.id = cs.class_id
        WHERE cs.id = $1 AND cs.class_id = $2 AND c.deleted_at IS NULL`,
       [subjectId, id],
     )
     if (!sub) return NextResponse.json({ error: 'Subject not found' }, { status: 404 })
     if (!await requireFeeAccess(sub.school_id)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    // Lessons first: if the second step fails, deleting again still works.
+    await clearSubjectLessons(pool, { classId: id, subjectName: sub.subject_name, schoolId: sub.school_id })
     await pool.query('DELETE FROM class_subjects WHERE id = $1 AND class_id = $2', [subjectId, id])
     invalidateCache(`subjects:class:${id}`)
     invalidateCache(`health:${sub.school_id}`)

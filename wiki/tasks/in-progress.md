@@ -4,6 +4,90 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### Class Timetable: reliable swap and undo
+**Type:** Bug fix
+**Portals:** School Admin
+**Branch:** `feature/670-timetable-swap-undo`
+**Started:** 2026-12-27
+**Summary:** What the timetable screen shows after a swap or an undo is always what is saved (#670). See [timetable-workflow.md](../features/timetable-workflow.md).
+**Progress:**
+- [x] Swap and undo, blocked periods, tests, docs
+- [ ] Review and merge
+
+### Cashfree payments, one place at a time (#650, #652, #657)
+**Type:** Feature
+**Portals:** Platform Admin, School Admin, Parent
+**Branch:** `feature/650-cashfree-bill-pay-links`, then `feature/652-cashfree-school-fees`, then `feature/657-cashfree-quote-pay` (each built on the one before)
+**Started:** 2026-12-25
+**Summary:** Connect WLYL's Cashfree account: first WLYL's bills to schools (pay link + QR, bill marks itself paid), then school fees, then sales quotes. See [platform-admin.md](../features/platform-admin.md).
+**Progress:**
+- [x] Step 1: pay links and QR on school bills, sandbox only
+- [ ] Review, PR, merge; set the Cashfree keys; switch on live payments
+- [x] Step 2: school fees into each school's own Cashfree account, guided setup in Fee Plan, test mode (#652, see [online-payments.md](../features/online-payments.md))
+- [ ] Set ENCRYPTION_KEY; later CASHFREE_SCHOOL_LIVE=true for schools' live keys
+- [x] Step 3: sales quotes: the school pays the first payment when it accepts the quote, test mode (#657, see [sales-portal.md](../features/sales-portal.md))
+
+### Customized quiz
+**Type:** Feature
+**Portals:** Student
+**Branch:** `feature/custom-quiz`
+**Started:** 2026-12-26
+**Summary:** Under the Daily quiz a student picks subjects and chapters and practises every question the bank has for them, with answers and explanations on finishing. Private to that student. See [daily-quiz.md](../features/daily-quiz.md).
+**Progress:**
+- [x] Tables, API, student screens, tests, docs
+- [ ] Review and merge
+
+### Class Timetable: school isolation and who can edit
+**Type:** Feature, security
+**Portals:** School Admin, Teacher, Student, Parent
+**Branch:** `feature/669-timetable-school-isolation`
+**Started:** 2026-12-27
+**Summary:** Each person sees and changes only what they should, enforced by the server (#669). See [timetable-workflow.md](../features/timetable-workflow.md).
+**Progress:**
+- [x] School isolation, roles, viewing rules, checked input, tests, docs
+- [ ] Review and merge
+
+### Daily Quiz: how to earn points note
+**Type:** Feature change
+**Portals:** Student
+**Branch:** `feature/daily-quiz-points-note`
+**Started:** 2026-12-26
+**Summary:** A short note in the Daily Quiz results on how reward points are earned. See [daily-quiz.md](../features/daily-quiz.md).
+**Progress:**
+- [x] Note, tests, docs
+- [ ] Review and merge
+
+### Weekly Test: own result at once, ranks on Wednesday
+**Type:** Feature change
+**Portals:** Student, Parent
+**Branch:** `feature/weekly-test-instant-results`
+**Started:** 2026-12-26
+**Summary:** Own score and right answers on finishing, class ranking on Wednesday 7 AM. See [weekly-test.md](../features/weekly-test.md).
+**Progress:**
+- [x] Server, screens, notices, tests, docs
+- [ ] Review and merge
+
+### Class Circle leaderboard
+**Type:** Feature
+**Portals:** Student
+**Branch:** `feature/class-circle-leaderboard`
+**Started:** 2026-12-26
+**Summary:** In Class Circle, a student sees their own class ranked by all reward points earned in any feature. Reads the existing points ledger; no award changes. See [student-portal.md](../features/student-portal.md).
+**Progress:**
+- [x] Totals, API, screen, tests, docs
+- [ ] Review and merge
+
+### Rewards Marketplace (pilot) (#486)
+**Type:** Feature
+**Portals:** Student, Parent, School Admin, Platform Admin
+**Branch:** `feature/486-school-store` (the November branch moved onto dev)
+**Summary:** Students and parents spend points (one balance with the quiz and newspaper) on cheap stationery; WLYL ships one parcel per school per month; the school admin hands items out. OFF at every tier.
+**Progress:**
+- [x] Catalog, ordering, monthly run, Sent, Parcel arrived, Collected, Can't deliver, order alert email, four screens
+- [x] Tests: service, ledger and end to end (`e2e/newspaper-rewards.spec.ts`)
+- [ ] Review and merge
+- [ ] Real supplier prices; `REWARDS_ALERT_EMAIL` in production
+
 ### Student portal: Infi and celebrations (#642)
 **Type:** Feature
 **Portals:** Student (website)
@@ -23,7 +107,7 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 **Portals:** Student, Parent
 **Branch:** `feature/weekly-test`
 **Started:** 2026-12-23
-**Summary:** One 30-question test per class per week with a Thursday class ranking and history. See [weekly-test.md](../features/weekly-test.md).
+**Summary:** One 30-question test per class per week with a Wednesday class ranking and history. See [weekly-test.md](../features/weekly-test.md).
 **Progress:**
 - [x] Questions, timetable, student screens, ranking, history, tests, docs
 - [x] Parent page, home card and notices

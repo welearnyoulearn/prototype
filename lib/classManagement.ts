@@ -65,7 +65,7 @@ export async function validateTeacherForClass(
   if (teacher.removed_at || teacher.status !== 'active') {
     throw new ClassWorkflowError('Only active staff can be assigned to a class', 422, 'TEACHER_INACTIVE')
   }
-  if (teacher.staff_type === 'non_teaching') {
+  if ((teacher.staff_type ?? 'teaching') !== 'teaching') {
     throw new ClassWorkflowError('Only teaching staff can be assigned to a class', 422, 'TEACHER_NOT_TEACHING')
   }
   let gradesAdded: string | null = null

@@ -36,3 +36,9 @@ export function invalidateCache(pattern: string): void {
     if (key.includes(pattern)) cache.delete(key)
   }
 }
+
+/** Every saved timetable answer of a school: whole school, per class and per teacher. */
+export function clearTimetableCache(schoolId: number): void {
+  invalidateCache(`school:${schoolId}:tmpl:`)
+  invalidateCache(`health:${schoolId}`)
+}

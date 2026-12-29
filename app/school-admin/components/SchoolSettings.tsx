@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation'
 import { ALL_FEATURES, CATEGORY_ORDER } from '@/lib/features'
 import { BillStatusChip, UsageBar, extraPrice, fetchJSON, firstOfMonth, priceText } from '@/components/billing/parts'
 import { inr, qty } from '@/lib/billingFormat'
-import type { Bill, MyUsageResponse, PlanTerm } from '@/lib/billingTypes'
+import PayLinkPanel from '@/components/billing/PayLinkPanel'
+import type { Bill, MyUsageResponse, PayLinkView, PlanTerm } from '@/lib/billingTypes'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useConfirm } from '@/components/ui/use-confirm'
@@ -1524,14 +1525,41 @@ function MyBills() {
                 <div className="border-t border-gray-200 pt-3">
                   <p className="font-semibold text-gray-800">Payments received</p>
                   {open.payments.map(p => (
-                    <div key={p.id} className="flex justify-between gap-3 mt-1"><span className="text-gray-700">{fmtDay(p.paidOn)}{p.reference ? ` · ${p.reference}` : ''}</span><span className="tabular-nums">{inr(p.amount)}</span></div>
+                    <div key={p.id} className="flex justify-between gap-3 mt-1"><span className="text-gray-700">{fmtDay(p.paidOn)}{p.method === 'cashfree' ? ' · paid online' : ''}{p.reference ? ` · ${p.reference}` : ''}</span><span className="tabular-nums">{inr(p.amount)}</span></div>
                   ))}
                 </div>
               )}
+              {open.payOnline && <PayBillOnline key={open.id} bill={open} onPaid={load} />}
             </div>
           </>}
         </SheetContent>
       </Sheet>
+    </div>
+  )
+}
+
+// Pay a bill by UPI through Cashfree (#650). The bill is marked paid when Cashfree confirms the payment.
+function PayBillOnline({ bill, onPaid }: { bill: Bill; onPaid: () => void }) {
+  const [link, setLink] = useState<PayLinkView | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function get() {
+    setBusy(true); setError('')
+    try { setLink(await fetchJSON<PayLinkView>(`/api/plan/bills/${bill.id}/pay`, { method: 'POST' })) }
+    catch (e) { setError(e instanceof Error ? e.message : 'Something went wrong') }
+    finally { setBusy(false) }
+  }
+  return (
+    <div className="border-t border-gray-200 pt-3 space-y-2" data-testid="plan-billing-pay-online">
+      {link ? <>
+        <PayLinkPanel link={link} billTitle={bill.title} showPay testid="plan-billing-pay-link" />
+        <button data-testid="plan-billing-pay-refresh" onClick={onPaid} className="text-xs underline text-gray-700">I&apos;ve paid, refresh this bill</button>
+      </> : (
+        <button data-testid="plan-billing-pay-get" disabled={busy} onClick={get} className="px-3 py-1.5 rounded-lg text-xs bg-primary text-white hover:bg-primary-strong disabled:opacity-60">
+          {busy ? 'Opening…' : `Pay ${inr(Math.round((bill.total - bill.paid) * 100) / 100)} online`}
+        </button>
+      )}
+      {error && <p className="text-xs text-red-700" role="alert" data-testid="plan-billing-pay-error">{error}</p>}
     </div>
   )
 }

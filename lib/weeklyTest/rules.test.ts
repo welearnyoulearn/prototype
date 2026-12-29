@@ -5,9 +5,9 @@ import { balancedPick, composeTest, currentRound, nextRound, noticeDue, phaseOf,
 
 const ist = (s: string) => new Date(`${s}:00+05:30`)
 
-test('timetable: Sunday 7 AM to Tuesday 9 PM, results Thursday 7 AM, covering the Sunday-Saturday before', () => {
+test('timetable: Sunday 7 AM to Tuesday 9 PM, class ranks Wednesday 7 AM, covering the Sunday-Saturday before', () => {
   const r = roundFor('2026-12-20')
-  assert.deepEqual([r.opensAt, r.closesAt, r.resultsAt], [ist('2026-12-20T07:00'), ist('2026-12-22T21:00'), ist('2026-12-24T07:00')])
+  assert.deepEqual([r.opensAt, r.closesAt, r.resultsAt], [ist('2026-12-20T07:00'), ist('2026-12-22T21:00'), ist('2026-12-23T07:00')])
   assert.deepEqual([r.coversFrom, r.coversTo], ['2026-12-13', '2026-12-19'])
   assert.equal(nextRound(r).weekStart, '2026-12-27')
 })
@@ -19,8 +19,8 @@ test('current round and phase at each boundary', () => {
   assert.equal(at('2026-12-21T01:00'), '2026-12-20 open') // still Sunday in UTC
   assert.equal(at('2026-12-22T20:59'), '2026-12-20 open')
   assert.equal(at('2026-12-22T21:00'), '2026-12-20 marking')
-  assert.equal(at('2026-12-24T06:59'), '2026-12-20 marking')
-  assert.equal(at('2026-12-24T07:00'), '2026-12-20 results')
+  assert.equal(at('2026-12-23T06:59'), '2026-12-20 marking')
+  assert.equal(at('2026-12-23T07:00'), '2026-12-20 results')
   assert.equal(at('2026-12-26T23:59'), '2026-12-20 results')
 })
 
