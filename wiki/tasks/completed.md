@@ -6,6 +6,11 @@ All finished features and bug fixes. Most recent first.
 
 <!-- Add new entries at the top -->
 
+### 2026-12-30 — Removed class subjects stay removed after an upgrade (#690)
+**Type:** Bug fix
+**Portal:** School Admin
+**Summary:** A database upgrade added a subject back to a class after an admin had removed it. That step is gone. See [class-management.md](../features/class-management.md).
+
 ### 2026-12-27 — Class Timetable brought up to date with dev (#175, #177)
 **Type:** Feature
 **Portal:** School Admin, Teacher, Student, Parent

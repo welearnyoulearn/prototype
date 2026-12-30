@@ -25,6 +25,8 @@ School admin.
 ## Rules and limits
 
 - A class belongs to one school; classes can be soft-deleted.
+- Subjects are added to a class when the school subscribes to them for its grade, when the class is created (only if the school has an academic year), or by hand. A database upgrade never adds them, so custom, copied and imported subjects, and classes made by Class Sync, need adding by hand.
+- Removing a subject from a class lasts through upgrades. Subscribing to that subject again adds it back to every class of the grade.
 
 ## Code evidence
 
@@ -57,3 +59,4 @@ API routes these screens call (all exist):
 | Date | Change | Issue |
 |------|--------|-------|
 | 2026-09-21 | Doc created from the code; status checked with `scripts/product-docs.mjs` | #162 |
+| 2026-12-30 | A database upgrade no longer adds removed subjects back | #690 |
