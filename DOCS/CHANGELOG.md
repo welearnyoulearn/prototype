@@ -2,6 +2,11 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Removed class subjects stay removed
+
+### Fixed
+- A database upgrade added a subject back to a class after an admin had removed it. Removed subjects now stay removed.
+
 ## [Unreleased] - Cashfree payments are seen again after paying a pay link (#684)
 
 ### Fixed
