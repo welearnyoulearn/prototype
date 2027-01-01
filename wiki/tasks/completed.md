@@ -6,6 +6,11 @@ All finished features and bug fixes. Most recent first.
 
 <!-- Add new entries at the top -->
 
+### 2027-01-01 — Day-one onboarding checklist for new schools (#694)
+**Type:** Documentation
+**Portal:** Platform Admin, School Admin
+**Summary:** A plain-language checklist for onboarding a school, covering every feature in setup order, including the school's own Cashfree account for parents' online fees. See section 7 of [SCHOOL-ONBOARDING.md](../../DOCS/SCHOOL-ONBOARDING.md).
+
 ### 2026-12-27 — Class Timetable brought up to date with dev (#175, #177)
 **Type:** Feature
 **Portal:** School Admin, Teacher, Student, Parent

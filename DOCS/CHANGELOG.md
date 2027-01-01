@@ -2,6 +2,11 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - Day-one onboarding checklist for new schools (#694)
+
+### Added
+- `DOCS/SCHOOL-ONBOARDING.md` section 7: a step-by-step checklist for the onboarding person to set up every WLYL feature with a new school's admin, in order: the school and plan, profile and academic year, syllabus, staff, classes, students and parents, calendar, fees and the school UPI ID, the school's own Cashfree account for parents' online fees, exams, announcements, apps and sign-in slips, and the extra features of each plan. It ends with hand-over checks and the gaps found in WLYL while writing it. Docs only.
+
 ## [Unreleased] - Cashfree payments are seen again after paying a pay link (#684)
 
 ### Fixed
