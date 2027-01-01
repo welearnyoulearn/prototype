@@ -19,10 +19,20 @@ type Status = {
 const inr = (n: number) => `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 const when = (s: string | null) => s ? new Date(s).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''
 
+// What the school sends Cashfree so that WLYL can make payment links on its account (#692). Cashfree enables the
+// Payment Link API for each account only on request; without it every link fails with
+// PaymentLink_link_creation_api_failed.
+const LINK_API_REQUEST = `Please enable the Payment Link API on our Cashfree account, for test and live mode.
+
+We are a school. We collect school fees from parents through our school management software, WLYL (welearnyoulearn.com). For each fee, WLYL creates a Cashfree payment link with our API keys and shows it to the parent in their WLYL parent login, where they pay by UPI. Links are not sent by Cashfree; WLYL shows them to parents who are signed in.
+
+We collect only school fees (tuition, exam, transport and similar fees), in INR.`
+
 export default function CashfreeFeeSettings({ schoolId }: { schoolId: number }) {
   const [status, setStatus] = useState<Status | null>(null)
   const [loadError, setLoadError] = useState('')
   const [showGuide, setShowGuide] = useState(false)
+  const [requestCopied, setRequestCopied] = useState(false)
   const [editing, setEditing] = useState(false)
   const [appId, setAppId] = useState('')
   const [secret, setSecret] = useState('')
@@ -108,7 +118,7 @@ export default function CashfreeFeeSettings({ schoolId }: { schoolId: number }) 
       <div className="border border-gray-100 rounded-xl">
         <button type="button" onClick={() => setShowGuide(v => !v)} data-testid="btn-cashfree-guide"
           className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-xl">
-          <span>How to set up Cashfree for your school (about 15 minutes, plus Cashfree&apos;s checks)</span>
+          <span>How to set up Cashfree for your school (about 15 minutes, plus Cashfree&apos;s checks and approval)</span>
           <span className="text-xs text-muted-foreground">{showGuide ? 'Hide' : 'Show'}</span>
         </button>
         {showGuide && (
@@ -117,13 +127,21 @@ export default function CashfreeFeeSettings({ schoolId }: { schoolId: number }) 
               <a href="https://www.cashfree.com" target="_blank" rel="noopener noreferrer" className="text-primary underline" data-testid="link-cashfree-signup">cashfree.com</a>{' '}
               and sign up with the school&apos;s email and phone. Keep the school&apos;s PAN, bank account details and registration papers ready:
               Cashfree checks them before real payments can start. You can test while they check.</li>
+            <li data-testid="cashfree-guide-link-api"><strong>Ask Cashfree to turn on payment links.</strong> WLYL takes each payment through a Cashfree
+              payment link, and Cashfree turns links on for an account only when asked. Without this, parents see &quot;Cashfree could not
+              start the payment&quot;. In the Cashfree dashboard, raise a request with Cashfree support and paste this text:
+              <span className="block mt-1 whitespace-pre-line bg-gray-50 border border-gray-100 rounded-lg p-2 text-gray-700" data-testid="cashfree-link-api-request">{LINK_API_REQUEST}</span>
+              <button type="button" data-testid="btn-copy-link-api-request" className="mt-1 text-primary underline"
+                onClick={() => { void navigator.clipboard?.writeText(LINK_API_REQUEST).then(() => setRequestCopied(true), () => setRequestCopied(false)) }}>
+                {requestCopied ? 'Copied' : 'Copy the text'}</button>
+            </li>
             <li><strong>Get the test keys.</strong> In the Cashfree dashboard, switch to Test mode, open <em>Developers → API Keys</em> and
               generate keys. Copy the <em>App ID</em> and the <em>Secret key</em>.</li>
             <li><strong>Paste them below.</strong> Choose Test mode, enter your own WLYL password and press Save. WLYL checks the keys with
               Cashfree before saving them, and nobody can see the secret key afterwards.</li>
             <li><strong>Switch on and try it.</strong> Switch &quot;Parents can pay online&quot; on, then pay a small fee from a parent login.
               In test mode no real money moves, and the payment shows below with its receipt.</li>
-            <li><strong>Go live.</strong> When Cashfree has approved the account, generate the live (production) keys, save them with Live
+            <li><strong>Go live.</strong> When Cashfree has approved the account and turned on payment links, generate the live (production) keys, save them with Live
               mode, and switch on. {status.liveAllowed ? '' : 'Live mode opens once WLYL switches it on for schools.'}</li>
           </ol>
         )}

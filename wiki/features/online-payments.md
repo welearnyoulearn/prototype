@@ -21,11 +21,14 @@ Parents (pay), school admin (connects Cashfree, or checks UPI payments).
 
 ### With the school's own Cashfree account (#652)
 
-- **Setup, Fees → Fee Plan → "Online fee payments with Cashfree".** A five-step guide takes the school from opening a
+- **Setup, Fees → Fee Plan → "Online fee payments with Cashfree".** A six-step guide takes the school from opening a
   Cashfree account on cashfree.com (the school's own PAN, bank account and papers; Cashfree checks them) to copying the
   test keys from *Developers → API Keys*. The school admin pastes the App ID and Secret key and confirms with their own
   password. WLYL tries the keys with Cashfree before saving (`/api/fees/cashfree`), stores the secret encrypted
   (AES-256-GCM, `ENCRYPTION_KEY`, `lib/encryption.ts`), and never shows it again. Then the admin switches it on.
+- **Cashfree must turn on payment links (#692).** Cashfree enables its Payment Link API on an account only on request;
+  until then every link fails with `PaymentLink_link_creation_api_failed` and the parent sees "Cashfree could not start
+  the payment". The guide's second step gives the school ready-to-copy text for that request to Cashfree support.
 - **Test mode first.** Keys are for Cashfree's sandbox unless the school picks Live mode, which is offered only once
   WLYL sets `CASHFREE_SCHOOL_LIVE=true`.
 - **Paying.** The parent picks bills and an amount and taps "Pay … online (UPI)". `POST /api/parent/fees/pay-online`
@@ -109,3 +112,4 @@ API routes these screens call (all exist):
 |------|--------|-------|
 | 2026-09-21 | Doc created from the code; status checked with `scripts/product-docs.mjs` | #162 |
 | 2026-12-26 | Parents pay into the school's own Cashfree account, recorded by itself; guided setup in Fee Plan | #652 |
+| 2027-01-01 | Setup guide adds the step of asking Cashfree to turn on payment links, with text to copy | #692 |
