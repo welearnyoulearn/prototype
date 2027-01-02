@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import pool from '@/lib/db'
+import { refundFailedByProviderIds } from '@/lib/whatsappCredits/campaigns'
 
 // Meta WhatsApp delivery-status webhook. Public route; auth = verify token (GET)
 // and HMAC signature (POST). Usage is counted at send time, never here.
@@ -50,6 +51,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'Invalid payload' }, { status: 400 })
 
   const statuses = parsed.data.entry.flatMap(e => e.changes.flatMap(c => c.value.statuses ?? []))
+  const failedIds: string[] = []
   try {
     for (const s of statuses) {
       const at = new Date(Number(s.timestamp) * 1000)
@@ -63,12 +65,15 @@ export async function POST(request: NextRequest) {
           `UPDATE whatsapp_messages SET status='read', read_at=$2, delivered_at=COALESCE(delivered_at,$2)
             WHERE provider_message_id=$1 AND status IN ('sent','delivered')`, [s.id, at])
       } else if (s.status === 'failed') {
-        await pool.query(
+        const { rowCount } = await pool.query(
           `UPDATE whatsapp_messages SET status='failed', failure_reason=$2
             WHERE provider_message_id=$1 AND status='sent'`,
           [s.id, (s.errors?.[0]?.title ?? 'failed').slice(0, 500)])
+        // A message a school paid for in credits (#696) and WhatsApp couldn't deliver: its credits go back.
+        if (rowCount) failedIds.push(s.id)
       }
     }
+    if (failedIds.length) await refundFailedByProviderIds(failedIds)
   } catch (err) {
     console.error('[whatsapp-webhook] status update failed:', err instanceof Error ? err.message : err)
   }

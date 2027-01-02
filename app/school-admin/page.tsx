@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { WlylTile } from '@/components/brand/WlylMark'
 
 // Always-loaded (small, needed immediately)
-import { Brain, BookOpen, Building2, CalendarClock, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, Home, LayoutDashboard, Library, GripVertical, LayoutGrid, LifeBuoy, History, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench, Gift, Bus, HeartHandshake } from 'lucide-react'
+import { Brain, BookOpen, Building2, CalendarClock, CalendarDays, ChevronDown, ClipboardCheck, Download, GraduationCap, Home, LayoutDashboard, Library, GripVertical, LayoutGrid, LifeBuoy, History, LineChart, ListChecks, Megaphone, MessageSquareText, MessagesSquare, NotebookPen, Receipt, RefreshCcw, School, SlidersHorizontal, Users, Wallet, Wrench, Gift, Bus, HeartHandshake, MessageCircle } from 'lucide-react'
 import Overview from './components/Overview'
 import StaffProfile from './components/StaffProfile'
 import { unregisterPushDevice } from '@/lib/pushClient'
@@ -65,6 +65,7 @@ const AnnouncementBoard     = dynamic(() => import('./components/AnnouncementBoa
 const RewardsDelivery       = dynamic(() => import('./components/RewardsDelivery'),        { loading: () => <ModuleSkeleton /> })
 const StudentSessions       = dynamic(() => import('./components/StudentSessions'),        { loading: () => <ModuleSkeleton /> })
 const BusTracking           = dynamic(() => import('./components/BusTracking'),            { loading: () => <ModuleSkeleton /> })
+const WhatsAppCredits       = dynamic(() => import('./components/WhatsAppCredits'),        { loading: () => <ModuleSkeleton /> })
 const FeedbackManagement    = dynamic(() => import('./components/FeedbackManagement'),      { loading: () => <ModuleSkeleton /> })
 const ExportCenter          = dynamic(() => import('./components/ExportCenter'),           { loading: () => <ModuleSkeleton /> })
 const SchoolSettings        = dynamic(() => import('./components/SchoolSettings'),         { loading: () => <ModuleSkeleton /> })
@@ -106,7 +107,7 @@ const NAV_SECTIONS: { label: string; shortLabel?: string; keys: string[]; icon: 
   { label: 'MONEY MANAGEMENT', shortLabel: 'MONEY', keys: ['fee-management', 'expenses'], icon: <Wallet className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'SCHEDULING',    keys: ['attendance', 'timetable', 'academic-calendar', 'exam-schedule'], icon: <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'ACADEMICS',     keys: ['curriculum', 'syllabus-tracking', 'daily-quiz', 'library'], icon: <BookOpen className="w-3.5 h-3.5" aria-hidden="true" /> },
-  { label: 'COMMUNICATION', keys: ['announcements', 'teacher-chat', 'feedback-management'], icon: <Megaphone className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { label: 'COMMUNICATION', keys: ['announcements', 'whatsapp', 'teacher-chat', 'feedback-management'], icon: <Megaphone className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'TOOLS',         keys: ['settings', 'export', 'traffic', 'activity', 'year-rollover'], icon: <Wrench className="w-3.5 h-3.5" aria-hidden="true" /> },
   { label: 'HELP',          keys: ['help'], icon: <LifeBuoy className="w-3.5 h-3.5" aria-hidden="true" /> },
 ]
@@ -232,6 +233,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Announcements',
     tier: ['basic', 'standard', 'premium'],
     icon: (<Megaphone className="w-4 h-4" aria-hidden="true" />),
+  },
+  {
+    key: 'whatsapp',
+    label: 'WhatsApp',
+    tier: ['basic', 'standard', 'premium'],
+    icon: (<MessageCircle className="w-4 h-4" aria-hidden="true" />),
   },
   {
     key: 'teacher-chat',
@@ -1061,6 +1068,7 @@ function SchoolAdmin() {
                 {visited.has('rewards')          && <div hidden={activeNav !== 'rewards'}><SectionBoundary><RewardsDelivery /></SectionBoundary></div>}
                 {visited.has('student-sessions') && <div hidden={activeNav !== 'student-sessions'}><SectionBoundary><StudentSessions /></SectionBoundary></div>}
                 {visited.has('bus-tracking')     && <div hidden={activeNav !== 'bus-tracking'}><SectionBoundary><BusTracking /></SectionBoundary></div>}
+                {visited.has('whatsapp')         && <div hidden={activeNav !== 'whatsapp'}><SectionBoundary><WhatsAppCredits /></SectionBoundary></div>}
                 {visited.has('feedback-management') && <div hidden={activeNav !== 'feedback-management'}><SectionBoundary><FeedbackManagement schoolId={selectedSchool.id} /></SectionBoundary></div>}
                 {visited.has('export')           && <div hidden={activeNav !== 'export'}><SectionBoundary><ExportCenter schoolId={selectedSchool.id} /></SectionBoundary></div>}
                 {visited.has('settings')         && <div hidden={activeNav !== 'settings'}><SectionBoundary><SchoolSettings schoolId={selectedSchool.id} /></SectionBoundary></div>}

@@ -13,8 +13,10 @@ export function payLinkMessage(link: PayLinkView, billTitle: string, school?: st
   return `${school ? `${school}: ` : ''}${billTitle}, ${inr(link.amount)} to pay to We Learn You Learn.\nPay by UPI here: ${link.url}\nThe link works until ${dateIN(link.expiresAt)}.`
 }
 
-export default function PayLinkPanel({ link, billTitle, school, showPay = false, testid = 'pay-link' }: {
+export default function PayLinkPanel({ link, billTitle, school, showPay = false, testid = 'pay-link', note = 'The bill is marked paid as soon as Cashfree confirms the payment.' }: {
   link: PayLinkView; billTitle: string; school?: string; showPay?: boolean; testid?: string
+  // What happens once it is paid. WhatsApp credits (#696) say the credits are added instead.
+  note?: string
 }) {
   const [copied, setCopied] = useState(false)
   const text = payLinkMessage(link, billTitle, school)
@@ -35,7 +37,7 @@ export default function PayLinkPanel({ link, billTitle, school, showPay = false,
         <div className="text-xs text-gray-600 space-y-1 min-w-0">
           <p className="text-sm font-semibold text-gray-900">{inr(link.amount)} by UPI</p>
           <p>Scan with any UPI app, or open the link. Works until {dateIN(link.expiresAt)}.</p>
-          <p>The bill is marked paid as soon as Cashfree confirms the payment.</p>
+          <p>{note}</p>
           <p className="break-all text-gray-500" data-testid={`${testid}-url`}>{link.url}</p>
         </div>
       </div>

@@ -107,6 +107,10 @@
     {
       "path": "/api/cron/weekly-test?run=backup",
       "schedule": "1 2 * * 0,3"
+    },
+    {
+      "path": "/api/cron/whatsapp-campaigns",
+      "schedule": "*/5 * * * *"
     }
   ]
 }
