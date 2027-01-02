@@ -6,6 +6,8 @@ import { getStudentSession } from '@/lib/auth'
 import { releaseCount, reserveCount } from '@/lib/authRateLimit'
 import { recordUsage, releaseAllowance, reserveAllowance } from '@/lib/usage'
 import { searchChunks } from '@/lib/rag/rewrite'
+import { releaseAddonQuestion, reserveAddonQuestion, studentAiAccess } from '@/lib/aiAddon/store'
+import { PERIOD_WORD } from '@/lib/aiAddon/rules'
 import { formatSyllabus, streamTutorAnswer, tutorConfigured, TutorError, wantsSyllabus, type SyllabusRow, type TutorTurn, type TutorUsage } from '@/lib/tutor'
 
 // Student AI tutor (AI Pro). Answers stream back as NDJSON lines:
@@ -24,10 +26,13 @@ const postBody = z.object({
 })
 const sessionParam = z.coerce.number().int().positive()
 
-async function hasAiPro(schoolId: number): Promise<boolean> {
-  const { rows: [row] } = await pool.query<{ tier: string }>(`SELECT tier FROM school_ai_access WHERE school_id = $1`, [schoolId])
-  return row?.tier === 'ai_pro'
+// AI Pro from the school's plan, or from the child's own add-on a parent bought (#697).
+async function aiProSource(schoolId: number, studentId: number): Promise<'school' | 'addon' | null> {
+  const ai = await studentAiAccess(schoolId, studentId)
+  return ai.tier === 'ai_pro' && ai.source !== 'none' ? ai.source : null
 }
+
+const istDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })
 
 async function loadOwnSession(id: number, studentId: number, schoolId: number) {
   const { rows: [row] } = await pool.query<{ id: number; subject: string | null; messages: StoredMessage[] }>(
@@ -71,7 +76,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getStudentSession()
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    if (!(await hasAiPro(session.schoolId))) return NextResponse.json({ error: 'AI Pro is not enabled for your school' }, { status: 403 })
+    if (!(await aiProSource(session.schoolId, session.studentId))) return NextResponse.json({ error: 'AI Pro is not enabled for your school' }, { status: 403 })
 
     const raw = req.nextUrl.searchParams.get('sessionId')
     if (raw !== null) {
@@ -107,7 +112,8 @@ export async function POST(req: NextRequest) {
     const { message, sessionId } = parsed.data
     const subject = parsed.data.subject || null
 
-    if (!(await hasAiPro(session.schoolId))) return NextResponse.json({ error: 'AI Pro is not enabled for your school' }, { status: 403 })
+    const source = await aiProSource(session.schoolId, session.studentId)
+    if (!source) return NextResponse.json({ error: 'AI Pro is not enabled for your school' }, { status: 403 })
 
     const chat = sessionId ? await loadOwnSession(sessionId, session.studentId, session.schoolId) : null
     if (sessionId && !chat) return NextResponse.json({ error: 'Chat not found' }, { status: 404 })
@@ -119,17 +125,36 @@ export async function POST(req: NextRequest) {
     if (!(await reserveCount(dayKey, DAILY_LIMIT))) {
       return NextResponse.json({ error: `You've asked ${DAILY_LIMIT} questions today — great effort! The tutor will be back tomorrow.` }, { status: 429 })
     }
-    // The school's monthly question limit (#441), set in Platform admin → Plans & Pricing / Billing.
-    const allowance = await reserveAllowance(session.schoolId, 'tutor.question', 1)
-    if (!allowance.allowed) {
-      await releaseCount(dayKey)
-      return allowance.reason === 'limit_reached'
-        ? NextResponse.json({ error: "Your school has used this month's AI tutor questions. The tutor will be back on the 1st." }, { status: 429 })
-        : NextResponse.json({ error: 'The AI tutor is not included in your school\'s plan.' }, { status: 403 })
-    }
-    releaseQuota = async () => {
-      await releaseCount(dayKey)
-      if (allowance.reserved) await releaseAllowance(session.schoolId, 'tutor.question', 1)
+    // A child on a parent's add-on (#697) uses the add-on's own cap (60 a month by default, set in Platform admin →
+    // AI add-on) and never the school's plan allowance: the parent paid WLYL for it.
+    let allowance: { reserved: boolean } = { reserved: false }
+    if (source === 'addon') {
+      const slot = await reserveAddonQuestion(session.studentId)
+      if (!slot) {
+        await releaseCount(dayKey)
+        const { addon } = await studentAiAccess(session.schoolId, session.studentId)
+        const cap = addon ? `${addon.cap} questions ${PERIOD_WORD[addon.period]}` : 'all its questions'
+        const back = addon ? (addon.period === 'day' ? 'tomorrow' : `on ${istDate(addon.resetsAt)}`) : 'soon'
+        return NextResponse.json({ error: `You've used your AI tutor's ${cap}. It will be back ${back}.` }, { status: 429 })
+      }
+      releaseQuota = async () => {
+        await releaseCount(dayKey)
+        await releaseAddonQuestion(session.studentId, slot.period)
+      }
+    } else {
+      // The school's monthly question limit (#441), set in Platform admin → Plans & Pricing / Billing.
+      const school = await reserveAllowance(session.schoolId, 'tutor.question', 1)
+      if (!school.allowed) {
+        await releaseCount(dayKey)
+        return school.reason === 'limit_reached'
+          ? NextResponse.json({ error: "Your school has used this month's AI tutor questions. The tutor will be back on the 1st." }, { status: 429 })
+          : NextResponse.json({ error: 'The AI tutor is not included in your school\'s plan.' }, { status: 403 })
+      }
+      allowance = school
+      releaseQuota = async () => {
+        await releaseCount(dayKey)
+        if (school.reserved) await releaseAllowance(session.schoolId, 'tutor.question', 1)
+      }
     }
 
     const { rows: [school] } = await pool.query<{ board: string | null }>(`SELECT board FROM schools WHERE id = $1`, [session.schoolId])
@@ -201,9 +226,11 @@ export async function POST(req: NextRequest) {
           // ponytail: rewrite tokens spent on a question that then failed go unrecorded; meter them if that ever adds up.
           if (answer || cancelled) {
             const usage = { schoolId: session.schoolId, source: 'student.tutor', actor: { role: 'student', id: session.studentId } }
+            // Add-on questions go on their own meters, which no school plan bills: they show WLYL the AI cost of the add-on.
+            const meter = source === 'addon' ? 'addon.tutor' : 'tutor'
             await Promise.all([
-              recordUsage({ ...usage, meterKey: 'tutor.question', quantity: 1, reserved: allowance.reserved }),
-              tokens > 0 && recordUsage({ ...usage, meterKey: 'tutor.tokens', quantity: tokens }),
+              recordUsage({ ...usage, meterKey: `${meter}.question`, quantity: 1, reserved: allowance.reserved }),
+              tokens > 0 && recordUsage({ ...usage, meterKey: `${meter}.tokens`, quantity: tokens }),
             ])
           } else {
             await releaseQuota()

@@ -93,6 +93,7 @@ const PAGES: [path: string, need: Need][] = [
   ['/platform-admin/features', 'pricing'], ['/platform-admin/usage-analytics', 'usage'], ['/platform-admin/logs', 'logs'],
   ['/platform-admin/audit', 'audit'], ['/platform-admin/team', 'team'], ['/platform-admin/rewards', 'rewards'], ['/platform-admin/experts', 'experts'],
   ['/platform-admin/whatsapp', ['billing', 'pricing', 'content']],
+  ['/platform-admin/ai-addon', ['billing', 'pricing']],
   ['/platform-admin/sales', ['sales.quotes', 'sales.quotes.all']], ['/platform-admin/sales/quotes/new', 'sales.quotes'],
   ['/platform-admin/sales/kit', ['sales.kit', 'sales.kit.edit']], ['/platform-admin/sales/settings', 'sales.settings'],
 ]

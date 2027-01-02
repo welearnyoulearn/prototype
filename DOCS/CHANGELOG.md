@@ -2,6 +2,15 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - AI tutor add-on: parents buy the AI tutor for one child (#697)
+
+### Added
+- **Parent → AI Tutor:** a parent pays WLYL for the AI tutor for one child (₹99 a year with GST by default), by a Cashfree UPI link. The child gets the AI tutor in the AI Hub even when the school has no AI plan, up to a set number of questions each month (60 by default). The parent sees the end date and the questions used, and can buy more time.
+- **Platform Admin → AI Tutor Add-on:** the price, length, question cap and whether it resets each day, week or month are settings; takings, purchases, and a switch per school.
+
+### Changed
+- The AI tutor, the student's AI Hub and the textbook files the tutor links to now go by the student's real AI access: the school's plan, or the child's own add-on. A child on the add-on uses the add-on's cap, not the school's plan allowance, and their AI use is recorded on its own meters that no school is billed for.
+
 ## [Unreleased] - WhatsApp credits: schools recharge and send approved templates (#696)
 
 ### Added

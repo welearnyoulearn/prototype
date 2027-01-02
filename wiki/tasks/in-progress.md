@@ -4,6 +4,16 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### AI tutor add-on (#697)
+**Type:** Feature
+**Portals:** Parent, Student, Platform Admin
+**Branch:** `feature/697-ai-addon` (built on `feature/696-whatsapp-credits`)
+**Started:** 2027-01-02
+**Summary:** A parent buys the AI tutor for one child; WLYL sets the price, length and the question cap per day, week or month. See [ai-tutor-addon.md](../features/ai-tutor-addon.md).
+**Progress:**
+- [x] Tables, settings, Cashfree links, tutor cap, parent and platform screens, docs, unit tests
+- [ ] Review and merge after #696; switch on Cashfree links on WLYL's account
+
 ### WhatsApp credits (#696)
 **Type:** Feature
 **Portals:** School Admin, Platform Admin

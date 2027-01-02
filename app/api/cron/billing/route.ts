@@ -10,6 +10,7 @@ import { syncOpenPayLinks } from '@/lib/billPayLinks'
 import { syncOpenFeePayLinks } from '@/lib/feePayLinks'
 import { syncOpenQuotePayLinks } from '@/lib/quotePayLinks'
 import { syncOpenRechargeLinks } from '@/lib/whatsappCredits/store'
+import { syncOpenAddonLinks } from '@/lib/aiAddon/store'
 
 export async function GET(req: NextRequest) {
   const denied = cronAuthResponse(req, 'cron/billing')
@@ -29,7 +30,8 @@ export async function GET(req: NextRequest) {
     const feeLinks = await syncOpenFeePayLinks().catch(err => { console.error('[cron/billing] fee pay links', err); return null })
     // WhatsApp credits bought online (#696): a missed webhook still adds the credits.
     const creditLinks = await syncOpenRechargeLinks().catch(err => { console.error('[cron/billing] whatsapp credit links', err); return null })
-    return NextResponse.json({ ok: true, bills, termsStarted, payLinks, quoteLinks, reminders, feeLinks, creditLinks })
+    const aiAddonLinks = await syncOpenAddonLinks().catch(err => { console.error('[cron/billing] ai add-on links', err); return null })
+    return NextResponse.json({ ok: true, bills, termsStarted, payLinks, quoteLinks, reminders, feeLinks, creditLinks, aiAddonLinks })
   } catch (err) {
     console.error('[cron/billing]', err)
     return NextResponse.json({ error: 'Billing run failed' }, { status: 500 })

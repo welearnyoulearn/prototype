@@ -292,6 +292,13 @@
         "app/platform-admin/support",
         "app/components/help"
       ]
+    },
+    "ai-tutor-addon": {
+      "doc": "wiki/features/ai-tutor-addon.md",
+      "ui": [
+        "app/parent/components/ParentAiAddon.tsx",
+        "app/platform-admin/ai-addon/page.tsx"
+      ]
     }
   },
   "bus-tracking": {
