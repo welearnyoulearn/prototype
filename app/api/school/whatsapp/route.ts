@@ -1,10 +1,12 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { requireSchoolPermission } from '@/lib/auth'
 import { getCreditSettings, walletBalance, CreditError } from '@/lib/whatsappCredits/store'
-import { schoolCampaigns, schoolTemplates } from '@/lib/whatsappCredits/campaigns'
+import { continueSending, hasWaitingMessages, processCampaigns, schoolCampaigns, schoolTemplates } from '@/lib/whatsappCredits/campaigns'
 import { schoolRequests } from '@/lib/whatsappCredits/templates'
 import { whatsappSendingReady } from '@/lib/whatsappCredits/meta'
 import { payOnlineEnabled } from '@/lib/billPayLinks'
+
+export const maxDuration = 300
 
 // GET /api/school/whatsapp — the school's WhatsApp section (#696): credit balance, prices, the approved templates it can
 // send, its recent sends and its own template requests.
@@ -12,6 +14,10 @@ export async function GET() {
   const session = await requireSchoolPermission('notices')
   if (!session?.schoolId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
+    // Messages still waiting after a run stopped short get sent now, rather than at the next daily cron.
+    if (whatsappSendingReady() && await hasWaitingMessages(session.schoolId)) {
+      after(() => processCampaigns(120_000).then(r => continueSending(r.left)).catch(err => console.error('[school/whatsapp GET] sender', err)))
+    }
     const [settings, balance, templates, campaigns, requests] = await Promise.all([
       getCreditSettings(), walletBalance(session.schoolId), schoolTemplates(session.schoolId),
       schoolCampaigns(session.schoolId), schoolRequests(session.schoolId),

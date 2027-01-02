@@ -295,6 +295,26 @@ export async function processCampaigns(budgetMs: number, campaignId?: number): P
   return { sent, failed, left: Number(left?.n ?? 0) }
 }
 
+// Vercel runs our crons once a day at most, so a send too big for one run carries itself on: it calls the sender
+// route again (with the cron secret) and that run does the same until nothing is left. A failed call is fine: the
+// daily cron and the next look at the school's WhatsApp screen pick up what's left.
+export async function continueSending(left: number): Promise<void> {
+  const base = (process.env.APP_URL || '').replace(/\/+$/, '')
+  const secret = process.env.CRON_SECRET
+  if (!(left > 0) || !base.startsWith('https://') || !secret) return
+  try {
+    await fetch(`${base}/api/cron/whatsapp-campaigns`, { method: 'POST', headers: { authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(4000) })
+  } catch { /* the called run carries on after we stop waiting; if it never started, the next run picks it up */ }
+}
+
+// True when a school has messages waiting that no run is sending now.
+export async function hasWaitingMessages(schoolId: number): Promise<boolean> {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM whatsapp_messages m JOIN wa_campaigns c ON c.id = m.campaign_id
+     WHERE c.school_id = $1 AND m.status = 'pending' AND m.created_at < NOW() - INTERVAL '2 minutes' LIMIT 1`, [schoolId])
+  return rows.length > 0
+}
+
 // A batch claimed by a run that then died: we can't know whether those went out, so mark them failed and refund them
 // rather than risk sending twice.
 async function rescueStuck(): Promise<void> {

@@ -59,7 +59,7 @@ A school buys WhatsApp credits from WLYL and spends them sending approved WhatsA
 
 ## Sending
 
-The send creates one pending WhatsApp message per person and starts sending right away. The cron `/api/cron/whatsapp-campaigns` runs every 5 minutes and sends whatever is left, 25 at a time, retrying a message up to 5 times when Meta is busy. A message stuck while sending for 15 minutes is marked failed and its credits come back. Once an hour the cron also reads Meta's answer for templates waiting on approval.
+The send creates one pending WhatsApp message per person and starts sending right away, 25 at a time, retrying a message up to 5 times when Meta is busy. Vercel runs WLYL's crons at most once a day, so a send too big for one run (about 4 minutes) calls `/api/cron/whatsapp-campaigns` itself with the cron secret, and that run does the same until nothing is left. Opening the school's WhatsApp screen also sends anything left waiting, and the daily cron (02:45 UTC) catches the rest. A message stuck while sending for 15 minutes is marked failed and its credits come back. The daily cron also reads Meta's answer for templates waiting on approval; Platform Admin → Templates can check at any time.
 
 ## Templates
 
