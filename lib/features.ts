@@ -61,6 +61,8 @@ export const ALL_FEATURES: { key: string; label: string; category: string; porta
   { key: 'mood-checkin',        label: 'Daily Mood Check-in',             category: 'Learning', portals: ['student', 'parent'] },
   { key: 'careers',             label: 'Career Guidance (Class 8 to 10)', category: 'Learning', portals: ['student', 'parent'] },
   { key: 'bus-tracking',        label: 'Bus Tracking',                    category: 'Communication', portals: ['school-admin', 'teacher', 'parent'] },
+  // WhatsApp credits (#696): schools buy credits and send approved templates. Seeded ON: nothing goes out without credits.
+  { key: 'whatsapp-messaging',  label: 'WhatsApp Messaging & Credits',    category: 'Communication', portals: ['school-admin'] },
   // Stress helper (#665): a private 5-question check and calming tools; parents see a level per day. Seeded OFF in lib/stress/schema.ts.
   { key: 'stress-helper',       label: 'Stress Helper',                   category: 'Learning', portals: ['student', 'parent'] },
   // Experts (#666): parents book checked psychologists, and pay for online tuition batches, through WLYL's Cashfree. Seeded OFF in lib/experts/schema.ts.
@@ -112,6 +114,7 @@ export const PORTAL_NAV_KEY_ALIASES: Record<string, string> = {
   'today': 'class-timetable',         // parent portal's Today's Schedule nav key
   'newspaper': 'daily-newspaper',     // student portal's Daily Newspaper nav key
   'search': 'student-search',         // student and parent portals' Search nav key
+  'whatsapp': 'whatsapp-messaging',   // school-admin's WhatsApp nav key (#696)
   'games': 'student-games',            // student portal's Games nav key
   'rewards': 'rewards-marketplace',   // student/parent portals' and school admin's Rewards nav key
   'student-sessions': 'expert-sessions', // school admin's count of psychologist sessions (#671)

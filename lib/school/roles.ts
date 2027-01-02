@@ -84,6 +84,7 @@ export const SCHOOL_NAV_NEEDS: Record<string, readonly SchoolPermission[]> = {
   'exam-schedule': ['academics'],
   students: ['students.edit', 'academics'],
   announcements: ['notices'],
+  whatsapp: ['notices'],
   'teacher-chat': ['children.chats'],
   'feedback-management': ['portal'],
   export: ['export'],

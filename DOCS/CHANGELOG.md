@@ -2,6 +2,14 @@
 
 All notable changes to the WLYL School prototype are documented here.
 
+## [Unreleased] - WhatsApp credits: schools recharge and send approved templates (#696)
+
+### Added
+- **School → WhatsApp:** schools buy WhatsApp credits from WLYL (packs with free extra credits, or any amount, with GST, paid by a Cashfree pay link) and send approved templates for holidays, fees, exams, meetings and notices to all parents, chosen classes, chosen students or staff. Blanks can be typed once or filled with each student's, parent's or class's name. The cost shows before sending, and messages WhatsApp can't deliver give their credits back.
+- Schools can see each send's delivered, read and failed counts, stop a send that is still going, and ask WLYL for a template of their own.
+- **Platform Admin → WhatsApp Credits:** prices and packs as settings, takings and margin against Meta's cost, each school's balance and use, payments made another way, free credits and corrections, and the template library with sending to Meta and reading its answers.
+- A big send carries itself on until every message has gone; a daily cron catches anything left and reads Meta's template answers.
+
 ## [Unreleased] - Cashfree payments are seen again after paying a pay link (#684)
 
 ### Fixed

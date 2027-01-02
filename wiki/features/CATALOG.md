@@ -4,7 +4,7 @@
 
 Every feature a school can be switched on for has exactly one doc below. "Code evidence" is computed: the feature's screens are read and every `/api/...` route they call is looked up on disk. ⚠ means a screen calls a route that does not exist on `dev` (that call returns 404), so the feature cannot be shown as fully working.
 
-## Platform Admin features (36)
+## Platform Admin features (37)
 
 | Feature (Platform Admin → features) | Category | Portals | Doc | Code evidence |
 |---|---|---|---|---|
@@ -32,6 +32,7 @@ Every feature a school can be switched on for has exactly one doc below. "Code e
 | **Daily Mood Check-in** (`mood-checkin`) | Learning | student, parent | [mood-checkin.md](mood-checkin.md) | ✅ all routes exist |
 | **Career Guidance (Class 8 to 10)** (`careers`) | Learning | student, parent | [careers.md](careers.md) | ✅ all routes exist |
 | **Bus Tracking** (`bus-tracking`) | Communication | school-admin, teacher, parent | [bus-tracking.md](bus-tracking.md) | ✅ all routes exist |
+| **WhatsApp Messaging & Credits** (`whatsapp-messaging`) | Communication | school-admin | [whatsapp-messaging.md](whatsapp-messaging.md) | ✅ all routes exist |
 | **Stress Helper** (`stress-helper`) | Learning | student, parent | [stress-helper.md](stress-helper.md) | ✅ all routes exist |
 | **Psychologist Sessions** (`expert-sessions`) | Learning | school-admin, student, parent | [expert-sessions.md](expert-sessions.md) | ✅ all routes exist |
 | **Online Tuitions** (`tuitions`) | Learning | student, parent | [tuitions.md](tuitions.md) | ✅ all routes exist |

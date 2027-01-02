@@ -9,6 +9,7 @@ import { applyStartingTerms, runMonthlyBills, sendOverdueReminders, todayIST } f
 import { syncOpenPayLinks } from '@/lib/billPayLinks'
 import { syncOpenFeePayLinks } from '@/lib/feePayLinks'
 import { syncOpenQuotePayLinks } from '@/lib/quotePayLinks'
+import { syncOpenRechargeLinks } from '@/lib/whatsappCredits/store'
 
 export async function GET(req: NextRequest) {
   const denied = cronAuthResponse(req, 'cron/billing')
@@ -26,7 +27,9 @@ export async function GET(req: NextRequest) {
     const reminders = await sendOverdueReminders()
     // Parents' online fee payments into each school's own Cashfree account (#652): catches a missed webhook.
     const feeLinks = await syncOpenFeePayLinks().catch(err => { console.error('[cron/billing] fee pay links', err); return null })
-    return NextResponse.json({ ok: true, bills, termsStarted, payLinks, quoteLinks, reminders, feeLinks })
+    // WhatsApp credits bought online (#696): a missed webhook still adds the credits.
+    const creditLinks = await syncOpenRechargeLinks().catch(err => { console.error('[cron/billing] whatsapp credit links', err); return null })
+    return NextResponse.json({ ok: true, bills, termsStarted, payLinks, quoteLinks, reminders, feeLinks, creditLinks })
   } catch (err) {
     console.error('[cron/billing]', err)
     return NextResponse.json({ error: 'Billing run failed' }, { status: 500 })

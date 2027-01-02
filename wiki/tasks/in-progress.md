@@ -4,6 +4,16 @@ Move an entry to [completed.md](completed.md) when it ships. Add new entries at 
 
 ---
 
+### WhatsApp credits (#696)
+**Type:** Feature
+**Portals:** School Admin, Platform Admin
+**Branch:** `feature/696-whatsapp-credits`
+**Started:** 2027-01-02
+**Summary:** Schools recharge WhatsApp credits from WLYL and spend them on Meta-approved templates; WLYL sets the prices and keeps the library. See [whatsapp-messaging.md](../features/whatsapp-messaging.md).
+**Progress:**
+- [x] Credits, recharge, templates, sending, refunds, platform screen, docs, unit tests
+- [ ] Review and merge; set the WhatsApp keys; send the starter templates to Meta
+
 ### Class Timetable: reliable swap and undo
 **Type:** Bug fix
 **Portals:** School Admin

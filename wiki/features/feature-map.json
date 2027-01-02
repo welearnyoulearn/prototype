@@ -316,5 +316,13 @@
       "app/student/components/MoodCheckIn.tsx",
       "app/parent/components/ParentMood.tsx"
     ]
+  },
+  "whatsapp-messaging": {
+    "doc": "wiki/features/whatsapp-messaging.md",
+    "ui": [
+      "app/school-admin/components/WhatsAppCredits.tsx",
+      "app/platform-admin/whatsapp/page.tsx",
+      "components/whatsapp/TemplateEditor.tsx"
+    ]
   }
 }

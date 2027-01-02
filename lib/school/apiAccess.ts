@@ -59,9 +59,12 @@ export const SCHOOL_API_RULES: readonly Rule[] = [
   r('school/bus', 'portal', false),
 
   r('announcements', 'notices'),
+  // WhatsApp messages paid in credits (#696): sending is a notice; buying credits is the plan.
+  r('school/whatsapp', 'notices', false),
 
   // Paying the school's WLYL bills online (#650).
   r('plan/bills', 'plan'),
+  r('plan/whatsapp', 'plan'),
 
   // Downloads outside fees and academics.
   r(`(?:data-export|feedback/export|academic-years/${ID}/snapshot-export)`, 'export', false),
