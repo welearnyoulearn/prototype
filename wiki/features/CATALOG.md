@@ -54,6 +54,7 @@ Every feature a school can be switched on for has exactly one doc below. "Code e
 | feedback-public-form | [feedback-management.md](feedback-management.md) | ✅ all routes exist |
 | auth-and-sessions | [auth.md](auth.md) | ✅ all routes exist |
 | help-centre | [help-centre.md](help-centre.md) | ✅ all routes exist |
+| ai-tutor-addon | [ai-tutor-addon.md](ai-tutor-addon.md) | ✅ all routes exist |
 
 ## Needs attention (0 features with missing backend routes)
 

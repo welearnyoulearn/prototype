@@ -81,6 +81,7 @@ API routes these screens call (all exist):
 - `GET` /api/fees/upi-qr
 - `GET` /api/fees/upi-qr/info
 - `DELETE/GET/PATCH/POST` /api/fees/waivers
+- `GET/POST` /api/parent/ai-addon
 - `GET` /api/parent/attendance
 - `POST` /api/parent/auth/logout
 - `GET` /api/parent/auth/me

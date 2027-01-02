@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getAnySession, getPlatformSession } from '@/lib/auth'
+import { studentAiAccess } from '@/lib/aiAddon/store'
 
 // Same tenant guard as /api/school/enabled-features: any authenticated
 // school-scoped session may read its OWN school's tier (the student AI Hub
@@ -15,6 +16,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       const session = await getAnySession()
       if (!session || Number(session.schoolId) !== schoolId) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      }
+      // A student sees the AI they really have: the school's, or AI Pro while a parent's add-on runs (#697).
+      if (session.role === 'student') {
+        const ai = await studentAiAccess(schoolId, Number(session.actorId))
+        return NextResponse.json({ school_id: schoolId, tier: ai.tier, source: ai.source, addon: ai.addon })
       }
     }
 

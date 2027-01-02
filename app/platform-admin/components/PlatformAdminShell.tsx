@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users, House, FlaskConical, BadgeIndianRupee, FolderOpen, SlidersHorizontal, ShieldCheck, Gift, HeartHandshake, MessageCircle } from 'lucide-react'
+import { Brain, BookOpen, Library, ListChecks, School, Settings2, ChartNoAxesCombined, Activity, ClipboardList, LogOut, Menu, RefreshCw, Receipt, Newspaper, LifeBuoy, Ticket, Users, House, FlaskConical, BadgeIndianRupee, FolderOpen, SlidersHorizontal, ShieldCheck, Gift, HeartHandshake, MessageCircle, Sparkles } from 'lucide-react'
 import { LoopLoader, WlylTile } from '@/components/brand/WlylMark'
 import PortalSidebar from '@/components/portal/PortalSidebar'
 import { getUsageSessionId, clearUsageSessionId } from '@/lib/usageSession'
@@ -20,6 +20,7 @@ const NAV_SECTIONS = [
     { key: 'rewards', label: 'Rewards', href: '/platform-admin/rewards', icon: Gift },
     { key: 'experts', label: 'Experts', href: '/platform-admin/experts', icon: HeartHandshake },
     { key: 'whatsapp', label: 'WhatsApp Credits', href: '/platform-admin/whatsapp', icon: MessageCircle },
+    { key: 'ai-addon', label: 'AI Tutor Add-on', href: '/platform-admin/ai-addon', icon: Sparkles },
     { key: 'support', label: 'Support Tickets', href: '/platform-admin/support', icon: Ticket },
     { key: 'demo', label: 'Demo School', href: '/platform-admin/demo', icon: FlaskConical },
   ] },

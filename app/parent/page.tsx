@@ -40,6 +40,7 @@ import ParentMood from './components/ParentMood'
 import ParentCareers from './components/ParentCareers'
 import { isCareerGrade } from '@/lib/careers/rules'
 import ParentBus from './components/ParentBus'
+import ParentAiAddon from './components/ParentAiAddon'
 import ParentStress from './components/ParentStress'
 import ParentExperts from './components/ParentExperts'
 import ParentTuitions from './components/ParentTuitions'
@@ -165,6 +166,7 @@ const NAV = [
   { key: 'careers',    label: 'Careers',            icon: 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.42a12.08 12.08 0 01.84 4.42c0 .7-.06 1.39-.17 2.06A11.95 11.95 0 0012 20.06a11.95 11.95 0 00-6.83-3.04A12.08 12.08 0 015 14.99c0-1.53.29-3 .84-4.42L12 14z' },
   { key: 'bus',         label: 'Bus',               icon: 'M8 7h8M6 17h12M6 5a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H8a2 2 0 01-2-2V5zM6 11h12M8 19v2M16 19v2' },
   { key: 'tuitions',   label: 'Tuitions',           icon: 'M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z' },
+  { key: 'ai-tutor',   label: 'AI Tutor',           icon: 'M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z' },
   { key: 'rewards',    label: 'Rewards',            icon: 'M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7' },
   { key: 'profile',    label: 'Profile',            icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
   { key: 'help',       label: 'WLYL Help',          icon: 'M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z' },
@@ -216,6 +218,7 @@ function ParentDashboard() {
     setVisited(prev => (prev.has(activeNav) ? prev : new Set([...prev, activeNav])))
   }, [activeNav])
   const [enabledFeatures, setEnabledFeatures] = useState<Set<string> | null>(null)
+  const [aiTutorOffered, setAiTutorOffered] = useState(false)
 
   // Filters out nav items gated by a plan feature the school doesn't have
   // enabled for this portal — null (still loading) means "show everything"
@@ -233,6 +236,8 @@ function ParentDashboard() {
     if (key === 'careers') return (enabledFeatures?.has('careers') ?? false) && isCareerGrade(student?.grade)
     if (key === 'bus') return enabledFeatures?.has('bus-tracking') ?? false
     if (key === 'tuitions') return enabledFeatures?.has('tuitions') ?? false
+    // AI tutor add-on (#697): not a school plan feature; shown while this child has it or the parent can buy it.
+    if (key === 'ai-tutor') return aiTutorOffered
     if (key === 'teacher-chat') return enabledFeatures?.has('teacher-chat') ?? false
     if (!RESTRICTABLE_NAV_KEYS.has(key)) return true
     // Fail closed: hidden until the school's plan confirms it, so a feature the plan leaves out never flashes.
@@ -381,6 +386,11 @@ function ParentDashboard() {
     setContact(null)
     if (!opts.keepTab) { resetNav('overview'); setVisited(new Set(['overview'])) }
 
+    setAiTutorOffered(false)
+    fetch(`/api/parent/ai-addon?student_id=${child.id}`, { cache: 'no-store' })
+      .then(r => r.ok ? r.json() as Promise<{ offered?: boolean }> : null)
+      .then(d => setAiTutorOffered(!!d?.offered))
+      .catch(() => { /* the section stays hidden */ })
     fetch(`/api/parent/subjects?student_id=${child.id}`)
       .then(r => r.ok ? r.json() : null)
       .then(d => setContact(d ? { class_teacher: d.class_teacher ?? null, school: d.school ?? null } : null))
@@ -693,7 +703,7 @@ function ParentDashboard() {
   }
   const launcherSections: LauncherSection[] = ([
     { id: 'home', label: T.navGroups.home, icon: <Home className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['overview'] },
-    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search', 'screen-time', 'wellbeing', 'careers', 'tuitions', 'rewards'] },
+    { id: 'learning', label: T.navGroups.learning, icon: <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['weekly-test', 'attendance', 'results', 'exams', 'syllabus', 'library', 'search', 'screen-time', 'wellbeing', 'careers', 'tuitions', 'ai-tutor', 'rewards'] },
     { id: 'school', label: T.navGroups.school, icon: <School className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['today', 'calendar', 'bus', 'fees'] },
     { id: 'account', label: T.navGroups.account, icon: <UserRound className="w-3.5 h-3.5" aria-hidden="true" />, keys: ['profile', 'help'] },
   ] as const)
@@ -1102,6 +1112,13 @@ function ParentDashboard() {
           {visited.has('bus') && isNavItemVisible('bus') && (
           <div hidden={activeNav !== 'bus'}>
             <ParentBus key={student.id} studentId={student.id} studentName={student.name} />
+          </div>
+          )}
+
+          {/* ── AI TUTOR (#697): the parent buys the AI tutor for this child, paid to WLYL ── */}
+          {visited.has('ai-tutor') && isNavItemVisible('ai-tutor') && (
+          <div hidden={activeNav !== 'ai-tutor'}>
+            <ParentAiAddon key={student.id} studentId={student.id} studentName={student.name} />
           </div>
           )}
 
